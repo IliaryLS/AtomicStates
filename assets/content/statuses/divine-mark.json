@@ -198,6 +198,41 @@
         "colorInterp": "linear",
         "sizeInterp": "linear",
         "baseLength": 2
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 6,
+        "rotationSpacing": 60,
+        "rotationOffset": 30,
+        "lengthOffset": 0,
+        "effectRotationOffset": 0,
+        "effect": {
+          "type": "TriangleEffect",
+          "colorFrom": "ffffffff",
+          "colorTo": "8abcd100",
+          "widthFrom": 1.9,
+          "widthTo": 0,
+          "heightFrom": 29,
+          "heightTo": 0,
+          "lifetime": 12,
+          "startDelay": 10,
+          "useRotation": true,
+          "interp": "pow2Out"
+        }
+      },
+      {
+        "type": "WaveEffect",
+        "colorFrom": "ffcb87ff",
+        "colorTo": "ff773c00",
+        "sizeFrom": 4,
+        "sizeTo": 23,
+        "strokeFrom": 1.25,
+        "strokeTo": 0,
+        "lifetime": 20,
+        "startDelay": 12,
+        "interp": "pow2Out",
+        "sides": 3,
+        "rotation": 30
       }
     ]
   }
