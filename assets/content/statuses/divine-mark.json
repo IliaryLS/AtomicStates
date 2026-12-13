@@ -1,6 +1,4 @@
 {
-  "localizedName": "光暗标记",
-  "description": "被神曲轨道炮标记。神曲的炼狱弹或炼狱重弹直接命中时触发光暗交汇。",
   "color": "8abcd1ff",
   "affinities": [
     "dp-divine-eclipse"
@@ -91,7 +89,7 @@
   "shownPlanets": [
     "serpulo"
   ],
-  "fullOverride": "dp-divine-full",
+  "fullOverride": "dp-divine-mark",
   "applyColor": "ffffffff",
   "applyExtend": true,
   "parentizeApplyEffect": true,
