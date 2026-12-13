@@ -1,0 +1,9 @@
+{
+  "localizedName": "光暗交汇",
+  "color": "ff773cff",
+  "reactive": true,
+  "show": false,
+  "shownPlanets": [
+    "serpulo"
+  ]
+}

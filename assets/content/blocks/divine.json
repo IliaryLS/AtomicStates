@@ -1,1 +1,232 @@
-{"localizedName":"神曲(WIP)","description":"“箭中了目标，离了弦。”\n但丁——《神曲》","shownPlanets":["serpulo"]}
+{
+  "type": "ItemTurret",
+  "localizedName": "神曲",
+  "description": "消耗銰，攻击地面、空中目标和建筑。光束瞬间标记落点附近的敌方单位，对建筑仅造成 10% 伤害。随后发射加速追踪弹，直接命中标记单位时触发光暗交汇。",
+  "details": "“箭中了目标，离了弦。”\n但丁——《神曲》",
+  "credit": "DP-原子物态",
+  "category": "turret",
+  "databaseTag": "turret",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 5,
+  "health": 8200,
+  "armor": 16,
+  "requirements": [
+    {
+      "item": "silicon",
+      "amount": 1600
+    },
+    {
+      "item": "plastanium",
+      "amount": 750
+    },
+    {
+      "item": "surge-alloy",
+      "amount": 950
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 600
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 850
+    }
+  ],
+  "consumes": {
+    "power": 32
+  },
+  "maxAmmo": 12,
+  "ammoPerShot": 1,
+  "targetAir": true,
+  "targetGround": true,
+  "targetBlocks": true,
+  "range": 440,
+  "reload": 180,
+  "rotateSpeed": 2,
+  "shootCone": 0.5,
+  "shootY": 19,
+  "predictTarget": false,
+  "shootSound": "shootForeshadow",
+  "recoil": 0.8,
+  "recoilTime": 35,
+  "shake": 4,
+  "fullOverride": "dp-divine-full",
+  "drawer": {
+    "type": "DrawTurret",
+    "parts": [
+      {
+        "type": "RegionPart",
+        "name": "dp-divine-barrel",
+        "outline": false,
+        "progress": "recoil",
+        "moveY": -3,
+        "layerOffset": 0.01
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-divine-orbit",
+        "outline": false,
+        "y": -2.5,
+        "rotation": 0,
+        "progress": "warmup",
+        "moveRot": 120,
+        "color": "ffffffad",
+        "colorTo": "ffffffff",
+        "layerOffset": 0.02
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-divine-orbit",
+        "outline": false,
+        "y": -2.5,
+        "rotation": 60,
+        "progress": "warmup",
+        "moveRot": 120,
+        "color": "ffffffad",
+        "colorTo": "ffffffff",
+        "layerOffset": 0.02
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-divine-orbit",
+        "outline": false,
+        "y": -2.5,
+        "rotation": 120,
+        "progress": "warmup",
+        "moveRot": 120,
+        "color": "ffffffad",
+        "colorTo": "ffffffff",
+        "layerOffset": 0.02
+      },
+      {
+        "type": "ShapePart",
+        "circle": true,
+        "y": -2.5,
+        "radius": 0.85,
+        "radiusTo": 1.15,
+        "color": "a7efffff",
+        "colorTo": "ff773cff",
+        "progress": "heat",
+        "layerOffset": 0.03
+      }
+    ]
+  },
+  "ammoTypes": {
+    "dp-einsteinium": {
+      "type": "PointBulletType",
+      "ammoMultiplier": 1,
+      "speed": 480,
+      "lifetime": 1,
+      "damage": 950,
+      "splashDamage": 550,
+      "splashDamageRadius": 32,
+      "buildingDamageMultiplier": 0.1,
+      "status": "dp-divine-mark",
+      "statusDuration": 150,
+      "trailSpacing": 12,
+      "trailEffect": {
+        "type": "WaveEffect",
+        "colorFrom": "ffffffff",
+        "colorTo": "a7efffff",
+        "sizeFrom": 2,
+        "sizeTo": 0,
+        "lifetime": 20,
+        "strokeFrom": 2,
+        "strokeTo": 0
+      },
+      "hitEffect": {
+        "type": "WaveEffect",
+        "colorFrom": "ffffffff",
+        "colorTo": "a7efffff",
+        "sizeFrom": 0,
+        "sizeTo": 32,
+        "lifetime": 20,
+        "strokeFrom": 2,
+        "strokeTo": 0
+      },
+      "spawnBulletRandomSpread": 0,
+      "spawnBullets": [
+        {
+          "type": "BasicBulletType",
+          "speed": 0,
+          "lifetime": 14,
+          "damage": 0,
+          "collides": false,
+          "collidesTiles": false,
+          "hittable": false,
+          "absorbable": false,
+          "reflectable": false,
+          "keepVelocity": false,
+          "width": 5,
+          "height": 5,
+          "frontColor": "ff773cff",
+          "backColor": "352943ff",
+          "hitEffect": {
+            "type": "WaveEffect",
+            "colorFrom": "ff773cff",
+            "colorTo": "352943ff",
+            "sizeFrom": 1,
+            "sizeTo": 10,
+            "lifetime": 20,
+            "strokeFrom": 2,
+            "strokeTo": 0
+          },
+          "despawnEffect": "none",
+          "fragBullets": 1,
+          "fragRandomSpread": 0,
+          "fragOffsetMin": 0,
+          "fragOffsetMax": 0,
+          "fragVelocityMin": 1,
+          "fragBullet": {
+            "type": "MissileBulletType",
+            "speed": 0.01,
+            "accel": 0.18,
+            "lifetime": 80,
+            "damage": 1650,
+            "homingRange": 480,
+            "homingPower": 0.13,
+            "weaveMag": 0,
+            "keepVelocity": false,
+            "status": "dp-divine-eclipse",
+            "statusDuration": 1,
+            "width": 11,
+            "height": 19,
+            "frontColor": "ff773cff",
+            "backColor": "352943ff",
+            "trailColor": "ff773cff",
+            "trailWidth": 3,
+            "trailLength": 23,
+            "hitEffect": {
+              "type": "MultiEffect",
+              "effects": [
+                {
+                  "type": "WaveEffect",
+                  "colorFrom": "a7efffff",
+                  "colorTo": "ffffffff",
+                  "sizeFrom": 26,
+                  "sizeTo": 0,
+                  "lifetime": 20,
+                  "strokeFrom": 2,
+                  "strokeTo": 0
+                },
+                {
+                  "type": "WaveEffect",
+                  "colorFrom": "352943ff",
+                  "colorTo": "ff773cff",
+                  "sizeFrom": 0,
+                  "sizeTo": 26,
+                  "lifetime": 20,
+                  "strokeFrom": 2,
+                  "strokeTo": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
