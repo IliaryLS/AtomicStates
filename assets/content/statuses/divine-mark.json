@@ -1,23 +1,28 @@
 {
   "localizedName": "天国之印",
-  "description": "被神曲的光束标记。受到神曲追踪弹直接命中时，额外受到穿甲伤害。",
+  "description": "被神曲的轨道炮标记。受到神曲追踪导弹直接命中时，额外受到穿甲伤害。",
   "color": "a7efffff",
   "affinities": [
     "dp-divine-eclipse"
   ],
   "transitionDamage": 1800,
-  "effectChance": 0.09,
+  "effectChance": 0.06,
   "effect": {
-    "type": "WaveEffect",
-    "colorFrom": "a7efffff",
-    "colorTo": "a7efff00",
-    "sizeFrom": 2,
-    "sizeTo": 8,
-    "lifetime": 20,
-    "strokeFrom": 2,
-    "strokeTo": 0
+    "type": "ParticleEffect",
+    "line": true,
+    "particles": 3,
+    "length": 7,
+    "lifetime": 14,
+    "colorFrom": "ffffffff",
+    "colorTo": "80deff00",
+    "lenFrom": 3,
+    "lenTo": 0,
+    "strokeFrom": 1,
+    "strokeTo": 0,
+    "interp": "pow3Out"
   },
   "shownPlanets": [
     "serpulo"
-  ]
+  ],
+  "fullOverride": "dp-divine-full"
 }
