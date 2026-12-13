@@ -1,8 +1,8 @@
 {
   "type": "ItemTurret",
   "localizedName": "神曲",
-  "description": "消耗銰，攻击地面、空中目标和建筑。光束瞬间标记落点附近的敌方单位，对建筑仅造成 10% 伤害。随后发射加速追踪弹，直接命中标记单位时触发光暗交汇。",
-  "details": "“箭中了目标，离了弦。”\n但丁——《神曲》",
+  "description": "消耗銰，攻击地面、空中目标和建筑。箭尚在弦上，靶心已亮起。瞬间标记落点附近的敌方单位，对建筑仅造成 10% 伤害。随后光箭离弦，加速追踪敌人，直接命中标记单位时触发光暗交汇。",
+  "details": "“箭中了靶，离了弦。”\n但丁——《神曲》",
   "credit": "DP-原子物态",
   "category": "turret",
   "databaseTag": "turret",
@@ -49,10 +49,10 @@
   "shootCone": 0.5,
   "shootY": 19,
   "predictTarget": false,
-  "shootSound": "shootForeshadow",
+  "shootSound": "none",
   "recoil": 0.8,
   "recoilTime": 35,
-  "shake": 4,
+  "shake": 0,
   "fullOverride": "dp-divine-full",
   "drawer": {
     "type": "DrawTurret",
@@ -126,26 +126,41 @@
       "buildingDamageMultiplier": 0.1,
       "status": "dp-divine-mark",
       "statusDuration": 150,
-      "trailSpacing": 12,
-      "trailEffect": {
-        "type": "WaveEffect",
-        "colorFrom": "ffffffff",
-        "colorTo": "a7efffff",
-        "sizeFrom": 2,
-        "sizeTo": 0,
-        "lifetime": 20,
-        "strokeFrom": 2,
-        "strokeTo": 0
-      },
+      "trailEffect": "none",
       "hitEffect": {
-        "type": "WaveEffect",
-        "colorFrom": "ffffffff",
-        "colorTo": "a7efffff",
-        "sizeFrom": 0,
-        "sizeTo": 32,
-        "lifetime": 20,
-        "strokeFrom": 2,
-        "strokeTo": 0
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "colorFrom": "ffffffff",
+            "colorTo": "a7efff00",
+            "sizeFrom": 32,
+            "sizeTo": 18,
+            "lifetime": 30,
+            "strokeFrom": 2,
+            "strokeTo": 0.5
+          },
+          {
+            "type": "WaveEffect",
+            "colorFrom": "ffffffff",
+            "colorTo": "a7efff00",
+            "sizeFrom": 13,
+            "sizeTo": 8,
+            "lifetime": 32,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.5
+          },
+          {
+            "type": "WaveEffect",
+            "colorFrom": "ffffffff",
+            "colorTo": "a7efff00",
+            "sizeFrom": 2,
+            "sizeTo": 2,
+            "lifetime": 34,
+            "strokeFrom": 4,
+            "strokeTo": 0.5
+          }
+        ]
       },
       "spawnBulletRandomSpread": 0,
       "spawnBullets": [
@@ -160,10 +175,10 @@
           "absorbable": false,
           "reflectable": false,
           "keepVelocity": false,
-          "width": 5,
-          "height": 5,
-          "frontColor": "ff773cff",
-          "backColor": "352943ff",
+          "width": 36,
+          "height": 24,
+          "frontColor": "ffffffff",
+          "backColor": "ffffffff",
           "hitEffect": {
             "type": "WaveEffect",
             "colorFrom": "ff773cff",
@@ -192,10 +207,10 @@
             "keepVelocity": false,
             "status": "dp-divine-eclipse",
             "statusDuration": 1,
-            "width": 11,
-            "height": 19,
-            "frontColor": "ff773cff",
-            "backColor": "352943ff",
+            "width": 36,
+            "height": 24,
+            "frontColor": "ffffffff",
+            "backColor": "ffffffff",
             "trailColor": "ff773cff",
             "trailWidth": 3,
             "trailLength": 23,
@@ -223,10 +238,24 @@
                   "strokeTo": 0
                 }
               ]
-            }
-          }
+            },
+            "sprite": "dp-divine-arrow",
+            "shrinkX": 0,
+            "shrinkY": 0,
+            "backSprite": "dp-divine-arrow"
+          },
+          "sprite": "dp-divine-arrow",
+          "shrinkX": 0,
+          "shrinkY": 0,
+          "backSprite": "dp-divine-string",
+          "hitSound": "shootForeshadow",
+          "hitShake": 4
         }
-      ]
+      ],
+      "hitSound": "shootLancer",
+      "hitSoundVolume": 0.55
     }
-  }
+  },
+  "shootEffect": "none",
+  "smokeEffect": "none"
 }
