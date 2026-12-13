@@ -1,7 +1,7 @@
 {
   "type": "ItemTurret",
   "localizedName": "神曲",
-  "description": "消耗銰，攻击地面、空中目标和建筑。轨道炮瞬间标记落点附近的敌方单位，对建筑仅造成 10% 伤害。随后发射加速追踪导弹，直接命中标记单位时触发光暗交汇。",
+  "description": "锿弹发射贯穿目标的激光，施加凋零。巨浪合金弹以轨道炮瞬间标记落点附近的敌方单位，同时齐射四枚延迟锁定的追踪弹。轨道炮对建筑造成 10% 伤害。每枚追踪弹直接命中标记单位时，都会触发光暗交汇。",
   "details": "“箭中了靶，离了弦。”\n但丁——《神曲》",
   "credit": "DP-原子物态",
   "category": "turret",
@@ -49,7 +49,7 @@
   "shootCone": 0.5,
   "shootY": 19,
   "predictTarget": false,
-  "shootSound": "none",
+  "shootSound": "shootForeshadow",
   "recoil": 0.8,
   "recoilTime": 35,
   "shake": 0,
@@ -63,7 +63,13 @@
         "outline": false,
         "progress": "recoil",
         "moveY": -3,
-        "layerOffset": 0.01
+        "layerOffset": 0.01,
+        "moves": [
+          {
+            "progress": "warmup",
+            "y": 1.2
+          }
+        ]
       },
       {
         "type": "HaloPart",
@@ -73,15 +79,15 @@
         "sides": 24,
         "hollow": true,
         "haloRadius": 1.7,
-        "haloRadiusTo": 2.2,
-        "haloRotation": 0,
-        "haloRotateSpeed": 0.65,
+        "haloRadiusTo": 2.45,
+        "haloRotation": 30,
+        "haloRotateSpeed": 0.45,
         "radius": 2.65,
-        "radiusTo": 3.25,
+        "radiusTo": 3.05,
         "stroke": 0.34,
-        "strokeTo": 0.52,
+        "strokeTo": 0.44,
         "color": "81d4ffab",
-        "colorTo": "a7efffff",
+        "colorTo": "8abcd1ff",
         "layerOffset": 0.02
       },
       {
@@ -92,15 +98,15 @@
         "sides": 24,
         "hollow": true,
         "haloRadius": 1.7,
-        "haloRadiusTo": 2.2,
-        "haloRotation": 120,
-        "haloRotateSpeed": 0.65,
+        "haloRadiusTo": 2.45,
+        "haloRotation": 150,
+        "haloRotateSpeed": 0.45,
         "radius": 2.65,
-        "radiusTo": 3.25,
+        "radiusTo": 3.05,
         "stroke": 0.34,
-        "strokeTo": 0.52,
+        "strokeTo": 0.44,
         "color": "fff2ce82",
-        "colorTo": "ffffffff",
+        "colorTo": "fff4d3ff",
         "layerOffset": 0.02
       },
       {
@@ -111,13 +117,13 @@
         "sides": 24,
         "hollow": true,
         "haloRadius": 1.7,
-        "haloRadiusTo": 2.2,
-        "haloRotation": 240,
-        "haloRotateSpeed": 0.65,
+        "haloRadiusTo": 2.45,
+        "haloRotation": 270,
+        "haloRotateSpeed": 0.45,
         "radius": 2.65,
-        "radiusTo": 3.25,
+        "radiusTo": 3.05,
         "stroke": 0.34,
-        "strokeTo": 0.52,
+        "strokeTo": 0.44,
         "color": "ff6824ab",
         "colorTo": "ff773cff",
         "layerOffset": 0.02
@@ -126,16 +132,32 @@
         "type": "HaloPart",
         "y": -2.5,
         "progress": "warmup",
-        "shapes": 3,
+        "shapes": 2,
         "sides": 8,
         "haloRadius": 4.35,
         "haloRadiusTo": 5.45,
-        "haloRotateSpeed": -1.8,
+        "haloRotateSpeed": -2.1,
         "radius": 0.38,
-        "radiusTo": 0.62,
+        "radiusTo": 0.68,
         "color": "a7efffff",
-        "colorTo": "ffffffff",
+        "colorTo": "8abcd1ff",
         "layerOffset": 0.03
+      },
+      {
+        "type": "HaloPart",
+        "y": -2.5,
+        "progress": "warmup",
+        "shapes": 2,
+        "sides": 8,
+        "haloRadius": 4.35,
+        "haloRadiusTo": 5.45,
+        "haloRotateSpeed": -2.1,
+        "radius": 0.38,
+        "radiusTo": 0.68,
+        "color": "ff773c77",
+        "colorTo": "ffb071ff",
+        "layerOffset": 0.03,
+        "haloRotation": 90
       },
       {
         "type": "ShapePart",
@@ -152,21 +174,158 @@
   },
   "ammoTypes": {
     "dp-einsteinium": {
+      "type": "LaserBulletType",
+      "colors": [
+        "8abcd1d9",
+        "ff773cff",
+        "000000ff"
+      ],
+      "length": 550,
+      "width": 30,
+      "lifetime": 60,
+      "damage": 2370,
+      "lengthFalloff": 0.8,
+      "laserEffect": {
+        "type": "ParticleEffect",
+        "line": true,
+        "particles": 13,
+        "cone": 8,
+        "length": 95,
+        "lifetime": 26,
+        "colorFrom": "8abcd1ff",
+        "colorTo": "8abcd100",
+        "lenFrom": 21,
+        "lenTo": 0,
+        "strokeFrom": 1.7,
+        "strokeTo": 0,
+        "interp": "pow3Out"
+      },
+      "sideAngle": 160,
+      "lightningAngleRand": 15,
+      "sideWidth": 1,
+      "largeHit": true,
+      "lightningColor": "ff773cff",
+      "sideLength": 60,
+      "lightningDamage": 0,
+      "lightningAngle": 90,
+      "lightningLength": 8,
+      "lightningCone": 30,
+      "lightningSpacing": 30,
+      "incendAmount": 3,
+      "reloadMultiplier": 0.5,
+      "rangeChange": 72.5,
+      "status": "dp-wither",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "colorFrom": "8abcd1ff",
+            "colorTo": "8abcd100",
+            "sizeFrom": 3,
+            "sizeTo": 27,
+            "lifetime": 21,
+            "strokeFrom": 2.2,
+            "strokeTo": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "line": true,
+            "particles": 6,
+            "cone": 46,
+            "length": 31,
+            "lifetime": 17,
+            "colorFrom": "ffffffff",
+            "colorTo": "ff773c00",
+            "lenFrom": 9,
+            "lenTo": 0,
+            "strokeFrom": 1.6,
+            "strokeTo": 0,
+            "interp": "pow3Out"
+          }
+        ]
+      },
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "line": true,
+            "particles": 6,
+            "cone": 360,
+            "length": 20,
+            "lifetime": 18,
+            "colorFrom": "8abcd1ff",
+            "colorTo": "8abcd100",
+            "lenFrom": 7,
+            "lenTo": 0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0,
+            "interp": "pow3Out"
+          },
+          {
+            "type": "ParticleEffect",
+            "line": true,
+            "particles": 3,
+            "cone": 360,
+            "length": 12,
+            "lifetime": 11,
+            "colorFrom": "ff773cff",
+            "colorTo": "ff773c00",
+            "lenFrom": 4,
+            "lenTo": 0,
+            "strokeFrom": 1.1,
+            "strokeTo": 0,
+            "interp": "pow3Out"
+          }
+        ]
+      },
+      "statusDuration": 3600,
+      "hitSize": 12,
+      "ammoMultiplier": 1,
+      "despawnEffect": "none",
+      "smokeEffect": "none"
+    },
+    "surge-alloy": {
       "type": "PointBulletType",
       "ammoMultiplier": 1,
       "speed": 480,
       "lifetime": 1,
-      "damage": 950,
-      "splashDamage": 550,
+      "damage": 350,
+      "splashDamage": 150,
       "splashDamageRadius": 32,
       "buildingDamageMultiplier": 0.1,
       "status": "dp-divine-mark",
       "statusDuration": 150,
-      "trailEffect": "railTrail",
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "line": true,
+        "particles": 1,
+        "cone": 0,
+        "length": 0,
+        "lifetime": 11,
+        "colorFrom": "ffffffff",
+        "colorTo": "8abcd100",
+        "lenFrom": 14,
+        "lenTo": 0,
+        "strokeFrom": 1.8,
+        "strokeTo": 0,
+        "interp": "pow3Out",
+        "randLength": false
+      },
       "hitEffect": {
         "type": "MultiEffect",
         "effects": [
-          "railHit",
+          {
+            "type": "WaveEffect",
+            "colorFrom": "ffffffff",
+            "colorTo": "8abcd100",
+            "sizeFrom": 3,
+            "sizeTo": 32,
+            "lifetime": 16,
+            "strokeFrom": 2,
+            "strokeTo": 0
+          },
           {
             "type": "ParticleEffect",
             "line": true,
@@ -188,7 +347,7 @@
         {
           "type": "BasicBulletType",
           "speed": 0,
-          "lifetime": 14,
+          "lifetime": 1,
           "damage": 0,
           "collides": false,
           "collidesTiles": false,
@@ -196,14 +355,23 @@
           "absorbable": false,
           "reflectable": false,
           "keepVelocity": false,
-          "width": 12,
-          "height": 22,
+          "width": 0,
+          "height": 0,
           "frontColor": "ffedceff",
           "backColor": "b94526ff",
           "hitEffect": {
             "type": "MultiEffect",
             "effects": [
-              "shootSmokeMissileColor",
+              {
+                "type": "WaveEffect",
+                "colorFrom": "ff773cff",
+                "colorTo": "ff773c00",
+                "sizeFrom": 2,
+                "sizeTo": 14,
+                "lifetime": 11,
+                "strokeFrom": 1.6,
+                "strokeTo": 0
+              },
               {
                 "type": "ParticleEffect",
                 "line": true,
@@ -221,7 +389,7 @@
             ]
           },
           "despawnEffect": "none",
-          "fragBullets": 1,
+          "fragBullets": 4,
           "fragRandomSpread": 0,
           "fragOffsetMin": 0,
           "fragOffsetMax": 0,
@@ -231,9 +399,10 @@
             "speed": 0.01,
             "accel": 0.18,
             "lifetime": 80,
-            "damage": 1650,
+            "damage": 200,
             "homingRange": 480,
             "homingPower": 0.13,
+            "homingDelay": 20,
             "weaveMag": 0,
             "keepVelocity": false,
             "status": "dp-divine-eclipse",
@@ -272,34 +441,86 @@
                   "strokeTo": 0,
                   "interp": "pow3Out"
                 },
-                "titanExplosionSmall"
+                {
+                  "type": "WaveEffect",
+                  "colorFrom": "ff773cff",
+                  "colorTo": "58213900",
+                  "sizeFrom": 2,
+                  "sizeTo": 20,
+                  "lifetime": 16,
+                  "strokeFrom": 2.1,
+                  "strokeTo": 0
+                }
               ]
             },
             "sprite": "missile-large",
             "shrinkX": 0,
             "shrinkY": 0,
             "hitColor": "ff773cff",
-            "trailEffect": "missileTrailSmokeSmall",
+            "trailEffect": {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 36,
+              "offset": 180,
+              "length": 5,
+              "lifetime": 13,
+              "sizeFrom": 1.8,
+              "sizeTo": 0,
+              "colorFrom": "ffb370c0",
+              "colorTo": "53263d00"
+            },
             "trailInterval": 3,
             "trailMinVelocity": 2,
             "lightRadius": 21,
             "lightColor": "ff773cff",
-            "lightOpacity": 0.55
+            "lightOpacity": 0.55,
+            "despawnEffect": {
+              "type": "ParticleEffect",
+              "line": true,
+              "particles": 4,
+              "cone": 360,
+              "length": 12,
+              "lifetime": 11,
+              "colorFrom": "ff773cff",
+              "colorTo": "ff773c00",
+              "lenFrom": 4,
+              "lenTo": 0,
+              "strokeFrom": 1,
+              "strokeTo": 0,
+              "interp": "pow3Out"
+            }
           },
           "sprite": "missile-large",
           "shrinkX": 0,
           "shrinkY": 0,
-          "hitSound": "shootForeshadow",
+          "hitSound": "none",
           "hitShake": 4,
-          "hitColor": "ff773cff"
+          "hitColor": "ff773cff",
+          "fragSpread": 12
         }
       ],
       "hitSound": "shootLancer",
       "hitSoundVolume": 0.55,
-      "trailSpacing": 12,
-      "hitColor": "a7efffff"
+      "trailSpacing": 10,
+      "hitColor": "8abcd1ff",
+      "shootEffect": {
+        "type": "ParticleEffect",
+        "line": true,
+        "particles": 7,
+        "cone": 35,
+        "length": 23,
+        "lifetime": 12,
+        "colorFrom": "ffffffff",
+        "colorTo": "8abcd100",
+        "lenFrom": 7,
+        "lenTo": 0,
+        "strokeFrom": 1.3,
+        "strokeTo": 0,
+        "interp": "pow3Out"
+      },
+      "despawnEffect": "none",
+      "smokeEffect": "none"
     }
   },
-  "shootEffect": "none",
   "smokeEffect": "none"
 }

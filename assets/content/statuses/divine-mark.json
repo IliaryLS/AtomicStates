@@ -1,28 +1,154 @@
 {
-  "localizedName": "天国之印",
-  "description": "被神曲的轨道炮标记。受到神曲追踪导弹直接命中时，额外受到穿甲伤害。",
-  "color": "a7efffff",
+  "localizedName": "光暗标记",
+  "description": "被神曲轨道炮标记。神曲追踪弹命中时触发光暗交汇反应。",
+  "color": "8abcd1ff",
   "affinities": [
     "dp-divine-eclipse"
   ],
-  "transitionDamage": 1800,
-  "effectChance": 0.06,
+  "transitionDamage": 900,
+  "effectChance": 0.08,
   "effect": {
-    "type": "ParticleEffect",
-    "line": true,
-    "particles": 3,
-    "length": 7,
-    "lifetime": 14,
-    "colorFrom": "ffffffff",
-    "colorTo": "80deff00",
-    "lenFrom": 3,
-    "lenTo": 0,
-    "strokeFrom": 1,
-    "strokeTo": 0,
-    "interp": "pow3Out"
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "RadialEffect",
+        "amount": 2,
+        "rotationSpacing": 180,
+        "rotationOffset": 0,
+        "lengthOffset": 8,
+        "effectRotationOffset": 90,
+        "effect": {
+          "type": "ParticleEffect",
+          "line": true,
+          "particles": 1,
+          "length": 17,
+          "lifetime": 15,
+          "colorFrom": "8abcd1ff",
+          "colorTo": "8abcd100",
+          "lenFrom": 4,
+          "lenTo": 0,
+          "strokeFrom": 1.4,
+          "strokeTo": 0,
+          "interp": "pow3Out",
+          "cone": 12,
+          "randLength": false,
+          "followParent": true,
+          "rotWithParent": true
+        }
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 2,
+        "rotationSpacing": 180,
+        "rotationOffset": 90,
+        "lengthOffset": 8,
+        "effectRotationOffset": 90,
+        "effect": {
+          "type": "ParticleEffect",
+          "line": true,
+          "particles": 1,
+          "length": 17,
+          "lifetime": 15,
+          "colorFrom": "ff773cff",
+          "colorTo": "ff773c00",
+          "lenFrom": 4,
+          "lenTo": 0,
+          "strokeFrom": 1.4,
+          "strokeTo": 0,
+          "interp": "pow3Out",
+          "cone": 12,
+          "randLength": false,
+          "followParent": true,
+          "rotWithParent": true
+        }
+      }
+    ]
   },
   "shownPlanets": [
     "serpulo"
   ],
-  "fullOverride": "dp-divine-full"
+  "fullOverride": "dp-divine-full",
+  "applyColor": "ffffffff",
+  "applyExtend": true,
+  "parentizeApplyEffect": true,
+  "parentizeEffect": true,
+  "applyEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "colorFrom": "8abcd1ff",
+        "colorTo": "8abcd100",
+        "sizeFrom": 7,
+        "sizeTo": 42,
+        "strokeFrom": 3.2,
+        "strokeTo": 0.4,
+        "lifetime": 30,
+        "interp": "pow3Out"
+      },
+      {
+        "type": "WaveEffect",
+        "colorFrom": "ff773cff",
+        "colorTo": "ff773c00",
+        "sizeFrom": 4,
+        "sizeTo": 33,
+        "strokeFrom": 2.8,
+        "strokeTo": 0.2,
+        "lifetime": 26,
+        "interp": "pow3Out"
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 2,
+        "rotationSpacing": 180,
+        "rotationOffset": 0,
+        "lengthOffset": 12,
+        "effectRotationOffset": 90,
+        "effect": {
+          "type": "ParticleEffect",
+          "line": true,
+          "particles": 2,
+          "length": 25,
+          "lifetime": 22,
+          "colorFrom": "8abcd1ff",
+          "colorTo": "8abcd100",
+          "lenFrom": 5,
+          "lenTo": 0,
+          "strokeFrom": 2,
+          "strokeTo": 0,
+          "interp": "pow3Out",
+          "cone": 12,
+          "randLength": false,
+          "followParent": true,
+          "rotWithParent": true
+        }
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 2,
+        "rotationSpacing": 180,
+        "rotationOffset": 90,
+        "lengthOffset": 12,
+        "effectRotationOffset": 90,
+        "effect": {
+          "type": "ParticleEffect",
+          "line": true,
+          "particles": 2,
+          "length": 25,
+          "lifetime": 22,
+          "colorFrom": "ff773cff",
+          "colorTo": "ff773c00",
+          "lenFrom": 5,
+          "lenTo": 0,
+          "strokeFrom": 2,
+          "strokeTo": 0,
+          "interp": "pow3Out",
+          "cone": 12,
+          "randLength": false,
+          "followParent": true,
+          "rotWithParent": true
+        }
+      }
+    ]
+  }
 }
