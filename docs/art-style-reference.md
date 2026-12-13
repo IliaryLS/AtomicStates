@@ -21,6 +21,8 @@
 ![原子嬗变室主体](../assets/sprites/atomic-transmutator.png)
 ![原子嬗变室发光层](../assets/sprites/atomic-transmutator-glow.png)
 
+对应的 Pixil 源工程文件名为 atomic-transmutatior.pixil，与 PNG 的 atomic-transmutator 名称有拼写差异，查找源工程时需留意。
+
 ### 资源色示例
 
 晶态钍使用粉色，多诺莉安使用金色，锿使用浅蓝色。
