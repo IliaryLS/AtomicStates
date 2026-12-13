@@ -1,0 +1,10 @@
+/core-v*/
+/PatchEditor-v*/
+/*.jar
+/*.zip
+/saves/
+/dist/
+__pycache__/
+.vscode/
+.idea/
+Thumbs.db
