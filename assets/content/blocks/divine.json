@@ -40,7 +40,7 @@
   "targetAir": true,
   "targetGround": true,
   "targetBlocks": true,
-  "range": 440,
+  "range": 560,
   "reload": 180,
   "rotateSpeed": 2,
   "shootCone": 0.5,
@@ -418,7 +418,7 @@
       "type": "MultiBulletType",
       "ammoMultiplier": 1,
       "reloadMultiplier": 0.5,
-      "rangeChange": 72.5,
+      "rangeChange": 40,
       "shootEffect": {
         "type": "MultiEffect",
         "effects": [
@@ -602,10 +602,11 @@
             "ffffffff",
             "000000ff"
           ],
-          "length": 550,
+          "length": 580,
           "width": 30,
           "lifetime": 111,
-          "damage": 2370,
+          "damage": 500,
+          "buildingDamageMultiplier": 0.1,
           "lengthFalloff": 0.8,
           "laserEffect": {
             "type": "MultiEffect",
@@ -843,7 +844,8 @@
           "height": 0,
           "frontColor": "ffedceff",
           "backColor": "b94526ff",
-          "hitEffect": {
+          "hitEffect": "none",
+          "despawnEffect": {
             "type": "MultiEffect",
             "effects": [
               {
@@ -915,7 +917,6 @@
               }
             ]
           },
-          "despawnEffect": "none",
           "fragBullets": 1,
           "fragRandomSpread": 0,
           "fragOffsetMin": 0,
@@ -931,7 +932,10 @@
             "hitSize": 9,
             "frontColor": "fff3efff",
             "backColor": "db113eff",
-            "damage": 200,
+            "damage": 2000,
+            "pierceArmor": true,
+            "splashDamage": 1400,
+            "splashDamageRadius": 56,
             "speed": 0.01,
             "accel": 0.14,
             "lifetime": 91,
@@ -2548,7 +2552,7 @@
     "surge-alloy": {
       "type": "PointBulletType",
       "ammoMultiplier": 1,
-      "speed": 480,
+      "speed": 545,
       "lifetime": 1,
       "damage": 350,
       "splashDamage": 150,
@@ -2983,7 +2987,8 @@
           "height": 0,
           "frontColor": "ffedceff",
           "backColor": "b94526ff",
-          "hitEffect": {
+          "hitEffect": "none",
+          "despawnEffect": {
             "type": "MultiEffect",
             "effects": [
               {
@@ -3119,7 +3124,6 @@
               }
             ]
           },
-          "despawnEffect": "none",
           "fragBullets": 4,
           "fragRandomSpread": 0,
           "fragOffsetMin": 0,
@@ -3131,7 +3135,7 @@
             "accel": 0.18,
             "lifetime": 80,
             "damage": 200,
-            "homingRange": 480,
+            "homingRange": 560,
             "homingPower": 0.02,
             "homingDelay": 20,
             "weaveMag": 0,
