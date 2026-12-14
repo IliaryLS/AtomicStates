@@ -33,14 +33,10 @@
     }
   ],
   "consumes": {
-    "power": 32,
-    "liquid": {
-      "liquid": "dp-liquid-doralian",
-      "amount": 0.08
-    }
+    "power": 32
   },
   "maxAmmo": 12,
-  "ammoPerShot": 6,
+  "ammoPerShot": 1,
   "targetAir": true,
   "targetGround": true,
   "targetBlocks": true,
@@ -49,13 +45,13 @@
   "cooldownTime": 150,
   "heatColor": "ff6a33ff",
   "rotateSpeed": 2,
-  "shootCone": 0.25,
+  "shootCone": 0.5,
   "shootY": 19,
   "predictTarget": false,
   "shootSound": "shootForeshadow",
   "recoil": 0.8,
   "recoilTime": 35,
-  "shake": 7,
+  "shake": 5,
   "fullOverride": "dp-canticle-full",
   "drawer": {
     "type": "DrawTurret",
@@ -65,7 +61,10 @@
         "name": "dp-canticle-rear-l",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": -2.5,
         "moveY": -2.4,
         "moveRot": -5,
@@ -84,7 +83,10 @@
         "name": "dp-canticle-rear-r",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": 2.5,
         "moveY": -2.4,
         "moveRot": 5,
@@ -103,7 +105,10 @@
         "name": "dp-canticle-shoulder-l",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": -1.8,
         "moveY": 2.6,
         "moveRot": 4,
@@ -121,7 +126,10 @@
         "name": "dp-canticle-shoulder-r",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": 1.8,
         "moveY": 2.6,
         "moveRot": -4,
@@ -139,7 +147,10 @@
         "name": "dp-canticle-wing-l",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": -3.2,
         "moveY": -0.4,
         "moveRot": 7,
@@ -159,7 +170,10 @@
         "name": "dp-canticle-wing-r",
         "outline": true,
         "under": true,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "moveX": 3.2,
         "moveY": -0.4,
         "moveRot": -7,
@@ -186,7 +200,10 @@
         "heatColor": "ff6a33ff",
         "moves": [
           {
-            "progress": "warmup",
+            "progress": {
+              "type": "warmup",
+              "curve": "pow2Out"
+            },
             "x": -1.5,
             "y": 2
           }
@@ -205,7 +222,10 @@
         "heatColor": "ff6a33ff",
         "moves": [
           {
-            "progress": "warmup",
+            "progress": {
+              "type": "warmup",
+              "curve": "pow2Out"
+            },
             "x": 1.5,
             "y": 2
           }
@@ -216,7 +236,10 @@
         "type": "ShapePart",
         "circle": true,
         "y": -2.5,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "radius": 3.1,
         "radiusTo": 3.7,
         "color": "4f7c91cc",
@@ -228,7 +251,10 @@
         "hollow": true,
         "sides": 6,
         "y": -2.5,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "radius": 3.3,
         "radiusTo": 4.2,
         "stroke": 0.75,
@@ -243,7 +269,10 @@
         "hollow": true,
         "circle": true,
         "y": -2.5,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "radius": 1.65,
         "radiusTo": 2.05,
         "stroke": 0.55,
@@ -256,7 +285,10 @@
         "type": "ShapePart",
         "circle": true,
         "y": -2.5,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "curve": "pow2Out"
+        },
         "radius": 0.9,
         "radiusTo": 1.25,
         "color": "d8f2ffdd",
@@ -282,51 +314,148 @@
         "hollow": true,
         "circle": true,
         "x": 0,
-        "y": -19.2,
-        "progress": "warmup",
-        "radius": 5,
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.12,
+          "mul": 1.1363636363636365,
+          "clamp": true,
+          "curve": "pow3Out"
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "y": 4.8
+          }
+        ],
+        "radius": 1.8,
         "radiusTo": 9.6,
         "stroke": 0,
         "strokeTo": 2,
         "color": "e8f6ff00",
-        "colorTo": "e8f6ffff",
+        "movesColor": {
+          "progress": {
+            "type": "warmup",
+            "delay": 0.48,
+            "mul": 1.9230769230769231,
+            "clamp": true
+          },
+          "color": "e8f6ffff"
+        },
         "layer": 110.01
       },
       {
         "type": "ShapePart",
         "hollow": true,
         "circle": true,
-        "x": -4.16,
-        "y": -26.4,
-        "progress": "warmup",
-        "radius": 5,
+        "x": 0,
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.12,
+          "mul": 1.1363636363636365,
+          "clamp": true,
+          "curve": "pow3Out"
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "x": -4.16,
+            "y": -2.4
+          }
+        ],
+        "radius": 1.8,
         "radiusTo": 9.6,
         "stroke": 0,
         "strokeTo": 2,
         "color": "78d4ff00",
-        "colorTo": "78d4ffff",
+        "movesColor": {
+          "progress": {
+            "type": "warmup",
+            "delay": 0.56,
+            "mul": 2.272727272727273,
+            "clamp": true
+          },
+          "color": "78d4ffff"
+        },
         "layer": 110.01
       },
       {
         "type": "ShapePart",
         "hollow": true,
         "circle": true,
-        "x": 4.16,
-        "y": -26.4,
-        "progress": "warmup",
-        "radius": 5,
+        "x": 0,
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.12,
+          "mul": 1.1363636363636365,
+          "clamp": true,
+          "curve": "pow3Out"
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "x": 4.16,
+            "y": -2.4
+          }
+        ],
+        "radius": 1.8,
         "radiusTo": 9.6,
         "stroke": 0,
         "strokeTo": 2,
         "color": "ff945200",
-        "colorTo": "ff9452ff",
+        "movesColor": {
+          "progress": {
+            "type": "warmup",
+            "delay": 0.64,
+            "mul": 2.7777777777777777,
+            "clamp": true
+          },
+          "color": "ff9452ff"
+        },
         "layer": 110.01
       },
       {
         "type": "HaloPart",
         "x": 0,
-        "y": -19.2,
-        "progress": "warmup",
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.48,
+          "mul": 1.9230769230769231,
+          "clamp": true
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "y": 4.8
+          }
+        ],
         "shapes": 2,
         "sides": 4,
         "haloRadius": 5,
@@ -341,9 +470,27 @@
       },
       {
         "type": "HaloPart",
-        "x": -4.16,
-        "y": -26.4,
-        "progress": "warmup",
+        "x": 0,
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.56,
+          "mul": 2.272727272727273,
+          "clamp": true
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "x": -4.16,
+            "y": -2.4
+          }
+        ],
         "shapes": 2,
         "sides": 4,
         "haloRadius": 5,
@@ -358,9 +505,27 @@
       },
       {
         "type": "HaloPart",
-        "x": 4.16,
-        "y": -26.4,
-        "progress": "warmup",
+        "x": 0,
+        "y": -24,
+        "progress": {
+          "type": "warmup",
+          "delay": 0.64,
+          "mul": 2.7777777777777777,
+          "clamp": true
+        },
+        "moves": [
+          {
+            "progress": {
+              "type": "warmup",
+              "delay": 0.34,
+              "mul": 1.5151515151515151,
+              "clamp": true,
+              "curve": "pow2Out"
+            },
+            "x": 4.16,
+            "y": -2.4
+          }
+        ],
         "shapes": 2,
         "sides": 4,
         "haloRadius": 5,
@@ -378,7 +543,13 @@
         "hollow": true,
         "circle": true,
         "y": -24,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "delay": 0.1,
+          "mul": 1.1111111111111112,
+          "clamp": true,
+          "curve": "pow3Out"
+        },
         "radius": 1.5,
         "radiusTo": 3,
         "stroke": 0,
@@ -391,7 +562,13 @@
         "type": "ShapePart",
         "circle": true,
         "y": -24,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "delay": 0.08,
+          "mul": 1.0869565217391304,
+          "clamp": true,
+          "curve": "pow2Out"
+        },
         "radius": 0,
         "radiusTo": 1.25,
         "color": "ffffff00",
@@ -401,7 +578,13 @@
       {
         "type": "HaloPart",
         "y": -24,
-        "progress": "warmup",
+        "progress": {
+          "type": "warmup",
+          "delay": 0.16,
+          "mul": 1.1904761904761905,
+          "clamp": true,
+          "curve": "pow2Out"
+        },
         "shapes": 3,
         "tri": true,
         "haloRotation": 60,
@@ -422,7 +605,10 @@
           "type": "ShapePart",
           "circle": true,
           "y": -2.5,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "curve": "pow2Out"
+          },
           "radius": 2.25,
           "radiusTo": 2.9,
           "color": "6faecb99",
@@ -433,7 +619,13 @@
           "type": "ShapePart",
           "circle": true,
           "y": -2.5,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.12,
+            "mul": 1.1363636363636365,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 0,
           "radiusTo": 3,
           "color": "75d6ff00",
@@ -444,7 +636,13 @@
           "type": "FlarePart",
           "y": -2.5,
           "sides": 6,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.22,
+            "mul": 1.2820512820512822,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 0,
           "radiusTo": 7.8,
           "stroke": 2.6,
@@ -461,7 +659,13 @@
           "hollow": true,
           "sides": 6,
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.18,
+            "mul": 1.2195121951219512,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 2.2,
           "radiusTo": 4.6,
           "stroke": 0,
@@ -474,7 +678,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.32,
+            "mul": 1.4705882352941178,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -491,7 +701,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.32,
+            "mul": 1.4705882352941178,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -509,7 +725,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.42,
+            "mul": 1.7241379310344827,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -529,7 +751,10 @@
           "type": "ShapePart",
           "circle": true,
           "y": -2.5,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "curve": "pow2Out"
+          },
           "radius": 2.25,
           "radiusTo": 2.9,
           "color": "d9643299",
@@ -540,7 +765,13 @@
           "type": "ShapePart",
           "circle": true,
           "y": -2.5,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.12,
+            "mul": 1.1363636363636365,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 0,
           "radiusTo": 3,
           "color": "ff7d3800",
@@ -551,7 +782,13 @@
           "type": "FlarePart",
           "y": -2.5,
           "sides": 4,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.22,
+            "mul": 1.2820512820512822,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 0,
           "radiusTo": 7.6,
           "stroke": 3.2,
@@ -568,7 +805,13 @@
           "hollow": true,
           "sides": 4,
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.18,
+            "mul": 1.2195121951219512,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "radius": 2.2,
           "radiusTo": 4.6,
           "stroke": 0,
@@ -581,7 +824,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.32,
+            "mul": 1.4705882352941178,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -598,7 +847,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.32,
+            "mul": 1.4705882352941178,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -616,7 +871,13 @@
         {
           "type": "HaloPart",
           "y": -24,
-          "progress": "warmup",
+          "progress": {
+            "type": "warmup",
+            "delay": 0.42,
+            "mul": 1.7241379310344827,
+            "clamp": true,
+            "curve": "pow2Out"
+          },
           "shapes": 2,
           "tri": true,
           "haloRotation": 90,
@@ -1840,8 +2101,7 @@
                   "sizeInterp": "linear"
                 }
               ]
-            },
-            "knockback": 100
+            }
           },
           "sprite": "missile-large",
           "shrinkX": 0,
@@ -2873,6 +3133,7 @@
     },
     "surge-alloy": {
       "type": "PointBulletType",
+      "ammoMultiplier": 1,
       "speed": 545,
       "lifetime": 1,
       "damage": 350,
