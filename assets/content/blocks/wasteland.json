@@ -150,12 +150,12 @@
                 "length": 0,
                 "sizeFrom": 36,
                 "sizeTo": 36,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49,
                 "colorFrom": "ff702532",
                 "colorTo": "b3391000",
                 "lightOpacity": 0,
-                "colorInterp": "pow3In"
+                "colorInterp": "pow5In"
               },
               {
                 "type": "WaveEffect",
@@ -163,12 +163,12 @@
                 "sizeTo": 36,
                 "strokeFrom": 1.1,
                 "strokeTo": 0,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49.1,
                 "colorFrom": "ffac60a0",
                 "colorTo": "f17b3900",
                 "lightOpacity": 0,
-                "interp": "pow3In"
+                "interp": "pow5In"
               },
               {
                 "type": "ParticleEffect",
@@ -308,7 +308,7 @@
             "lightOpacity": 0,
             "hitEffect": "none",
             "despawnEffect": "none",
-            "intervalDelay": 12,
+            "intervalDelay": 6,
             "bulletInterval": 30,
             "intervalBullet": {
               "type": "EmptyBulletType",
@@ -330,7 +330,7 @@
                     "amount": 2,
                     "rotationSpacing": 180,
                     "lengthOffset": 16,
-                    "effect": "fire"
+                    "effect": "fireHit"
                   },
                   {
                     "type": "ParticleEffect",
@@ -338,9 +338,9 @@
                     "length": 0,
                     "sizeFrom": 36,
                     "sizeTo": 36,
-                    "lifetime": 8,
+                    "lifetime": 6,
                     "layer": 49.05,
-                    "colorFrom": "ffd16a42",
+                    "colorFrom": "ffd16a2c",
                     "colorTo": "ffd16a00",
                     "lightOpacity": 0,
                     "colorInterp": "pow2Out"
@@ -584,12 +584,12 @@
                 "length": 0,
                 "sizeFrom": 36,
                 "sizeTo": 36,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49,
                 "colorFrom": "69cb5632",
                 "colorTo": "69cb5600",
                 "lightOpacity": 0,
-                "colorInterp": "pow3In"
+                "colorInterp": "pow5In"
               },
               {
                 "type": "WaveEffect",
@@ -597,12 +597,12 @@
                 "sizeTo": 36,
                 "strokeFrom": 1.1,
                 "strokeTo": 0,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49.1,
                 "colorFrom": "69cb56af",
                 "colorTo": "69cb5600",
                 "lightOpacity": 0,
-                "interp": "pow3In"
+                "interp": "pow5In"
               }
             ]
           },
@@ -906,7 +906,7 @@
                 "lightOpacity": 0,
                 "hitEffect": "none",
                 "despawnEffect": "none",
-                "intervalDelay": 35,
+                "intervalDelay": 15,
                 "bulletInterval": 45,
                 "intervalBullet": {
                   "type": "EmptyBulletType",
@@ -926,9 +926,9 @@
                     "length": 0,
                     "sizeFrom": 36,
                     "sizeTo": 36,
-                    "lifetime": 8,
+                    "lifetime": 6,
                     "layer": 49.05,
-                    "colorFrom": "d2ff7342",
+                    "colorFrom": "d2ff732c",
                     "colorTo": "d2ff7300",
                     "lightOpacity": 0,
                     "colorInterp": "pow2Out"
@@ -1405,12 +1405,12 @@
                 "length": 0,
                 "sizeFrom": 48,
                 "sizeTo": 48,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49,
                 "colorFrom": "8abcd132",
                 "colorTo": "8abcd100",
                 "lightOpacity": 0,
-                "colorInterp": "pow3In"
+                "colorInterp": "pow5In"
               },
               {
                 "type": "WaveEffect",
@@ -1418,12 +1418,12 @@
                 "sizeTo": 48,
                 "strokeFrom": 1.1,
                 "strokeTo": 0,
-                "lifetime": 180,
+                "lifetime": 192,
                 "layer": 49.1,
                 "colorFrom": "8abcd1af",
                 "colorTo": "8abcd100",
                 "lightOpacity": 0,
-                "interp": "pow3In"
+                "interp": "pow5In"
               }
             ]
           },
@@ -1508,7 +1508,7 @@
                 "lightOpacity": 0,
                 "hitEffect": "none",
                 "despawnEffect": "none",
-                "intervalDelay": 35,
+                "intervalDelay": 15,
                 "bulletInterval": 45,
                 "intervalBullet": {
                   "type": "EmptyBulletType",
@@ -1528,9 +1528,9 @@
                     "length": 0,
                     "sizeFrom": 48,
                     "sizeTo": 48,
-                    "lifetime": 8,
+                    "lifetime": 6,
                     "layer": 49.05,
-                    "colorFrom": "dcf8ff42",
+                    "colorFrom": "dcf8ff2c",
                     "colorTo": "dcf8ff00",
                     "lightOpacity": 0,
                     "colorInterp": "pow2Out"
