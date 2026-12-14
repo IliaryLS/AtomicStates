@@ -79,9 +79,9 @@
         "y": -2.5,
         "progress": "warmup",
         "radius": 3.1,
-        "radiusTo": 3.8,
+        "radiusTo": 3.6,
         "color": "4f7c91cc",
-        "colorTo": "a8e8ffff",
+        "colorTo": "7ab8d4dd",
         "layerOffset": 0.02
       },
       {
@@ -91,12 +91,12 @@
         "y": -2.5,
         "progress": "warmup",
         "radius": 3.3,
-        "radiusTo": 4.3,
+        "radiusTo": 4.1,
         "stroke": 0.75,
-        "strokeTo": 1,
+        "strokeTo": 0.95,
         "rotateSpeed": 0.65,
         "color": "8abcd1cc",
-        "colorTo": "ddf7ffff",
+        "colorTo": "b8e4f5ee",
         "layerOffset": 0.025
       },
       {
@@ -106,11 +106,11 @@
         "y": -2.5,
         "progress": "warmup",
         "radius": 1.65,
-        "radiusTo": 2.1,
+        "radiusTo": 2,
         "stroke": 0.55,
-        "strokeTo": 0.7,
-        "color": "ddf7ffbb",
-        "colorTo": "ffffffff",
+        "strokeTo": 0.65,
+        "color": "cbeeffbb",
+        "colorTo": "e6f7ffdd",
         "layerOffset": 0.03
       },
       {
@@ -118,22 +118,11 @@
         "circle": true,
         "y": -2.5,
         "progress": "warmup",
-        "radius": 0.9,
-        "radiusTo": 1.35,
-        "color": "ddf7ffdd",
-        "colorTo": "ffffffff",
+        "radius": 0.85,
+        "radiusTo": 1.15,
+        "color": "d8f2ffdd",
+        "colorTo": "f0faffff",
         "layerOffset": 0.035
-      },
-      {
-        "type": "ShapePart",
-        "circle": true,
-        "y": -2.5,
-        "progress": "warmup",
-        "radius": 0,
-        "radiusTo": 4,
-        "color": "8abcd100",
-        "colorTo": "ddf7ff88",
-        "layer": 110
       },
       {
         "type": "ShapePart",
@@ -142,11 +131,11 @@
         "y": -2.5,
         "progress": "recoil",
         "radius": 2.2,
-        "radiusTo": 6.2,
+        "radiusTo": 6,
         "stroke": 0,
-        "strokeTo": 1.35,
-        "color": "8abcd100",
-        "colorTo": "ffffffff",
+        "strokeTo": 1.2,
+        "color": "68b4d400",
+        "colorTo": "c8efffbb",
         "layer": 110.03
       },
       {
@@ -159,9 +148,9 @@
         "radius": 2.8,
         "radiusTo": 5.2,
         "stroke": 0,
-        "strokeTo": 1.55,
-        "color": "fff2ce00",
-        "colorTo": "ffffffee",
+        "strokeTo": 1.4,
+        "color": "c8dce800",
+        "colorTo": "c8dce88c",
         "layer": 110.01
       },
       {
@@ -174,9 +163,9 @@
         "radius": 2.8,
         "radiusTo": 5.2,
         "stroke": 0,
-        "strokeTo": 1.55,
-        "color": "81d4ff00",
-        "colorTo": "8abcd1ee",
+        "strokeTo": 1.4,
+        "color": "5fa9cc00",
+        "colorTo": "5fa9ccb0",
         "layer": 110.01
       },
       {
@@ -189,9 +178,9 @@
         "radius": 2.8,
         "radiusTo": 5.2,
         "stroke": 0,
-        "strokeTo": 1.55,
-        "color": "ff773c00",
-        "colorTo": "ffc094ee",
+        "strokeTo": 1.4,
+        "color": "d97a4800",
+        "colorTo": "d97a48a8",
         "layer": 110.01
       },
       {
@@ -205,10 +194,10 @@
         "haloRadiusTo": 5.2,
         "haloRotateSpeed": 1.75,
         "radius": 0,
-        "radiusTo": 1.45,
+        "radiusTo": 1.25,
         "shapeRotation": 45,
-        "color": "ffffff00",
-        "colorTo": "ffffffff",
+        "color": "d8eaf500",
+        "colorTo": "d8eaf5cc",
         "layer": 110.04
       },
       {
@@ -222,10 +211,10 @@
         "haloRadiusTo": 5.2,
         "haloRotateSpeed": -1.55,
         "radius": 0,
-        "radiusTo": 1.45,
+        "radiusTo": 1.25,
         "shapeRotation": 45,
-        "color": "8abcd100",
-        "colorTo": "ddf7ffff",
+        "color": "9fd8f000",
+        "colorTo": "9fd8f0cc",
         "layer": 110.04
       },
       {
@@ -239,10 +228,10 @@
         "haloRadiusTo": 5.2,
         "haloRotateSpeed": 1.45,
         "radius": 0,
-        "radiusTo": 1.45,
+        "radiusTo": 1.25,
         "shapeRotation": 45,
-        "color": "ff9a5c00",
-        "colorTo": "ffe4ccff",
+        "color": "f0b08800",
+        "colorTo": "f0b088cc",
         "layer": 110.04
       },
       {
@@ -252,11 +241,11 @@
         "y": -19.5,
         "progress": "warmup",
         "radius": 0.7,
-        "radiusTo": 1.85,
+        "radiusTo": 1.8,
         "stroke": 0,
-        "strokeTo": 1.15,
-        "color": "8abcd100",
-        "colorTo": "ddf7ffee",
+        "strokeTo": 0.95,
+        "color": "7bb8d400",
+        "colorTo": "8abcd199",
         "layer": 110.02
       },
       {
@@ -265,9 +254,9 @@
         "y": -19.5,
         "progress": "warmup",
         "radius": 0,
-        "radiusTo": 0.85,
-        "color": "ffffff00",
-        "colorTo": "ffffffff",
+        "radiusTo": 0.7,
+        "color": "d8effa00",
+        "colorTo": "d8effacc",
         "layer": 110.025
       },
       {
@@ -280,11 +269,11 @@
         "haloRadius": 7.2,
         "haloRadiusTo": 8.2,
         "radius": 0,
-        "radiusTo": 1.5,
+        "radiusTo": 1.35,
         "triLength": 0,
-        "triLengthTo": 4,
-        "color": "ffffff00",
-        "colorTo": "ddf7ffbb",
+        "triLengthTo": 3.6,
+        "color": "a8c8d800",
+        "colorTo": "a8c8d878",
         "layer": 110.02
       }
     ],
@@ -295,10 +284,10 @@
           "circle": true,
           "y": -2.5,
           "progress": "warmup",
-          "radius": 2.3,
-          "radiusTo": 3,
-          "color": "8abcd1aa",
-          "colorTo": "b8ecffff",
+          "radius": 2.2,
+          "radiusTo": 2.8,
+          "color": "6faecb99",
+          "colorTo": "8abcd1bb",
           "layerOffset": 0.028
         },
         {
@@ -307,9 +296,9 @@
           "y": -2.5,
           "progress": "warmup",
           "radius": 0,
-          "radiusTo": 3.2,
-          "color": "8abcd100",
-          "colorTo": "8abcd1bb",
+          "radiusTo": 2.4,
+          "color": "6eb6d400",
+          "colorTo": "6eb6d448",
           "layer": 110.025
         },
         {
@@ -318,12 +307,12 @@
           "sides": 6,
           "progress": "warmup",
           "radius": 0,
-          "radiusTo": 7.6,
-          "stroke": 2.4,
+          "radiusTo": 7.4,
+          "stroke": 2.3,
           "innerScl": 0.48,
           "innerRadScl": 0.72,
-          "color1": "8abcd1ff",
-          "color2": "ffffffff",
+          "color1": "6ab8dbdd",
+          "color2": "e6f7ffee",
           "spinSpeed": -0.65,
           "followRotation": true,
           "layer": 110.05
@@ -337,10 +326,10 @@
           "radius": 1.4,
           "radiusTo": 2.85,
           "stroke": 0,
-          "strokeTo": 1.05,
+          "strokeTo": 0.95,
           "rotateSpeed": -1.1,
-          "color": "8abcd100",
-          "colorTo": "8abcd1dd",
+          "color": "6ab8db00",
+          "colorTo": "75c2e6b0",
           "layer": 110.03
         },
         {
@@ -353,11 +342,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 3.5,
+          "radiusTo": 3.3,
           "triLength": 0,
-          "triLengthTo": 14.5,
-          "color": "8abcd100",
-          "colorTo": "9ee2ffff",
+          "triLengthTo": 14,
+          "color": "5fb4d900",
+          "colorTo": "5fb4d9b8",
           "layer": 110.02
         },
         {
@@ -371,11 +360,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 3.5,
+          "radiusTo": 3.3,
           "triLength": 0,
-          "triLengthTo": 4.8,
-          "color": "8abcd100",
-          "colorTo": "9ee2ffff",
+          "triLengthTo": 4.6,
+          "color": "5fb4d900",
+          "colorTo": "5fb4d9b8",
           "layer": 110.02
         },
         {
@@ -388,11 +377,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 1.5,
+          "radiusTo": 1.35,
           "triLength": 0,
-          "triLengthTo": 11.2,
-          "color": "ffffff00",
-          "colorTo": "ffffffff",
+          "triLengthTo": 10.5,
+          "color": "c8efff00",
+          "colorTo": "c8efffcc",
           "layer": 110.025
         }
       ],
@@ -402,10 +391,10 @@
           "circle": true,
           "y": -2.5,
           "progress": "warmup",
-          "radius": 2.3,
-          "radiusTo": 3,
-          "color": "ff773caa",
-          "colorTo": "ff9e5cff",
+          "radius": 2.2,
+          "radiusTo": 2.8,
+          "color": "d9643299",
+          "colorTo": "f07a44bb",
           "layerOffset": 0.028
         },
         {
@@ -414,9 +403,9 @@
           "y": -2.5,
           "progress": "warmup",
           "radius": 0,
-          "radiusTo": 3.2,
-          "color": "ff773c00",
-          "colorTo": "ff773cbb",
+          "radiusTo": 2.4,
+          "color": "e6683000",
+          "colorTo": "e6683048",
           "layer": 110.025
         },
         {
@@ -425,12 +414,12 @@
           "sides": 4,
           "progress": "warmup",
           "radius": 0,
-          "radiusTo": 7.5,
-          "stroke": 3,
+          "radiusTo": 7.3,
+          "stroke": 2.8,
           "innerScl": 0.52,
           "innerRadScl": 0.72,
-          "color1": "ff773cff",
-          "color2": "ffffffff",
+          "color1": "eb6b34dd",
+          "color2": "fff0e2ee",
           "spinSpeed": 1.45,
           "followRotation": true,
           "layer": 110.05
@@ -444,10 +433,10 @@
           "radius": 1.4,
           "radiusTo": 2.85,
           "stroke": 0,
-          "strokeTo": 1.05,
+          "strokeTo": 0.95,
           "rotateSpeed": 1.2,
-          "color": "ff773c00",
-          "colorTo": "ff773cdd",
+          "color": "e86b3500",
+          "colorTo": "eb733db0",
           "layer": 110.03
         },
         {
@@ -460,11 +449,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 3.5,
+          "radiusTo": 3.3,
           "triLength": 0,
-          "triLengthTo": 14.5,
-          "color": "ff773c00",
-          "colorTo": "ff8c4cff",
+          "triLengthTo": 14,
+          "color": "e06a3400",
+          "colorTo": "e06a34b8",
           "layer": 110.02
         },
         {
@@ -478,11 +467,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 3.5,
+          "radiusTo": 3.3,
           "triLength": 0,
-          "triLengthTo": 4.8,
-          "color": "ff773c00",
-          "colorTo": "ff8c4cff",
+          "triLengthTo": 4.6,
+          "color": "e06a3400",
+          "colorTo": "e06a34b8",
           "layer": 110.02
         },
         {
@@ -495,11 +484,11 @@
           "haloRadius": 7.8,
           "haloRadiusTo": 8.8,
           "radius": 0,
-          "radiusTo": 1.5,
+          "radiusTo": 1.35,
           "triLength": 0,
-          "triLengthTo": 11.2,
-          "color": "fff4e600",
-          "colorTo": "fff4e6ff",
+          "triLengthTo": 10.5,
+          "color": "ffd9b800",
+          "colorTo": "ffd9b8cc",
           "layer": 110.025
         }
       ]
