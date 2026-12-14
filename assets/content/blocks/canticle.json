@@ -107,6 +107,22 @@
         "followRotation": true
       },
       {
+        "type": "FlarePart",
+        "y": -2,
+        "sides": 4,
+        "progress": "warmup",
+        "radius": 0,
+        "radiusTo": 11.5,
+        "stroke": 3.4,
+        "innerScl": 0.38,
+        "innerRadScl": 0.78,
+        "color1": "ddf7ff88",
+        "color2": "ffffffff",
+        "rotation": 45,
+        "spinSpeed": -0.25,
+        "followRotation": true
+      },
+      {
         "type": "ShapePart",
         "progress": "warmup",
         "hollow": true,
@@ -118,6 +134,24 @@
         "color": "8abcd112",
         "colorTo": "ddf7ff48",
         "layerOffset": 0.04
+      },
+      {
+        "type": "HaloPart",
+        "progress": "warmup",
+        "shapes": 4,
+        "sides": 3,
+        "haloRadius": 18,
+        "haloRadiusTo": 23,
+        "haloRotateSpeed": 0.4,
+        "radius": 1.1,
+        "radiusTo": 2.2,
+        "tri": true,
+        "triLength": 1.5,
+        "triLengthTo": 5.5,
+        "shapeRotation": 180,
+        "color": "ddf7ff14",
+        "colorTo": "ffffffff88",
+        "layerOffset": 0.045
       }
     ],
     "ammoParts": {
@@ -127,9 +161,9 @@
           "circle": true,
           "y": -2,
           "radius": 0,
-          "radiusTo": 7.2,
+          "radiusTo": 7.8,
           "color": "8abcd100",
-          "colorTo": "8abcd148",
+          "colorTo": "8abcd188",
           "progress": "warmup",
           "layerOffset": 0.025
         },
@@ -140,12 +174,31 @@
           "y": -2,
           "radius": 11,
           "radiusTo": 15.5,
-          "stroke": 0.5,
-          "strokeTo": 1.1,
+          "stroke": 0.6,
+          "strokeTo": 1.45,
           "color": "8abcd100",
-          "colorTo": "ddf7ff3c",
+          "colorTo": "ddf7ff78",
           "progress": "warmup",
           "layerOffset": 0.045
+        },
+        {
+          "type": "HaloPart",
+          "progress": "warmup",
+          "shapes": 2,
+          "sides": 4,
+          "haloRadius": 18,
+          "haloRadiusTo": 23,
+          "haloRotation": 90,
+          "haloRotateSpeed": 0.4,
+          "radius": 1.2,
+          "radiusTo": 2.4,
+          "tri": true,
+          "triLength": 1.5,
+          "triLengthTo": 6,
+          "shapeRotation": 180,
+          "color": "8abcd100",
+          "colorTo": "8abcd1c8",
+          "layerOffset": 0.05
         }
       ],
       "surge-alloy": [
@@ -154,9 +207,9 @@
           "circle": true,
           "y": -2,
           "radius": 0,
-          "radiusTo": 6.8,
+          "radiusTo": 7.4,
           "color": "ff773c00",
-          "colorTo": "ff773c36",
+          "colorTo": "ff773c70",
           "progress": "warmup",
           "layerOffset": 0.025
         },
@@ -167,12 +220,31 @@
           "y": -2,
           "radius": 11,
           "radiusTo": 15.5,
-          "stroke": 0.5,
-          "strokeTo": 1.1,
+          "stroke": 0.6,
+          "strokeTo": 1.4,
           "color": "ff773c00",
-          "colorTo": "ff773c30",
+          "colorTo": "ff773c68",
           "progress": "warmup",
           "layerOffset": 0.045
+        },
+        {
+          "type": "HaloPart",
+          "progress": "warmup",
+          "shapes": 2,
+          "sides": 4,
+          "haloRadius": 18,
+          "haloRadiusTo": 23,
+          "haloRotation": 90,
+          "haloRotateSpeed": 0.4,
+          "radius": 1.2,
+          "radiusTo": 2.4,
+          "tri": true,
+          "triLength": 1.5,
+          "triLengthTo": 6,
+          "shapeRotation": 180,
+          "color": "ff773c00",
+          "colorTo": "ff773cb8",
+          "layerOffset": 0.05
         }
       ]
     }
