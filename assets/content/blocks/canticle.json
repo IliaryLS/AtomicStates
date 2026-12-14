@@ -33,10 +33,14 @@
     }
   ],
   "consumes": {
-    "power": 32
+    "power": 32,
+    "liquid": {
+      "liquid": "dp-liquid-doralian",
+      "amount": 0.08
+    }
   },
   "maxAmmo": 12,
-  "ammoPerShot": 1,
+  "ammoPerShot": 6,
   "targetAir": true,
   "targetGround": true,
   "targetBlocks": true,
@@ -45,13 +49,13 @@
   "cooldownTime": 150,
   "heatColor": "ff6a33ff",
   "rotateSpeed": 2,
-  "shootCone": 0.5,
+  "shootCone": 0.25,
   "shootY": 19,
   "predictTarget": false,
   "shootSound": "shootForeshadow",
   "recoil": 0.8,
   "recoilTime": 35,
-  "shake": 5,
+  "shake": 7,
   "fullOverride": "dp-canticle-full",
   "drawer": {
     "type": "DrawTurret",
@@ -1836,7 +1840,8 @@
                   "sizeInterp": "linear"
                 }
               ]
-            }
+            },
+            "knockback": 100
           },
           "sprite": "missile-large",
           "shrinkX": 0,
@@ -2868,7 +2873,6 @@
     },
     "surge-alloy": {
       "type": "PointBulletType",
-      "ammoMultiplier": 1,
       "speed": 545,
       "lifetime": 1,
       "damage": 350,
