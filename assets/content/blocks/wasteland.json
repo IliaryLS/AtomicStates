@@ -353,6 +353,7 @@
               "splashDamage": 8,
               "splashDamageRadius": 36,
               "collidesAir": false,
+              "makeFire": true,
               "status": "burning",
               "statusDuration": 60
             },
