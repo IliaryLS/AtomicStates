@@ -116,6 +116,7 @@
   "ammoTypes": {
     "pyratite": {
       "type": "MultiBulletType",
+      "damage": 0,
       "scaleLife": true,
       "repeat": 6,
       "bullets": [
@@ -439,6 +440,7 @@
     },
     "dp-doralia": {
       "type": "MultiBulletType",
+      "damage": 0,
       "scaleLife": true,
       "repeat": 1,
       "bullets": [
@@ -1173,6 +1175,7 @@
     },
     "dp-einsteinium": {
       "type": "MultiBulletType",
+      "damage": 0,
       "scaleLife": true,
       "repeat": 1,
       "bullets": [

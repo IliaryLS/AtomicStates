@@ -416,6 +416,7 @@
   "ammoTypes": {
     "dp-einsteinium": {
       "type": "MultiBulletType",
+      "damage": 0,
       "ammoMultiplier": 1,
       "reloadMultiplier": 0.5,
       "rangeChange": 40,
@@ -3158,6 +3159,7 @@
       "spawnBullets": [
         {
           "type": "BasicBulletType",
+          "showStats": true,
           "speed": 0,
           "lifetime": 1,
           "damage": 0,
