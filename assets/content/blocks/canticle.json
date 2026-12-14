@@ -55,105 +55,6 @@
     "type": "DrawTurret",
     "parts": [
       {
-        "type": "RegionPart",
-        "name": "dp-canticle-barrel",
-        "outline": true,
-        "progress": "recoil",
-        "moveY": -3,
-        "layerOffset": 0.01,
-        "moves": [
-          {
-            "progress": "warmup",
-            "y": 1.2
-          }
-        ],
-        "outlineLayerOffset": -0.03
-      },
-      {
-        "type": "ShapePart",
-        "circle": true,
-        "y": -2,
-        "radius": 0,
-        "radiusTo": 5.5,
-        "color": "8abcd118",
-        "colorTo": "ddf7ff58",
-        "progress": "warmup",
-        "layerOffset": 0.02
-      },
-      {
-        "type": "ShapePart",
-        "circle": true,
-        "y": -2,
-        "radius": 0,
-        "radiusTo": 2.4,
-        "color": "ffffff22",
-        "colorTo": "ffffffb8",
-        "progress": "warmup",
-        "layerOffset": 0.03
-      },
-      {
-        "type": "FlarePart",
-        "y": -2,
-        "sides": 4,
-        "progress": "warmup",
-        "radius": 0,
-        "radiusTo": 16,
-        "stroke": 1.6,
-        "innerScl": 0.24,
-        "innerRadScl": 0.86,
-        "color1": "8abcd188",
-        "color2": "ffffffff",
-        "spinSpeed": 0.35,
-        "followRotation": true
-      },
-      {
-        "type": "FlarePart",
-        "y": -2,
-        "sides": 4,
-        "progress": "warmup",
-        "radius": 0,
-        "radiusTo": 11.5,
-        "stroke": 3.4,
-        "innerScl": 0.38,
-        "innerRadScl": 0.78,
-        "color1": "ddf7ff88",
-        "color2": "ffffffff",
-        "rotation": 45,
-        "spinSpeed": -0.25,
-        "followRotation": true
-      },
-      {
-        "type": "ShapePart",
-        "progress": "warmup",
-        "hollow": true,
-        "circle": true,
-        "radius": 18,
-        "radiusTo": 23,
-        "stroke": 0.6,
-        "strokeTo": 1.35,
-        "color": "8abcd112",
-        "colorTo": "ddf7ff48",
-        "layerOffset": 0.04
-      },
-      {
-        "type": "HaloPart",
-        "progress": "warmup",
-        "shapes": 4,
-        "sides": 3,
-        "haloRadius": 18,
-        "haloRadiusTo": 23,
-        "haloRotateSpeed": 0.4,
-        "radius": 1.1,
-        "radiusTo": 2.2,
-        "tri": true,
-        "triLength": 1.5,
-        "triLengthTo": 5.5,
-        "shapeRotation": 180,
-        "color": "ddf7ff14",
-        "colorTo": "ffffffff88",
-        "layerOffset": 0.045
-      },
-      {
         "type": "ShapePart",
         "progress": "warmup",
         "hollow": true,
@@ -166,7 +67,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": 0.036
+        "layerOffset": -0.024
       },
       {
         "type": "ShapePart",
@@ -181,7 +82,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": 0.038
+        "layerOffset": -0.023
       },
       {
         "type": "ShapePart",
@@ -196,7 +97,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": 0.042
+        "layerOffset": -0.022
       },
       {
         "type": "HaloPart",
@@ -212,7 +113,7 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": 0.041
+        "layerOffset": -0.021
       },
       {
         "type": "HaloPart",
@@ -228,7 +129,7 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": 0.043
+        "layerOffset": -0.02
       },
       {
         "type": "HaloPart",
@@ -244,56 +145,27 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": 0.044
+        "layerOffset": -0.019
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-barrel",
+        "outline": true,
+        "progress": "recoil",
+        "moveY": -3,
+        "layerOffset": 0.01,
+        "moves": [
+          {
+            "progress": "warmup",
+            "y": 1.2
+          }
+        ],
+        "outlineLayerOffset": -0.03
       }
     ],
     "ammoParts": {
       "dp-einsteinium": [
         {
-          "type": "ShapePart",
-          "circle": true,
-          "y": -2,
-          "radius": 0,
-          "radiusTo": 7.8,
-          "color": "8abcd100",
-          "colorTo": "8abcd188",
-          "progress": "warmup",
-          "layerOffset": 0.025
-        },
-        {
-          "type": "ShapePart",
-          "hollow": true,
-          "circle": true,
-          "y": -2,
-          "radius": 11,
-          "radiusTo": 15.5,
-          "stroke": 0.6,
-          "strokeTo": 1.45,
-          "color": "8abcd100",
-          "colorTo": "ddf7ff78",
-          "progress": "warmup",
-          "layerOffset": 0.045
-        },
-        {
-          "type": "HaloPart",
-          "progress": "warmup",
-          "shapes": 2,
-          "sides": 4,
-          "haloRadius": 18,
-          "haloRadiusTo": 23,
-          "haloRotation": 90,
-          "haloRotateSpeed": 0.4,
-          "radius": 1.2,
-          "radiusTo": 2.4,
-          "tri": true,
-          "triLength": 1.5,
-          "triLengthTo": 6,
-          "shapeRotation": 180,
-          "color": "8abcd100",
-          "colorTo": "8abcd1c8",
-          "layerOffset": 0.05
-        },
-        {
           "type": "HaloPart",
           "progress": "warmup",
           "shapes": 3,
@@ -307,7 +179,7 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": 0.046
+          "layerOffset": -0.018
         },
         {
           "type": "HaloPart",
@@ -323,7 +195,7 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": 0.047
+          "layerOffset": -0.017
         },
         {
           "type": "HaloPart",
@@ -339,55 +211,11 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": 0.048
+          "layerOffset": -0.016
         }
       ],
       "surge-alloy": [
         {
-          "type": "ShapePart",
-          "circle": true,
-          "y": -2,
-          "radius": 0,
-          "radiusTo": 7.4,
-          "color": "ff773c00",
-          "colorTo": "ff773c70",
-          "progress": "warmup",
-          "layerOffset": 0.025
-        },
-        {
-          "type": "ShapePart",
-          "hollow": true,
-          "circle": true,
-          "y": -2,
-          "radius": 11,
-          "radiusTo": 15.5,
-          "stroke": 0.6,
-          "strokeTo": 1.4,
-          "color": "ff773c00",
-          "colorTo": "ff773c68",
-          "progress": "warmup",
-          "layerOffset": 0.045
-        },
-        {
-          "type": "HaloPart",
-          "progress": "warmup",
-          "shapes": 2,
-          "sides": 4,
-          "haloRadius": 18,
-          "haloRadiusTo": 23,
-          "haloRotation": 90,
-          "haloRotateSpeed": 0.4,
-          "radius": 1.2,
-          "radiusTo": 2.4,
-          "tri": true,
-          "triLength": 1.5,
-          "triLengthTo": 6,
-          "shapeRotation": 180,
-          "color": "ff773c00",
-          "colorTo": "ff773cb8",
-          "layerOffset": 0.05
-        },
-        {
           "type": "HaloPart",
           "progress": "warmup",
           "shapes": 3,
@@ -401,7 +229,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": 0.046
+          "layerOffset": -0.018
         },
         {
           "type": "HaloPart",
@@ -417,7 +245,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": 0.047
+          "layerOffset": -0.017
         },
         {
           "type": "HaloPart",
@@ -433,7 +261,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": 0.048
+          "layerOffset": -0.016
         }
       ]
     }
