@@ -58,17 +58,152 @@
     "parts": [
       {
         "type": "RegionPart",
-        "name": "dp-canticle-barrel",
+        "name": "dp-canticle-rear-l",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": -2.5,
+        "moveY": -2.4,
+        "moveRot": -5,
+        "layerOffset": -0.005,
+        "outlineLayerOffset": -0.025,
+        "moves": [
+          {
+            "progress": "recoil",
+            "x": -0.4,
+            "y": -0.9
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-rear-r",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": 2.5,
+        "moveY": -2.4,
+        "moveRot": 5,
+        "layerOffset": -0.005,
+        "outlineLayerOffset": -0.025,
+        "moves": [
+          {
+            "progress": "recoil",
+            "x": 0.4,
+            "y": -0.9
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-shoulder-l",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": -1.8,
+        "moveY": 2.6,
+        "moveRot": 4,
+        "layerOffset": -0.004,
+        "outlineLayerOffset": -0.024,
+        "moves": [
+          {
+            "progress": "recoil",
+            "y": -1.1
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-shoulder-r",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": 1.8,
+        "moveY": 2.6,
+        "moveRot": -4,
+        "layerOffset": -0.004,
+        "outlineLayerOffset": -0.024,
+        "moves": [
+          {
+            "progress": "recoil",
+            "y": -1.1
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-wing-l",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": -3.2,
+        "moveY": -0.4,
+        "moveRot": 7,
+        "layerOffset": -0.003,
+        "outlineLayerOffset": -0.023,
+        "moves": [
+          {
+            "progress": "recoil",
+            "x": -0.6,
+            "y": -0.8,
+            "rot": 2.5
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-wing-r",
+        "outline": true,
+        "under": true,
+        "progress": "warmup",
+        "moveX": 3.2,
+        "moveY": -0.4,
+        "moveRot": -7,
+        "layerOffset": -0.003,
+        "outlineLayerOffset": -0.023,
+        "moves": [
+          {
+            "progress": "recoil",
+            "x": 0.6,
+            "y": -0.8,
+            "rot": -2.5
+          }
+        ]
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-barrel-l",
         "outline": true,
         "progress": "recoil",
-        "moveY": -3,
+        "moveX": -0.4,
+        "moveY": -3.2,
         "layerOffset": 0.01,
         "heatProgress": "heat",
         "heatColor": "ff6a33ff",
         "moves": [
           {
             "progress": "warmup",
-            "y": 1.2
+            "x": -1.5,
+            "y": 2
+          }
+        ],
+        "outlineLayerOffset": -0.03
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-canticle-barrel-r",
+        "outline": true,
+        "progress": "recoil",
+        "moveX": 0.4,
+        "moveY": -3.2,
+        "layerOffset": 0.01,
+        "heatProgress": "heat",
+        "heatColor": "ff6a33ff",
+        "moves": [
+          {
+            "progress": "warmup",
+            "x": 1.5,
+            "y": 2
           }
         ],
         "outlineLayerOffset": -0.03
