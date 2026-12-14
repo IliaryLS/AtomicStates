@@ -67,7 +67,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": -0.024
+        "layerOffset": 0.02
       },
       {
         "type": "ShapePart",
@@ -82,7 +82,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": -0.023
+        "layerOffset": 0.021
       },
       {
         "type": "ShapePart",
@@ -97,7 +97,7 @@
         "strokeTo": 1.1,
         "color": "8abcd110",
         "colorTo": "ddf7ff44",
-        "layerOffset": -0.022
+        "layerOffset": 0.022
       },
       {
         "type": "HaloPart",
@@ -113,7 +113,7 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": -0.021
+        "layerOffset": 0.023
       },
       {
         "type": "HaloPart",
@@ -129,7 +129,7 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": -0.02
+        "layerOffset": 0.024
       },
       {
         "type": "HaloPart",
@@ -145,7 +145,7 @@
         "radiusTo": 1.55,
         "color": "ddf7ff18",
         "colorTo": "ffffffffaa",
-        "layerOffset": -0.019
+        "layerOffset": 0.025
       },
       {
         "type": "RegionPart",
@@ -179,7 +179,7 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": -0.018
+          "layerOffset": 0.026
         },
         {
           "type": "HaloPart",
@@ -195,7 +195,7 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": -0.017
+          "layerOffset": 0.027
         },
         {
           "type": "HaloPart",
@@ -211,7 +211,7 @@
           "radiusTo": 1.75,
           "color": "8abcd100",
           "colorTo": "8abcd1dd",
-          "layerOffset": -0.016
+          "layerOffset": 0.028
         }
       ],
       "surge-alloy": [
@@ -229,7 +229,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": -0.018
+          "layerOffset": 0.026
         },
         {
           "type": "HaloPart",
@@ -245,7 +245,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": -0.017
+          "layerOffset": 0.027
         },
         {
           "type": "HaloPart",
@@ -261,7 +261,7 @@
           "radiusTo": 1.75,
           "color": "ff773c00",
           "colorTo": "ff773ccc",
-          "layerOffset": -0.016
+          "layerOffset": 0.028
         }
       ]
     }
