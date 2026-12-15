@@ -1,0 +1,56 @@
+# ==============================================================================
+# Atomic States - "Radiation Sickness" Map Hazard (World Processor v1.0)
+#   - Map: 辐射病 (360x360, 4-Team PvP, center at (180, 180))
+#   - Two concentric fallout zones around the central reactor meltdown pit:
+#       1. Outer Fallout Ring (r <= outerRad = 64): applies mild @status-sapped
+#          (2.5s) as a warning zone without melting early scout units.
+#       2. Inner Ground Zero (r <= innerRad = 44): applies acute @status-dp-wither
+#          pulse (0.4s every ~2.0s => ~96 avg DPS + 1.8x dmg berserk + 0.6x slow)
+#          + pink radiation spark VFX. Cleansable by @dp-resonance!
+#   - Multi-team safe: explicitly scans teams minTeam..maxTeam (default 1..6),
+#     verified on Mindustry v160.7 via Mlogent. Zero links required.
+# ==============================================================================
+setrate 200
+set cx 180
+set cy 180
+set outerRad 64
+set innerRad 44
+op mul innerRad2 innerRad innerRad
+set sapDur 2.5
+set witherDur 0.4
+set pulseDelay 2.0
+set minTeam 1
+set maxTeam 6
+main_loop:
+set ti minTeam
+team_loop:
+query circle unit ti cx cy outerRad 10
+sensor qsz @queries @size
+jump next_team lessThanEq qsz 0
+set ui 0
+unit_loop:
+read u @queries ui
+jump next_unit strictEqual u null
+sensor ux u @x
+sensor uy u @y
+op sub dx ux cx
+op sub dy uy cy
+op mul d2 dx dx
+op mul dy2 dy dy
+op add d2 d2 dy2
+jump apply_inner lessThanEq d2 innerRad2
+# Outer Fallout Ring (44 < r <= 64): mild radiation sapped warning
+status false @status-sapped u sapDur
+jump next_unit always 0 0
+apply_inner:
+# Inner Ground Zero (r <= 44): acute radiation sickness pulse (@dp-wither)
+status false @status-dp-wither u witherDur
+effect spark ux uy 0 %ffb6c1
+next_unit:
+op add ui ui 1
+jump unit_loop lessThan ui qsz
+next_team:
+op add ti ti 1
+jump team_loop lessThanEq ti maxTeam
+wait pulseDelay
+jump main_loop always 0 0
