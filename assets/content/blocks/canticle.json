@@ -56,6 +56,10 @@
   "recoil": 0.8,
   "recoilTime": 35,
   "shake": 7,
+  "linearWarmup": true,
+  "shootWarmupSpeed": 0.006,
+  "minWarmup": 0.99,
+  "warmupMaintainTime": 240,
   "fullOverride": "dp-canticle-full",
   "drawer": {
     "type": "DrawTurret",
