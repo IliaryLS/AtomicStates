@@ -13,23 +13,23 @@
   "requirements": [
     {
       "item": "silicon",
-      "amount": 1600
+      "amount": 1400
     },
     {
       "item": "plastanium",
-      "amount": 750
-    },
-    {
-      "item": "surge-alloy",
-      "amount": 950
+      "amount": 700
     },
     {
       "item": "phase-fabric",
-      "amount": 600
+      "amount": 500
     },
     {
       "item": "dp-crystal-thorium",
-      "amount": 850
+      "amount": 750
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 120
     }
   ],
   "consumes": {

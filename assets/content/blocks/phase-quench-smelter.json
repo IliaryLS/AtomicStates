@@ -1,0 +1,159 @@
+{
+  "type": "Separator",
+  "credit": "DP-原子物态",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 4,
+  "health": 1200,
+  "hasPower": true,
+  "hasItems": true,
+  "hasLiquids": true,
+  "itemCapacity": 30,
+  "liquidCapacity": 90,
+  "craftTime": 24,
+  "fullOverride": "dp-phase-quench-smelter-full",
+  "consumes": {
+    "power": 14.0,
+    "items": {
+      "items": [
+        {
+          "item": "surge-alloy",
+          "amount": 1
+        }
+      ]
+    },
+    "liquids": {
+      "liquids": [
+        {
+          "liquid": "slag",
+          "amount": 0.3
+        },
+        {
+          "liquid": "dp-liquid-doralian",
+          "amount": 0.1
+        }
+      ]
+    }
+  },
+  "results": [
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 10
+    },
+    {
+      "item": "copper",
+      "amount": 8
+    },
+    {
+      "item": "lead",
+      "amount": 8
+    },
+    {
+      "item": "titanium",
+      "amount": 8
+    },
+    {
+      "item": "thorium",
+      "amount": 6
+    },
+    {
+      "item": "graphite",
+      "amount": 10
+    },
+    {
+      "item": "silicon",
+      "amount": 12
+    },
+    {
+      "item": "metaglass",
+      "amount": 7
+    },
+    {
+      "item": "plastanium",
+      "amount": 9
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 7
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 7
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 5
+    },
+    {
+      "item": "dp-einsteinium",
+      "amount": 3
+    }
+  ],
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "suffix": "-bottom"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "drawLiquid": "slag",
+        "suffix": "-liquid"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "drawLiquid": "dp-liquid-doralian",
+        "suffix": "-doralian"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-rotator",
+        "spinSprite": true,
+        "rotateSpeed": 2.8
+      },
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawGlowRegion",
+        "suffix": "-glow",
+        "color": "c8d8f0ff"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 260
+    },
+    {
+      "item": "silicon",
+      "amount": 320
+    },
+    {
+      "item": "plastanium",
+      "amount": 180
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 120
+    },
+    {
+      "item": "surge-alloy",
+      "amount": 150
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 140
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 80
+    }
+  ]
+}

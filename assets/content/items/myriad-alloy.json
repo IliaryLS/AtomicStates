@@ -1,0 +1,16 @@
+{
+  "color": "c8d8f0ff",
+  "cost": 2.0,
+  "hardness": 5,
+  "charge": 0.5,
+  "radioactivity": 0.6,
+  "frames": 10,
+  "transitionFrames": 0,
+  "frameTime": 6,
+  "buildable": true,
+  "alwaysUnlocked": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "credit": "DP-原子物态"
+}

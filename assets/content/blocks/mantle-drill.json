@@ -1,0 +1,56 @@
+{
+  "type": "SolidPump",
+  "credit": "DP-原子物态",
+  "category": "production",
+  "databaseTag": "production",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 3,
+  "health": 640,
+  "hasPower": true,
+  "hasLiquids": true,
+  "liquidCapacity": 80,
+  "result": "slag",
+  "pumpAmount": 0.3,
+  "baseEfficiency": 1.0,
+  "attribute": "heat",
+  "rotateSpeed": -2.4,
+  "updateEffect": "pulverizeRed",
+  "updateEffectChance": 0.04,
+  "fullOverride": "dp-mantle-drill-full",
+  "consumes": {
+    "power": 7.5,
+    "liquid": {
+      "liquid": "dp-steam-water",
+      "amount": 0.1
+    }
+  },
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 140
+    },
+    {
+      "item": "graphite",
+      "amount": 120
+    },
+    {
+      "item": "silicon",
+      "amount": 110
+    },
+    {
+      "item": "plastanium",
+      "amount": 60
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 45
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 25
+    }
+  ]
+}
