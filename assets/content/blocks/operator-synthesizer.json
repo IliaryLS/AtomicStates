@@ -1,0 +1,33 @@
+{
+  "type": "StorageBlock",
+  "credit": "DP-原子物态",
+  "category": "logic",
+  "databaseTag": "logic",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 3,
+  "health": 540,
+  "coreMerge": false,
+  "hasItems": true,
+  "itemCapacity": 100,
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 140
+    },
+    {
+      "item": "silicon",
+      "amount": 160
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 50
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 20
+    }
+  ]
+}

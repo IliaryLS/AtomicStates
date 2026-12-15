@@ -1,0 +1,333 @@
+# ==============================================================================
+# Atomic States - Quantum Entanglement Logistics (World Processor Prototype v0.1)
+# ==============================================================================
+# Player Track-B Proof-of-Work Example (5 lines of mlog, link to cell1):
+#   read x cell1 0
+#   op mul t x 13
+#   op add t t 7
+#   op mod ans t 997
+#   write ans cell1 1
+# ==============================================================================
+# Stage 0: Constants
+set team @sharded
+set rateDiv 120
+# ------------------------------------------------------------------------------
+# Stage 1: Operator Synthesis (@dp-operator-synthesizer, Track A + Track B)
+# ------------------------------------------------------------------------------
+fetch buildCount synCount team @dp-operator-synthesizer
+set si 0
+syn_loop:
+jump transfer_stage greaterThanEq si synCount
+fetch build syn team si @dp-operator-synthesizer
+jump syn_next equal syn null
+sensor curOps syn @dp-entangle-operator
+sensor synCap syn @itemCapacity
+jump syn_next greaterThanEq curOps synCap
+sensor sx syn @x
+sensor sy syn @y
+# --- Track B: Check 4 cardinal neighbors of 3x3 synthesizer for @memory-cell ---
+set bi 0
+cell_scan:
+jump track_a greaterThanEq bi 4
+op equal is0 bi 0
+op equal is1 bi 1
+op equal is2 bi 2
+op sub dx is0 is1
+op mul dx dx 2
+op sub dy is2 0
+op equal is3 bi 3
+op sub dy dy is3
+op mul dy dy 2
+op add cx sx dx
+op add cy sy dy
+getblock building cell cx cy
+jump cell_next equal cell null
+sensor ctype cell @type
+jump cell_next notEqual ctype @memory-cell
+read chall cell 0
+jump cell_seed lessThanEq chall 0
+read ans cell 1
+op mul exp chall 13
+op add exp exp 7
+op mod exp exp 997
+jump cell_next notEqual ans exp
+# Solved! Grant +2 entangled operators (clamped to synCap) + purple lightning!
+op add curOps curOps 2
+op min curOps curOps synCap
+setprop @dp-entangle-operator syn curOps
+op mul chall chall 31
+op add chall chall 17
+op mod chall chall 991
+op add chall chall 1
+write chall cell 0
+write -1 cell 1
+effect sparkBig sx sy 0 %b67dff
+effect lightBlock sx sy 3 %8f4fff
+jump track_a always 0 0
+cell_seed:
+set chall 17
+write chall cell 0
+write -1 cell 1
+cell_next:
+op add bi bi 1
+jump cell_scan always 0 0
+# --- Track A: Passive compute from nearby running processors (within 6 tiles) ---
+track_a:
+jump syn_next greaterThanEq curOps synCap
+set pCompute 0
+# Micro processors (2 IPT)
+fetch buildCount pCnt team @micro-processor
+set pi 0
+p_micro:
+jump p_logic_init greaterThanEq pi pCnt
+fetch build proc team pi @micro-processor
+sensor px proc @x
+sensor py proc @y
+op sub ddx px sx
+op abs ddx ddx
+jump p_micro_n greaterThan ddx 6
+op sub ddy py sy
+op abs ddy ddy
+jump p_micro_n greaterThan ddy 6
+sensor pen proc @enabled
+jump p_micro_n equal pen 0
+op add pCompute pCompute 2
+p_micro_n:
+op add pi pi 1
+jump p_micro always 0 0
+# Logic processors (8 IPT)
+p_logic_init:
+fetch buildCount pCnt team @logic-processor
+set pi 0
+p_logic:
+jump p_hyper_init greaterThanEq pi pCnt
+fetch build proc team pi @logic-processor
+sensor px proc @x
+sensor py proc @y
+op sub ddx px sx
+op abs ddx ddx
+jump p_logic_n greaterThan ddx 6
+op sub ddy py sy
+op abs ddy ddy
+jump p_logic_n greaterThan ddy 6
+sensor pen proc @enabled
+jump p_logic_n equal pen 0
+op add pCompute pCompute 8
+p_logic_n:
+op add pi pi 1
+jump p_logic always 0 0
+# Hyper processors (25 IPT)
+p_hyper_init:
+fetch buildCount pCnt team @hyper-processor
+set pi 0
+p_hyper:
+jump p_quant_init greaterThanEq pi pCnt
+fetch build proc team pi @hyper-processor
+sensor px proc @x
+sensor py proc @y
+op sub ddx px sx
+op abs ddx ddx
+jump p_hyper_n greaterThan ddx 6
+op sub ddy py sy
+op abs ddy ddy
+jump p_hyper_n greaterThan ddy 6
+sensor pen proc @enabled
+jump p_hyper_n equal pen 0
+op add pCompute pCompute 25
+p_hyper_n:
+op add pi pi 1
+jump p_hyper always 0 0
+# Quantum processors (60 IPT)
+p_quant_init:
+fetch buildCount pCnt team @dp-quantum-processor
+set pi 0
+p_quant:
+jump p_apply greaterThanEq pi pCnt
+fetch build proc team pi @dp-quantum-processor
+sensor px proc @x
+sensor py proc @y
+op sub ddx px sx
+op abs ddx ddx
+jump p_quant_n greaterThan ddx 6
+op sub ddy py sy
+op abs ddy ddy
+jump p_quant_n greaterThan ddy 6
+sensor pen proc @enabled
+jump p_quant_n equal pen 0
+op add pCompute pCompute 60
+p_quant_n:
+op add pi pi 1
+jump p_quant always 0 0
+# Accumulate passive compute & emit operator when >= rateDiv
+p_apply:
+op add synAcc synAcc pCompute
+jump syn_next lessThan synAcc rateDiv
+op idiv grant synAcc rateDiv
+op mod synAcc synAcc rateDiv
+op add curOps curOps grant
+op min curOps curOps synCap
+setprop @dp-entangle-operator syn curOps
+effect spark sx sy 0 %b67dff
+syn_next:
+op add si si 1
+jump syn_loop always 0 0
+# ------------------------------------------------------------------------------
+# Stage 2: 1:1 Quantum Entangled Transfer (@dp-entangle-vault <-> @dp-entangle-anchor)
+# ------------------------------------------------------------------------------
+transfer_stage:
+fetch buildCount vCount team @dp-entangle-vault
+fetch buildCount aCount team @dp-entangle-anchor
+jump main_end lessThanEq vCount 0
+jump main_end lessThanEq aCount 0
+set vi 0
+vault_loop:
+jump main_end greaterThanEq vi vCount
+fetch build vault team vi @dp-entangle-vault
+jump vault_next equal vault null
+sensor ops vault @dp-entangle-operator
+jump vault_next lessThan ops 1
+sensor vx vault @x
+sensor vy vault @y
+sensor vCap vault @itemCapacity
+# Find configured target item from adjacent @unloader or @sorter around 2x2 vault
+# (2x2 vault center is at x+0.5, y+0.5; scan 4 sides at offset -1..+2)
+op floor bx vx
+op floor by vy
+set reqItem null
+set side 0
+req_scan:
+jump req_done greaterThanEq side 8
+# Perimeter offsets for 2x2 block: top(0,2)(1,2) bot(0,-1)(1,-1) right(2,0)(2,1) left(-1,0)(-1,1)
+jump rs0 equal side 0
+jump rs1 equal side 1
+jump rs2 equal side 2
+jump rs3 equal side 3
+jump rs4 equal side 4
+jump rs5 equal side 5
+jump rs6 equal side 6
+set ox -1
+set oy 1
+jump rs_check always 0 0
+rs0:
+set ox 0
+set oy 2
+jump rs_check always 0 0
+rs1:
+set ox 1
+set oy 2
+jump rs_check always 0 0
+rs2:
+set ox 0
+set oy -1
+jump rs_check always 0 0
+rs3:
+set ox 1
+set oy -1
+jump rs_check always 0 0
+rs4:
+set ox 2
+set oy 0
+jump rs_check always 0 0
+rs5:
+set ox 2
+set oy 1
+jump rs_check always 0 0
+rs6:
+set ox -1
+set oy 0
+rs_check:
+op add tx bx ox
+op add ty by oy
+getblock building adj tx ty
+jump rs_next equal adj null
+sensor atype adj @type
+jump rs_read equal atype @unloader
+jump rs_read equal atype @sorter
+jump rs_next always 0 0
+rs_read:
+sensor cfg adj @config
+jump rs_next equal cfg null
+jump rs_next equal cfg @dp-entangle-operator
+set reqItem cfg
+jump req_done always 0 0
+rs_next:
+op add side side 1
+jump req_scan always 0 0
+req_done:
+jump vault_next equal reqItem null
+sensor curItem vault reqItem
+op sub space vCap curItem
+jump vault_next lessThan space 1
+# Scan all 1x1 @dp-entangle-anchor blocks and pull reqItem from their adjacent factory
+set ai 0
+anchor_loop:
+jump vault_next greaterThanEq ai aCount
+jump vault_next lessThan ops 1
+jump vault_next lessThan space 1
+fetch build anc team ai @dp-entangle-anchor
+jump anchor_next equal anc null
+sensor ax anc @x
+sensor ay anc @y
+set ni 0
+nbr_loop:
+jump anchor_next greaterThanEq ni 4
+jump n0 equal ni 0
+jump n1 equal ni 1
+jump n2 equal ni 2
+set nx 0
+set ny -1
+jump n_check always 0 0
+n0:
+set nx 1
+set ny 0
+jump n_check always 0 0
+n1:
+set nx -1
+set ny 0
+jump n_check always 0 0
+n2:
+set nx 0
+set ny 1
+n_check:
+op add sx2 ax nx
+op add sy2 ay ny
+getblock building src sx2 sy2
+jump nbr_next equal src null
+jump nbr_next equal src vault
+sensor stype src @type
+jump nbr_next equal stype @dp-entangle-vault
+sensor avail src reqItem
+jump nbr_next lessThan avail 1
+# 1:1 Strict Conservation Transfer
+op min xfer ops avail
+op min xfer xfer space
+jump nbr_next lessThan xfer 1
+op sub newSrc avail xfer
+op sub ops ops xfer
+op add curItem curItem xfer
+op sub space vCap curItem
+setprop reqItem src newSrc
+setprop @dp-entangle-operator vault ops
+setprop reqItem vault curItem
+# Purple Lightning Effects at both Anchor and Vault!
+op sub ldx vx ax
+op sub ldy vy ay
+op angle lang ldx ldy
+effect sparkExplosion ax ay 0 %b67dff
+effect lightBlock ax ay 2 %8f4fff
+effect sparkShootBig ax ay lang %e5ccff
+effect sparkExplosion vx vy 0 %b67dff
+effect lightBlock vx vy 2 %8f4fff
+jump vault_next lessThan ops 1
+jump vault_next lessThan space 1
+nbr_next:
+op add ni ni 1
+jump nbr_loop always 0 0
+anchor_next:
+op add ai ai 1
+jump anchor_loop always 0 0
+vault_next:
+op add vi vi 1
+jump vault_loop always 0 0
+main_end:
+end

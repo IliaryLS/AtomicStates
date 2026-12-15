@@ -1,0 +1,33 @@
+{
+  "type": "StorageBlock",
+  "credit": "DP-原子物态",
+  "category": "distribution",
+  "databaseTag": "distribution",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 2,
+  "health": 420,
+  "coreMerge": false,
+  "hasItems": true,
+  "itemCapacity": 200,
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 90
+    },
+    {
+      "item": "silicon",
+      "amount": 80
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 35
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 15
+    }
+  ]
+}

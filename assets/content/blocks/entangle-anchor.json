@@ -1,0 +1,26 @@
+{
+  "type": "Wall",
+  "credit": "DP-原子物态",
+  "category": "distribution",
+  "databaseTag": "distribution",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 1,
+  "health": 240,
+  "requirements": [
+    {
+      "item": "silicon",
+      "amount": 25
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 10
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 4
+    }
+  ]
+}
