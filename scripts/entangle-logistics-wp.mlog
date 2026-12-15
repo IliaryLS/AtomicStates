@@ -172,16 +172,16 @@ syn_next:
 op add si si 1
 jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 2: 1:1 Quantum Entangled Transfer (@dp-entangle-vault <-> @dp-entangle-anchor)
+# Stage 2: 1:1 Quantum Entangled Transfer (@dp-entangle-vault <-> @dp-entangle-anchor / Core)
 # ------------------------------------------------------------------------------
 transfer_stage:
+fetch core core team 0
 fetch buildCount vCount team @dp-entangle-vault
 fetch buildCount aCount team @dp-entangle-anchor
-jump main_end lessThanEq vCount 0
-jump main_end lessThanEq aCount 0
+jump stage3_core_return lessThanEq vCount 0
 set vi 0
 vault_loop:
-jump main_end greaterThanEq vi vCount
+jump stage3_core_return greaterThanEq vi vCount
 fetch build vault team vi @dp-entangle-vault
 jump vault_next equal vault null
 sensor ops vault @dp-entangle-operator
@@ -258,10 +258,10 @@ jump vault_next equal reqItem null
 sensor curItem vault reqItem
 op sub space vCap curItem
 jump vault_next lessThan space 1
-# Scan all 1x1 @dp-entangle-anchor blocks and pull reqItem from their adjacent factory
+# Stage 2A: Scan all 1x1 @dp-entangle-anchor blocks and pull reqItem from their adjacent factory
 set ai 0
 anchor_loop:
-jump vault_next greaterThanEq ai aCount
+jump stage2b_core_pull greaterThanEq ai aCount
 jump vault_next lessThan ops 1
 jump vault_next lessThan space 1
 fetch build anc team ai @dp-entangle-anchor
@@ -298,7 +298,7 @@ sensor stype src @type
 jump nbr_next equal stype @dp-entangle-vault
 sensor avail src reqItem
 jump nbr_next lessThan avail 1
-# 1:1 Strict Conservation Transfer
+# 1:1 Strict Conservation Transfer (Anchor -> Vault)
 op min xfer ops avail
 op min xfer xfer space
 jump nbr_next lessThan xfer 1
@@ -309,13 +309,13 @@ op sub space vCap curItem
 setprop reqItem src newSrc
 setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
-# Purple Lightning Effects at both Anchor and Vault!
+# Dual-Color Lightning (Hell Orange Outgoing -> Quantum Purple Incoming)!
 op sub ldx vx ax
 op sub ldy vy ay
 op angle lang ldx ldy
-effect sparkExplosion ax ay 0 %b67dff
-effect lightBlock ax ay 2 %8f4fff
-effect sparkShootBig ax ay lang %e5ccff
+effect sparkExplosion ax ay 0 %ff8a47
+effect lightBlock ax ay 2 %c94132
+effect sparkShootBig ax ay lang %ffd280
 effect sparkExplosion vx vy 0 %b67dff
 effect lightBlock vx vy 2 %8f4fff
 jump vault_next lessThan ops 1
@@ -326,8 +326,126 @@ jump nbr_loop always 0 0
 anchor_next:
 op add ai ai 1
 jump anchor_loop always 0 0
+# Stage 2B: Core Auto-Pull (Core -> Vault: consumes 1 op in Core + 1 op in Vault per item!)
+stage2b_core_pull:
+jump vault_next equal core null
+jump vault_next lessThan ops 1
+jump vault_next lessThan space 1
+sensor coreOps core @dp-entangle-operator
+jump vault_next lessThan coreOps 1
+sensor cAvail core reqItem
+jump vault_next lessThan cAvail 1
+op min xfer ops coreOps
+op min xfer xfer cAvail
+op min xfer xfer space
+jump vault_next lessThan xfer 1
+op sub coreOps coreOps xfer
+op sub cAvail cAvail xfer
+op sub ops ops xfer
+op add curItem curItem xfer
+setprop @dp-entangle-operator core coreOps
+setprop reqItem core cAvail
+setprop @dp-entangle-operator vault ops
+setprop reqItem vault curItem
+sensor coreX core @x
+sensor coreY core @y
+op sub ldx vx coreX
+op sub ldy vy coreY
+op angle lang ldx ldy
+effect sparkExplosion coreX coreY 0 %ff8a47
+effect lightBlock coreX coreY 3 %c94132
+effect sparkShootBig coreX coreY lang %ffd280
+effect sparkExplosion vx vy 0 %b67dff
+effect lightBlock vx vy 2 %8f4fff
 vault_next:
 op add vi vi 1
 jump vault_loop always 0 0
+# ------------------------------------------------------------------------------
+# Stage 3: Core Auto-Return (@dp-entangle-anchor -> Core)
+#   Consumes 1 op in Anchor + 1 op in Core to teleport adjacent factory product straight into Core!
+# ------------------------------------------------------------------------------
+stage3_core_return:
+jump main_end equal core null
+jump main_end lessThanEq aCount 0
+sensor coreOps core @dp-entangle-operator
+jump main_end lessThan coreOps 1
+sensor coreCap core @itemCapacity
+sensor coreX core @x
+sensor coreY core @y
+set ai 0
+ret_anchor_loop:
+jump main_end greaterThanEq ai aCount
+jump main_end lessThan coreOps 1
+fetch build anc team ai @dp-entangle-anchor
+jump ret_anchor_next equal anc null
+sensor ancOps anc @dp-entangle-operator
+jump ret_anchor_next lessThan ancOps 1
+sensor ax anc @x
+sensor ay anc @y
+set ni 0
+ret_nbr_loop:
+jump ret_anchor_next greaterThanEq ni 4
+jump ret_anchor_next lessThan ancOps 1
+jump main_end lessThan coreOps 1
+jump rn0 equal ni 0
+jump rn1 equal ni 1
+jump rn2 equal ni 2
+set nx 0
+set ny -1
+jump rn_check always 0 0
+rn0:
+set nx 1
+set ny 0
+jump rn_check always 0 0
+rn1:
+set nx -1
+set ny 0
+jump rn_check always 0 0
+rn2:
+set nx 0
+set ny 1
+rn_check:
+op add sx2 ax nx
+op add sy2 ay ny
+getblock building src sx2 sy2
+jump ret_nbr_next equal src null
+jump ret_nbr_next equal src core
+sensor stype src @type
+jump ret_nbr_next equal stype @dp-entangle-vault
+jump ret_nbr_next equal stype @dp-entangle-anchor
+sensor retItem src @firstItem
+jump ret_nbr_next equal retItem null
+jump ret_nbr_next equal retItem @dp-entangle-operator
+sensor avail src retItem
+jump ret_nbr_next lessThan avail 1
+sensor cCur core retItem
+op sub cSpace coreCap cCur
+jump ret_nbr_next lessThan cSpace 1
+op min xfer ancOps coreOps
+op min xfer xfer avail
+op min xfer xfer cSpace
+jump ret_nbr_next lessThan xfer 1
+op sub avail avail xfer
+op sub ancOps ancOps xfer
+op sub coreOps coreOps xfer
+op add cCur cCur xfer
+setprop retItem src avail
+setprop @dp-entangle-operator anc ancOps
+setprop @dp-entangle-operator core coreOps
+setprop retItem core cCur
+op sub ldx coreX ax
+op sub ldy coreY ay
+op angle lang ldx ldy
+effect sparkExplosion ax ay 0 %ff8a47
+effect lightBlock ax ay 2 %c94132
+effect sparkShootBig ax ay lang %ffd280
+effect sparkExplosion coreX coreY 0 %b67dff
+effect lightBlock coreX coreY 3 %8f4fff
+ret_nbr_next:
+op add ni ni 1
+jump ret_nbr_loop always 0 0
+ret_anchor_next:
+op add ai ai 1
+jump ret_anchor_loop always 0 0
 main_end:
 end

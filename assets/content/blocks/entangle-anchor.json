@@ -1,5 +1,5 @@
 {
-  "type": "Wall",
+  "type": "StorageBlock",
   "credit": "DP-原子物态",
   "category": "distribution",
   "databaseTag": "distribution",
@@ -9,6 +9,9 @@
   ],
   "size": 1,
   "health": 240,
+  "coreMerge": false,
+  "hasItems": true,
+  "itemCapacity": 20,
   "requirements": [
     {
       "item": "silicon",

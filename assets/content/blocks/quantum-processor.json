@@ -12,14 +12,8 @@
   "instructionsPerTick": 60,
   "range": 360,
   "hasPower": true,
-  "hasLiquids": true,
-  "liquidCapacity": 40,
   "consumes": {
-    "power": 4.5,
-    "liquid": {
-      "liquid": "water",
-      "amount": 0.2
-    }
+    "power": 6.0
   },
   "requirements": [
     {
