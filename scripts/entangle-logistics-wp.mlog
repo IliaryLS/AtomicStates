@@ -1,20 +1,47 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor Prototype v0.1)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.3)
+#   - Multi-team support (all active teams 1..maxTeams, strict team isolation)
+#   - Top-level throughput knobs (loopDelay, rateDiv, blockReward)
+#   - Track A (passive nearby compute) + Track B (61-slot Mini-Blockchain PoW)
+#   - Dual-color lightning (Hell Orange outgoing -> Quantum Purple incoming)
+#   - Core auto-pull & auto-return (1 op Core + 1 op Anchor/Vault)
 # ==============================================================================
-# Player Track-B Proof-of-Work Example (5 lines of mlog, link to cell1):
-#   read x cell1 0
-#   op mul t x 13
-#   op add t t 7
-#   op mod ans t 997
-#   write ans cell1 1
+# Player Track-B Mini-Blockchain PoW Mining Example (10 lines, link to cell1):
+#   read target cell1 0
+#   read seed cell1 1
+#   op add k k 1
+#   op add t k seed
+#   op mul t t k
+#   op mod t t 61
+#   op add idx t 3
+#   read v cell1 idx
+#   jump 0 notEqual v target
+#   write k cell1 2
 # ==============================================================================
-# Stage 0: Constants
-set team @sharded
+# Stage 0: Global Tuning Knobs (adjust these to control overall throughput!)
+set loopDelay 0.05
 set rateDiv 120
+set blockReward 4
+set maxTeams 6
+set rng 37
 # ------------------------------------------------------------------------------
-# Stage 1: Operator Synthesis (@dp-operator-synthesizer, Track A + Track B)
+# Outer Multi-Team Loop: ti = 1 .. maxTeams (skips 0 = @derelict)
 # ------------------------------------------------------------------------------
+set ti 1
+team_loop:
+jump frame_wait greaterThan ti maxTeams
+lookup team team ti
+jump team_next equal team null
+# Fast-skip teams that have zero entanglement buildings!
 fetch buildCount synCount team @dp-operator-synthesizer
+fetch buildCount vCount team @dp-entangle-vault
+fetch buildCount aCount team @dp-entangle-anchor
+op add totB synCount vCount
+op add totB totB aCount
+jump team_next lessThanEq totB 0
+# ------------------------------------------------------------------------------
+# Stage 1: Operator Synthesis (@dp-operator-synthesizer, Track A + Track B PoW)
+# ------------------------------------------------------------------------------
 set si 0
 syn_loop:
 jump transfer_stage greaterThanEq si synCount
@@ -25,7 +52,7 @@ sensor synCap syn @itemCapacity
 jump syn_next greaterThanEq curOps synCap
 sensor sx syn @x
 sensor sy syn @y
-# --- Track B: Check 4 cardinal neighbors of 3x3 synthesizer for @memory-cell ---
+# --- Track B: Mini-Blockchain PoW on adjacent @memory-cell (cell[0..63]) ---
 set bi 0
 cell_scan:
 jump track_a greaterThanEq bi 4
@@ -44,38 +71,68 @@ getblock building cell cx cy
 jump cell_next equal cell null
 sensor ctype cell @type
 jump cell_next notEqual ctype @memory-cell
-read chall cell 0
-jump cell_seed lessThanEq chall 0
-read ans cell 1
-op mul exp chall 13
-op add exp exp 7
-op mod exp exp 997
-jump cell_next notEqual ans exp
-# Solved! Grant +2 entangled operators (clamped to synCap) + purple lightning!
-op add curOps curOps 2
+sensor cteam cell @team
+jump cell_next notEqual cteam team
+read initFlag cell 63
+jump cell_init_tbl lessThanEq initFlag 0
+read target cell 0
+read seed cell 1
+jump cell_new_blk lessThanEq target 0
+jump cell_new_blk lessThanEq seed 0
+read k cell 2
+jump cell_next lessThanEq k 0
+op add ht k seed
+op mul ht ht k
+op mod ht ht 61
+op add hidx ht 3
+read hv cell hidx
+jump cell_next notEqual hv target
+# Block mined! Grant +blockReward entangled operators + purple lightning!
+op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
-op mul chall chall 31
-op add chall chall 17
-op mod chall chall 991
-op add chall chall 1
-write chall cell 0
-write -1 cell 1
 effect sparkBig sx sy 0 %b67dff
 effect lightBlock sx sy 3 %8f4fff
+jump cell_new_blk always 0 0
+cell_init_tbl:
+set tbi 0
+tbl_loop:
+jump cell_new_blk greaterThanEq tbi 61
+op mul tv tbi 37
+op add tv tv 11
+op mod tv tv 61
+op add tv tv 1
+op add tidx tbi 3
+write tv cell tidx
+op add tbi tbi 1
+jump tbl_loop always 0 0
+cell_new_blk:
+op mul rng rng 73
+op add rng rng 19
+op mod rng rng 997
+op mod newSeed rng 60
+op add newSeed newSeed 1
+op mul rng rng 53
+op add rng rng 29
+op mod rng rng 997
+op mod secretK rng 60
+op add secretK secretK 1
+op add bt secretK newSeed
+op mul bt bt secretK
+op mod bt bt 61
+op add bidx bt 3
+read newTarget cell bidx
+write newTarget cell 0
+write newSeed cell 1
+write 0 cell 2
 jump track_a always 0 0
-cell_seed:
-set chall 17
-write chall cell 0
-write -1 cell 1
 cell_next:
 op add bi bi 1
 jump cell_scan always 0 0
-# --- Track A: Passive compute from nearby running processors (within 6 tiles) ---
+# --- Track A: Passive compute from nearby running processors (same team, <= 6 tiles) ---
 track_a:
 jump syn_next greaterThanEq curOps synCap
 set pCompute 0
-# Micro processors (2 IPT)
 fetch buildCount pCnt team @micro-processor
 set pi 0
 p_micro:
@@ -95,7 +152,6 @@ op add pCompute pCompute 2
 p_micro_n:
 op add pi pi 1
 jump p_micro always 0 0
-# Logic processors (8 IPT)
 p_logic_init:
 fetch buildCount pCnt team @logic-processor
 set pi 0
@@ -116,7 +172,6 @@ op add pCompute pCompute 8
 p_logic_n:
 op add pi pi 1
 jump p_logic always 0 0
-# Hyper processors (25 IPT)
 p_hyper_init:
 fetch buildCount pCnt team @hyper-processor
 set pi 0
@@ -137,7 +192,6 @@ op add pCompute pCompute 25
 p_hyper_n:
 op add pi pi 1
 jump p_hyper always 0 0
-# Quantum processors (60 IPT)
 p_quant_init:
 fetch buildCount pCnt team @dp-quantum-processor
 set pi 0
@@ -158,12 +212,21 @@ op add pCompute pCompute 60
 p_quant_n:
 op add pi pi 1
 jump p_quant always 0 0
-# Accumulate passive compute & emit operator when >= rateDiv
+# Stateless multi-team-safe fractional emit: grant = pCompute // rateDiv + (phase < pCompute % rateDiv)
 p_apply:
-op add synAcc synAcc pCompute
-jump syn_next lessThan synAcc rateDiv
-op idiv grant synAcc rateDiv
-op mod synAcc synAcc rateDiv
+jump syn_next lessThanEq pCompute 0
+op idiv grant pCompute rateDiv
+op mod rem pCompute rateDiv
+op mul ph @tick 17
+op mul ph2 si 13
+op add ph ph ph2
+op mul ph3 ti 7
+op add ph ph ph3
+op mod ph ph rateDiv
+jump p_no_extra greaterThanEq ph rem
+op add grant grant 1
+p_no_extra:
+jump syn_next lessThanEq grant 0
 op add curOps curOps grant
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
@@ -176,8 +239,6 @@ jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
 transfer_stage:
 fetch core core team 0
-fetch buildCount vCount team @dp-entangle-vault
-fetch buildCount aCount team @dp-entangle-anchor
 jump stage3_core_return lessThanEq vCount 0
 set vi 0
 vault_loop:
@@ -189,15 +250,12 @@ jump vault_next lessThan ops 1
 sensor vx vault @x
 sensor vy vault @y
 sensor vCap vault @itemCapacity
-# Find configured target item from adjacent @unloader or @sorter around 2x2 vault
-# (2x2 vault center is at x+0.5, y+0.5; scan 4 sides at offset -1..+2)
 op floor bx vx
 op floor by vy
 set reqItem null
 set side 0
 req_scan:
 jump req_done greaterThanEq side 8
-# Perimeter offsets for 2x2 block: top(0,2)(1,2) bot(0,-1)(1,-1) right(2,0)(2,1) left(-1,0)(-1,1)
 jump rs0 equal side 0
 jump rs1 equal side 1
 jump rs2 equal side 2
@@ -240,6 +298,8 @@ op add tx bx ox
 op add ty by oy
 getblock building adj tx ty
 jump rs_next equal adj null
+sensor ateam adj @team
+jump rs_next notEqual ateam team
 sensor atype adj @type
 jump rs_read equal atype @unloader
 jump rs_read equal atype @sorter
@@ -258,7 +318,7 @@ jump vault_next equal reqItem null
 sensor curItem vault reqItem
 op sub space vCap curItem
 jump vault_next lessThan space 1
-# Stage 2A: Scan all 1x1 @dp-entangle-anchor blocks and pull reqItem from their adjacent factory
+# Stage 2A: Anchor -> Vault
 set ai 0
 anchor_loop:
 jump stage2b_core_pull greaterThanEq ai aCount
@@ -294,11 +354,12 @@ op add sy2 ay ny
 getblock building src sx2 sy2
 jump nbr_next equal src null
 jump nbr_next equal src vault
+sensor steam src @team
+jump nbr_next notEqual steam team
 sensor stype src @type
 jump nbr_next equal stype @dp-entangle-vault
 sensor avail src reqItem
 jump nbr_next lessThan avail 1
-# 1:1 Strict Conservation Transfer (Anchor -> Vault)
 op min xfer ops avail
 op min xfer xfer space
 jump nbr_next lessThan xfer 1
@@ -309,7 +370,6 @@ op sub space vCap curItem
 setprop reqItem src newSrc
 setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
-# Dual-Color Lightning (Hell Orange Outgoing -> Quantum Purple Incoming)!
 op sub ldx vx ax
 op sub ldy vy ay
 op angle lang ldx ldy
@@ -326,7 +386,7 @@ jump nbr_loop always 0 0
 anchor_next:
 op add ai ai 1
 jump anchor_loop always 0 0
-# Stage 2B: Core Auto-Pull (Core -> Vault: consumes 1 op in Core + 1 op in Vault per item!)
+# Stage 2B: Core -> Vault (consumes 1 op Core + 1 op Vault)
 stage2b_core_pull:
 jump vault_next equal core null
 jump vault_next lessThan ops 1
@@ -361,21 +421,20 @@ vault_next:
 op add vi vi 1
 jump vault_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 3: Core Auto-Return (@dp-entangle-anchor -> Core)
-#   Consumes 1 op in Anchor + 1 op in Core to teleport adjacent factory product straight into Core!
+# Stage 3: Core Auto-Return (Anchor -> Core, consumes 1 op Anchor + 1 op Core)
 # ------------------------------------------------------------------------------
 stage3_core_return:
-jump main_end equal core null
-jump main_end lessThanEq aCount 0
+jump team_next equal core null
+jump team_next lessThanEq aCount 0
 sensor coreOps core @dp-entangle-operator
-jump main_end lessThan coreOps 1
+jump team_next lessThan coreOps 1
 sensor coreCap core @itemCapacity
 sensor coreX core @x
 sensor coreY core @y
 set ai 0
 ret_anchor_loop:
-jump main_end greaterThanEq ai aCount
-jump main_end lessThan coreOps 1
+jump team_next greaterThanEq ai aCount
+jump team_next lessThan coreOps 1
 fetch build anc team ai @dp-entangle-anchor
 jump ret_anchor_next equal anc null
 sensor ancOps anc @dp-entangle-operator
@@ -386,7 +445,7 @@ set ni 0
 ret_nbr_loop:
 jump ret_anchor_next greaterThanEq ni 4
 jump ret_anchor_next lessThan ancOps 1
-jump main_end lessThan coreOps 1
+jump team_next lessThan coreOps 1
 jump rn0 equal ni 0
 jump rn1 equal ni 1
 jump rn2 equal ni 2
@@ -410,6 +469,8 @@ op add sy2 ay ny
 getblock building src sx2 sy2
 jump ret_nbr_next equal src null
 jump ret_nbr_next equal src core
+sensor steam src @team
+jump ret_nbr_next notEqual steam team
 sensor stype src @type
 jump ret_nbr_next equal stype @dp-entangle-vault
 jump ret_nbr_next equal stype @dp-entangle-anchor
@@ -447,5 +508,9 @@ jump ret_nbr_loop always 0 0
 ret_anchor_next:
 op add ai ai 1
 jump ret_anchor_loop always 0 0
-main_end:
+team_next:
+op add ti ti 1
+jump team_loop always 0 0
+frame_wait:
+wait loopDelay
 end
