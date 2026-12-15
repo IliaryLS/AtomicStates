@@ -1,8 +1,6 @@
 {
   "type": "StorageBlock",
   "credit": "DP-原子物态",
-  "description": "[accent]世处依赖[] 直接收纳物资作为量子纠缠发射端，发射无需消耗自身算子。",
-  "details": "[accent]世处依赖[]\n\n直接向锚点输入物资（容量 20），满 10 个即触发批量量子迁跃；发射锚点自身无需纠缠算子。\n\n若没有接收仓拉取且核心算子高于 30 个保留阈值，锚点内物资会仅消耗核心算子自动瞬移回核。",
   "category": "distribution",
   "databaseTag": "distribution",
   "buildVisibility": "shown",

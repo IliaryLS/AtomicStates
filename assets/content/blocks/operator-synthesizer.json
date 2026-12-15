@@ -1,8 +1,6 @@
 {
   "type": "StorageBlock",
   "credit": "DP-原子物态",
-  "description": "[accent]世处依赖[] 吸收贴边逻辑处理器算力或通过贴边内存元解码产出纠缠算子。",
-  "details": "[accent]世处依赖[]\n\n贴边放置信息板（@message）时，世界处理器会自动写入完整的生产与区块解码说明。\n\n简述：贴边逻辑处理器提供对数增长被动算力（接入后自动禁用）；贴边内存元支持 61 格 PoW 区块解码产出爆发算子。",
   "category": "logic",
   "databaseTag": "logic",
   "buildVisibility": "shown",

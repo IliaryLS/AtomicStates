@@ -1,8 +1,6 @@
 {
   "type": "StorageBlock",
   "credit": "DP-原子物态",
-  "description": "[accent]世处依赖[] 投入纠缠算子，按相邻装卸器或分类器配置批量拉取远端或核心物资。",
-  "details": "[accent]世处依赖[]\n\n在接收仓旁放置已配置目标物品的装卸器或分类器并输入纠缠算子：\n- 从发射锚点拉取（满 10 个触发）：仅消耗接收仓等量算子。\n- 从核心拉取（核心固定保留 30 算子）：双端各消耗等量算子。",
   "category": "distribution",
   "databaseTag": "distribution",
   "buildVisibility": "shown",

@@ -20,12 +20,9 @@
   "transitionDamage": 60.0,
   "dragMultiplier": 3.0,
   "color": "4fb648ff",
-  "localizedName": "[#4fb648ff]同化[]",
   "speedMultiplier": 0.8,
   "intervalDamageTime": 10800.0,
   "intervalDamage": 102000.0,
-  "details": "多诺晶正在你的体内生长。\n\n共振晶塔可以消除它们。",
-  "description": "转化目标结构组成为多诺晶结构。单位将在3分钟后直接死亡。共振会使多诺莉安失活。",
   "hideDetails": "false",
   "credit": "DP-原子物态",
   "applyEffect": {

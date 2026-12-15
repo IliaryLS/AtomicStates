@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.5)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.5.3)
 #   - Multi-team support (teams 1..6, strict integer @team isolation)
 #   - Verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
@@ -16,15 +16,18 @@
 #           6 quantum (raw=360) -> eff=117 -> 19.50 ops/s
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +4)
 #   - Entangle Anchor (1x1, cap 20) & Vault (2x2, cap 200) & Core:
-#       * Direct storage on Anchor, batch-of-10 trigger (batchSize=10)
+#       * Direct storage on Anchor, >=10 trigger & drain-all (batchSize=10 threshold)
 #       * Anchor needs ZERO operators (Stage 2A consumes Vault ops only;
 #         Stage 3 auto-return consumes Core ops only above coreOpReserve=30)
-#       * Stage 2B Core -> Vault respects coreOpReserve=30, consumes both sides
+#       * Stage 2B Core -> Vault & Stage 3 Anchor -> Core pick NEAREST core
+#         on team `ti` when multiple cores exist, protecting coreOpReserve=30
+#       * Unconfigured (@config == null) @unloader touching Vault is paused
+#         automatically (re-enabled on valid item select) to prevent operator leak
 #   - Visuals (100% verified v160.7 LogicFx & World Markers):
 #       * Rotating top 4-sided diamond ShapeMarker on every Anchor (#ff8a47)
 #         & Vault (#b67dff) at Layer.blockOver (35), auto-cleaned on destroy
-#       * Compact colored wave + hitSquare burst (Hell Orange -> Quantum Purple)
-#       * Bounded translucent gradient LineMarker pool (IDs 9100..9111, auto-TTL)
+#       * Subtle low-opacity wave pulse (Hell Orange -> Quantum Purple)
+#       * Bounded low-opacity gradient LineMarker pool (IDs 9100..9111, auto-TTL)
 # ==============================================================================
 # Player Track-B Mini-Blockchain PoW Mining Example (10 lines, link to cell1):
 #   read target cell1 0
@@ -234,8 +237,8 @@ jump perim_next greaterThanEq curOps synCap
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
-effect sparkBig sx sy 0 %b67dff
-effect wave sx sy 10 %b67dff
+effect spark sx sy 0 %b67dff50
+effect wave sx sy 2.4 %b67dff48
 jump cell_new_blk always 0 0
 cell_init_tbl:
 set tbi 0
@@ -295,7 +298,7 @@ jump syn_next lessThanEq grant 0
 op add curOps curOps grant
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
-effect spark sx sy 0 %b67dff
+effect spark sx sy 0 %b67dff40
 syn_next:
 op add si si 1
 jump syn_loop always 0 0
@@ -303,6 +306,7 @@ jump syn_loop always 0 0
 # Stage 2: Vault Top Diamond + Entangled Pull (Anchor -> Vault, Core -> Vault)
 # ------------------------------------------------------------------------------
 transfer_stage:
+fetch coreCount cCnt ti 0 0
 fetch core core ti 0 0
 jump stage3_anchors lessThanEq vCount 0
 set vi 0
@@ -318,14 +322,13 @@ op add vmid vBase vi
 makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
 setmarker shape vmid 4 0 0
-setmarker radius vmid 5.2 0 0
-setmarker stroke vmid 1.1 0 0
+setmarker radius vmid 4.6 0 0
+setmarker stroke vmid 0.8 0 0
 setmarker drawLayer vmid 35 0 0
-setmarker color vmid %b67dffdd 0 0
+setmarker color vmid %b67dff60 0 0
 setmarker rotation vmid rotPos 0 0
 v_draw_skip:
 sensor ops vault @dp-entangle-operator
-jump vault_next lessThan ops 1
 sensor vCap vault @itemCapacity
 op floor bx vx 0
 op floor by vy 0
@@ -383,19 +386,27 @@ jump rs_read equal atype @sorter
 jump rs_next always 0 0
 rs_read:
 sensor cfg adj @config
-jump rs_next equal cfg null
-jump rs_next equal cfg @dp-entangle-operator
+jump rs_empty strictEqual cfg null
+jump rs_empty strictEqual cfg @dp-entangle-operator
+jump rs_set notEqual atype @unloader
+control enabled adj 1 0 0 0
+rs_set:
+jump rs_next notEqual reqItem null
 set reqItem cfg
-jump req_done always 0 0
+jump rs_next always 0 0
+rs_empty:
+jump rs_next notEqual atype @unloader
+control enabled adj 0 0 0 0
 rs_next:
 op add side side 1
 jump req_scan always 0 0
 req_done:
-jump vault_next equal reqItem null
+jump vault_next strictEqual reqItem null
+jump vault_next lessThan ops 1
 sensor curItem vault reqItem
 op sub space vCap curItem
 jump vault_next lessThan space 1
-# --- Stage 2A: Anchor -> Vault (Direct storage, batch-of-10, Anchor needs 0 ops) ---
+# --- Stage 2A: Anchor -> Vault (Direct storage, >=10 trigger & drain-all, Anchor needs 0 ops) ---
 set ai 0
 anchor_loop:
 jump stage2b_core_pull greaterThanEq ai aCount
@@ -405,7 +416,7 @@ fetch build anc ti ai @dp-entangle-anchor
 jump anchor_next equal anc null
 sensor avail anc reqItem
 jump anchor_next lessThan avail batchSize
-op min xfer batchSize ops
+op min xfer avail ops
 op min xfer xfer space
 jump anchor_next lessThan xfer 1
 op sub newAnc avail xfer
@@ -417,18 +428,16 @@ setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
 sensor ax anc @x
 sensor ay anc @y
-effect wave ax ay 8 %ff8a47
-effect hitSquare ax ay 0 %ff8a47
-effect wave vx vy 12 %b67dff
-effect hitSquare vx vy 0 %b67dff
+effect wave ax ay 1.4 %ff8a4742
+effect wave vx vy 2.0 %b67dff42
 op add mid 9100 linkHead
 makemarker line mid ax ay true
 setmarker endPos mid vx vy 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 1.5 0 0
-setmarker drawLayer mid 110 0 0
-setmarker colori mid 0 %ff8a4770 0
-setmarker colori mid 1 %b67dff70 0
+setmarker stroke mid 0.85 0 0
+setmarker drawLayer mid 75 0 0
+setmarker colori mid 0 %ff8a4728 0
+setmarker colori mid 1 %b67dff28 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump anchor_next notEqual linkHead linkTail
@@ -437,9 +446,10 @@ op mod linkTail linkTail linkMax
 anchor_next:
 op add ai ai 1
 jump anchor_loop always 0 0
-# --- Stage 2B: Core -> Vault (keeps coreOpReserve=30, consumes both sides) ---
+# --- Stage 2B: Nearest Core -> Vault (keeps coreOpReserve=30, consumes both sides) ---
 stage2b_core_pull:
-jump vault_next equal core null
+jump vault_next lessThanEq cCnt 0
+jump vault_next strictEqual core null
 jump vault_next lessThan ops 1
 jump vault_next lessThan space 1
 sensor coreOps core @dp-entangle-operator
@@ -452,28 +462,48 @@ op min xfer xfer freeCoreOps
 op min xfer xfer cAvail
 op min xfer xfer space
 jump vault_next lessThan xfer 1
+# Find nearest core on team ti to Vault (vx, vy)
+set nearCore core
+set nearD2 999999999
+set ci 0
+s2b_core_loop:
+jump s2b_core_done greaterThanEq ci cCnt
+fetch core cCand ti ci 0
+jump s2b_core_next strictEqual cCand null
+sensor ccx cCand @x
+sensor ccy cCand @y
+op sub cdx ccx vx
+op sub cdy ccy vy
+op mul cd2 cdx cdx
+op mul cdy2 cdy cdy
+op add cd2 cd2 cdy2
+jump s2b_core_next greaterThanEq cd2 nearD2
+set nearD2 cd2
+set nearCore cCand
+s2b_core_next:
+op add ci ci 1
+jump s2b_core_loop always 0 0
+s2b_core_done:
 op sub coreOps coreOps xfer
 op sub cAvail cAvail xfer
 op sub ops ops xfer
 op add curItem curItem xfer
-setprop @dp-entangle-operator core coreOps
-setprop reqItem core cAvail
+setprop @dp-entangle-operator nearCore coreOps
+setprop reqItem nearCore cAvail
 setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
-sensor coreX core @x
-sensor coreY core @y
-effect wave coreX coreY 10 %ff8a47
-effect hitSquare coreX coreY 0 %ff8a47
-effect wave vx vy 12 %b67dff
-effect hitSquare vx vy 0 %b67dff
+sensor coreX nearCore @x
+sensor coreY nearCore @y
+effect wave coreX coreY 2.4 %ff8a4742
+effect wave vx vy 2.0 %b67dff42
 op add mid 9100 linkHead
 makemarker line mid coreX coreY true
 setmarker endPos mid vx vy 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 1.5 0 0
-setmarker drawLayer mid 110 0 0
-setmarker colori mid 0 %ff8a4770 0
-setmarker colori mid 1 %b67dff70 0
+setmarker stroke mid 0.85 0 0
+setmarker drawLayer mid 75 0 0
+setmarker colori mid 0 %ff8a4728 0
+setmarker colori mid 1 %b67dff28 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump vault_next notEqual linkHead linkTail
@@ -489,13 +519,10 @@ stage3_anchors:
 jump team_next lessThanEq aCount 0
 set coreOps 0
 set coreCap 0
-set coreX 0
-set coreY 0
-jump ret_init_done equal core null
+jump ret_init_done lessThanEq cCnt 0
+jump ret_init_done strictEqual core null
 sensor coreOps core @dp-entangle-operator
 sensor coreCap core @itemCapacity
-sensor coreX core @x
-sensor coreY core @y
 ret_init_done:
 set ai 0
 ret_anchor_loop:
@@ -510,10 +537,10 @@ op add amid aBase ai
 makemarker shape amid ax ay false
 setmarker pos amid ax ay 0
 setmarker shape amid 4 0 0
-setmarker radius amid 2.4 0 0
-setmarker stroke amid 1.1 0 0
+setmarker radius amid 2.2 0 0
+setmarker stroke amid 0.8 0 0
 setmarker drawLayer amid 35 0 0
-setmarker color amid %ff8a47dd 0 0
+setmarker color amid %ff8a4760 0 0
 setmarker rotation amid rotNeg 0 0
 a_draw_skip:
 jump ret_anchor_next equal core null
@@ -527,27 +554,49 @@ jump ret_anchor_next lessThan avail batchSize
 sensor cCur core retItem
 op sub cSpace coreCap cCur
 jump ret_anchor_next lessThan cSpace 1
-op min xfer batchSize freeCoreOps
+op min xfer avail freeCoreOps
 op min xfer xfer cSpace
 jump ret_anchor_next lessThan xfer 1
+# Find nearest core on team ti to Anchor (ax, ay)
+set nearCore core
+set nearD2 999999999
+set ci 0
+s3_core_loop:
+jump s3_core_done greaterThanEq ci cCnt
+fetch core cCand ti ci 0
+jump s3_core_next strictEqual cCand null
+sensor ccx cCand @x
+sensor ccy cCand @y
+op sub cdx ccx ax
+op sub cdy ccy ay
+op mul cd2 cdx cdx
+op mul cdy2 cdy cdy
+op add cd2 cd2 cdy2
+jump s3_core_next greaterThanEq cd2 nearD2
+set nearD2 cd2
+set nearCore cCand
+s3_core_next:
+op add ci ci 1
+jump s3_core_loop always 0 0
+s3_core_done:
+sensor coreX nearCore @x
+sensor coreY nearCore @y
 op sub avail avail xfer
 op sub coreOps coreOps xfer
 op add cCur cCur xfer
 setprop retItem anc avail
-setprop @dp-entangle-operator core coreOps
-setprop retItem core cCur
-effect wave ax ay 8 %ff8a47
-effect hitSquare ax ay 0 %ff8a47
-effect wave coreX coreY 12 %b67dff
-effect hitSquare coreX coreY 0 %b67dff
+setprop @dp-entangle-operator nearCore coreOps
+setprop retItem nearCore cCur
+effect wave ax ay 1.4 %ff8a4742
+effect wave coreX coreY 2.4 %b67dff42
 op add mid 9100 linkHead
 makemarker line mid ax ay true
 setmarker endPos mid coreX coreY 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 1.5 0 0
-setmarker drawLayer mid 110 0 0
-setmarker colori mid 0 %ff8a4770 0
-setmarker colori mid 1 %b67dff70 0
+setmarker stroke mid 0.85 0 0
+setmarker drawLayer mid 75 0 0
+setmarker colori mid 0 %ff8a4728 0
+setmarker colori mid 1 %b67dff28 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump ret_anchor_next notEqual linkHead linkTail
