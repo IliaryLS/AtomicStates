@@ -111,18 +111,53 @@
         "suffix": "-doralian"
       },
       {
-        "type": "DrawRegion",
-        "suffix": "-rotator",
-        "spinSprite": true,
-        "rotateSpeed": 2.8
+        "type": "DrawBubbles",
+        "color": "ffd280ff",
+        "amount": 12,
+        "sides": 6,
+        "spread": 7.5,
+        "radius": 2.2,
+        "timeScl": 45,
+        "recurrence": 4,
+        "strokeMin": 0.3
+      },
+      {
+        "type": "DrawPistons",
+        "suffix": "-piston",
+        "sides": 4,
+        "sinMag": 2.0,
+        "sinScl": 4.5,
+        "lenOffset": -1.5,
+        "sideOffset": 0
       },
       {
         "type": "DrawDefault"
       },
       {
+        "type": "DrawPulseShape",
+        "square": true,
+        "color": "ff8a47ff",
+        "radiusScl": 0.42,
+        "stroke": 1.5,
+        "minStroke": 0.2,
+        "timeScl": 80
+      },
+      {
         "type": "DrawGlowRegion",
         "suffix": "-glow",
-        "color": "c8d8f0ff"
+        "color": "ff8a47ff"
+      },
+      {
+        "type": "DrawSoftParticles",
+        "color": "ff9a52ff",
+        "color2": "ffd8b0ff",
+        "alpha": 0.36,
+        "particles": 24,
+        "particleLife": 90,
+        "particleRad": 13.5,
+        "particleSize": 6.0,
+        "fadeMargin": 0.4,
+        "rotateScl": 1.2
       }
     ]
   },

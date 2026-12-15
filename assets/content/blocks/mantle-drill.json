@@ -1,5 +1,5 @@
 {
-  "type": "SolidPump",
+  "type": "AttributeCrafter",
   "credit": "DP-原子物态",
   "category": "production",
   "databaseTag": "production",
@@ -9,17 +9,112 @@
   ],
   "size": 3,
   "health": 640,
+  "buildCostMultiplier": 4.5,
   "hasPower": true,
   "hasLiquids": true,
   "liquidCapacity": 80,
-  "result": "slag",
-  "pumpAmount": 0.3,
+  "craftTime": 120,
+  "warmupSpeed": 0.015,
   "baseEfficiency": 1.0,
   "attribute": "heat",
-  "rotateSpeed": -2.4,
+  "boostScale": 0.11111111,
+  "maxBoost": 1.0,
+  "outputLiquid": {
+    "liquid": "slag",
+    "amount": 0.3
+  },
   "updateEffect": "pulverizeRed",
-  "updateEffectChance": 0.04,
+  "updateEffectChance": 0.03,
+  "craftEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect",
+        "particles": 8,
+        "length": 15,
+        "baseLength": 2,
+        "lifetime": 38,
+        "interp": "pow3Out",
+        "sizeInterp": "pow2In",
+        "sizeFrom": 3.2,
+        "sizeTo": 0.4,
+        "colorFrom": "ffd280ff",
+        "colorTo": "ff8a47ff"
+      },
+      {
+        "type": "WaveEffect",
+        "lifetime": 30,
+        "sizeFrom": 2.0,
+        "sizeTo": 11.0,
+        "strokeFrom": 2.0,
+        "strokeTo": 0.0,
+        "colorFrom": "ffa166ff",
+        "colorTo": "c9413288"
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 6,
+        "line": true,
+        "length": 18,
+        "baseLength": 3,
+        "lifetime": 26,
+        "lenFrom": 4.2,
+        "lenTo": 0.6,
+        "strokeFrom": 1.4,
+        "strokeTo": 0.4,
+        "colorFrom": "ff8a47ff",
+        "colorTo": "c94132ff"
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 4,
+        "length": 12,
+        "baseLength": 2,
+        "lifetime": 46,
+        "interp": "pow2Out",
+        "sizeFrom": 2.5,
+        "sizeTo": 5.8,
+        "colorFrom": "f0f4f8aa",
+        "colorTo": "b0bac000"
+      }
+    ]
+  },
   "fullOverride": "dp-mantle-drill-full",
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "drawLiquid": "slag",
+        "suffix": "-liquid"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-rotator",
+        "spinSprite": true,
+        "rotateSpeed": -2.4
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-top"
+      },
+      {
+        "type": "DrawSoftParticles",
+        "color": "ff9a52ff",
+        "color2": "ffd8b0ff",
+        "alpha": 0.36,
+        "particles": 22,
+        "particleLife": 95,
+        "particleRad": 10.5,
+        "particleSize": 5.5,
+        "fadeMargin": 0.4,
+        "rotateScl": 1.2
+      }
+    ]
+  },
   "consumes": {
     "power": 7.5,
     "liquid": {
