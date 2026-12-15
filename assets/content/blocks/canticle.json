@@ -399,7 +399,7 @@
         "strokeTo": 1.4,
         "color": "75d6ff00",
         "colorTo": "ddf7ffff",
-        "layer": 109.97
+        "layer": 110.03
       },
       {
         "type": "RegionPart",
@@ -455,7 +455,7 @@
             "stroke": 0,
             "strokeTo": 1.6,
             "color": "e8f6ff00",
-            "colorTo": "e8f6ff55",
+            "colorTo": "e8f6ff36",
             "layer": 109.94
           },
           {
@@ -510,7 +510,7 @@
             "shapeRotation": 45,
             "color": "ffffff00",
             "colorTo": "ffffffff",
-            "layer": 109.995
+            "layer": 110.04
           }
         ]
       },
@@ -570,7 +570,7 @@
             "stroke": 0,
             "strokeTo": 1.6,
             "color": "78d4ff00",
-            "colorTo": "78d4ff55",
+            "colorTo": "78d4ff36",
             "layer": 109.94
           },
           {
@@ -625,7 +625,7 @@
             "shapeRotation": 45,
             "color": "dff7ff00",
             "colorTo": "dff7ffff",
-            "layer": 109.995
+            "layer": 110.04
           }
         ]
       },
@@ -685,7 +685,7 @@
             "stroke": 0,
             "strokeTo": 1.6,
             "color": "ff945200",
-            "colorTo": "ff945255",
+            "colorTo": "ff945236",
             "layer": 109.94
           },
           {
@@ -740,7 +740,7 @@
             "shapeRotation": 45,
             "color": "ffe4cc00",
             "colorTo": "ffe4ccff",
-            "layer": 109.995
+            "layer": 110.04
           }
         ]
       },
@@ -769,7 +769,7 @@
         "strokeTo": 1.5,
         "color": "ddf7ff00",
         "colorTo": "ddf7ffff",
-        "layer": 109.96
+        "layer": 110.025
       },
       {
         "type": "ShapePart",
@@ -793,7 +793,7 @@
         "radiusTo": 1.25,
         "color": "ffffff00",
         "colorTo": "ffffffff",
-        "layer": 109.965
+        "layer": 110.03
       },
       {
         "type": "HaloPart",
@@ -823,7 +823,7 @@
         "triLengthTo": 6.5,
         "color": "ddf7ff00",
         "colorTo": "ddf7ffee",
-        "layer": 109.96
+        "layer": 110.025
       }
     ],
     "ammoParts": {
@@ -865,7 +865,7 @@
           "radiusTo": 3,
           "color": "75d6ff00",
           "colorTo": "75d6ff70",
-          "layer": 109.97
+          "layer": 110.025
         },
         {
           "type": "FlarePart",
@@ -894,7 +894,7 @@
           "color2": "ffffffff",
           "spinSpeed": -0.65,
           "followRotation": true,
-          "layer": 110.0
+          "layer": 110.05
         },
         {
           "type": "ShapePart",
@@ -922,7 +922,7 @@
           "rotateSpeed": -1.1,
           "color": "8fd8ff00",
           "colorTo": "8fd8ffff",
-          "layer": 109.99
+          "layer": 110.035
         },
         {
           "type": "HaloPart",
@@ -951,7 +951,7 @@
           "triLength": 0,
           "triLengthTo": 24.5,
           "color": "75d6ff00",
-          "colorTo": "75d6ff70",
+          "colorTo": "75d6ff48",
           "layer": 109.975
         },
         {
@@ -982,7 +982,7 @@
           "triLength": 0,
           "triLengthTo": 8,
           "color": "75d6ff00",
-          "colorTo": "75d6ff70",
+          "colorTo": "75d6ff48",
           "layer": 109.975
         },
         {
@@ -1146,7 +1146,7 @@
           "radiusTo": 3,
           "color": "ff7d3800",
           "colorTo": "ff7d3870",
-          "layer": 109.97
+          "layer": 110.025
         },
         {
           "type": "FlarePart",
@@ -1175,7 +1175,7 @@
           "color2": "ffffffff",
           "spinSpeed": 1.45,
           "followRotation": true,
-          "layer": 110.0
+          "layer": 110.05
         },
         {
           "type": "ShapePart",
@@ -1203,7 +1203,7 @@
           "rotateSpeed": 1.2,
           "color": "ff884400",
           "colorTo": "ff8844ff",
-          "layer": 109.99
+          "layer": 110.035
         },
         {
           "type": "HaloPart",
@@ -1232,7 +1232,7 @@
           "triLength": 0,
           "triLengthTo": 24.5,
           "color": "ff843e00",
-          "colorTo": "ff843e70",
+          "colorTo": "ff843e48",
           "layer": 109.975
         },
         {
@@ -1263,7 +1263,7 @@
           "triLength": 0,
           "triLengthTo": 8,
           "color": "ff843e00",
-          "colorTo": "ff843e70",
+          "colorTo": "ff843e48",
           "layer": 109.975
         },
         {
