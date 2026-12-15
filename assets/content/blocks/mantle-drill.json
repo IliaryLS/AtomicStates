@@ -23,8 +23,22 @@
     "liquid": "slag",
     "amount": 0.3
   },
-  "updateEffect": "pulverizeRed",
-  "updateEffectChance": 0.03,
+  "updateEffect": {
+    "type": "ParticleEffect",
+    "interp": "smoother",
+    "sizeInterp": "slope",
+    "particles": 3,
+    "length": 15.0,
+    "lifetime": 150.0,
+    "sizeFrom": 1.0,
+    "sizeTo": 8.0,
+    "colorFrom": "ff9a5230",
+    "colorTo": "ffd8b000",
+    "lightColor": "00000000",
+    "lightScl": 0.0
+  },
+  "updateEffectChance": 0.06,
+  "updateEffectSpread": 6.0,
   "craftEffect": {
     "type": "MultiEffect",
     "effects": [
@@ -84,7 +98,13 @@
     "type": "DrawMulti",
     "drawers": [
       {
-        "type": "DrawDefault"
+        "type": "DrawPistons",
+        "suffix": "",
+        "sides": 1,
+        "angleOffset": 0,
+        "sinMag": 0.32,
+        "sinScl": 0.7,
+        "lenOffset": -0.16
       },
       {
         "type": "DrawLiquidRegion",
@@ -98,20 +118,13 @@
         "rotateSpeed": -2.4
       },
       {
-        "type": "DrawRegion",
-        "suffix": "-top"
-      },
-      {
-        "type": "DrawSoftParticles",
-        "color": "ff9a52ff",
-        "color2": "ffd8b0ff",
-        "alpha": 0.36,
-        "particles": 22,
-        "particleLife": 95,
-        "particleRad": 10.5,
-        "particleSize": 5.5,
-        "fadeMargin": 0.4,
-        "rotateScl": 1.2
+        "type": "DrawPistons",
+        "suffix": "-top",
+        "sides": 1,
+        "angleOffset": 0,
+        "sinMag": 0.42,
+        "sinScl": 0.6,
+        "lenOffset": -0.21
       }
     ]
   },

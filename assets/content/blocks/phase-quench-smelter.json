@@ -131,7 +131,13 @@
         "sideOffset": 0
       },
       {
-        "type": "DrawDefault"
+        "type": "DrawPistons",
+        "suffix": "",
+        "sides": 1,
+        "angleOffset": 0,
+        "sinMag": 0.32,
+        "sinScl": 0.85,
+        "lenOffset": -0.16
       },
       {
         "type": "DrawPulseShape",
@@ -148,16 +154,19 @@
         "color": "ff8a47ff"
       },
       {
-        "type": "DrawSoftParticles",
-        "color": "ff9a52ff",
-        "color2": "ffd8b0ff",
-        "alpha": 0.36,
-        "particles": 24,
-        "particleLife": 90,
-        "particleRad": 13.5,
-        "particleSize": 6.0,
-        "fadeMargin": 0.4,
-        "rotateScl": 1.2
+        "type": "DrawParticles",
+        "color": "ff9a52",
+        "alpha": 0.22,
+        "poly": false,
+        "blending": "normal",
+        "particles": 18,
+        "particleLife": 150.0,
+        "particleRad": 17.0,
+        "particleSize": 7.5,
+        "particleInterp": "smoother",
+        "particleSizeInterp": "slope",
+        "fadeMargin": 0.35,
+        "rotateScl": 1.0
       }
     ]
   },
