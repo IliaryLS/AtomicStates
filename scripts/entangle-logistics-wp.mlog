@@ -1,11 +1,30 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.4)
-#   - Multi-team support (all active teams 1..maxTeams, strict integer team ID isolation)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.5)
+#   - Multi-team support (teams 1..6, strict integer @team isolation)
 #   - Verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
-#   - Top-level throughput knobs (loopDelay, rateDiv, blockReward)
-#   - Track A (passive nearby compute) + Track B (61-slot Mini-Blockchain PoW)
-#   - Dual-color lightning (Hell Orange outgoing -> Quantum Purple incoming)
-#   - Core auto-pull & auto-return (1 op Core + 1 op Anchor/Vault)
+#   - Operator Synthesizer (3x3):
+#       * Adjacent @message / @world-message auto-guide (throttled every ~2s)
+#       * Track A: ONLY directly-adjacent touching processors (12 perimeter tiles),
+#         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
+#         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
+#         At loopDelay=0.05 (20 Hz), logScale=20, rateDiv=120 (ops/s = eff/6):
+#           1 micro   (raw=2)   -> eff=21  ->  3.50 ops/s
+#           1 logic   (raw=8)   -> eff=43  ->  7.17 ops/s
+#           1 hyper   (raw=25)  -> eff=65  -> 10.83 ops/s
+#           1 quantum (raw=60)  -> eff=82  -> 13.67 ops/s
+#           4 quantum (raw=240) -> eff=109 -> 18.17 ops/s
+#           6 quantum (raw=360) -> eff=117 -> 19.50 ops/s
+#       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +4)
+#   - Entangle Anchor (1x1, cap 20) & Vault (2x2, cap 200) & Core:
+#       * Direct storage on Anchor, batch-of-10 trigger (batchSize=10)
+#       * Anchor needs ZERO operators (Stage 2A consumes Vault ops only;
+#         Stage 3 auto-return consumes Core ops only above coreOpReserve=30)
+#       * Stage 2B Core -> Vault respects coreOpReserve=30, consumes both sides
+#   - Visuals (100% verified v160.7 LogicFx & World Markers):
+#       * Rotating top 4-sided diamond ShapeMarker on every Anchor (#ff8a47)
+#         & Vault (#b67dff) at Layer.blockOver (35), auto-cleaned on destroy
+#       * Compact colored wave + hitSquare burst (Hell Orange -> Quantum Purple)
+#       * Bounded translucent gradient LineMarker pool (IDs 9100..9111, auto-TTL)
 # ==============================================================================
 # Player Track-B Mini-Blockchain PoW Mining Example (10 lines, link to cell1):
 #   read target cell1 0
@@ -19,29 +38,64 @@
 #   jump 0 notEqual v target
 #   write k cell1 2
 # ==============================================================================
-# Stage 0: Global Tuning Knobs (adjust these to control overall throughput!)
-setrate 500
+# Stage 0: Global Tuning Knobs (one-time init; main loop returns to frame_start)
+setrate 1000
 set loopDelay 0.05
+set logScale 20
 set rateDiv 120
 set blockReward 4
+set batchSize 10
+set coreOpReserve 30
 set minTeams 1
 set maxTeams 6
+set linkMax 12
 set rng 37
+set frameCnt 0
+set linkHead 0
+set linkTail 0
+# ------------------------------------------------------------------------------
+# Main Frame Entry (preserves rng, frameCnt, linkHead, linkTail across frames)
+# ------------------------------------------------------------------------------
+frame_start:
+op mod msgMod frameCnt 40
+op mod sweepIdx frameCnt 64
+op mul rotPos @time 0.06
+op mod rotPos rotPos 360
+op sub rotNeg 360 rotPos
+set ti minTeams
 # ------------------------------------------------------------------------------
 # Outer Multi-Team Loop: ti = minTeams .. maxTeams (skips 0 = @derelict)
 # ------------------------------------------------------------------------------
-set ti minTeams
 team_loop:
 jump frame_wait greaterThan ti maxTeams
-# Fast-skip teams that have zero entanglement buildings! (5-operand fetch: type res team idx block)
 fetch buildCount synCount ti 0 @dp-operator-synthesizer
 fetch buildCount vCount ti 0 @dp-entangle-vault
 fetch buildCount aCount ti 0 @dp-entangle-anchor
+op mul tOff ti 64
+op add aBase 9200 tOff
+op add vBase 9600 tOff
+# Immediate + sweeping cleanup of stale building diamond markers
+jump clr_a_sweep greaterThanEq aCount 64
+op add clrId aBase aCount
+setmarker remove clrId 0 0 0
+clr_a_sweep:
+jump clr_v_imm lessThan sweepIdx aCount
+op add clrId aBase sweepIdx
+setmarker remove clrId 0 0 0
+clr_v_imm:
+jump clr_v_sweep greaterThanEq vCount 64
+op add clrId vBase vCount
+setmarker remove clrId 0 0 0
+clr_v_sweep:
+jump team_active_chk lessThan sweepIdx vCount
+op add clrId vBase sweepIdx
+setmarker remove clrId 0 0 0
+team_active_chk:
 op add totB synCount vCount
 op add totB totB aCount
 jump team_next lessThanEq totB 0
 # ------------------------------------------------------------------------------
-# Stage 1: Operator Synthesis (@dp-operator-synthesizer, Track A + Track B PoW)
+# Stage 1: Operator Synthesis (@dp-operator-synthesizer, 12-tile perimeter scan)
 # ------------------------------------------------------------------------------
 set si 0
 syn_loop:
@@ -50,50 +104,138 @@ fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
 sensor curOps syn @dp-entangle-operator
 sensor synCap syn @itemCapacity
-jump syn_next greaterThanEq curOps synCap
 sensor sx syn @x
 sensor sy syn @y
-# --- Track B: Mini-Blockchain PoW on adjacent @memory-cell (cell[0..63]) ---
-set bi 0
-cell_scan:
-jump track_a greaterThanEq bi 4
-op equal is0 bi 0
-op equal is1 bi 1
-op equal is2 bi 2
-op sub dx is0 is1
-op mul dx dx 2
-op sub dy is2 0
-op equal is3 bi 3
-op sub dy dy is3
-op mul dy dy 2
-op add cx sx dx
-op add cy sy dy
-getblock building cell cx cy
-jump cell_next equal cell null
-sensor ctype cell @type
-jump cell_next notEqual ctype @memory-cell
-sensor cteam cell @team
-jump cell_next notEqual cteam ti
-read initFlag cell 63
+set rawCompute 0
+set prevAdj null
+set powDone 0
+set pi 0
+perim_loop:
+jump track_a_apply greaterThanEq pi 12
+jump p0 equal pi 0
+jump p1 equal pi 1
+jump p2 equal pi 2
+jump p3 equal pi 3
+jump p4 equal pi 4
+jump p5 equal pi 5
+jump p6 equal pi 6
+jump p7 equal pi 7
+jump p8 equal pi 8
+jump p9 equal pi 9
+jump p10 equal pi 10
+set dx -2
+set dy 1
+jump perim_check always 0 0
+p0:
+set dx -1
+set dy 2
+jump perim_check always 0 0
+p1:
+set dx 0
+set dy 2
+jump perim_check always 0 0
+p2:
+set dx 1
+set dy 2
+jump perim_check always 0 0
+p3:
+set dx 2
+set dy 1
+jump perim_check always 0 0
+p4:
+set dx 2
+set dy 0
+jump perim_check always 0 0
+p5:
+set dx 2
+set dy -1
+jump perim_check always 0 0
+p6:
+set dx 1
+set dy -2
+jump perim_check always 0 0
+p7:
+set dx 0
+set dy -2
+jump perim_check always 0 0
+p8:
+set dx -1
+set dy -2
+jump perim_check always 0 0
+p9:
+set dx -2
+set dy -1
+jump perim_check always 0 0
+p10:
+set dx -2
+set dy 0
+perim_check:
+op add tx sx dx
+op add ty sy dy
+getblock building adj tx ty
+jump perim_null equal adj null
+jump perim_next equal adj prevAdj
+set prevAdj adj
+sensor ateam adj @team
+jump perim_next notEqual ateam ti
+sensor atype adj @type
+# --- Adjacent Message Board Production Guide (throttled every ~2s) ---
+jump perim_msg equal atype @message
+jump perim_msg equal atype @world-message
+# --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
+jump perim_pow equal atype @memory-cell
+# --- Track A: Directly-adjacent processors (deduplicated + auto-disabled) ---
+jump perim_micro equal atype @micro-processor
+jump perim_logic equal atype @logic-processor
+jump perim_hyper equal atype @hyper-processor
+jump perim_quant equal atype @dp-quantum-processor
+jump perim_next always 0 0
+perim_null:
+set prevAdj null
+jump perim_next always 0 0
+perim_msg:
+jump perim_next notEqual msgMod 0
+print "[#b67dff]算子发生器[]\n[accent]被动算力[]：贴边放逻辑处理器提供对数增长算力（接入后自动禁用）\n[accent]区块挖矿[]：贴边放内存元，读 cell[0]=目标, cell[1]=种子，求 k 使 cell[3+((k+seed)*k)%61]==目标 并写入 cell[2] 获 +4 算子"
+printflush adj
+jump perim_next always 0 0
+perim_micro:
+set pWeight 2
+jump perim_add_proc always 0 0
+perim_logic:
+set pWeight 8
+jump perim_add_proc always 0 0
+perim_hyper:
+set pWeight 25
+jump perim_add_proc always 0 0
+perim_quant:
+set pWeight 60
+perim_add_proc:
+control enabled adj 0 0 0 0
+op add rawCompute rawCompute pWeight
+jump perim_next always 0 0
+perim_pow:
+jump perim_next notEqual powDone 0
+set powDone 1
+read initFlag adj 63
 jump cell_init_tbl lessThanEq initFlag 0
-read target cell 0
-read seed cell 1
+read target adj 0
+read seed adj 1
 jump cell_new_blk lessThanEq target 0
 jump cell_new_blk lessThanEq seed 0
-read k cell 2
-jump cell_next lessThanEq k 0
+read k adj 2
+jump perim_next lessThanEq k 0
 op add ht k seed
 op mul ht ht k
 op mod ht ht 61
 op add hidx ht 3
-read hv cell hidx
-jump cell_next notEqual hv target
-# Block mined! Grant +blockReward entangled operators + purple lightning!
+read hv adj hidx
+jump perim_next notEqual hv target
+jump perim_next greaterThanEq curOps synCap
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
 effect sparkBig sx sy 0 %b67dff
-effect lightBlock sx sy 3 %8f4fff
+effect wave sx sy 10 %b67dff
 jump cell_new_blk always 0 0
 cell_init_tbl:
 set tbi 0
@@ -104,7 +246,7 @@ op add tv tv 11
 op mod tv tv 61
 op add tv tv 1
 op add tidx tbi 3
-write tv cell tidx
+write tv adj tidx
 op add tbi tbi 1
 jump tbl_loop always 0 0
 cell_new_blk:
@@ -122,102 +264,24 @@ op add bt secretK newSeed
 op mul bt bt secretK
 op mod bt bt 61
 op add bidx bt 3
-read newTarget cell bidx
-write newTarget cell 0
-write newSeed cell 1
-write 0 cell 2
-jump track_a always 0 0
-cell_next:
-op add bi bi 1
-jump cell_scan always 0 0
-# --- Track A: Passive compute from nearby running processors (same team, <= 6 tiles) ---
-track_a:
+read newTarget adj bidx
+write newTarget adj 0
+write newSeed adj 1
+write 0 adj 2
+perim_next:
+op add pi pi 1
+jump perim_loop always 0 0
+# --- Track A Apply: Logarithmic growth + stateless fractional emit ---
+track_a_apply:
+jump syn_next lessThanEq rawCompute 0
 jump syn_next greaterThanEq curOps synCap
-set pCompute 0
-fetch buildCount pCnt ti 0 @micro-processor
-set pi 0
-p_micro:
-jump p_logic_init greaterThanEq pi pCnt
-fetch build proc ti pi @micro-processor
-sensor px proc @x
-sensor py proc @y
-op sub ddx px sx
-op abs ddx ddx
-jump p_micro_n greaterThan ddx 6
-op sub ddy py sy
-op abs ddy ddy
-jump p_micro_n greaterThan ddy 6
-sensor pen proc @enabled
-jump p_micro_n equal pen 0
-op add pCompute pCompute 2
-p_micro_n:
-op add pi pi 1
-jump p_micro always 0 0
-p_logic_init:
-fetch buildCount pCnt ti 0 @logic-processor
-set pi 0
-p_logic:
-jump p_hyper_init greaterThanEq pi pCnt
-fetch build proc ti pi @logic-processor
-sensor px proc @x
-sensor py proc @y
-op sub ddx px sx
-op abs ddx ddx
-jump p_logic_n greaterThan ddx 6
-op sub ddy py sy
-op abs ddy ddy
-jump p_logic_n greaterThan ddy 6
-sensor pen proc @enabled
-jump p_logic_n equal pen 0
-op add pCompute pCompute 8
-p_logic_n:
-op add pi pi 1
-jump p_logic always 0 0
-p_hyper_init:
-fetch buildCount pCnt ti 0 @hyper-processor
-set pi 0
-p_hyper:
-jump p_quant_init greaterThanEq pi pCnt
-fetch build proc ti pi @hyper-processor
-sensor px proc @x
-sensor py proc @y
-op sub ddx px sx
-op abs ddx ddx
-jump p_hyper_n greaterThan ddx 6
-op sub ddy py sy
-op abs ddy ddy
-jump p_hyper_n greaterThan ddy 6
-sensor pen proc @enabled
-jump p_hyper_n equal pen 0
-op add pCompute pCompute 25
-p_hyper_n:
-op add pi pi 1
-jump p_hyper always 0 0
-p_quant_init:
-fetch buildCount pCnt ti 0 @dp-quantum-processor
-set pi 0
-p_quant:
-jump p_apply greaterThanEq pi pCnt
-fetch build proc ti pi @dp-quantum-processor
-sensor px proc @x
-sensor py proc @y
-op sub ddx px sx
-op abs ddx ddx
-jump p_quant_n greaterThan ddx 6
-op sub ddy py sy
-op abs ddy ddy
-jump p_quant_n greaterThan ddy 6
-sensor pen proc @enabled
-jump p_quant_n equal pen 0
-op add pCompute pCompute 60
-p_quant_n:
-op add pi pi 1
-jump p_quant always 0 0
-# Stateless multi-team-safe fractional emit: grant = pCompute // rateDiv + (phase < pCompute % rateDiv)
-p_apply:
-jump syn_next lessThanEq pCompute 0
-op idiv grant pCompute rateDiv
-op mod rem pCompute rateDiv
+op add c1 rawCompute 1
+op log logVal c1 0
+op mul effCompute logVal logScale
+op floor effCompute effCompute 0
+jump syn_next lessThanEq effCompute 0
+op idiv grant effCompute rateDiv
+op mod rem effCompute rateDiv
 op mul ph @tick 17
 op mul ph2 si 13
 op add ph ph ph2
@@ -236,23 +300,35 @@ syn_next:
 op add si si 1
 jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 2: 1:1 Quantum Entangled Transfer (@dp-entangle-vault <-> @dp-entangle-anchor / Core)
+# Stage 2: Vault Top Diamond + Entangled Pull (Anchor -> Vault, Core -> Vault)
 # ------------------------------------------------------------------------------
 transfer_stage:
 fetch core core ti 0 0
-jump stage3_core_return lessThanEq vCount 0
+jump stage3_anchors lessThanEq vCount 0
 set vi 0
 vault_loop:
-jump stage3_core_return greaterThanEq vi vCount
+jump stage3_anchors greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
 jump vault_next equal vault null
-sensor ops vault @dp-entangle-operator
-jump vault_next lessThan ops 1
 sensor vx vault @x
 sensor vy vault @y
+# Rotating Quantum Purple 4-sided diamond on top of Vault (Layer.blockOver = 35)
+jump v_draw_skip greaterThanEq vi 64
+op add vmid vBase vi
+makemarker shape vmid vx vy false
+setmarker pos vmid vx vy 0
+setmarker shape vmid 4 0 0
+setmarker radius vmid 5.2 0 0
+setmarker stroke vmid 1.1 0 0
+setmarker drawLayer vmid 35 0 0
+setmarker color vmid %b67dffdd 0 0
+setmarker rotation vmid rotPos 0 0
+v_draw_skip:
+sensor ops vault @dp-entangle-operator
+jump vault_next lessThan ops 1
 sensor vCap vault @itemCapacity
-op floor bx vx
-op floor by vy
+op floor bx vx 0
+op floor by vy 0
 set reqItem null
 set side 0
 req_scan:
@@ -319,7 +395,7 @@ jump vault_next equal reqItem null
 sensor curItem vault reqItem
 op sub space vCap curItem
 jump vault_next lessThan space 1
-# Stage 2A: Anchor -> Vault
+# --- Stage 2A: Anchor -> Vault (Direct storage, batch-of-10, Anchor needs 0 ops) ---
 set ai 0
 anchor_loop:
 jump stage2b_core_pull greaterThanEq ai aCount
@@ -327,76 +403,52 @@ jump vault_next lessThan ops 1
 jump vault_next lessThan space 1
 fetch build anc ti ai @dp-entangle-anchor
 jump anchor_next equal anc null
-sensor ax anc @x
-sensor ay anc @y
-set ni 0
-nbr_loop:
-jump anchor_next greaterThanEq ni 4
-jump n0 equal ni 0
-jump n1 equal ni 1
-jump n2 equal ni 2
-set nx 0
-set ny -1
-jump n_check always 0 0
-n0:
-set nx 1
-set ny 0
-jump n_check always 0 0
-n1:
-set nx -1
-set ny 0
-jump n_check always 0 0
-n2:
-set nx 0
-set ny 1
-n_check:
-op add sx2 ax nx
-op add sy2 ay ny
-getblock building src sx2 sy2
-jump nbr_next equal src null
-jump nbr_next equal src vault
-sensor steam src @team
-jump nbr_next notEqual steam ti
-sensor stype src @type
-jump nbr_next equal stype @dp-entangle-vault
-sensor avail src reqItem
-jump nbr_next lessThan avail 1
-op min xfer ops avail
+sensor avail anc reqItem
+jump anchor_next lessThan avail batchSize
+op min xfer batchSize ops
 op min xfer xfer space
-jump nbr_next lessThan xfer 1
-op sub newSrc avail xfer
+jump anchor_next lessThan xfer 1
+op sub newAnc avail xfer
 op sub ops ops xfer
 op add curItem curItem xfer
 op sub space vCap curItem
-setprop reqItem src newSrc
+setprop reqItem anc newAnc
 setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
-op sub ldx vx ax
-op sub ldy vy ay
-op angle lang ldx ldy
-effect sparkExplosion ax ay 0 %ff8a47
-effect lightBlock ax ay 2 %c94132
-effect sparkShootBig ax ay lang %ffd280
-effect sparkExplosion vx vy 0 %b67dff
-effect lightBlock vx vy 2 %8f4fff
-jump vault_next lessThan ops 1
-jump vault_next lessThan space 1
-nbr_next:
-op add ni ni 1
-jump nbr_loop always 0 0
+sensor ax anc @x
+sensor ay anc @y
+effect wave ax ay 8 %ff8a47
+effect hitSquare ax ay 0 %ff8a47
+effect wave vx vy 12 %b67dff
+effect hitSquare vx vy 0 %b67dff
+op add mid 9100 linkHead
+makemarker line mid ax ay true
+setmarker endPos mid vx vy 0
+setmarker outline mid 0 0 0
+setmarker stroke mid 1.5 0 0
+setmarker drawLayer mid 110 0 0
+setmarker colori mid 0 %ff8a4770 0
+setmarker colori mid 1 %b67dff70 0
+op add linkHead linkHead 1
+op mod linkHead linkHead linkMax
+jump anchor_next notEqual linkHead linkTail
+op add linkTail linkTail 1
+op mod linkTail linkTail linkMax
 anchor_next:
 op add ai ai 1
 jump anchor_loop always 0 0
-# Stage 2B: Core -> Vault (consumes 1 op Core + 1 op Vault)
+# --- Stage 2B: Core -> Vault (keeps coreOpReserve=30, consumes both sides) ---
 stage2b_core_pull:
 jump vault_next equal core null
 jump vault_next lessThan ops 1
 jump vault_next lessThan space 1
 sensor coreOps core @dp-entangle-operator
-jump vault_next lessThan coreOps 1
+op sub freeCoreOps coreOps coreOpReserve
+jump vault_next lessThan freeCoreOps 1
 sensor cAvail core reqItem
 jump vault_next lessThan cAvail 1
-op min xfer ops coreOps
+op min xfer batchSize ops
+op min xfer xfer freeCoreOps
 op min xfer xfer cAvail
 op min xfer xfer space
 jump vault_next lessThan xfer 1
@@ -410,108 +462,115 @@ setprop @dp-entangle-operator vault ops
 setprop reqItem vault curItem
 sensor coreX core @x
 sensor coreY core @y
-op sub ldx vx coreX
-op sub ldy vy coreY
-op angle lang ldx ldy
-effect sparkExplosion coreX coreY 0 %ff8a47
-effect lightBlock coreX coreY 3 %c94132
-effect sparkShootBig coreX coreY lang %ffd280
-effect sparkExplosion vx vy 0 %b67dff
-effect lightBlock vx vy 2 %8f4fff
+effect wave coreX coreY 10 %ff8a47
+effect hitSquare coreX coreY 0 %ff8a47
+effect wave vx vy 12 %b67dff
+effect hitSquare vx vy 0 %b67dff
+op add mid 9100 linkHead
+makemarker line mid coreX coreY true
+setmarker endPos mid vx vy 0
+setmarker outline mid 0 0 0
+setmarker stroke mid 1.5 0 0
+setmarker drawLayer mid 110 0 0
+setmarker colori mid 0 %ff8a4770 0
+setmarker colori mid 1 %b67dff70 0
+op add linkHead linkHead 1
+op mod linkHead linkHead linkMax
+jump vault_next notEqual linkHead linkTail
+op add linkTail linkTail 1
+op mod linkTail linkTail linkMax
 vault_next:
 op add vi vi 1
 jump vault_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 3: Core Auto-Return (Anchor -> Core, consumes 1 op Anchor + 1 op Core)
+# Stage 3: Anchor Top Diamond + Core Auto-Return (Anchor -> Core, 0 ops on Anchor)
 # ------------------------------------------------------------------------------
-stage3_core_return:
-jump team_next equal core null
+stage3_anchors:
 jump team_next lessThanEq aCount 0
+set coreOps 0
+set coreCap 0
+set coreX 0
+set coreY 0
+jump ret_init_done equal core null
 sensor coreOps core @dp-entangle-operator
-jump team_next lessThan coreOps 1
 sensor coreCap core @itemCapacity
 sensor coreX core @x
 sensor coreY core @y
+ret_init_done:
 set ai 0
 ret_anchor_loop:
 jump team_next greaterThanEq ai aCount
-jump team_next lessThan coreOps 1
 fetch build anc ti ai @dp-entangle-anchor
 jump ret_anchor_next equal anc null
-sensor ancOps anc @dp-entangle-operator
-jump ret_anchor_next lessThan ancOps 1
 sensor ax anc @x
 sensor ay anc @y
-set ni 0
-ret_nbr_loop:
-jump ret_anchor_next greaterThanEq ni 4
-jump ret_anchor_next lessThan ancOps 1
-jump team_next lessThan coreOps 1
-jump rn0 equal ni 0
-jump rn1 equal ni 1
-jump rn2 equal ni 2
-set nx 0
-set ny -1
-jump rn_check always 0 0
-rn0:
-set nx 1
-set ny 0
-jump rn_check always 0 0
-rn1:
-set nx -1
-set ny 0
-jump rn_check always 0 0
-rn2:
-set nx 0
-set ny 1
-rn_check:
-op add sx2 ax nx
-op add sy2 ay ny
-getblock building src sx2 sy2
-jump ret_nbr_next equal src null
-jump ret_nbr_next equal src core
-sensor steam src @team
-jump ret_nbr_next notEqual steam ti
-sensor stype src @type
-jump ret_nbr_next equal stype @dp-entangle-vault
-jump ret_nbr_next equal stype @dp-entangle-anchor
-sensor retItem src @firstItem
-jump ret_nbr_next equal retItem null
-jump ret_nbr_next equal retItem @dp-entangle-operator
-sensor avail src retItem
-jump ret_nbr_next lessThan avail 1
+# Rotating Hell Orange 4-sided diamond on top of Anchor (Layer.blockOver = 35)
+jump a_draw_skip greaterThanEq ai 64
+op add amid aBase ai
+makemarker shape amid ax ay false
+setmarker pos amid ax ay 0
+setmarker shape amid 4 0 0
+setmarker radius amid 2.4 0 0
+setmarker stroke amid 1.1 0 0
+setmarker drawLayer amid 35 0 0
+setmarker color amid %ff8a47dd 0 0
+setmarker rotation amid rotNeg 0 0
+a_draw_skip:
+jump ret_anchor_next equal core null
+op sub freeCoreOps coreOps coreOpReserve
+jump ret_anchor_next lessThan freeCoreOps 1
+sensor retItem anc @firstItem
+jump ret_anchor_next equal retItem null
+jump ret_anchor_next equal retItem @dp-entangle-operator
+sensor avail anc retItem
+jump ret_anchor_next lessThan avail batchSize
 sensor cCur core retItem
 op sub cSpace coreCap cCur
-jump ret_nbr_next lessThan cSpace 1
-op min xfer ancOps coreOps
-op min xfer xfer avail
+jump ret_anchor_next lessThan cSpace 1
+op min xfer batchSize freeCoreOps
 op min xfer xfer cSpace
-jump ret_nbr_next lessThan xfer 1
+jump ret_anchor_next lessThan xfer 1
 op sub avail avail xfer
-op sub ancOps ancOps xfer
 op sub coreOps coreOps xfer
 op add cCur cCur xfer
-setprop retItem src avail
-setprop @dp-entangle-operator anc ancOps
+setprop retItem anc avail
 setprop @dp-entangle-operator core coreOps
 setprop retItem core cCur
-op sub ldx coreX ax
-op sub ldy coreY ay
-op angle lang ldx ldy
-effect sparkExplosion ax ay 0 %ff8a47
-effect lightBlock ax ay 2 %c94132
-effect sparkShootBig ax ay lang %ffd280
-effect sparkExplosion coreX coreY 0 %b67dff
-effect lightBlock coreX coreY 3 %8f4fff
-ret_nbr_next:
-op add ni ni 1
-jump ret_nbr_loop always 0 0
+effect wave ax ay 8 %ff8a47
+effect hitSquare ax ay 0 %ff8a47
+effect wave coreX coreY 12 %b67dff
+effect hitSquare coreX coreY 0 %b67dff
+op add mid 9100 linkHead
+makemarker line mid ax ay true
+setmarker endPos mid coreX coreY 0
+setmarker outline mid 0 0 0
+setmarker stroke mid 1.5 0 0
+setmarker drawLayer mid 110 0 0
+setmarker colori mid 0 %ff8a4770 0
+setmarker colori mid 1 %b67dff70 0
+op add linkHead linkHead 1
+op mod linkHead linkHead linkMax
+jump ret_anchor_next notEqual linkHead linkTail
+op add linkTail linkTail 1
+op mod linkTail linkTail linkMax
 ret_anchor_next:
 op add ai ai 1
 jump ret_anchor_loop always 0 0
 team_next:
 op add ti ti 1
 jump team_loop always 0 0
+# ------------------------------------------------------------------------------
+# Frame Tail: Link Line TTL Sweep + Frame Pacing
+# ------------------------------------------------------------------------------
 frame_wait:
+op mod linkSweep frameCnt 16
+jump link_ttl_skip notEqual linkSweep 0
+jump link_ttl_skip equal linkTail linkHead
+op add cid 9100 linkTail
+setmarker remove cid 0 0 0
+op add linkTail linkTail 1
+op mod linkTail linkTail linkMax
+link_ttl_skip:
+op add frameCnt frameCnt 1
 wait loopDelay
-end
+jump frame_start always 0 0

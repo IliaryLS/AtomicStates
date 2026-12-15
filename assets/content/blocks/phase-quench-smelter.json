@@ -131,22 +131,7 @@
         "sideOffset": 0
       },
       {
-        "type": "DrawPistons",
-        "suffix": "",
-        "sides": 1,
-        "angleOffset": 0,
-        "sinMag": 0.32,
-        "sinScl": 0.85,
-        "lenOffset": -0.16
-      },
-      {
-        "type": "DrawPulseShape",
-        "square": true,
-        "color": "ff8a47ff",
-        "radiusScl": 0.42,
-        "stroke": 1.5,
-        "minStroke": 0.2,
-        "timeScl": 80
+        "type": "DrawDefault"
       },
       {
         "type": "DrawGlowRegion",

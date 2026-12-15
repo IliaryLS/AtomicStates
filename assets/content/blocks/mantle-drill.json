@@ -102,9 +102,9 @@
         "suffix": "",
         "sides": 1,
         "angleOffset": 0,
-        "sinMag": 0.32,
+        "sinMag": 0.14,
         "sinScl": 0.7,
-        "lenOffset": -0.16
+        "lenOffset": -0.07
       },
       {
         "type": "DrawLiquidRegion",
