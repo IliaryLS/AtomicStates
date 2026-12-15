@@ -36,5 +36,6 @@
       "item": "dp-myriad-alloy",
       "amount": 30
     }
-  ]
+  ],
+  "hideDetails": false
 }

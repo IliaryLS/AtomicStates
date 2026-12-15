@@ -199,5 +199,6 @@
       "item": "dp-doralia",
       "amount": 80
     }
-  ]
+  ],
+  "hideDetails": false
 }

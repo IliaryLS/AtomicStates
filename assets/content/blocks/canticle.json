@@ -5195,5 +5195,6 @@
       "hitShake": 4
     }
   },
-  "smokeEffect": "none"
+  "smokeEffect": "none",
+  "hideDetails": false
 }

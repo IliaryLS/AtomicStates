@@ -2102,5 +2102,6 @@
       "collidesGround": true,
       "speed": 2.3333333
     }
-  }
+  },
+  "hideDetails": false
 }
