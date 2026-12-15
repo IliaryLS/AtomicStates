@@ -1,6 +1,7 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.3)
-#   - Multi-team support (all active teams 1..maxTeams, strict team isolation)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.4)
+#   - Multi-team support (all active teams 1..maxTeams, strict integer team ID isolation)
+#   - Verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Top-level throughput knobs (loopDelay, rateDiv, blockReward)
 #   - Track A (passive nearby compute) + Track B (61-slot Mini-Blockchain PoW)
 #   - Dual-color lightning (Hell Orange outgoing -> Quantum Purple incoming)
@@ -19,23 +20,23 @@
 #   write k cell1 2
 # ==============================================================================
 # Stage 0: Global Tuning Knobs (adjust these to control overall throughput!)
+setrate 500
 set loopDelay 0.05
 set rateDiv 120
 set blockReward 4
+set minTeams 1
 set maxTeams 6
 set rng 37
 # ------------------------------------------------------------------------------
-# Outer Multi-Team Loop: ti = 1 .. maxTeams (skips 0 = @derelict)
+# Outer Multi-Team Loop: ti = minTeams .. maxTeams (skips 0 = @derelict)
 # ------------------------------------------------------------------------------
-set ti 1
+set ti minTeams
 team_loop:
 jump frame_wait greaterThan ti maxTeams
-lookup team team ti
-jump team_next equal team null
-# Fast-skip teams that have zero entanglement buildings!
-fetch buildCount synCount team @dp-operator-synthesizer
-fetch buildCount vCount team @dp-entangle-vault
-fetch buildCount aCount team @dp-entangle-anchor
+# Fast-skip teams that have zero entanglement buildings! (5-operand fetch: type res team idx block)
+fetch buildCount synCount ti 0 @dp-operator-synthesizer
+fetch buildCount vCount ti 0 @dp-entangle-vault
+fetch buildCount aCount ti 0 @dp-entangle-anchor
 op add totB synCount vCount
 op add totB totB aCount
 jump team_next lessThanEq totB 0
@@ -45,7 +46,7 @@ jump team_next lessThanEq totB 0
 set si 0
 syn_loop:
 jump transfer_stage greaterThanEq si synCount
-fetch build syn team si @dp-operator-synthesizer
+fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
 sensor curOps syn @dp-entangle-operator
 sensor synCap syn @itemCapacity
@@ -72,7 +73,7 @@ jump cell_next equal cell null
 sensor ctype cell @type
 jump cell_next notEqual ctype @memory-cell
 sensor cteam cell @team
-jump cell_next notEqual cteam team
+jump cell_next notEqual cteam ti
 read initFlag cell 63
 jump cell_init_tbl lessThanEq initFlag 0
 read target cell 0
@@ -133,11 +134,11 @@ jump cell_scan always 0 0
 track_a:
 jump syn_next greaterThanEq curOps synCap
 set pCompute 0
-fetch buildCount pCnt team @micro-processor
+fetch buildCount pCnt ti 0 @micro-processor
 set pi 0
 p_micro:
 jump p_logic_init greaterThanEq pi pCnt
-fetch build proc team pi @micro-processor
+fetch build proc ti pi @micro-processor
 sensor px proc @x
 sensor py proc @y
 op sub ddx px sx
@@ -153,11 +154,11 @@ p_micro_n:
 op add pi pi 1
 jump p_micro always 0 0
 p_logic_init:
-fetch buildCount pCnt team @logic-processor
+fetch buildCount pCnt ti 0 @logic-processor
 set pi 0
 p_logic:
 jump p_hyper_init greaterThanEq pi pCnt
-fetch build proc team pi @logic-processor
+fetch build proc ti pi @logic-processor
 sensor px proc @x
 sensor py proc @y
 op sub ddx px sx
@@ -173,11 +174,11 @@ p_logic_n:
 op add pi pi 1
 jump p_logic always 0 0
 p_hyper_init:
-fetch buildCount pCnt team @hyper-processor
+fetch buildCount pCnt ti 0 @hyper-processor
 set pi 0
 p_hyper:
 jump p_quant_init greaterThanEq pi pCnt
-fetch build proc team pi @hyper-processor
+fetch build proc ti pi @hyper-processor
 sensor px proc @x
 sensor py proc @y
 op sub ddx px sx
@@ -193,11 +194,11 @@ p_hyper_n:
 op add pi pi 1
 jump p_hyper always 0 0
 p_quant_init:
-fetch buildCount pCnt team @dp-quantum-processor
+fetch buildCount pCnt ti 0 @dp-quantum-processor
 set pi 0
 p_quant:
 jump p_apply greaterThanEq pi pCnt
-fetch build proc team pi @dp-quantum-processor
+fetch build proc ti pi @dp-quantum-processor
 sensor px proc @x
 sensor py proc @y
 op sub ddx px sx
@@ -238,12 +239,12 @@ jump syn_loop always 0 0
 # Stage 2: 1:1 Quantum Entangled Transfer (@dp-entangle-vault <-> @dp-entangle-anchor / Core)
 # ------------------------------------------------------------------------------
 transfer_stage:
-fetch core core team 0
+fetch core core ti 0 0
 jump stage3_core_return lessThanEq vCount 0
 set vi 0
 vault_loop:
 jump stage3_core_return greaterThanEq vi vCount
-fetch build vault team vi @dp-entangle-vault
+fetch build vault ti vi @dp-entangle-vault
 jump vault_next equal vault null
 sensor ops vault @dp-entangle-operator
 jump vault_next lessThan ops 1
@@ -299,7 +300,7 @@ op add ty by oy
 getblock building adj tx ty
 jump rs_next equal adj null
 sensor ateam adj @team
-jump rs_next notEqual ateam team
+jump rs_next notEqual ateam ti
 sensor atype adj @type
 jump rs_read equal atype @unloader
 jump rs_read equal atype @sorter
@@ -324,7 +325,7 @@ anchor_loop:
 jump stage2b_core_pull greaterThanEq ai aCount
 jump vault_next lessThan ops 1
 jump vault_next lessThan space 1
-fetch build anc team ai @dp-entangle-anchor
+fetch build anc ti ai @dp-entangle-anchor
 jump anchor_next equal anc null
 sensor ax anc @x
 sensor ay anc @y
@@ -355,7 +356,7 @@ getblock building src sx2 sy2
 jump nbr_next equal src null
 jump nbr_next equal src vault
 sensor steam src @team
-jump nbr_next notEqual steam team
+jump nbr_next notEqual steam ti
 sensor stype src @type
 jump nbr_next equal stype @dp-entangle-vault
 sensor avail src reqItem
@@ -435,7 +436,7 @@ set ai 0
 ret_anchor_loop:
 jump team_next greaterThanEq ai aCount
 jump team_next lessThan coreOps 1
-fetch build anc team ai @dp-entangle-anchor
+fetch build anc ti ai @dp-entangle-anchor
 jump ret_anchor_next equal anc null
 sensor ancOps anc @dp-entangle-operator
 jump ret_anchor_next lessThan ancOps 1
@@ -470,7 +471,7 @@ getblock building src sx2 sy2
 jump ret_nbr_next equal src null
 jump ret_nbr_next equal src core
 sensor steam src @team
-jump ret_nbr_next notEqual steam team
+jump ret_nbr_next notEqual steam ti
 sensor stype src @type
 jump ret_nbr_next equal stype @dp-entangle-vault
 jump ret_nbr_next equal stype @dp-entangle-anchor
