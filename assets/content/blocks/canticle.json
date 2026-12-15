@@ -57,8 +57,8 @@
   "recoilTime": 35,
   "shake": 7,
   "linearWarmup": true,
-  "shootWarmupSpeed": 0.006,
-  "minWarmup": 0.99,
+  "shootWarmupSpeed": 0.0058,
+  "minWarmup": 0.3,
   "warmupMaintainTime": 240,
   "fullOverride": "dp-canticle-full",
   "drawer": {
@@ -74,8 +74,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -106,8 +106,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -138,8 +138,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -169,8 +169,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -200,8 +200,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -233,8 +233,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.55
+              "start": 0.0,
+              "end": 0.165
             },
             {
               "op": "curve",
@@ -273,8 +273,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0,
-                  "end": 0.55
+                  "start": 0.0,
+                  "end": 0.165
                 },
                 {
                   "op": "curve",
@@ -305,8 +305,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0,
-                  "end": 0.55
+                  "start": 0.0,
+                  "end": 0.165
                 },
                 {
                   "op": "curve",
@@ -399,7 +399,7 @@
         "strokeTo": 1.4,
         "color": "75d6ff00",
         "colorTo": "ddf7ffff",
-        "layer": 110.03
+        "layer": 109.97
       },
       {
         "type": "RegionPart",
@@ -415,8 +415,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.34,
-                  "end": 0.56
+                  "start": 0.102,
+                  "end": 0.168
                 },
                 {
                   "op": "curve",
@@ -441,8 +441,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.1,
-                  "end": 0.36
+                  "start": 0.03,
+                  "end": 0.108
                 },
                 {
                   "op": "curve",
@@ -456,7 +456,7 @@
             "strokeTo": 1.6,
             "color": "e8f6ff00",
             "colorTo": "e8f6ff55",
-            "layer": 110.005
+            "layer": 109.94
           },
           {
             "type": "ShapePart",
@@ -467,8 +467,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.54,
-                  "end": 0.68
+                  "start": 0.162,
+                  "end": 0.204
                 },
                 {
                   "op": "curve",
@@ -482,7 +482,7 @@
             "strokeTo": 2,
             "color": "e8f6ff00",
             "colorTo": "e8f6ffff",
-            "layer": 110.01
+            "layer": 109.95
           },
           {
             "type": "HaloPart",
@@ -491,8 +491,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.58,
-                  "end": 0.76
+                  "start": 0.174,
+                  "end": 0.228
                 },
                 {
                   "op": "curve",
@@ -510,7 +510,7 @@
             "shapeRotation": 45,
             "color": "ffffff00",
             "colorTo": "ffffffff",
-            "layer": 110.04
+            "layer": 109.995
           }
         ]
       },
@@ -528,8 +528,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.34,
-                  "end": 0.56
+                  "start": 0.102,
+                  "end": 0.168
                 },
                 {
                   "op": "curve",
@@ -556,8 +556,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.1,
-                  "end": 0.36
+                  "start": 0.03,
+                  "end": 0.108
                 },
                 {
                   "op": "curve",
@@ -571,7 +571,7 @@
             "strokeTo": 1.6,
             "color": "78d4ff00",
             "colorTo": "78d4ff55",
-            "layer": 110.005
+            "layer": 109.94
           },
           {
             "type": "ShapePart",
@@ -582,8 +582,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.64,
-                  "end": 0.78
+                  "start": 0.192,
+                  "end": 0.234
                 },
                 {
                   "op": "curve",
@@ -597,7 +597,7 @@
             "strokeTo": 2,
             "color": "78d4ff00",
             "colorTo": "78d4ffff",
-            "layer": 110.01
+            "layer": 109.95
           },
           {
             "type": "HaloPart",
@@ -606,8 +606,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.68,
-                  "end": 0.86
+                  "start": 0.204,
+                  "end": 0.258
                 },
                 {
                   "op": "curve",
@@ -625,7 +625,7 @@
             "shapeRotation": 45,
             "color": "dff7ff00",
             "colorTo": "dff7ffff",
-            "layer": 110.04
+            "layer": 109.995
           }
         ]
       },
@@ -643,8 +643,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.34,
-                  "end": 0.56
+                  "start": 0.102,
+                  "end": 0.168
                 },
                 {
                   "op": "curve",
@@ -671,8 +671,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.1,
-                  "end": 0.36
+                  "start": 0.03,
+                  "end": 0.108
                 },
                 {
                   "op": "curve",
@@ -686,7 +686,7 @@
             "strokeTo": 1.6,
             "color": "ff945200",
             "colorTo": "ff945255",
-            "layer": 110.005
+            "layer": 109.94
           },
           {
             "type": "ShapePart",
@@ -697,8 +697,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.74,
-                  "end": 0.88
+                  "start": 0.222,
+                  "end": 0.264
                 },
                 {
                   "op": "curve",
@@ -712,7 +712,7 @@
             "strokeTo": 2,
             "color": "ff945200",
             "colorTo": "ff9452ff",
-            "layer": 110.01
+            "layer": 109.95
           },
           {
             "type": "HaloPart",
@@ -721,8 +721,8 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.78,
-                  "end": 0.96
+                  "start": 0.234,
+                  "end": 0.288
                 },
                 {
                   "op": "curve",
@@ -740,7 +740,7 @@
             "shapeRotation": 45,
             "color": "ffe4cc00",
             "colorTo": "ffe4ccff",
-            "layer": 110.04
+            "layer": 109.995
           }
         ]
       },
@@ -754,8 +754,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0.1,
-              "end": 0.34
+              "start": 0.03,
+              "end": 0.102
             },
             {
               "op": "curve",
@@ -769,7 +769,7 @@
         "strokeTo": 1.5,
         "color": "ddf7ff00",
         "colorTo": "ddf7ffff",
-        "layer": 110.02
+        "layer": 109.96
       },
       {
         "type": "ShapePart",
@@ -780,8 +780,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0.08,
-              "end": 0.28
+              "start": 0.024,
+              "end": 0.084
             },
             {
               "op": "curve",
@@ -793,7 +793,7 @@
         "radiusTo": 1.25,
         "color": "ffffff00",
         "colorTo": "ffffffff",
-        "layer": 110.025
+        "layer": 109.965
       },
       {
         "type": "HaloPart",
@@ -803,8 +803,8 @@
           "ops": [
             {
               "op": "compress",
-              "start": 0.16,
-              "end": 0.44
+              "start": 0.048,
+              "end": 0.132
             },
             {
               "op": "curve",
@@ -823,7 +823,7 @@
         "triLengthTo": 6.5,
         "color": "ddf7ff00",
         "colorTo": "ddf7ffee",
-        "layer": 110.02
+        "layer": 109.96
       }
     ],
     "ammoParts": {
@@ -852,8 +852,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.12,
-                "end": 0.4
+                "start": 0.036,
+                "end": 0.12
               },
               {
                 "op": "curve",
@@ -865,7 +865,7 @@
           "radiusTo": 3,
           "color": "75d6ff00",
           "colorTo": "75d6ff70",
-          "layer": 110.025
+          "layer": 109.97
         },
         {
           "type": "FlarePart",
@@ -876,8 +876,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.22,
-                "end": 0.58
+                "start": 0.066,
+                "end": 0.174
               },
               {
                 "op": "curve",
@@ -894,7 +894,7 @@
           "color2": "ffffffff",
           "spinSpeed": -0.65,
           "followRotation": true,
-          "layer": 110.05
+          "layer": 110.0
         },
         {
           "type": "ShapePart",
@@ -906,8 +906,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.18,
-                "end": 0.46
+                "start": 0.054,
+                "end": 0.138
               },
               {
                 "op": "curve",
@@ -922,7 +922,7 @@
           "rotateSpeed": -1.1,
           "color": "8fd8ff00",
           "colorTo": "8fd8ffff",
-          "layer": 110.03
+          "layer": 109.99
         },
         {
           "type": "HaloPart",
@@ -932,8 +932,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -947,12 +947,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 4.5,
+          "radiusTo": 4.8,
           "triLength": 0,
           "triLengthTo": 24.5,
           "color": "75d6ff00",
-          "colorTo": "75d6ff55",
-          "layer": 110.012
+          "colorTo": "75d6ff70",
+          "layer": 109.975
         },
         {
           "type": "HaloPart",
@@ -962,8 +962,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -978,12 +978,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 4.5,
+          "radiusTo": 4.8,
           "triLength": 0,
           "triLengthTo": 8,
           "color": "75d6ff00",
-          "colorTo": "75d6ff55",
-          "layer": 110.012
+          "colorTo": "75d6ff70",
+          "layer": 109.975
         },
         {
           "type": "HaloPart",
@@ -993,8 +993,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1008,12 +1008,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 3.3,
+          "radiusTo": 3.1,
           "triLength": 0,
           "triLengthTo": 23,
           "color": "75d6ff00",
           "colorTo": "75d6ffff",
-          "layer": 110.015
+          "layer": 109.98
         },
         {
           "type": "HaloPart",
@@ -1023,8 +1023,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1039,12 +1039,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 3.3,
+          "radiusTo": 3.1,
           "triLength": 0,
           "triLengthTo": 7,
           "color": "75d6ff00",
           "colorTo": "75d6ffff",
-          "layer": 110.015
+          "layer": 109.98
         },
         {
           "type": "HaloPart",
@@ -1054,8 +1054,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.45,
-                "end": 1
+                "start": 0.44,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1069,12 +1069,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 1.4,
+          "radiusTo": 1.3,
           "triLength": 0,
           "triLengthTo": 18,
           "color": "e6f9ff00",
-          "colorTo": "e6f9ffff",
-          "layer": 110.018
+          "colorTo": "f2fcffff",
+          "layer": 109.985
         },
         {
           "type": "HaloPart",
@@ -1084,8 +1084,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.45,
-                "end": 1
+                "start": 0.44,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1100,12 +1100,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 1.4,
+          "radiusTo": 1.3,
           "triLength": 0,
           "triLengthTo": 4.5,
           "color": "e6f9ff00",
-          "colorTo": "e6f9ffff",
-          "layer": 110.018
+          "colorTo": "f2fcffff",
+          "layer": 109.985
         }
       ],
       "surge-alloy": [
@@ -1133,8 +1133,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.12,
-                "end": 0.4
+                "start": 0.036,
+                "end": 0.12
               },
               {
                 "op": "curve",
@@ -1146,7 +1146,7 @@
           "radiusTo": 3,
           "color": "ff7d3800",
           "colorTo": "ff7d3870",
-          "layer": 110.025
+          "layer": 109.97
         },
         {
           "type": "FlarePart",
@@ -1157,8 +1157,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.22,
-                "end": 0.58
+                "start": 0.066,
+                "end": 0.174
               },
               {
                 "op": "curve",
@@ -1175,7 +1175,7 @@
           "color2": "ffffffff",
           "spinSpeed": 1.45,
           "followRotation": true,
-          "layer": 110.05
+          "layer": 110.0
         },
         {
           "type": "ShapePart",
@@ -1187,8 +1187,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.18,
-                "end": 0.46
+                "start": 0.054,
+                "end": 0.138
               },
               {
                 "op": "curve",
@@ -1203,7 +1203,7 @@
           "rotateSpeed": 1.2,
           "color": "ff884400",
           "colorTo": "ff8844ff",
-          "layer": 110.03
+          "layer": 109.99
         },
         {
           "type": "HaloPart",
@@ -1213,8 +1213,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1228,12 +1228,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 4.5,
+          "radiusTo": 4.8,
           "triLength": 0,
           "triLengthTo": 24.5,
           "color": "ff843e00",
-          "colorTo": "ff843e55",
-          "layer": 110.012
+          "colorTo": "ff843e70",
+          "layer": 109.975
         },
         {
           "type": "HaloPart",
@@ -1243,8 +1243,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1259,12 +1259,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 4.5,
+          "radiusTo": 4.8,
           "triLength": 0,
           "triLengthTo": 8,
           "color": "ff843e00",
-          "colorTo": "ff843e55",
-          "layer": 110.012
+          "colorTo": "ff843e70",
+          "layer": 109.975
         },
         {
           "type": "HaloPart",
@@ -1274,8 +1274,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1289,12 +1289,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 3.3,
+          "radiusTo": 3.1,
           "triLength": 0,
           "triLengthTo": 23,
           "color": "ff843e00",
           "colorTo": "ff843eff",
-          "layer": 110.015
+          "layer": 109.98
         },
         {
           "type": "HaloPart",
@@ -1304,8 +1304,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.28,
-                "end": 1
+                "start": 0.3,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1320,12 +1320,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 3.3,
+          "radiusTo": 3.1,
           "triLength": 0,
           "triLengthTo": 7,
           "color": "ff843e00",
           "colorTo": "ff843eff",
-          "layer": 110.015
+          "layer": 109.98
         },
         {
           "type": "HaloPart",
@@ -1335,8 +1335,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.45,
-                "end": 1
+                "start": 0.44,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1350,12 +1350,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 1.4,
+          "radiusTo": 1.3,
           "triLength": 0,
           "triLengthTo": 18,
           "color": "fff0de00",
-          "colorTo": "fff0deff",
-          "layer": 110.018
+          "colorTo": "fff6e8ff",
+          "layer": 109.985
         },
         {
           "type": "HaloPart",
@@ -1365,8 +1365,8 @@
             "ops": [
               {
                 "op": "compress",
-                "start": 0.45,
-                "end": 1
+                "start": 0.44,
+                "end": 1.0
               },
               {
                 "op": "curve",
@@ -1381,12 +1381,12 @@
           "haloRadius": 12,
           "haloRadiusTo": 14.5,
           "radius": 0,
-          "radiusTo": 1.4,
+          "radiusTo": 1.3,
           "triLength": 0,
           "triLengthTo": 4.5,
           "color": "fff0de00",
-          "colorTo": "fff0deff",
-          "layer": 110.018
+          "colorTo": "fff6e8ff",
+          "layer": 109.985
         }
       ]
     }
