@@ -201,8 +201,8 @@ jump p_next notEqual hv target
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
-effect spark sx sy 0 %b67dff50
-effect wave sx sy 2.4 %b67dff48
+effect spark sx sy 0 %b67dffb0
+effect wave sx sy 2.8 %b67dffa8
 jump cell_new_blk always 0 0
 cell_init_tbl:
 set tbi 0
@@ -266,7 +266,7 @@ jump syn_next lessThanEq grant 0
 op add curOps curOps grant
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
-effect spark sx sy 0 %b67dff40
+effect spark sx sy 0 %b67dff96
 syn_next:
 op add si si 1
 jump syn_loop always 0 0
@@ -290,9 +290,9 @@ makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
 setmarker shape vmid 4 0 0
 setmarker radius vmid 4.6 0 0
-setmarker stroke vmid 0.8 0 0
+setmarker stroke vmid 1.05 0 0
 setmarker drawLayer vmid 35 0 0
-setmarker color vmid %b67dff60 0 0
+setmarker color vmid %b67dffb8 0 0
 setmarker rotation vmid rotPos 0 0
 vm_draw_skip:
 # Pause any unconfigured (@config == null) @unloader touching Vault; enable configured ones
@@ -380,9 +380,9 @@ makemarker shape amid ax ay false
 setmarker pos amid ax ay 0
 setmarker shape amid 4 0 0
 setmarker radius amid 2.2 0 0
-setmarker stroke amid 0.8 0 0
+setmarker stroke amid 1.05 0 0
 setmarker drawLayer amid 35 0 0
-setmarker color amid %ff8a4760 0 0
+setmarker color amid %ff8a47b8 0 0
 setmarker rotation amid rotNeg 0 0
 a2v_draw_skip:
 jump a2v_next lessThanEq vCount 0
@@ -541,16 +541,16 @@ op add newCur bestStock xfer
 setprop retItem anc newAnc
 setprop @dp-entangle-operator bestV newOps
 setprop retItem bestV newCur
-effect wave ax ay 1.4 %ff8a4742
-effect wave bestVx bestVy 2.0 %b67dff42
+effect wave ax ay 1.8 %ff8a479c
+effect wave bestVx bestVy 2.4 %b67dff9c
 op add mid 9100 linkHead
 makemarker line mid ax ay true
 setmarker endPos mid bestVx bestVy 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 0.85 0 0
+setmarker stroke mid 1.15 0 0
 setmarker drawLayer mid 75 0 0
-setmarker colori mid 0 %ff8a4728 0
-setmarker colori mid 1 %b67dff28 0
+setmarker colori mid 0 %ff8a4778 0
+setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump a2v_next notEqual linkHead linkTail
@@ -764,16 +764,16 @@ setprop @dp-entangle-operator bestV newOps
 setprop bestItem bestV newCur
 sensor coreX bestCore @x
 sensor coreY bestCore @y
-effect wave coreX coreY 2.4 %ff8a4742
-effect wave bestVx bestVy 2.0 %b67dff42
+effect wave coreX coreY 2.8 %ff8a479c
+effect wave bestVx bestVy 2.4 %b67dff9c
 op add mid 9100 linkHead
 makemarker line mid coreX coreY true
 setmarker endPos mid bestVx bestVy 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 0.85 0 0
+setmarker stroke mid 1.15 0 0
 setmarker drawLayer mid 75 0 0
-setmarker colori mid 0 %ff8a4728 0
-setmarker colori mid 1 %b67dff28 0
+setmarker colori mid 0 %ff8a4778 0
+setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump stage3_return notEqual linkHead linkTail
@@ -870,16 +870,16 @@ op add cCur cCur xfer
 setprop retItem anc avail
 setprop @dp-entangle-operator nearCore coreOps
 setprop retItem nearCore cCur
-effect wave ax ay 1.4 %ff8a4742
-effect wave coreX coreY 2.4 %b67dff42
+effect wave ax ay 1.8 %ff8a479c
+effect wave coreX coreY 2.8 %b67dff9c
 op add mid 9100 linkHead
 makemarker line mid ax ay true
 setmarker endPos mid coreX coreY 0
 setmarker outline mid 0 0 0
-setmarker stroke mid 0.85 0 0
+setmarker stroke mid 1.15 0 0
 setmarker drawLayer mid 75 0 0
-setmarker colori mid 0 %ff8a4728 0
-setmarker colori mid 1 %b67dff28 0
+setmarker colori mid 0 %ff8a4778 0
+setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
 jump s3_next notEqual linkHead linkTail

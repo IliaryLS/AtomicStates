@@ -39,12 +39,12 @@
     "lifetime": 28.0,
     "interp": "pow2Out",
     "sizeInterp": "pow2In",
-    "sizeFrom": 1.6,
-    "sizeTo": 0.2,
-    "colorFrom": "e6ccffaa",
+    "sizeFrom": 2.0,
+    "sizeTo": 0.25,
+    "colorFrom": "e0b8ffee",
     "colorTo": "7c4dff00",
-    "lightColor": "b67dff33",
-    "lightScl": 0.5
+    "lightColor": "b67dff66",
+    "lightScl": 0.75
   },
   "updateEffectChance": 0.035,
   "updateEffectSpread": 3.5,
@@ -56,9 +56,9 @@
         "lifetime": 26.0,
         "sizeFrom": 2.0,
         "sizeTo": 10.5,
-        "strokeFrom": 1.1,
+        "strokeFrom": 1.5,
         "strokeTo": 0.0,
-        "colorFrom": "c99dff75",
+        "colorFrom": "c088ffbb",
         "colorTo": "7c4dff00"
       },
       {
@@ -70,9 +70,9 @@
         "lifetime": 22.0,
         "lenFrom": 2.8,
         "lenTo": 0.4,
-        "strokeFrom": 1.0,
-        "strokeTo": 0.3,
-        "colorFrom": "f0dcff99",
+        "strokeFrom": 1.25,
+        "strokeTo": 0.35,
+        "colorFrom": "edd0ffee",
         "colorTo": "b67dff00"
       }
     ]
@@ -85,42 +85,42 @@
       },
       {
         "type": "DrawCircles",
-        "color": "b67dff68",
+        "color": "b67dffb0",
         "amount": 2,
         "sides": 4,
         "radius": 9.5,
         "radiusOffset": 1.5,
-        "strokeMin": 0.15,
-        "strokeMax": 0.85,
+        "strokeMin": 0.2,
+        "strokeMax": 1.15,
         "timeScl": 110.0
       },
       {
         "type": "DrawSpikes",
-        "color": "d9b3ff62",
+        "color": "d4a3ffb0",
         "amount": 4,
         "layers": 2,
-        "stroke": 0.85,
+        "stroke": 1.05,
         "rotateSpeed": 0.65,
         "layerSpeed": -1.25,
         "radius": 5.0,
-        "length": 2.0
+        "length": 2.2
       },
       {
         "type": "DrawShape",
-        "color": "efe0ffaa",
+        "color": "e6c4ffdd",
         "sides": 4,
-        "radius": 2.3,
+        "radius": 2.6,
         "timeScl": 1.8,
         "useWarmupRadius": true
       },
       {
         "type": "DrawParticles",
         "color": "b67dff",
-        "alpha": 0.32,
+        "alpha": 0.62,
         "particles": 8,
         "particleLife": 90.0,
         "particleRad": 10.5,
-        "particleSize": 1.6,
+        "particleSize": 2.0,
         "fadeMargin": 0.35,
         "rotateScl": 1.2
       }
