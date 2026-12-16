@@ -1,5 +1,5 @@
 {
-  "type": "StorageBlock",
+  "type": "GenericCrafter",
   "credit": "DP-原子物态",
   "category": "logic",
   "databaseTag": "logic",
@@ -9,9 +9,123 @@
   ],
   "size": 3,
   "health": 540,
-  "coreMerge": false,
   "hasItems": true,
   "itemCapacity": 100,
+  "craftTime": 90,
+  "warmupSpeed": 0.025,
+  "ambientSound": "loopTech",
+  "ambientSoundVolume": 0.03,
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "dp-entangle-operator",
+          "amount": 0
+        }
+      ],
+      "optional": true,
+      "update": false
+    }
+  },
+  "outputItem": {
+    "item": "dp-entangle-operator",
+    "amount": 0
+  },
+  "updateEffect": {
+    "type": "ParticleEffect",
+    "particles": 2,
+    "length": 8.0,
+    "baseLength": 2.0,
+    "lifetime": 28.0,
+    "interp": "pow2Out",
+    "sizeInterp": "pow2In",
+    "sizeFrom": 1.6,
+    "sizeTo": 0.2,
+    "colorFrom": "e6ccffaa",
+    "colorTo": "7c4dff00",
+    "lightColor": "b67dff33",
+    "lightScl": 0.5
+  },
+  "updateEffectChance": 0.035,
+  "updateEffectSpread": 3.5,
+  "craftEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "lifetime": 26.0,
+        "sizeFrom": 2.0,
+        "sizeTo": 10.5,
+        "strokeFrom": 1.1,
+        "strokeTo": 0.0,
+        "colorFrom": "c99dff75",
+        "colorTo": "7c4dff00"
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 4,
+        "line": true,
+        "length": 11.0,
+        "baseLength": 2.5,
+        "lifetime": 22.0,
+        "lenFrom": 2.8,
+        "lenTo": 0.4,
+        "strokeFrom": 1.0,
+        "strokeTo": 0.3,
+        "colorFrom": "f0dcff99",
+        "colorTo": "b67dff00"
+      }
+    ]
+  },
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawCircles",
+        "color": "b67dff68",
+        "amount": 2,
+        "sides": 4,
+        "radius": 9.5,
+        "radiusOffset": 1.5,
+        "strokeMin": 0.15,
+        "strokeMax": 0.85,
+        "timeScl": 110.0
+      },
+      {
+        "type": "DrawSpikes",
+        "color": "d9b3ff62",
+        "amount": 4,
+        "layers": 2,
+        "stroke": 0.85,
+        "rotateSpeed": 0.65,
+        "layerSpeed": -1.25,
+        "radius": 5.0,
+        "length": 2.0
+      },
+      {
+        "type": "DrawShape",
+        "color": "efe0ffaa",
+        "sides": 4,
+        "radius": 2.3,
+        "timeScl": 1.8,
+        "useWarmupRadius": true
+      },
+      {
+        "type": "DrawParticles",
+        "color": "b67dff",
+        "alpha": 0.32,
+        "particles": 8,
+        "particleLife": 90.0,
+        "particleRad": 10.5,
+        "particleSize": 1.6,
+        "fadeMargin": 0.35,
+        "rotateScl": 1.2
+      }
+    ]
+  },
   "requirements": [
     {
       "item": "titanium",
