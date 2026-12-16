@@ -11,6 +11,7 @@
   "health": 540,
   "hasItems": true,
   "itemCapacity": 100,
+  "dumpTime": 1,
   "craftTime": 120,
   "warmupSpeed": 0.025,
   "ambientSound": "loopTech",
@@ -29,10 +30,16 @@
       ]
     }
   },
-  "outputItem": {
-    "item": "dp-entangle-operator",
-    "amount": 0
-  },
+  "outputItems": [
+    {
+      "item": "dp-entangle-operator",
+      "amount": 0
+    },
+    {
+      "item": "dp-entangle-operator",
+      "amount": 0
+    }
+  ],
   "updateEffect": {
     "type": "ParticleEffect",
     "particles": 2,
