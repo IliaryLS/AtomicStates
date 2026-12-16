@@ -2,7 +2,7 @@
   "opposites": [
     "dp-resonancing"
   ],
-  "dynamic": "true",
+  "dynamic": false,
   "reactive": "false",
   "intervalDamagePierce": "true",
   "permanent": "true",
@@ -20,7 +20,7 @@
   "transitionDamage": 60.0,
   "dragMultiplier": 3.0,
   "color": "4fb648ff",
-  "speedMultiplier": 0.8,
+  "speedMultiplier": 0.79674,
   "intervalDamageTime": 10800.0,
   "intervalDamage": 102000.0,
   "hideDetails": "false",

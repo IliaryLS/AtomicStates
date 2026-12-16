@@ -1,6 +1,14 @@
 # ==============================================================================
-# Atomic States - Activated Doralia Ecology & Assimilation (World Processor v2.0)
+# Atomic States - Activated Doralia Ecology & Assimilation (World Processor v2.2)
 #   - Upgraded from campaign WP[10] for multi-team PvP (no links required)
+#   - v2.1: Added Sundial Doralia-Seed Harvester (@dp-doralia-seed) — plants a
+#     5-tile @dp-ore-doralia cross + 1 @dp-activated-doralia (doralia.team) on
+#     meteor impact (with outer cardinal fallback if center 5 tiles are occupied).
+#   - v2.2: Added Global Assimilation Fingerprint Converter — detects non-player
+#     low-HP (<=20%) units carrying @status-dp-assimtherizing via its collision-free
+#     speedMultiplier fingerprint (0.79674 / wet 0.748936 / overdrive 0.916251;
+#     min gap >= 0.0030 vs all 1..4-status vanilla/DP combos) and converts them
+#     to doralia.team anywhere on the map.
 #   - Configurable doralia.team (default 4 = @green; in 4-team PvP, assign
 #     players to teams 1/2/3/5 OR change doralia.team to 6 / unused team ID)
 #   - Multi-team fixes over v1:
@@ -57,6 +65,132 @@ set beat.dub.t 0
 set beat.stage 0
 set beat.id 0
 L_43:
+# --- Sundial Doralia-Seed Harvester: harvest @dp-doralia-seed across teams 1..max.team ---
+set seed.t 1
+L_seed_team:
+fetch unitCount seed.cnt seed.t 0 @dp-doralia-seed
+jump L_seed_next_team lessThanEq seed.cnt 0
+set seed.i 0
+L_seed_unit:
+fetch unit seed.u seed.t seed.i @dp-doralia-seed
+jump L_seed_next_u strictEqual seed.u null
+sensor seed.dead seed.u @dead
+jump L_seed_next_u notEqual seed.dead 0
+sensor seed.hp seed.u @health
+jump L_seed_next_u lessThanEq seed.hp 0
+sensor seed.x seed.u @x
+sensor seed.y seed.u @y
+op add seed.x seed.x 0.5
+op floor seed.x seed.x 0
+op add seed.y seed.y 0.5
+op floor seed.y seed.y 0
+setprop @health seed.u 0
+set seed.placed 0
+set seed.k 0
+L_seed_tile:
+set seed.dx 0
+set seed.dy 0
+jump L_seed_apply equal seed.k 0
+set seed.r 1
+jump L_seed_dir lessThan seed.k 5
+jump L_seed_next_u equal seed.placed 1
+set seed.r 2
+L_seed_dir:
+op sub seed.ang seed.k 1
+op mul seed.ang seed.ang 90
+op cos seed.dx seed.ang 0
+op sin seed.dy seed.ang 0
+op mul seed.dx seed.dx seed.r
+op mul seed.dy seed.dy seed.r
+op add seed.dx seed.dx 0.5
+op floor seed.dx seed.dx 0
+op add seed.dy seed.dy 0.5
+op floor seed.dy seed.dy 0
+L_seed_apply:
+op add seed.tx seed.x seed.dx
+op add seed.ty seed.y seed.dy
+jump L_seed_next_k lessThan seed.tx 0
+jump L_seed_next_k greaterThanEq seed.tx @mapw
+jump L_seed_next_k lessThan seed.ty 0
+jump L_seed_next_k greaterThanEq seed.ty @maph
+getblock floor seed.flr seed.tx seed.ty
+jump L_seed_next_k strictEqual seed.flr @empty
+jump L_seed_next_k strictEqual seed.flr @space
+jump L_seed_next_k strictEqual seed.flr @deep-water
+jump L_seed_next_k strictEqual seed.flr @deep-tainted-water
+getblock block seed.blk seed.tx seed.ty
+getblock building seed.bld seed.tx seed.ty
+jump L_seed_open strictEqual seed.blk @air
+jump L_seed_next_k strictEqual seed.bld null
+jump L_seed_next_k greaterThanEq seed.k 5
+setblock ore @dp-ore-doralia seed.tx seed.ty doralia.team 0
+jump L_seed_next_k always 0 false
+L_seed_open:
+setblock ore @dp-ore-doralia seed.tx seed.ty doralia.team 0
+jump L_seed_next_k equal seed.placed 1
+setblock block @dp-activated-doralia seed.tx seed.ty doralia.team 0
+effect wave seed.tx seed.ty 2.6 %76ff5a 
+effect lightBlock seed.tx seed.ty 1.6 %b8ff7d 
+set seed.placed 1
+set next.work.t @tick
+L_seed_next_k:
+op add seed.k seed.k 1
+jump L_seed_tile lessThan seed.k 9
+L_seed_next_u:
+op add seed.i seed.i 1
+jump L_seed_unit lessThan seed.i seed.cnt
+L_seed_next_team:
+op add seed.t seed.t 1
+jump L_seed_team lessThanEq seed.t max.team
+# --- Global Assimilation Fingerprint Converter (speedMultiplier 0.79674) ---
+set as.t 1
+L_as_team:
+jump L_as_next_team equal as.t doralia.team
+fetch unitCount as.cnt as.t 0 0
+jump L_as_next_team lessThanEq as.cnt 0
+op min as.cap as.cnt 4
+set as.step 0
+L_as_unit:
+op mod as.idx as.cur as.cnt
+op add as.cur as.cur 1
+fetch unit as.u as.t as.idx 0
+jump L_as_next_u strictEqual as.u null
+sensor as.h as.u @health
+jump L_as_next_u lessThanEq as.h 0
+sensor as.mh as.u @maxHealth
+op mul as.lim as.mh 0.2
+jump L_as_next_u greaterThan as.h as.lim
+sensor as.nm as.u @name
+jump L_as_next_u notEqual as.nm null
+sensor as.ty as.u @type
+sensor as.bs as.ty @speed
+jump L_as_next_u lessThanEq as.bs 0
+sensor as.cs as.u @speed
+op div as.r as.cs as.bs
+op sub as.d as.r 0.79674
+op abs as.d as.d 0
+jump L_as_conv lessThan as.d 0.00025
+op sub as.d as.r 0.748936
+op abs as.d as.d 0
+jump L_as_conv lessThan as.d 0.00025
+op sub as.d as.r 0.916251
+op abs as.d as.d 0
+jump L_as_next_u greaterThanEq as.d 0.00025
+L_as_conv:
+setprop @team as.u doralia.team
+op mul as.nh as.mh 0.5
+setprop @health as.u as.nh
+status true @status-dp-assimtherizing as.u 10
+status true @status-corroded as.u 5
+sensor as.ux as.u @x
+sensor as.uy as.u @y
+effect wave as.ux as.uy 2.4 %76ff5a 
+L_as_next_u:
+op add as.step as.step 1
+jump L_as_unit lessThan as.step as.cap
+L_as_next_team:
+op add as.t as.t 1
+jump L_as_team lessThanEq as.t max.team
 jump L_59 lessThan @tick beat.next
 op add beat.id beat.id 1
 set beat.t0 @tick
@@ -1022,6 +1156,7 @@ L_871:
 op min wait.target wait.target next.work.t
 op sub rem.ticks wait.target @tick
 jump L_43 lessThanEq rem.ticks 0
+op min rem.ticks rem.ticks 12
 op div rem.sec rem.ticks 60
 wait rem.sec
 jump L_43 always 0 false

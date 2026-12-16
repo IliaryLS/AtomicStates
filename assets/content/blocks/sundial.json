@@ -1607,7 +1607,10 @@
           ]
         },
         "status": "dp-assimtherizing",
-        "statusDuration": 60.0
+        "statusDuration": 60.0,
+        "despawnUnit": "dp-doralia-seed",
+        "despawnUnitCount": 1,
+        "despawnUnitRadius": 0.1
       }
     }
   },
