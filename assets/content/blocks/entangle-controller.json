@@ -1,0 +1,33 @@
+{
+  "type": "LogicBlock",
+  "credit": "DP-原子物态",
+  "category": "logic",
+  "databaseTag": "logic",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 1,
+  "health": 120,
+  "instructionsPerTick": 1,
+  "range": 6400,
+  "requirements": [
+    {
+      "item": "silicon",
+      "amount": 60
+    },
+    {
+      "item": "titanium",
+      "amount": 40
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 25
+    },
+    {
+      "item": "dp-entangle-operator",
+      "amount": 20
+    }
+  ],
+  "hideDetails": false
+}

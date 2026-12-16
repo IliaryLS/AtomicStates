@@ -11,7 +11,7 @@
   "health": 540,
   "hasItems": true,
   "itemCapacity": 100,
-  "craftTime": 90,
+  "craftTime": 120,
   "warmupSpeed": 0.025,
   "ambientSound": "loopTech",
   "ambientSoundVolume": 0.03,
@@ -19,12 +19,14 @@
     "items": {
       "items": [
         {
+          "item": "phase-fabric",
+          "amount": 1
+        },
+        {
           "item": "dp-entangle-operator",
           "amount": 0
         }
-      ],
-      "optional": true,
-      "update": false
+      ]
     }
   },
   "outputItem": {

@@ -109,6 +109,7 @@ fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
 sensor curOps syn @dp-entangle-operator
 sensor synCap syn @itemCapacity
+sensor synEff syn @efficiency
 sensor sx syn @x
 sensor sy syn @y
 set rawCompute 0
@@ -173,7 +174,7 @@ p_msg:
 jump p_next notEqual msgMod 0
 print "[#b67dff]=== 算子发生器指南 ===[]\n"
 print "[accent]1.被动算力(对数增长)[]\n"
-print "紧贴本建筑放置逻辑处理器，世处会自动禁用以提示已接入，总产出按 ln(1+算力) 增长且支持超速倍率。\n"
+print "紧贴本建筑放置逻辑处理器，世处会自动禁用以提示已接入，总产出按 ln(1+算力) 增长且支持超速倍率（需供应相织布 0.5/秒，断供停产）。\n"
 print "[accent]2.区块挖矿(线性爆发)[]\n"
 print "贴边放内存元(cell1): 0=目标, 1=种子, 3..63=散列表。算 k 满足 cell[3+((k+seed)*k)%61]==target 写入 cell[2]，每次出块 +4 算子。\n"
 print "[accent]3.纠缠物流 v0.6[]\n"
@@ -182,6 +183,7 @@ printflush adj
 jump p_next always 0 0
 # --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
 p_cell:
+jump p_next lessThanEq synEff 0
 jump p_next equal powDone 1
 jump p_next greaterThanEq curOps synCap
 read initFlag adj 63
@@ -244,6 +246,7 @@ op add pi pi 1
 jump perim_loop always 0 0
 # --- Apply Track A Logarithmic Compute Production ---
 perim_done:
+jump syn_next lessThanEq synEff 0
 jump syn_next greaterThanEq curOps synCap
 jump syn_next lessThanEq rawCompute 0
 op add c1 rawCompute 1
