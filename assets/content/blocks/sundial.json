@@ -950,6 +950,10 @@
         "despawnSound": "none",
         "despawnHit": true,
         "despawnEffect": "none",
+        "puddleLiquid": "dp-liquid-doralian",
+        "puddles": 5,
+        "puddleRange": 28.0,
+        "puddleAmount": 22.0,
         "parts": [
           {
             "type": "ShapePart",
@@ -1298,6 +1302,10 @@
             "splashDamageRadius": 72.0,
             "status": "corroded",
             "statusDuration": 90.0,
+            "puddleLiquid": "dp-liquid-doralian",
+            "puddles": 1,
+            "puddleRange": 46.0,
+            "puddleAmount": 14.0,
             "hitEffect": {
               "type": "MultiEffect",
               "effects": [
