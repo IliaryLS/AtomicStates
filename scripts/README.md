@@ -27,6 +27,8 @@
 (x+2, y+0) [空地 air]                          <- MCV 缓存格 (cachex = @thisx + 2, cachey = @thisy)，必须留空！
 ```
 
+> **重要**：所有 `world-processor` 与 `world-cell` **严禁放在灰队（`team 0 / derelict`）**——Mindustry 源码 `BuildingComp.allowUpdate()` 会直接跳过 `Team.derelict` 导致全部世处停转！请统一放在**黄队（`team 1 / @sharded`）**或其他非废墟队伍（且 `mcv-core-wp` 与 `world-cell` 须同队以维持 `cell1` 链接）。
+
 ## 四队 PvP 阵营槽位建议（如《辐射病》）
 
 - **推荐方案**：4 个玩家队伍使用 **`1 (@sharded 黄)`、`2 (@crux 红)`、`3 (@malis 紫)`、`5 (@blue 蓝)`**，把 **`4 (@green 绿)`** 专留给野生「活化多诺晶」（绿色阵营色与多诺晶特效完全匹配）。
