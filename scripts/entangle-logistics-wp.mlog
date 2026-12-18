@@ -1,24 +1,20 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.6)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.7)
 #   - Multi-team support (teams 1..6, strict integer @team isolation)
-#   - Verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
+#   - v0.6 verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
 #       * Adjacent @message / @world-message auto-guide (throttled every ~2s)
 #       * Track A: ONLY directly-adjacent touching processors (12 perimeter tiles),
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.6 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#   - Allocation Engine v0.7 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
 #       * Anti-starvation + Locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
-#       * Multi-Item Vault: reads ALL configured adjacent @unloader & @sorter blocks.
-#       * Wildcard Vault ("空分类"): an unconfigured @sorter (@config == null)
-#         touching a Vault mirrors EVERY available non-operator item up to 200,
-#         triggering a full Core refill once stock dips below `corePullThreshold`
-#         (100) — eliminating 199/200 tick-spam and letting Core ops grow past 30!
-#       * Unconfigured @unloader (@config == null) touching a Vault auto-pauses
-#         (re-enables on valid item select) to prevent operator fuel leaks.
+#       * Read adjacent same-team Unloaders without changing their state.
+#         Empty selection mirrors all cargo. Operators are fuel only and
+#         can be extracted locally by normal Unloaders.
 #       * Anchor (1x1, cap 20): needs 0 ops, triggers at >=10 and drains max
 #         possible (with mixed-item fallback if @totalItems >= 10).
 #       * Multi-Core: Stage 2C & Stage 3 always link to NEAREST Core on team `ti`
@@ -43,7 +39,7 @@ set rng 37
 set frameCnt 0
 set linkHead 0
 set linkTail 0
-# Extra non-operator DP items for Wildcard (@sorter=null) & mixed-item scans
+# Extra non-operator DP items for Wildcard (@unloader=null) & mixed-item scans
 set dpItem0 @dp-crystal-thorium
 set dpItem1 @dp-doralia
 set dpItem2 @dp-einsteinium
@@ -270,7 +266,7 @@ syn_next:
 op add si si 1
 jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 2A: Vault Top Diamond Maintenance & Unconfigured Unloader Guard
+# Stage 2A: Vault Top Diamond Maintenance
 # ------------------------------------------------------------------------------
 stage2_init:
 fetch coreCount cCnt ti 0 0
@@ -283,7 +279,7 @@ fetch build vault ti vi @dp-entangle-vault
 jump v_maint_next strictEqual vault null
 sensor vx vault @x
 sensor vy vault @y
-jump vm_draw_skip greaterThanEq vi 64
+jump v_maint_next greaterThanEq vi 64
 op add vmid vBase vi
 makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
@@ -293,75 +289,12 @@ setmarker stroke vmid 1.05 0 0
 setmarker drawLayer vmid 35 0 0
 setmarker color vmid %b67dffb8 0 0
 setmarker rotation vmid rotPos 0 0
-vm_draw_skip:
-# Pause any unconfigured (@config == null) @unloader touching Vault; enable configured ones
-op floor bx vx 0
-op floor by vy 0
-set side 0
-vm_side_loop:
-jump v_maint_next greaterThanEq side 8
-jump vms0 equal side 0
-jump vms1 equal side 1
-jump vms2 equal side 2
-jump vms3 equal side 3
-jump vms4 equal side 4
-jump vms5 equal side 5
-jump vms6 equal side 6
-set ox -1
-set oy 1
-jump vms_chk always 0 0
-vms0:
-set ox 0
-set oy 2
-jump vms_chk always 0 0
-vms1:
-set ox 1
-set oy 2
-jump vms_chk always 0 0
-vms2:
-set ox 0
-set oy -1
-jump vms_chk always 0 0
-vms3:
-set ox 1
-set oy -1
-jump vms_chk always 0 0
-vms4:
-set ox 2
-set oy 0
-jump vms_chk always 0 0
-vms5:
-set ox 2
-set oy 1
-jump vms_chk always 0 0
-vms6:
-set ox -1
-set oy 0
-vms_chk:
-op add tx bx ox
-op add ty by oy
-getblock building adj tx ty
-jump vms_next strictEqual adj null
-sensor ateam adj @team
-jump vms_next notEqual ateam ti
-sensor atype adj @type
-jump vms_next notEqual atype @unloader
-sensor cfg adj @config
-jump vms_pause strictEqual cfg null
-jump vms_pause strictEqual cfg @dp-entangle-operator
-control enabled adj 1 0 0 0
-jump vms_next always 0 0
-vms_pause:
-control enabled adj 0 0 0 0
-vms_next:
-op add side side 1
-jump vm_side_loop always 0 0
 v_maint_next:
 op add vi vi 1
 jump v_maint_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2B (Priority #1): Anchor Diamond + Anchor -> Lowest-Stock Nearest Vault
-#   - 0 Core ops consumed! Supports multi-item Vaults & Wildcard (@sorter=null).
+#   - 0 Core ops consumed! Supports multi-item Vaults & Wildcard (@unloader=null).
 #   - Anchor triggers at >=10 and drains max possible `min(avail, vOps, vSpace)`.
 # ------------------------------------------------------------------------------
 stage2b_anchors:
@@ -500,19 +433,10 @@ jump as_next strictEqual adj null
 sensor ateam adj @team
 jump as_next notEqual ateam ti
 sensor atype adj @type
-jump as_unloader equal atype @unloader
-jump as_sorter equal atype @sorter
-jump as_next always 0 0
-as_unloader:
+jump as_next notEqual atype @unloader
 sensor cfg adj @config
-jump as_match strictEqual cfg retItem
-jump as_next always 0 0
-as_sorter:
-sensor cfg adj @config
-jump as_match strictEqual cfg retItem
-# Wildcard ("空分类"): unconfigured @sorter matches ANY non-operator item!
 jump as_match strictEqual cfg null
-jump as_next always 0 0
+jump as_next notEqual cfg retItem
 as_match:
 set bestV vault
 set bestStock vCur
@@ -562,7 +486,7 @@ jump a2v_loop always 0 0
 # Stage 2C (Priority #2): Nearest Core -> Globally Neediest (Vault, Item) < 100
 #   - Hysteresis: ONLY pulls when curItem < corePullThreshold (100), then fills
 #     straight to 200! Eliminates 199/200 tick-spam so Core ops grow past 30.
-#   - Supports multi-item Vaults AND Wildcard ("空分类" @sorter) mirroring!
+#   - Supports multi-item Vaults AND Wildcard ("空选装卸器" @unloader) mirroring!
 # ------------------------------------------------------------------------------
 stage2c_core_pull:
 jump stage3_return lessThanEq vCount 0
@@ -664,19 +588,11 @@ jump cs_next strictEqual adj null
 sensor ateam adj @team
 jump cs_next notEqual ateam ti
 sensor atype adj @type
-jump cs_read equal atype @unloader
-jump cs_sorter equal atype @sorter
-jump cs_next always 0 0
-cs_sorter:
+jump cs_next notEqual atype @unloader
 sensor cfg adj @config
-jump cs_mark_wild strictEqual cfg null
-jump cs_eval always 0 0
-cs_mark_wild:
+jump cs_eval notEqual cfg null
 set isWild 1
 jump cs_next always 0 0
-cs_read:
-sensor cfg adj @config
-jump cs_next strictEqual cfg null
 cs_eval:
 jump cs_next strictEqual cfg @dp-entangle-operator
 sensor vCur vault cfg
@@ -700,7 +616,7 @@ set bestVy vy
 cs_next:
 op add side side 1
 jump c2v_sloop always 0 0
-# --- Wildcard ("空分类") Scan: every Core item < 100 in this Vault ---
+# --- Wildcard ("空选装卸器") Scan: every Core item < 100 in this Vault ---
 c2v_wild_check:
 jump c2v_vnext equal isWild 0
 set ii 0
