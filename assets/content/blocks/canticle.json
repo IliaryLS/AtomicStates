@@ -5594,7 +5594,6 @@
               "smokeEffect": "none",
               "hitEffect": "none",
               "despawnSound": "shootLancer",
-              "despawnSoundVolume": 0.55,
               "despawnEffect": {
                 "type": "MultiEffect",
                 "effects": [
