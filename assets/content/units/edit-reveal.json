@@ -1,1 +1,1 @@
-{"fogRadius":80.0,"weapons":[{"type":"Weapon","alwaysShooting":"true","bullet":{"type":"ExplosionBulletType"}}],"hideDetails":false}
+{"fogRadius":80.0,"weapons":[{"type":"Weapon","alwaysShooting":true,"bullet":{"type":"ExplosionBulletType"}}],"hideDetails":false}
