@@ -1,10 +1,10 @@
-# Atomic States MCV mobile cores v2.2 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.3 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
-# Protect the last core on maps that start with normal victory rules.
-# Set manage.gameover to 0 if a plugin or scenario owns the rule instead.
+# Keep one deployed core per team. Legacy mobile-only maps use 0 and 1 respectively.
 set author "[blue]Ili[#8abcd1]ary[#654321]艾铭[#6335F8]"
-set manage.gameover 1
+set keep.last 1
+set manage.gameover 0
 set min.team 1
 set max.team 6
 set normal.ipt 50
@@ -102,6 +102,11 @@ pack_type_ok:
 sensor x core @x
 sensor y core @y
 sensor size core @size
+fetch coreCount c.core i.team 0 0
+jump pack_available greaterThan c.core keep.last
+effect lightBlock x y size %ff4242bb
+jump next_player always 0 0
+pack_available:
 op add target.slot pack.slot 1
 op add start.slot pack.slot 2
 op add seen.slot pack.slot 3
@@ -231,7 +236,7 @@ jump pack_snap_loop lessThan idx itemCount
 sensor total core @totalItems
 jump pack_denied notEqual counted total
 fetch coreCount c.core i.team 0 0
-jump pack_denied lessThan c.core 1
+jump pack_denied lessThanEq c.core keep.last
 sensor health.core core @health
 jump pack_denied lessThanEq health.core 0
 # Logic.update samples canGameOver before executing buildings. Arm protection
@@ -266,6 +271,8 @@ jump pack_abort notEqual commit.tick @tick
 pack_remove:
 op floor tile.x x 0
 op floor tile.y y 0
+fetch coreCount c.core i.team 0 0
+jump pack_abort lessThanEq c.core keep.last
 setblock block @air tile.x tile.y i.team 0
 getblock building old tile.x tile.y
 jump pack_abort notEqual old null

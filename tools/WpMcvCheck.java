@@ -200,9 +200,33 @@ public class WpMcvCheck implements ApplicationListener {
         a.setBlock(coreShard,ti);
         // Run the unmodified default script with normal victory conditions.
         state.rules.canGameOver = true;
+        fixedRule = true;
+        pack(a);
+        check(a.block()==coreShard && carrier()==null, "last core locked at commit");
+        b.setBlock(coreShard,ti);
+        pack(a);
+        check(a.block()==air && b.block()==coreShard && carrier()!=null, "spare core packed");
+        Unit spare = carrier();
+        pack(b);
+        check(b.block()==coreShard && carrier()==spare, "MCV does not count as deployed core");
+        spare.kill();
+        a.setBlock(coreShard,ti);
+        aim(pilot,40,40);
+        v("x").setnum(40);
+        v("y").setnum(40);
+        // Re-enter the commit with both cores, then lose the other before removal.
+        go("pack_preflight");
+        v("core").setobj(a.build);
+        runTo("pack_remove");
+        b.setBlock(air);
+        runTo("next_player");
+        check(a.block()==coreShard && carrier().dead, "abort when second core disappears");
+        fixedRule = null;
+        v("keep.last").setnum(0);
+        v("manage.gameover").setnum(1);
         pack(a);
         Unit lost = carrier();
-        check(a.block() == air && lost != null && !lost.dead && !state.rules.canGameOver, "last core guarded by default");
+        check(a.block() == air && lost != null && !lost.dead && !state.rules.canGameOver, "legacy last core guarded");
         fixedRule = false;
         go("frame_start");
         frame();
