@@ -1,0 +1,617 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import mindustry.content.Blocks;
+import mindustry.core.*;
+import mindustry.game.Team;
+import mindustry.gen.Building;
+import mindustry.gen.Groups;
+import mindustry.io.SaveIO;
+import mindustry.logic.LExecutor;
+import mindustry.logic.LVar;
+import mindustry.type.Item;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicLink;
+import mindustry.world.blocks.logic.MemoryBlock;
+import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
+import mindustry.world.modules.ItemModule;
+import java.nio.file.*;
+import java.util.*;
+
+import static mindustry.Vars.*;
+import static mindustry.content.Items.*;
+
+/**
+ * v160.8 headless regression. Loads the Radiation PvP fixture in memory.
+ * WpRefillCheck <map.msav> [script.mlog] [--baseline | --cell] [--limit N]
+ * The baseline switch expects the old limit of one Core refill per team.
+ * Runs full passes with synthetic tick boundaries at wait 0 or after 1000
+ * instructions. No other building updates, network or wall-clock measurements.
+ */
+public class WpRefillCheck implements ApplicationListener {
+    static String map, source;
+    static boolean baseline, useCell;
+    static int limit;
+    static int commitPc = -1, fencePc = -1;
+    static final Team team = Team.get(6);
+    static final int count = 8;
+    final ItemModule[] vault = new ItemModule[count];
+    final UnloaderBuild[] gates = new UnloaderBuild[count];
+    ItemModule core, anchor;
+    final List<ItemModule> extra = new ArrayList<>();
+    UnloaderBuild second;
+    Item op, doralia;
+    LExecutor exec;
+    int waitPc, cases;
+    final List<ItemModule> commits = new ArrayList<>();
+
+    public static void main(String[] args) throws Exception {
+        var inputs = new ArrayList<>(List.of(args));
+        baseline = inputs.remove("--baseline");
+        useCell = inputs.remove("--cell");
+        check(!baseline || !useCell, "baseline uses no world cell");
+        int opt = inputs.indexOf("--limit");
+        limit = baseline ? 1 : useCell ? 96 : 4;
+        if (opt >= 0) {
+            inputs.remove(opt);
+            limit = Integer.parseInt(inputs.remove(opt));
+        }
+        check(baseline ? limit == 1 : limit >= 3 && limit <= 128, "invalid batch limit");
+        if (inputs.isEmpty() || inputs.size() > 2)
+            throw new IllegalArgumentException("WpRefillCheck map.msav [script.mlog] [--baseline | --cell] [--limit N]");
+        map = inputs.get(0);
+        var path = Path.of(inputs.size() == 2 ? inputs.get(1) : "scripts/entangle-logistics-wp.mlog");
+        var lines = new ArrayList<String>();
+        var labels = new HashMap<String, Integer>();
+        for (String raw : Files.readAllLines(path)) {
+            var line = raw.strip();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            if (line.endsWith(":")) {
+                check(labels.put(line.substring(0, line.length()-1), lines.size()) == null, "duplicate " + line);
+            } else lines.add(line);
+        }
+        // Locate the final Core -> Vault read/validate/write sequence, independent of jump offsets.
+        for (int i = labels.get("stage2c_core_pull"); i < labels.get("stage3_return"); i++) {
+            var line = lines.get(i);
+            if (line.startsWith("set ") && line.endsWith(" @tick")) commitPc = i;
+            if (line.startsWith("jump ") && line.endsWith(" @tick")) fencePc = i;
+        }
+        check(commitPc >= 0 && fencePc > commitPc, "missing Core -> Vault tick guard");
+        for (int i=1;i<=4;i++)
+            check(lines.get(fencePc+i).startsWith("setprop "), "unexpected Core -> Vault write layout");
+        lines.replaceAll(s -> {
+            if (!s.startsWith("jump ")) return s;
+            String[] parts = s.split(" ", 3);
+            return "jump " + Objects.requireNonNull(labels.get(parts[1]), s) + " " + parts[2];
+        });
+        check(lines.size() <= 1000, "instruction limit");
+        source = String.join("\n", lines);
+        platform = new Platform(){};
+        net = new mindustry.net.Net(platform.getNet());
+        new HeadlessApplication(new WpRefillCheck(), failure -> {
+            failure.printStackTrace();
+            System.exit(1);
+        });
+    }
+
+    @Override public void init() {
+        Core.settings.setDataDirectory(Core.files.local("dist/refill-test/config-" + System.nanoTime()));
+        loadLocales = false;
+        headless = true;
+        loadSettings();
+        mindustry.Vars.init();
+        UI.loadColors();
+        mindustry.ui.Fonts.loadContentIconsHeadless();
+        content.createBaseContent();
+        content.createModContent();
+        content.init();
+        mods.loadModPatches();
+        logic = new Logic();
+        netServer = new NetServer();
+        SaveIO.load(new Fi(map));
+        logicVars.update();
+        var processor = (LogicBuild)Groups.build.find(
+            b -> b instanceof LogicBuild l && l.code.contains("dp-entangle-vault"));
+        check(processor != null, "missing logistics processor");
+        // Test a standalone processor even when the saved map already contains links.
+        processor.links.clear();
+        if (useCell) {
+            var cell = world.tile(95,90);
+            check(cell.build == null, "test site for world-cell is occupied");
+            cell.setBlock(Blocks.worldCell, processor.team);
+            processor.links.add(new LogicLink(95,90,"cell1",true));
+            System.out.println("cell1 slots=" + ((MemoryBlock)cell.block()).memoryCapacity);
+        }
+        processor.updateCode(source);
+        exec = processor.executor;
+        if (useCell) {
+            check(exec.links.length == 1 && exec.links[0] == world.build(95,90) &&
+                exec.optionalVar("cell1").obj() == exec.links[0], "cell1 link missing");
+        } else check(exec.links.length == 0, "unexpected processor link");
+        waitPc = exec.instructions.length - 2;
+        check(source.lines().count() == waitPc + 2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
+        op = content.item("dp-entangle-operator");
+        doralia = content.item("dp-doralia");
+        check(content.block("dp-entangle-anchor").itemCapacity == 60 && op != null && doralia != null, "wrong DP fixture");
+        check(team.cores().isEmpty(), "expected a free team 6");
+        world.tile(100,80).setBlock(Blocks.coreShard,team);
+        core = team.core().items;
+        world.tile(100,90).setBlock(content.block("dp-entangle-anchor"), team);
+        anchor = world.tile(100,90).build.items;
+        for (int i=0;i<count;i++) {
+            int x = 110+5*i;
+            vault[i] = vaultAt(x,80,team);
+            gates[i] = gateAt(x,82,team,copper);
+        }
+        second = gateAt(110,79,team,op);
+        testRefill();
+        testSources();
+        testInterleaving();
+        testQueue();
+        testBatches();
+        if (useCell) testForeignCell();
+        testTeams();
+        System.out.println("PASS " + cases + " cases, " + exec.instructions.length + " instructions, baseline=" + baseline +
+            ", cell=" + useCell + ", limit=" + limit);
+        System.exit(0);
+    }
+
+    static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    static ItemModule vaultAt(int x, int y, Team owner) {
+        var tile = world.tile(x,y);
+        tile.setBlock(content.block("dp-entangle-vault"),owner);
+        return tile.build.items;
+    }
+
+    static UnloaderBuild gateAt(int x, int y, Team owner, Item type) {
+        var tile = world.tile(x,y);
+        tile.setBlock(Blocks.unloader,owner);
+        var gate = (UnloaderBuild)tile.build;
+        gate.sortItem = type;
+        return gate;
+    }
+
+    void reset(int operators, int cargo) {
+        core.clear();
+        core.set(op,operators);
+        core.set(copper,cargo);
+        anchor.clear();
+        second.sortItem = op;
+        for (int i=0;i<count;i++) {
+            gates[i].sortItem = copper;
+            vault[i].clear();
+        }
+    }
+
+    int total(Item item) {
+        int sum = core.get(item) + anchor.get(item);
+        for (var v : extra) sum += v.get(item);
+        for (var v : vault) sum += v.get(item);
+        return sum;
+    }
+
+    void run(String name) {
+        run(name, -1, null);
+    }
+
+    void run(String name, int hookPc, Runnable hook) {
+        state.teams.updateTeamStats();
+        var stock = new HashMap<Item,Integer>();
+        for (var it : content.items()) if (it != op) stock.put(it,total(it));
+        int reserve = Math.min(core.get(op),30);
+        if (exec.counter.numval == waitPc) {
+            exec.counter.numval++;
+            exec.runOnce();
+        }
+        int steps = 0, inTick = 0;
+        commits.clear();
+        boolean fired = false;
+        while (exec.counter.numval != waitPc && ++steps < 500000) {
+            if (!fired && exec.counter.numval == hookPc) {
+                hook.run();
+                fired = true;
+            }
+            // The final instruction of the four setprops identifies a successful transfer.
+            if (exec.counter.numval == fencePc+4) {
+                var recipient = (Building)exec.optionalVar("bestV").obj();
+                commits.add(recipient.items);
+            }
+            exec.runOnce();
+            if (++inTick == 1000 || exec.yield) {
+                if (!baseline) check(exec.counter.numval <= fencePc || exec.counter.numval > fencePc+4,
+                    "core refill writes split across ticks in " + name);
+                exec.yield = false;
+                inTick = 0;
+                nextTick();
+            }
+        }
+        check(hook == null || fired, "hook never reached in " + name);
+        check(steps < 500000,"step limit in " + name);
+        check(core.get(op) >= reserve, "spent reserve in " + name);
+        for (var entry : stock.entrySet())
+            check(total(entry.getKey()) == entry.getValue(), "lost or duplicated " + entry.getKey() + " in " + name);
+        for (var v : vault) for (var item : content.items())
+            check(v.get(item) >= 0 && v.get(item) <= 200, "vault bounds in " + name);
+        System.out.println(++cases + ". " + name + " steps=" + steps);
+    }
+
+    void testRefill() {
+        reset(1630,1600);
+        for (var v : vault) v.set(op,200);
+        run("eight identical requests");
+        int done=0;
+        for (var v : vault) {
+            if (v.get(copper)==200) done++;
+            check(v.get(copper)+v.get(op)==200, "unexpected vault cost");
+        }
+        check(done == Math.min(limit,count), "expected "+Math.min(limit,count)+" full vaults, got "+done);
+        check(core.get(op)==1630-200*done && core.get(copper)==1600-200*done, "core debit");
+
+        reset(230,500);
+        vault[0].set(op,200);
+        vault[0].set(copper,1);
+        vault[7].set(op,200);
+        run("lowest stock wins over distance");
+        check(vault[7].get(copper)==200 && vault[0].get(copper)==1, "distant low stock lost priority");
+
+        reset(230,500);
+        vault[0].set(op,200);
+        vault[7].set(op,200);
+        run("equal stock prefers nearest");
+        check(vault[0].get(copper)==200 && vault[7].get(copper)==0, "distance tie-break");
+
+        reset(45,500);
+        vault[0].set(op,200);
+        run("preserve thirty");
+        check(vault[0].get(copper)==15 && vault[0].get(op)==185 && core.get(op)==30, "partial supply");
+        run("no further spend at reserve");
+        check(vault[0].get(copper)==15 && core.get(op)==30,"reserve exhausted");
+
+        reset(500,230);
+        vault[0].set(op,200);
+        vault[1].set(op,200);
+        vault[1].set(copper,1);
+        run("scarce cargo split");
+        int rest=baseline?0:30;
+        check(vault[0].get(copper)==200 && vault[1].get(copper)==1+rest &&
+            vault[1].get(op)==200-rest && core.get(op)==300-rest,"stale stock after first refill");
+
+        reset(500,500);
+        gates[0].sortItem=null;
+        core.set(doralia,250);
+        vault[0].set(copper,200);
+        vault[0].set(op,200);
+        run("wildcard skips full first item and finds DP cargo");
+        check(vault[0].get(copper)==200 && vault[0].get(doralia)==200 && core.get(op)==300,"wildcard blocked");
+
+        reset(500,500);
+        gates[0].sortItem=null;
+        vault[0].set(op,200);
+        vault[0].set(copper,3);
+        core.set(lead,200);
+        vault[0].set(lead,2);
+        run("wildcard prefers lowest of two eligible items");
+        check(vault[0].get(lead)==200 && vault[0].get(copper)==3 && vault[0].get(op)==2,
+            "wildcard ignored lower stock or served two requests");
+
+        reset(500,500);
+        gates[0].sortItem=lead;
+        second.sortItem=copper;
+        core.set(lead,200);
+        vault[0].set(lead,50);
+        vault[0].set(op,200);
+        run("two gates select lowest stock");
+        check(vault[0].get(copper)==200 && vault[0].get(lead)==50, "multiple gate priority");
+        vault[0].set(op,200);
+        run("second gate after first is full");
+        check(vault[0].get(lead)==200 && vault[0].get(op)==50, "second request starved");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        vault[0].set(copper,99);
+        vault[1].set(op,200);
+        vault[1].set(copper,100);
+        run("threshold 99/100");
+        check(vault[0].get(copper)==200 && vault[0].get(op)==99 && vault[1].get(copper)==100, "threshold");
+    }
+
+    void testSources() {
+        reset(500,500);
+        vault[0].set(copper,99);
+        vault[0].set(op,200);
+        anchor.set(copper,60);
+        run("node satisfies demand before core");
+        check(vault[0].get(copper)==159 && vault[0].get(op)==140 && anchor.get(copper)==0 &&
+            core.get(op)==500 && core.get(copper)==500, "unexpected core-first delivery");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        anchor.set(copper,60);
+        run("node then core fills remaining gap");
+        check(vault[0].get(copper)==200 && vault[0].get(op)==0 && anchor.get(copper)==0 &&
+            core.get(op)==360 && core.get(copper)==360, "core request did not refresh after node delivery");
+
+        reset(500,500);
+        vault[0].set(op,10);
+        anchor.set(copper,60);
+        anchor.set(lead,45);
+        run("partial delivery and mixed return");
+        check(vault[0].get(copper)==10 && anchor.get(copper)==50 && core.get(copper)==500 &&
+            core.get(lead)==45 && core.get(op)==455,"partial or wrong return");
+
+        reset(500,500);
+        gates[0].sortItem = op;
+        vault[0].set(op,100);
+        anchor.set(op,60);
+        run("operators are fuel only");
+        check(vault[0].get(op)==100 && anchor.get(op)==60 && core.get(op)==500, "transported operators");
+    }
+
+    static void nextTick() {
+        double before = logicVars.get("@tick", true).num();
+        state.tick++;
+        logicVars.update();
+        check(logicVars.get("@tick", true).num() > before, "clock did not advance");
+    }
+
+    void testInterleaving() {
+        reset(500,500);
+        vault[0].set(op,200);
+        run("gate reselected before final validation", commitPc, () -> gates[0].sortItem=lead);
+        check(gates[0].sortItem==lead && vault[0].get(copper)==0 && vault[0].get(op)==200 &&
+            core.get(op)==500, "stale request after gate reselection");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        run("gate reselected between validation and tick guard", fencePc, () -> {
+            gates[0].sortItem=lead;
+            nextTick();
+        });
+        check(gates[0].sortItem==lead && vault[0].get(copper)==0 && vault[0].get(op)==200 &&
+            core.get(op)==500, "stale request after tick change");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        vault[1].set(op,200);
+        run("gate rebuilt with same selection before refill", commitPc, () -> {
+            var old = gates[0];
+            old.tile.setBlock(Blocks.air);
+            gates[0] = gateAt(110,82,team,copper);
+            check(old!=gates[0], "replacement did not create a new gate");
+        });
+        check(vault[0].get(copper)==0 && vault[0].get(op)==200 &&
+            vault[1].get(copper)==(baseline?0:200) && core.get(op)==(baseline?500:300),
+            "rebuilt gate inherited a stale request or blocked the queue");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        run("unload operators during refill", fencePc, () -> {
+            vault[0].set(op,15);
+            nextTick();
+        });
+        int sent = vault[0].get(copper);
+        check((sent==0 || sent==15) && vault[0].get(op)==15-sent && core.get(op)==500-sent,
+            "operator inventory overwritten on retry");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        run("core operator supply falls to 34 mid-refill", fencePc, () -> {
+            core.set(op,34);
+            nextTick();
+        });
+        int paid = vault[0].get(copper);
+        check((paid==0 || paid==4) && core.get(op)==34-paid && vault[0].get(op)==200-paid,
+            "core reserve not refreshed on tick change");
+
+        reset(500,500);
+        vault[0].set(op,200);
+        run("stock reaches threshold during refill", fencePc, () -> {
+            core.set(copper,400);
+            vault[0].set(copper,100);
+            nextTick();
+        });
+        check(vault[0].get(copper)==100 && vault[0].get(op)==200 && core.get(op)==500,
+            "threshold not refreshed on tick change");
+    }
+
+    void testQueue() {
+        reset(250,1600);
+        for(var v : vault) v.set(op,200);
+        run("fuel runs out during the batch");
+        check(vault[0].get(copper)==200 && vault[1].get(copper)==(baseline?0:20) &&
+            core.get(op)==(baseline?50:30),"fuel or distance order in partial batch");
+
+        reset(500,60);
+        core.set(lead,250);
+        for(int i=0;i<3;i++) vault[i].set(op,200);
+        gates[2].sortItem=lead;
+        run("one cargo depleted, independent cargo remains");
+        check(vault[0].get(copper)==60 && vault[1].get(copper)==0 && vault[1].get(op)==200 &&
+            vault[2].get(lead)==(baseline?0:200) && core.get(op)==(baseline?440:240),
+            "out-of-stock request drained fuel or stopped other items");
+
+        reset(500,500);
+        second.sortItem=copper;
+        vault[0].set(op,200);
+        vault[1].set(op,200);
+        gates[0].enabled=false;
+        run("duplicate selections with disabled gate");
+        check(!gates[0].enabled && vault[0].get(copper)==200 && vault[1].get(copper)==(baseline?0:200),
+            "duplicate gate or unauthorized control");
+        gates[0].enabled=true;
+
+        reset(230,500);
+        vault[0].set(op,200);
+        vault[7].set(op,200);
+        var another=world.tile(150,80);
+        another.setBlock(Blocks.coreShard,team);
+        check(another.build.items==core,"expected shared core inventory");
+        run("equal stock uses closest of two cores");
+        check(vault[7].get(copper)==200 && vault[0].get(copper)==0,
+            "distance based on first core instead of nearest");
+        another.setBlock(Blocks.air);
+
+        reset(1630,1600);
+        // One request from each possible position around a 2x2 vault.
+        int[] dx = {0,1,0,1,2,2,-1,-1};
+        int[] dy = {2,2,-1,-1,0,1,0,1};
+        for (int i=1;i<count;i++) {
+            gates[i].tile.setBlock(Blocks.air);
+            gates[i] = gateAt(110+5*i+dx[i],80+dy[i],team,copper);
+        }
+        for (var v : vault) v.set(op,200);
+        run("all eight adjacent unloader positions");
+        for (int i=0;i<count;i++)
+            check(vault[i].get(copper)==(i>=limit ? 0 : 200), "missed adjacent position " + i);
+
+        reset(230,500);
+        for (var v : vault) {
+            v.set(copper,1);
+            v.set(op,200);
+        }
+        // This last low-stock request must win even after the candidate list fills.
+        var tail = vaultAt(165,80,team);
+        gateAt(165,82,team,copper);
+        tail.set(op,200);
+        extra.add(tail);
+        run("ninth warehouse displaces an earlier candidate");
+        check(tail.get(copper)==200 && tail.get(op)==0 && core.get(op)==30,
+            "priority arbitrarily truncated to first eight");
+
+        reset(1830,1800);
+        for (var v : vault) v.set(op,200);
+        tail.clear();
+        tail.set(op,200);
+        run("bounded first pass over nine requests");
+        for (int i=0;i<count;i++)
+            check(vault[i].get(copper)==(i>=limit ? 0 : 200), "ordering among nine requests");
+        check(tail.get(copper)==(limit>=9?200:0) && tail.get(op)+tail.get(copper)==200, "refill batch limit");
+        run("next pass over nine requests");
+        int left = 200*Math.max(0,9-2*limit);
+        check(core.get(op)==left+30 && core.get(copper)==left && tail.get(copper)==(left==0?200:0),
+            "remaining request failed");
+        tail.clear();
+    }
+
+    void testBatches() {
+        // More than two full queues. A low-stock order arrives last.
+        int n = 2*limit + 1;
+        int unit = 7;
+        reset(30+unit*n, unit*n);
+        var stores = new ItemModule[n];
+        var stock = new int[n];
+        var rank = new IdentityHashMap<ItemModule,Long>();
+        var selectors = new UnloaderBuild[n];
+        for (int i=0;i<n;i++) {
+            int x=105+4*(i%16), y=112+4*(i/16);
+            stores[i] = vaultAt(x,y,team);
+            extra.add(stores[i]);
+            selectors[i] = gateAt(x,y+2,team,copper);
+            stock[i] = i==n-1 ? 0 : 1+(53*i)%97;
+            stores[i].set(copper,stock[i]);
+            stores[i].set(op,unit);
+            // Distances to the core at (100,80) in half-tile units.
+            long dx=2*(x-100)+1, dy=2*(y-80)+1;
+            rank.put(stores[i],1000000L*stock[i]+dx*dx+dy*dy);
+        }
+        long previous = Long.MIN_VALUE;
+        for (int pass=1;pass<=3;pass++) {
+            run("capacity and priority over " + n + " requests, pass " + pass);
+            for (var dest : commits) {
+                long current = rank.get(dest);
+                check(current>=previous, "out-of-order delivery " + current + " after " + previous);
+                previous = current;
+            }
+            int expected = Math.min(n,pass*limit);
+            int done = 0;
+            long last = Long.MIN_VALUE, next = Long.MAX_VALUE;
+            for (int i=0;i<n;i++) {
+                int amount = stores[i].get(copper)-stock[i];
+                check((amount==0 || amount==unit) && stores[i].get(op)==unit-amount,
+                    "unexpected debit at " + i);
+                if (amount==unit) {
+                    last = Math.max(last,rank.get(stores[i]));
+                    done++;
+                } else next = Math.min(next,rank.get(stores[i]));
+            }
+            check(done==expected, "expected " + expected + " cumulative refills, got " + done);
+            check(last<=next, "earlier eligible request bypassed at the capacity boundary");
+            check(core.get(copper)==unit*(n-done) && core.get(op)==30+unit*(n-done),
+                "core charge in pass " + pass);
+        }
+
+        // Exercise the final heap slot and the wildcard cache in the same pass.
+        reset(30+unit*limit, unit*limit);
+        core.set(lead,unit*limit);
+        core.set(doralia,unit*limit);
+        var kinds = new Item[]{copper,lead,doralia};
+        for (int i=0;i<limit;i++) {
+            var v = stores[i];
+            selectors[i].sortItem = null;
+            v.clear();
+            v.set(op,unit);
+            for (var it : kinds) if (it != kinds[i%3]) v.set(it,200);
+        }
+        run("full queue with different wildcard cargo per vault");
+        for (int i=0;i<limit;i++)
+            check(stores[i].get(kinds[i%3])==unit && stores[i].get(op)==0,
+                "mixed wildcard cache failed at " + i);
+        check(core.get(op)==30, "wildcard batch fuel cost");
+    }
+
+    void testForeignCell() {
+        var cell = (MemoryBuild)exec.links[0];
+        var owner = cell.team;
+        cell.changeTeam(owner == Team.sharded ? Team.crux : Team.sharded);
+        var key = new LVar("key");
+        var value = new LVar("value");
+        int size = ((MemoryBlock)cell.block).memoryCapacity;
+        for (int i=0;i<size;i++) {
+            key.setnum(i);
+            value.setnum(9000+i);
+            cell.write(key,value);
+        }
+        reset(230,200);
+        vault[0].set(op,200);
+        run("foreign world-cell must be ignored");
+        check(vault[0].get(copper)==200 && core.get(op)==30, "missing fallback for foreign cell");
+        for (int i=0;i<size;i++) {
+            key.setnum(i);
+            cell.read(key,value);
+            check(!value.isobj && value.num()==9000+i, "wrote foreign cell slot " + i);
+        }
+        cell.changeTeam(owner);
+    }
+
+    void testTeams() {
+        reset(500,500);
+        vault[0].set(op,200);
+        var owners = new Team[]{Team.get(1),Team.get(2),Team.get(3),Team.get(5)};
+        var stock = new ItemModule[owners.length];
+        for(int i=0;i<owners.length;i++) {
+            Team owner=owners[i];
+            check(owner.cores().size==1,"fixture must have one core per PvP team");
+            var c=owner.core().items;
+            c.clear();
+            c.set(op,230);
+            c.set(lead,50+i);
+            stock[i]=vaultAt(110+i*5,105,owner);
+            stock[i].set(op,200);
+            gateAt(110+i*5,107,owner,lead);
+        }
+        gates[0].sortItem=op;
+        gateAt(112,80,owners[0],copper);
+        run("four PvP teams and a foreign gate");
+        for(int i=0;i<owners.length;i++) {
+            var c=owners[i].core().items;
+            check(stock[i].get(lead)==50+i && stock[i].get(op)==150-i &&
+                c.get(lead)==0 && c.get(op)==180-i,"cross-team stock or cost " + owners[i]);
+        }
+        check(vault[0].get(copper)==0 && core.get(op)==500 && core.get(copper)==500,"foreign gate accepted");
+    }
+}
