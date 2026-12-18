@@ -1,0 +1,61 @@
+# ==============================================================================
+# Atomic States - Scathe Titanium Anti-Missile Intercept (World Processor v2.0)
+#   - Upgraded from campaign WP[11] for multi-team PvP (no links required)
+#   - Scans all active teams (minTeam..maxTeam, default 1..6; skips @derelict)
+#   - Uses explicit per-team `query circle unit i.team` (verified reliable on
+#     v160.7 even for coreless teams, skipping own `teamid`)
+#   - Fixes v1 bugs:
+#       1. Expanded teams from 0..4 to 1..6 (supports Team 5 @blue & Team 6).
+#       2. Resets `i.team` & `i.target` per Scathe turret (no state leak!).
+#       3. Uses proper `shoot = 1` flag in `control shootp`.
+#   - Intercepts: @scathe-missile, @scathe-missile-phase, @scathe-missile-surge,
+#                 @dp-meridian-missile-oblivion
+# ==============================================================================
+setrate 100
+set minTeam 1
+set maxTeam 6
+set loopDelay 0.05
+set teamid minTeam
+team_loop:
+set bid 0
+scathe_loop:
+fetch build scathe teamid bid @scathe
+jump next_team strictEqual scathe null
+sensor ammo scathe @currentAmmoType
+jump next_scathe notEqual ammo @titanium
+sensor x scathe @x
+sensor y scathe @y
+sensor r scathe @range
+set i.team minTeam
+enemy_team_loop:
+jump next_enemy_team equal i.team teamid
+query circle unit i.team x y r 10
+sensor q.size @queries @size
+jump next_enemy_team lessThanEq q.size 0
+set i.target 0
+target_loop:
+read target @queries i.target
+jump next_target strictEqual target null
+sensor tty target @type
+jump do_shoot strictEqual tty @scathe-missile
+jump do_shoot strictEqual tty @scathe-missile-phase
+jump do_shoot strictEqual tty @scathe-missile-surge
+jump do_shoot strictEqual tty @dp-meridian-missile-oblivion
+next_target:
+op add i.target i.target 1
+jump target_loop lessThan i.target q.size
+next_enemy_team:
+op add i.team i.team 1
+jump enemy_team_loop lessThanEq i.team maxTeam
+jump next_scathe always 0 0
+do_shoot:
+control shootp scathe target 1 0 0
+next_scathe:
+op add bid bid 1
+jump scathe_loop always 0 0
+next_team:
+op add teamid teamid 1
+jump team_loop lessThanEq teamid maxTeam
+set teamid minTeam
+wait loopDelay
+jump team_loop always 0 0

@@ -1,1 +1,1 @@
-{"localizedName":"[#7585D5]潜伏[]","description":"普通潜艇单位的下潜状态，为潜艇提供减伤和缓速。","healthMultiplier":5.0,"speedMultiplier":0.5,"dragMultiplier":3.0,"opposites":["dp-echoing"]}
+{"healthMultiplier":5.0,"speedMultiplier":0.5,"dragMultiplier":3.0,"opposites":["dp-echoing"],"hideDetails":false}

@@ -1,0 +1,45 @@
+{
+  "type": "LogicBlock",
+  "credit": "DP-原子物态",
+  "category": "logic",
+  "databaseTag": "logic",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 2,
+  "health": 320,
+  "instructionsPerTick": 60,
+  "range": 360,
+  "hasPower": true,
+  "consumes": {
+    "power": 6.0
+  },
+  "requirements": [
+    {
+      "item": "silicon",
+      "amount": 220
+    },
+    {
+      "item": "lead",
+      "amount": 180
+    },
+    {
+      "item": "thorium",
+      "amount": 120
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 60
+    },
+    {
+      "item": "dp-entangle-operator",
+      "amount": 20
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 30
+    }
+  ],
+  "hideDetails": false
+}

@@ -1,0 +1,114 @@
+# ==============================================================================
+# Atomic States - "Radiation Sickness" Activated Doralia Outbreak Event (WP v2.0)
+#   - Map: 辐射病 (360x360, 4-Team PvP, synced with [@pvpProtect=600])
+#   - Replaces v1.0 Wither/Sapped hazard with a 10-minute (600s) Activated Doralia
+#     Outbreak synchronized with PvP protection lift:
+#       * Live MM:SS countdown via `message mission`
+#       * Warnings at 0:02, 5:00 (5 min left), 9:00 (60s left + central green pulses)
+#       * At 10:00 (600s): spawns 4 strictly 90-deg symmetric 2x2 clusters (16 nodes)
+#         of @dp-activated-doralia (team 4) dead-center on the 4 central 8x8
+#         dp-ore-doralia patches, handing off to doralia-ecology-wp.mlog!
+#       * Stops cleanly after outbreak (0 post-event CPU overhead).
+# ==============================================================================
+setrate 100
+set doraliaTeam 4
+set outbreakSec 600
+set warn5Sec 300
+set warn1Sec 540
+set stage 0
+set pulseTick 0
+countdown_loop:
+op sub rem outbreakSec @second
+jump do_outbreak lessThanEq rem 0
+op ceil rem rem 0
+op idiv mins rem 60
+op mod secs rem 60
+print "[#76ff5a]活化多诺晶爆发 & PvP解锁倒计时: "
+jump pad_min_ok greaterThanEq mins 10
+print "0"
+pad_min_ok:
+print mins
+print ":"
+jump pad_sec_ok greaterThanEq secs 10
+print "0"
+pad_sec_ok:
+print secs
+print "[]"
+message mission 0 msgOk
+jump chk_warn5 notEqual stage 0
+jump post_warn lessThan @second 2
+print "[#76ff5a]《辐射病》[] 10 分钟后 PvP 保护解除，中央多诺晶矿脉将爆发[#76ff5a]活化多诺晶[]！"
+message announce 5 msgOk
+set stage 1
+jump post_warn always 0 0
+chk_warn5:
+jump chk_warn1 notEqual stage 1
+jump post_warn lessThan @second warn5Sec
+print "[#ffe066][预警][] 距中央[#76ff5a]活化多诺晶[]爆发与 PvP 保护解除还有 5 分钟！"
+message announce 5 msgOk
+set stage 2
+jump post_warn always 0 0
+chk_warn1:
+jump pre_pulse notEqual stage 2
+jump post_warn lessThan @second warn1Sec
+print "[#ff8a47][警报][] 距中央[#76ff5a]活化多诺晶[]爆发与 PvP 保护解除仅剩 60 秒！"
+message announce 5 msgOk
+set stage 3
+pre_pulse:
+jump post_warn lessThan stage 3
+op add pulseTick pulseTick 1
+op mod pMod pulseTick 2
+jump post_warn notEqual pMod 0
+effect wave 179.5 162.5 5.0 %76ff5ab0
+effect wave 196.5 179.5 5.0 %76ff5ab0
+effect wave 179.5 196.5 5.0 %76ff5ab0
+effect wave 162.5 179.5 5.0 %76ff5ab0
+post_warn:
+jump loop_wait notEqual msgOk -999
+loop_wait:
+wait 1.0
+jump countdown_loop always 0 0
+# ------------------------------------------------------------------------------
+# 10:00 Outbreak: Spawn 4 strictly 90-deg symmetric 2x2 clusters (16 nodes)
+# ------------------------------------------------------------------------------
+do_outbreak:
+# South central dp-ore-doralia patch (176..183, 159..166)
+setblock block @dp-activated-doralia 179 162 doraliaTeam 0
+setblock block @dp-activated-doralia 180 162 doraliaTeam 0
+setblock block @dp-activated-doralia 179 163 doraliaTeam 0
+setblock block @dp-activated-doralia 180 163 doraliaTeam 0
+# East central dp-ore-doralia patch (193..200, 176..183)
+setblock block @dp-activated-doralia 196 179 doraliaTeam 0
+setblock block @dp-activated-doralia 197 179 doraliaTeam 0
+setblock block @dp-activated-doralia 196 180 doraliaTeam 0
+setblock block @dp-activated-doralia 197 180 doraliaTeam 0
+# North central dp-ore-doralia patch (176..183, 193..200)
+setblock block @dp-activated-doralia 179 196 doraliaTeam 0
+setblock block @dp-activated-doralia 180 196 doraliaTeam 0
+setblock block @dp-activated-doralia 179 197 doraliaTeam 0
+setblock block @dp-activated-doralia 180 197 doraliaTeam 0
+# West central dp-ore-doralia patch (159..166, 176..183)
+setblock block @dp-activated-doralia 162 179 doraliaTeam 0
+setblock block @dp-activated-doralia 163 179 doraliaTeam 0
+setblock block @dp-activated-doralia 162 180 doraliaTeam 0
+setblock block @dp-activated-doralia 163 180 doraliaTeam 0
+# Outbreak shockwave VFX on all 4 patches
+effect wave 179.5 162.5 10.0 %76ff5aff
+effect lightBlock 179.5 162.5 2.5 %b8ff7d
+effect spark 179.5 162.5 0 %76ff5a
+effect wave 196.5 179.5 10.0 %76ff5aff
+effect lightBlock 196.5 179.5 2.5 %b8ff7d
+effect spark 196.5 179.5 0 %76ff5a
+effect wave 179.5 196.5 10.0 %76ff5aff
+effect lightBlock 179.5 196.5 2.5 %b8ff7d
+effect spark 179.5 196.5 0 %76ff5a
+effect wave 162.5 179.5 10.0 %76ff5aff
+effect lightBlock 162.5 179.5 2.5 %b8ff7d
+effect spark 162.5 179.5 0 %76ff5a
+print "[#76ff5a]活化多诺晶已于中央爆发 — 用共振晶塔抑制扩散[]"
+message mission 0 msgOk
+print "[#76ff5a][活化爆发][] PvP 保护已解除！中央四处多诺晶矿脉已爆发活化多诺晶并向外扩散！"
+message announce 6 msgOk
+jump finish_stop notEqual msgOk -999
+finish_stop:
+stop

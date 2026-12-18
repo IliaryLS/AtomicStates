@@ -1,0 +1,1162 @@
+# ==============================================================================
+# Atomic States - Activated Doralia Ecology & Assimilation (World Processor v2.2)
+#   - Upgraded from campaign WP[10] for multi-team PvP (no links required)
+#   - v2.1: Added Sundial Doralia-Seed Harvester (@dp-doralia-seed) — plants a
+#     5-tile @dp-ore-doralia cross + 1 @dp-activated-doralia (doralia.team) on
+#     meteor impact (with outer cardinal fallback if center 5 tiles are occupied).
+#   - v2.2: Added Global Assimilation Fingerprint Converter — detects non-player
+#     low-HP (<=20%) units carrying @status-dp-assimtherizing via its collision-free
+#     speedMultiplier fingerprint (0.79674 / wet 0.748936 / overdrive 0.916251;
+#     min gap >= 0.0030 vs all 1..4-status vanilla/DP combos) and converts them
+#     to doralia.team anywhere on the map.
+#   - Configurable doralia.team (default 4 = @green; in 4-team PvP, assign
+#     players to teams 1/2/3/5 OR change doralia.team to 6 / unused team ID)
+#   - Multi-team fixes over v1:
+#       1. Replaced all 22 hardcoded team 4 refs with doralia.team.
+#       2. Upgraded all 3 enemy-scan loops (buildings/@dp-resonance, cores,
+#          units) from 1..3 to explicit 1..max.team skipping doralia.team,
+#          fixing blind spot against Team 5 (@blue), Team 6, and any team > 3.
+#          (Uses explicit per-team query, verified reliable on v160.7!)
+#       3. Converted all 266 numeric jumps to symbolic labels for maintainability.
+# ==============================================================================
+setrate 1000
+set doralia.team 4
+set max.team 6
+set P.diffusion.set 0.88
+set P.diffusion.ore.set 1.0
+set P.diffusion.suppressed.set 0.22
+set P.dissipate.set 0.04
+set P.dissipate.ore.set 0.14
+set P.dissipate.crowd 0.28
+set P.dissipate.suppressed.set 0.0
+set P.chemotaxis 0.80
+set P.ore.seek 0.90
+set P.ore.corrupt 0.85
+set P.seep 0.35
+set P.leap 0.28
+set leap.min 6
+set leap.span 4
+set ore.dmg.mult 1.5
+set core.frenzy.d2 144
+set crowd.r 3
+set crowd.hi 9
+set crowd.ore.cap 4
+set arc.range 8
+set arc.max.hops 3
+set bolt.max.steps 12
+set arc.frame.cap 2
+set arc.heal.flat 45
+set arc.heal.pct 0.08
+set P.arc.idle 0.12
+set tick.budget 6
+set heartbeat 1
+op mul beat.ticks heartbeat 60
+set beat.dub 9
+set fx.cap 80
+set fx.wave.mod 5
+set max.probe 6
+set max.hop 4
+set hash.mod 2147483647
+set hash.mul 48271
+set scan.idx 0
+set next.work.t 0
+set beat.next 0
+set beat.dub.t 0
+set beat.stage 0
+set beat.id 0
+L_43:
+# --- Sundial Doralia-Seed Harvester: harvest @dp-doralia-seed across teams 1..max.team ---
+set seed.t 1
+L_seed_team:
+fetch unitCount seed.cnt seed.t 0 @dp-doralia-seed
+jump L_seed_next_team lessThanEq seed.cnt 0
+set seed.i 0
+L_seed_unit:
+fetch unit seed.u seed.t seed.i @dp-doralia-seed
+jump L_seed_next_u strictEqual seed.u null
+sensor seed.dead seed.u @dead
+jump L_seed_next_u notEqual seed.dead 0
+sensor seed.hp seed.u @health
+jump L_seed_next_u lessThanEq seed.hp 0
+sensor seed.x seed.u @x
+sensor seed.y seed.u @y
+op add seed.x seed.x 0.5
+op floor seed.x seed.x 0
+op add seed.y seed.y 0.5
+op floor seed.y seed.y 0
+setprop @health seed.u 0
+set seed.placed 0
+set seed.k 0
+L_seed_tile:
+set seed.dx 0
+set seed.dy 0
+jump L_seed_apply equal seed.k 0
+set seed.r 1
+jump L_seed_dir lessThan seed.k 5
+jump L_seed_next_u equal seed.placed 1
+set seed.r 2
+L_seed_dir:
+op sub seed.ang seed.k 1
+op mul seed.ang seed.ang 90
+op cos seed.dx seed.ang 0
+op sin seed.dy seed.ang 0
+op mul seed.dx seed.dx seed.r
+op mul seed.dy seed.dy seed.r
+op add seed.dx seed.dx 0.5
+op floor seed.dx seed.dx 0
+op add seed.dy seed.dy 0.5
+op floor seed.dy seed.dy 0
+L_seed_apply:
+op add seed.tx seed.x seed.dx
+op add seed.ty seed.y seed.dy
+jump L_seed_next_k lessThan seed.tx 0
+jump L_seed_next_k greaterThanEq seed.tx @mapw
+jump L_seed_next_k lessThan seed.ty 0
+jump L_seed_next_k greaterThanEq seed.ty @maph
+getblock floor seed.flr seed.tx seed.ty
+jump L_seed_next_k strictEqual seed.flr @empty
+jump L_seed_next_k strictEqual seed.flr @space
+jump L_seed_next_k strictEqual seed.flr @deep-water
+jump L_seed_next_k strictEqual seed.flr @deep-tainted-water
+getblock block seed.blk seed.tx seed.ty
+getblock building seed.bld seed.tx seed.ty
+jump L_seed_open strictEqual seed.blk @air
+jump L_seed_next_k strictEqual seed.bld null
+jump L_seed_next_k greaterThanEq seed.k 5
+setblock ore @dp-ore-doralia seed.tx seed.ty doralia.team 0
+jump L_seed_next_k always 0 false
+L_seed_open:
+setblock ore @dp-ore-doralia seed.tx seed.ty doralia.team 0
+jump L_seed_next_k equal seed.placed 1
+setblock block @dp-activated-doralia seed.tx seed.ty doralia.team 0
+effect wave seed.tx seed.ty 2.6 %76ff5a 
+effect lightBlock seed.tx seed.ty 1.6 %b8ff7d 
+set seed.placed 1
+set next.work.t @tick
+L_seed_next_k:
+op add seed.k seed.k 1
+jump L_seed_tile lessThan seed.k 9
+L_seed_next_u:
+op add seed.i seed.i 1
+jump L_seed_unit lessThan seed.i seed.cnt
+L_seed_next_team:
+op add seed.t seed.t 1
+jump L_seed_team lessThanEq seed.t max.team
+# --- Global Assimilation Fingerprint Converter (speedMultiplier 0.79674) ---
+set as.t 1
+L_as_team:
+jump L_as_next_team equal as.t doralia.team
+fetch unitCount as.cnt as.t 0 0
+jump L_as_next_team lessThanEq as.cnt 0
+op min as.cap as.cnt 4
+set as.step 0
+L_as_unit:
+op mod as.idx as.cur as.cnt
+op add as.cur as.cur 1
+fetch unit as.u as.t as.idx 0
+jump L_as_next_u strictEqual as.u null
+sensor as.h as.u @health
+jump L_as_next_u lessThanEq as.h 0
+sensor as.mh as.u @maxHealth
+op mul as.lim as.mh 0.2
+jump L_as_next_u greaterThan as.h as.lim
+sensor as.nm as.u @name
+jump L_as_next_u notEqual as.nm null
+sensor as.ty as.u @type
+sensor as.bs as.ty @speed
+jump L_as_next_u lessThanEq as.bs 0
+sensor as.cs as.u @speed
+op div as.r as.cs as.bs
+op sub as.d as.r 0.79674
+op abs as.d as.d 0
+jump L_as_conv lessThan as.d 0.00025
+op sub as.d as.r 0.748936
+op abs as.d as.d 0
+jump L_as_conv lessThan as.d 0.00025
+op sub as.d as.r 0.916251
+op abs as.d as.d 0
+jump L_as_next_u greaterThanEq as.d 0.00025
+L_as_conv:
+setprop @team as.u doralia.team
+op mul as.nh as.mh 0.5
+setprop @health as.u as.nh
+status true @status-dp-assimtherizing as.u 10
+status true @status-corroded as.u 5
+sensor as.ux as.u @x
+sensor as.uy as.u @y
+effect wave as.ux as.uy 2.4 %76ff5a 
+L_as_next_u:
+op add as.step as.step 1
+jump L_as_unit lessThan as.step as.cap
+L_as_next_team:
+op add as.t as.t 1
+jump L_as_team lessThanEq as.t max.team
+jump L_59 lessThan @tick beat.next
+op add beat.id beat.id 1
+set beat.t0 @tick
+op add beat.dub.t beat.t0 beat.dub
+op add beat.next beat.t0 beat.ticks
+set beat.stage 1
+set fx.mode 0
+fetch buildCount fx.total doralia.team 0 @dp-activated-doralia
+jump L_57 lessThanEq fx.total 0
+op div fx.step fx.total fx.cap
+op ceil fx.step fx.step 0
+op max fx.step fx.step 1
+op mod fx.offset beat.id fx.step
+jump L_66 always 0 false
+L_57:
+set beat.stage 2
+jump L_82 always 0 false
+L_59:
+jump L_82 notEqual beat.stage 1
+jump L_82 lessThan @tick beat.dub.t
+set beat.stage 2
+set fx.mode 1
+fetch buildCount fx.cur doralia.team 0 @dp-activated-doralia
+op min fx.total fx.total fx.cur
+jump L_82 lessThanEq fx.total 0
+L_66:
+set fx.i fx.offset
+set fx.cnt 0
+L_68:
+fetch build fx.b doralia.team fx.i @dp-activated-doralia
+jump L_79 strictEqual fx.b null
+sensor fx.x fx.b @x
+sensor fx.y fx.b @y
+jump L_75 strictEqual fx.mode 1
+effect lightBlock fx.x fx.y 1.05 %b8ff7d 
+jump L_79 always 0 false
+L_75:
+effect lightBlock fx.x fx.y 1.45 %34bd4b 
+op mod fx.w fx.cnt fx.wave.mod
+jump L_79 notEqual fx.w 0
+effect wave fx.x fx.y 2.2 %76ff5a 
+L_79:
+op add fx.cnt fx.cnt 1
+op add fx.i fx.i fx.step
+jump L_68 lessThan fx.i fx.total
+L_82:
+jump L_868 lessThan @tick next.work.t
+fetch buildCount C.team4 doralia.team 0 0
+jump L_87 greaterThan C.team4 0
+op add next.work.t @tick beat.ticks
+jump L_868 always 0 false
+L_87:
+set frame.quota 1
+op div work.interval beat.ticks C.team4
+op floor work.interval work.interval 0
+jump L_95 lessThan C.team4 beat.ticks
+op div frame.quota C.team4 beat.ticks
+op ceil frame.quota frame.quota 0
+op min frame.quota frame.quota tick.budget
+set work.interval 1
+L_95:
+op max work.interval work.interval 1
+op add next.work.t @tick work.interval
+op mod tick.seed @tick hash.mod
+op floor tick.seed tick.seed 0
+set done.quota 0
+set arc.frame.used 0
+L_101:
+jump L_868 greaterThanEq done.quota frame.quota
+op mod scan.idx scan.idx C.team4
+fetch build cur.build doralia.team scan.idx 0
+op add scan.idx scan.idx 1
+op add done.quota done.quota 1
+jump L_101 strictEqual cur.build null
+sensor cur.x cur.build @x
+sensor cur.y cur.build @y
+sensor cur.size cur.build @size
+sensor ty.self cur.build @type
+op strictEqual cur.is.node ty.self @dp-activated-doralia
+set hop 0
+set prev.x -1
+set prev.y -1
+L_115:
+set P.dissipate.cur P.dissipate.set
+set P.diffusion.cur P.diffusion.set
+set nav.has 0
+set best.d2 999999
+set near.core 0
+set enemy.local 0
+getblock ore self.ore cur.x cur.y
+op mul hx cur.x 2
+op floor hx hx 0
+op mul hy cur.y 2
+op floor hy hy 0
+op add hash hx 137
+op mul hash hash hash.mul
+op add hash hash hy
+op mod hash hash hash.mod
+op mul hash hash hash.mul
+op add hash hash C.team4
+op add hash hash scan.idx
+op mod hash hash hash.mod
+op mul hash hash hash.mul
+op add hash hash tick.seed
+op add hash hash hop
+op mod hash hash hash.mod
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+set crowd.qx cur.x
+set crowd.qy cur.y
+set crowd.ret 0
+jump L_855 always 0 false
+L_145:
+set crowd.n crowd.cnt
+# --- Multi-team local enemy building & @dp-resonance scan (1..max.team, skip doralia.team) ---
+set t.scan 1
+L_147:
+jump L_174 equal t.scan doralia.team
+query circle building t.scan cur.x cur.y 5 10
+sensor size.q @queries @size
+jump L_174 equal size.q 0
+set enemy.local 1
+set P.dissipate.cur P.dissipate.suppressed.set
+set i.b 0
+L_153:
+read building @queries i.b
+sensor ty.b building @type
+jump L_160 notEqual ty.b @dp-resonance
+sensor eff building @efficiency
+jump L_172 lessThanEq eff 0
+set P.diffusion.cur P.diffusion.suppressed.set
+jump L_172 always 0 false
+L_160:
+sensor bx building @x
+sensor by building @y
+op sub dx bx cur.x
+op sub dy by cur.y
+op mul d2 dx dx
+op mul tmp.d2 dy dy
+op add d2 d2 tmp.d2
+jump L_172 greaterThanEq d2 best.d2
+set best.d2 d2
+set nav.x bx
+set nav.y by
+set nav.has 1
+L_172:
+op add i.b i.b 1
+jump L_153 lessThan i.b size.q
+L_174:
+op add t.scan t.scan 1
+jump L_147 lessThanEq t.scan max.team
+jump L_182 equal enemy.local 1
+jump L_180 lessThan crowd.n crowd.hi
+set P.dissipate.cur P.dissipate.crowd
+jump L_182 always 0 false
+L_180:
+jump L_182 notEqual self.ore @dp-ore-doralia
+set P.dissipate.cur P.dissipate.ore.set
+L_182:
+jump L_196 equal cur.is.node 0
+jump L_196 greaterThan hop 0
+jump L_196 greaterThan cur.size 1
+jump L_196 lessThanEq P.dissipate.cur 0
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P hash 1000
+op div P P 1000
+jump L_196 greaterThanEq P P.dissipate.cur
+effect lightBlock cur.x cur.y 1.1 %f8ff86 
+setblock ore @dp-ore-doralia cur.x cur.y doralia.team 0
+setblock block @air cur.x cur.y doralia.team 0
+jump L_101 always 0 false
+L_196:
+jump L_397 equal enemy.local 1
+jump L_203 lessThan crowd.n crowd.hi
+jump L_101 equal cur.is.node 0
+jump L_101 greaterThan hop 0
+jump L_101 greaterThanEq arc.frame.used arc.frame.cap
+set arc.sleep 1
+jump L_208 always 0 false
+L_203:
+jump L_397 equal cur.is.node 0
+jump L_397 greaterThan hop 0
+jump L_397 notEqual self.ore @dp-ore-doralia
+jump L_397 greaterThanEq arc.frame.used arc.frame.cap
+set arc.sleep 0
+L_208:
+op add arc.frame.used arc.frame.used 1
+set arc.x0 cur.x
+set arc.y0 cur.y
+set arc.b0 cur.build
+set arc.prev null
+set arc.hop 0
+set arc.did.heal 0
+L_215:
+query circle building doralia.team arc.x0 arc.y0 arc.range 16
+sensor size.q @queries @size
+jump L_395 equal size.q 0
+set best.arc.b null
+set best.arc.ratio 1.0
+set best.arc.h 0
+set best.arc.mh 0
+set idle.arc.b null
+set i.a 0
+L_224:
+read ab @queries i.a
+jump L_241 strictEqual ab null
+jump L_241 equal ab arc.b0
+jump L_241 equal ab arc.prev
+jump L_241 equal ab cur.build
+sensor ah ab @health
+sensor amh ab @maxHealth
+jump L_241 lessThanEq amh 0
+op div arat ah amh
+jump L_239 greaterThanEq arat best.arc.ratio
+set best.arc.ratio arat
+set best.arc.b ab
+set best.arc.h ah
+set best.arc.mh amh
+jump L_241 always 0 false
+L_239:
+jump L_241 notEqual idle.arc.b null
+set idle.arc.b ab
+L_241:
+op add i.a i.a 1
+jump L_224 lessThan i.a size.q
+set arc.is.heal 0
+jump L_249 strictEqual best.arc.b null
+set arc.is.heal 1
+set arc.did.heal 1
+set arc.tgt best.arc.b
+jump L_259 always 0 false
+L_249:
+jump L_395 greaterThan arc.hop 0
+jump L_395 lessThanEq P.arc.idle 0
+jump L_395 strictEqual idle.arc.b null
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.idle hash 1000
+op div P.idle P.idle 1000
+jump L_395 greaterThanEq P.idle P.arc.idle
+set arc.tgt idle.arc.b
+L_259:
+sensor arc.x1 arc.tgt @x
+sensor arc.y1 arc.tgt @y
+sensor arc.sz arc.tgt @size
+op floor bolt.x arc.x0 0
+op floor bolt.y arc.y0 0
+op floor tgt.x arc.x1 0
+op floor tgt.y arc.y1 0
+op div tgt.rad arc.sz 2
+op ceil tgt.rad tgt.rad 0
+set bolt.px -1
+set bolt.py -1
+set bolt.step 0
+effect lightBlock bolt.x bolt.y 1.0 %c8ff9a 
+L_272:
+jump L_380 greaterThanEq bolt.step bolt.max.steps
+op sub bdx tgt.x bolt.x
+op sub bdy tgt.y bolt.y
+op abs abdx bdx 0
+op abs abdy bdy 0
+jump L_279 greaterThan abdx tgt.rad
+jump L_380 lessThanEq abdy tgt.rad
+L_279:
+set bsx 0
+jump L_283 lessThanEq bdx 0
+set bsx 1
+jump L_285 always 0 false
+L_283:
+jump L_285 greaterThanEq bdx 0
+set bsx -1
+L_285:
+set bsy 0
+jump L_289 lessThanEq bdy 0
+set bsy 1
+jump L_291 always 0 false
+L_289:
+jump L_291 greaterThanEq bdy 0
+set bsy -1
+L_291:
+set best.bs -1
+set best.bx bolt.x
+set best.by bolt.y
+set best.bore @air
+set best.bb null
+set bc.i 0
+L_297:
+jump L_302 strictEqual bc.i 1
+jump L_314 strictEqual bc.i 2
+op add bcx bolt.x bsx
+op add bcy bolt.y bsy
+jump L_325 always 0 false
+L_302:
+jump L_307 equal bsx 0
+jump L_307 equal bsy 0
+op add bcx bolt.x bsx
+set bcy bolt.y
+jump L_325 always 0 false
+L_307:
+jump L_311 equal bsx 0
+op add bcx bolt.x bsx
+op add bcy bolt.y 1
+jump L_325 always 0 false
+L_311:
+op add bcx bolt.x 1
+op add bcy bolt.y bsy
+jump L_325 always 0 false
+L_314:
+jump L_319 equal bsx 0
+jump L_319 equal bsy 0
+set bcx bolt.x
+op add bcy bolt.y bsy
+jump L_325 always 0 false
+L_319:
+jump L_323 equal bsx 0
+op add bcx bolt.x bsx
+op sub bcy bolt.y 1
+jump L_325 always 0 false
+L_323:
+op sub bcx bolt.x 1
+op add bcy bolt.y bsy
+L_325:
+jump L_352 lessThan bcx 0
+jump L_352 greaterThanEq bcx @mapw
+jump L_352 lessThan bcy 0
+jump L_352 greaterThanEq bcy @maph
+jump L_331 notEqual bcx bolt.px
+jump L_352 equal bcy bolt.py
+L_331:
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod bscore hash 40
+getblock ore bcore bcx bcy
+jump L_338 notEqual bcore @dp-ore-doralia
+op add bscore bscore 60
+L_338:
+getblock building bcb bcx bcy
+jump L_346 strictEqual bcb null
+jump L_343 notEqual bcb arc.tgt
+op add bscore bscore 200
+jump L_346 always 0 false
+L_343:
+sensor bct bcb @team
+jump L_346 notEqual bct doralia.team
+op add bscore bscore 40
+L_346:
+jump L_352 lessThanEq bscore best.bs
+set best.bs bscore
+set best.bx bcx
+set best.by bcy
+set best.bore bcore
+set best.bb bcb
+L_352:
+op add bc.i bc.i 1
+jump L_297 lessThan bc.i 3
+jump L_380 lessThan best.bs 0
+set bolt.px bolt.x
+set bolt.py bolt.y
+set bolt.x best.bx
+set bolt.y best.by
+op add bolt.step bolt.step 1
+jump L_363 notEqual best.bore @dp-ore-doralia
+effect lightBlock bolt.x bolt.y 1.15 %9eff6b 
+jump L_364 always 0 false
+L_363:
+effect lightBlock bolt.x bolt.y 0.85 %c8ff9a 
+L_364:
+jump L_272 strictEqual best.bb null
+jump L_380 equal best.bb arc.tgt
+jump L_272 equal best.bb cur.build
+sensor mbt best.bb @team
+jump L_272 notEqual mbt doralia.team
+sensor mbh best.bb @health
+sensor mbmh best.bb @maxHealth
+jump L_272 greaterThanEq mbh mbmh
+op mul mheal mbmh arc.heal.pct
+op add mheal mheal arc.heal.flat
+op mul mheal mheal 0.5
+op add mbh mbh mheal
+op min mbh mbh mbmh
+setprop @health best.bb mbh
+set arc.did.heal 1
+jump L_272 always 0 false
+L_380:
+jump L_386 equal arc.is.heal 0
+op mul heal.add best.arc.mh arc.heal.pct
+op add heal.add heal.add arc.heal.flat
+op add new.h best.arc.h heal.add
+op min new.h new.h best.arc.mh
+setprop @health arc.tgt new.h
+L_386:
+effect lightBlock arc.x1 arc.y1 arc.sz %b8ff7d 
+jump L_395 equal arc.is.heal 0
+op add arc.hop arc.hop 1
+jump L_395 greaterThanEq arc.hop arc.max.hops
+set arc.prev arc.b0
+set arc.b0 arc.tgt
+set arc.x0 arc.x1
+set arc.y0 arc.y1
+jump L_215 always 0 false
+L_395:
+jump L_101 equal arc.sleep 1
+jump L_101 equal arc.did.heal 1
+L_397:
+set core.best.d2 999999999
+set core.has 0
+# --- Multi-team enemy core chemotaxis scan (1..max.team, skip doralia.team) ---
+set t.core 1
+L_400:
+jump L_419 equal t.core doralia.team
+fetch coreCount c.core t.core 0 0
+jump L_419 lessThanEq c.core 0
+set i.c 0
+L_403:
+fetch core c.obj t.core i.c 0
+jump L_417 strictEqual c.obj null
+sensor cx c.obj @x
+sensor cy c.obj @y
+op sub dx cx cur.x
+op sub dy cy cur.y
+op mul d2 dx dx
+op mul tmp.d2 dy dy
+op add d2 d2 tmp.d2
+jump L_417 greaterThanEq d2 core.best.d2
+set core.best.d2 d2
+set core.x cx
+set core.y cy
+set core.has 1
+L_417:
+op add i.c i.c 1
+jump L_403 lessThan i.c c.core
+L_419:
+op add t.core t.core 1
+jump L_400 lessThanEq t.core max.team
+jump L_428 equal core.has 0
+jump L_424 greaterThan core.best.d2 core.frenzy.d2
+set near.core 1
+L_424:
+jump L_428 equal nav.has 1
+set nav.x core.x
+set nav.y core.y
+set nav.has 1
+L_428:
+jump L_430 equal cur.is.node 1
+jump L_464 notEqual self.ore @dp-ore-doralia
+# --- Multi-team local enemy unit infection & assimilation scan (1..max.team, skip doralia.team) ---
+L_430:
+set t.scan 1
+L_431:
+jump L_462 equal t.scan doralia.team
+query circle unit t.scan cur.x cur.y 5 10
+set i.u 0
+sensor size.q @queries @size
+jump L_462 equal size.q 0
+L_435:
+read unit @queries i.u
+sensor t.unit unit @team
+jump L_460 equal t.unit doralia.team
+sensor mh unit @maxHealth
+op mul limit.h mh 0.2
+sensor h unit @health
+jump L_455 greaterThan h limit.h
+sensor name.unit unit @name
+jump L_460 notEqual name.unit null
+setprop @team unit doralia.team
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod rand hash 1001
+op div rand rand 1000
+op mul rand rand 0.8
+op add rand rand 0.2
+op mul rand rand mh
+setprop @health unit rand
+jump L_458 always 0 false
+L_455:
+status false @status-dp-assimtherizing unit 10
+status false @status-corroded unit 5
+jump L_460 always 0 false
+L_458:
+status true @status-dp-assimtherizing unit 10
+status true @status-corroded unit 5
+L_460:
+op add i.u i.u 1
+jump L_435 lessThan i.u size.q
+L_462:
+op add t.scan t.scan 1
+jump L_431 lessThanEq t.scan max.team
+L_464:
+jump L_467 strictEqual self.ore @air
+jump L_467 strictEqual self.ore @dp-ore-doralia
+set P.diffusion.cur P.diffusion.ore.set
+L_467:
+jump L_469 equal near.core 0
+op max P.diffusion.cur P.diffusion.cur P.diffusion.ore.set
+L_469:
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P hash 1000
+op div P P 1000
+jump L_847 greaterThanEq P P.diffusion.cur
+op add ring.out cur.size 1
+op div ring.out ring.out 2
+op sub ring.start cur.size 1
+op div ring.start ring.start 2
+op add ring.span cur.size 1
+op mul ring.total ring.span 4
+set ring.stride 7
+op mod tmp.g ring.total 7
+jump L_485 notEqual tmp.g 0
+set ring.stride 11
+L_485:
+set best.score 0
+set probe 0
+set chemo.mode 0
+set seep.seen 0
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod ring.idx hash ring.total
+jump L_567 equal nav.has 0
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.chemo hash 1000
+op div P.chemo P.chemo 1000
+jump L_567 greaterThanEq P.chemo P.chemotaxis
+set chemo.mode 1
+op sub dx nav.x cur.x
+op sub dy nav.y cur.y
+op abs adx dx 0
+op abs ady dy 0
+jump L_521 greaterThan ady adx
+set chemo.axis 0
+set chemo.dir 1
+op add cand.x cur.x ring.out
+jump L_512 greaterThanEq dx 0
+set chemo.dir -1
+op sub cand.x cur.x ring.out
+L_512:
+op add ty.tmp nav.y 0.5
+op floor ty.tmp ty.tmp 0
+op sub y.min cur.y ring.out
+op add y.max cur.y ring.out
+op max ty.tmp ty.tmp y.min
+op min cand.y ty.tmp y.max
+set chemo.base.x cand.x
+set chemo.base.y cand.y
+jump L_592 always 0 false
+L_521:
+set chemo.axis 1
+set chemo.dir 1
+op add cand.y cur.y ring.out
+jump L_527 greaterThanEq dy 0
+set chemo.dir -1
+op sub cand.y cur.y ring.out
+L_527:
+op add tx.tmp nav.x 0.5
+op floor tx.tmp tx.tmp 0
+op sub x.min cur.x ring.out
+op add x.max cur.x ring.out
+op max tx.tmp tx.tmp x.min
+op min cand.x tx.tmp x.max
+set chemo.base.x cand.x
+set chemo.base.y cand.y
+jump L_592 always 0 false
+L_536:
+jump L_542 strictEqual chemo.mode 2
+set chemo.mode 0
+jump L_567 always 0 false
+L_539:
+set chemo.mode 2
+set flank.off 1
+jump L_544 always 0 false
+L_542:
+set chemo.mode 3
+set flank.off -1
+L_544:
+jump L_556 equal chemo.axis 1
+set cand.x chemo.base.x
+op add cand.y chemo.base.y flank.off
+op sub y.min cur.y ring.out
+op add y.max cur.y ring.out
+jump L_552 lessThan cand.y y.min
+jump L_552 greaterThan cand.y y.max
+jump L_592 always 0 false
+L_552:
+op sub cand.x chemo.base.x chemo.dir
+op max cand.y cand.y y.min
+op min cand.y cand.y y.max
+jump L_592 always 0 false
+L_556:
+set cand.y chemo.base.y
+op add cand.x chemo.base.x flank.off
+op sub x.min cur.x ring.out
+op add x.max cur.x ring.out
+jump L_563 lessThan cand.x x.min
+jump L_563 greaterThan cand.x x.max
+jump L_592 always 0 false
+L_563:
+op sub cand.y chemo.base.y chemo.dir
+op max cand.x cand.x x.min
+op min cand.x cand.x x.max
+jump L_592 always 0 false
+L_567:
+jump L_645 greaterThanEq probe max.probe
+set chemo.mode 0
+op idiv ring.side ring.idx ring.span
+op mod ring.step ring.idx ring.span
+op add ring.idx ring.idx ring.stride
+op mod ring.idx ring.idx ring.total
+op add probe probe 1
+jump L_581 strictEqual ring.side 1
+jump L_585 strictEqual ring.side 2
+jump L_589 strictEqual ring.side 3
+op add cand.x cur.x ring.out
+op sub cand.y cur.y ring.start
+op add cand.y cand.y ring.step
+jump L_592 always 0 false
+L_581:
+op add cand.y cur.y ring.out
+op add cand.x cur.x ring.start
+op sub cand.x cand.x ring.step
+jump L_592 always 0 false
+L_585:
+op sub cand.x cur.x ring.out
+op add cand.y cur.y ring.start
+op sub cand.y cand.y ring.step
+jump L_592 always 0 false
+L_589:
+op sub cand.y cur.y ring.out
+op sub cand.x cur.x ring.start
+op add cand.x cand.x ring.step
+L_592:
+jump L_642 lessThan cand.x 0
+jump L_642 greaterThanEq cand.x @mapw
+jump L_642 lessThan cand.y 0
+jump L_642 greaterThanEq cand.y @maph
+jump L_598 notEqual cand.x prev.x
+jump L_642 equal cand.y prev.y
+L_598:
+getblock ore cand.ore cand.x cand.y
+getblock block cand.ty cand.x cand.y
+jump L_608 equal cur.is.node 1
+jump L_605 strictEqual cand.ore @dp-ore-doralia
+jump L_605 strictEqual cand.ty @dp-activated-doralia
+jump L_608 strictEqual self.ore @dp-ore-doralia
+jump L_642 always 0 false
+L_605:
+set seep.seen 1
+jump L_608 strictEqual cand.ore @dp-ore-doralia
+jump L_642 notEqual self.ore @dp-ore-doralia
+L_608:
+getblock building cand.b cand.x cand.y
+jump L_611 strictEqual cur.build null
+jump L_642 equal cand.b cur.build
+L_611:
+set cand.score 1
+jump L_623 strictEqual cand.ty @air
+jump L_642 strictEqual cand.b null
+jump L_619 strictEqual cand.ty @dp-activated-doralia
+sensor cand.t cand.b @team
+jump L_619 equal cand.t doralia.team
+set cand.score 3
+jump L_634 always 0 false
+L_619:
+jump L_642 greaterThanEq hop max.hop
+jump L_634 notEqual cand.ty @dp-activated-doralia
+jump L_642 notEqual cand.ore @dp-ore-doralia
+jump L_634 always 0 false
+L_623:
+jump L_634 strictEqual cand.ore @air
+set cand.score 3
+jump L_634 strictEqual cand.ore @dp-ore-doralia
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.vein hash 1000
+op div P.vein P.vein 1000
+set cand.score 2
+jump L_634 lessThan P.vein P.ore.seek
+set cand.score 1
+L_634:
+jump L_642 lessThanEq cand.score best.score
+set best.score cand.score
+set best.x cand.x
+set best.y cand.y
+set best.ore cand.ore
+set best.b cand.b
+set best.ty cand.ty
+jump L_645 greaterThanEq best.score 3
+L_642:
+jump L_539 strictEqual chemo.mode 1
+jump L_536 greaterThan chemo.mode 1
+jump L_567 always 0 false
+L_645:
+jump L_648 equal cur.is.node 0
+jump L_684 lessThanEq best.score 0
+jump L_660 always 0 false
+L_648:
+jump L_659 strictEqual self.ore @dp-ore-doralia
+jump L_659 equal seep.seen 0
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.sp hash 1000
+op div P.sp P.sp 1000
+jump L_659 greaterThanEq P.sp P.seep
+setblock ore @dp-ore-doralia cur.x cur.y doralia.team 0
+effect lightBlock cur.x cur.y 0.9 %8dff66 
+set self.ore @dp-ore-doralia
+L_659:
+jump L_101 lessThanEq best.score 0
+L_660:
+jump L_798 strictEqual best.ty @air
+jump L_664 strictEqual best.ty @dp-activated-doralia
+sensor t best.b @team
+jump L_763 notEqual t doralia.team
+L_664:
+jump L_674 strictEqual best.ty @dp-activated-doralia
+jump L_674 strictEqual best.ore @dp-ore-doralia
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.sp hash 1000
+op div P.sp P.sp 1000
+jump L_674 greaterThanEq P.sp P.seep
+setblock ore @dp-ore-doralia best.x best.y doralia.team 0
+effect lightBlock best.x best.y 0.9 %8dff66 
+L_674:
+jump L_101 greaterThanEq hop max.hop
+op add hop hop 1
+set prev.x cur.x
+set prev.y cur.y
+set cur.build best.b
+sensor cur.x cur.build @x
+sensor cur.y cur.build @y
+sensor cur.size cur.build @size
+set cur.is.node 1
+jump L_115 always 0 false
+L_684:
+jump L_101 equal nav.has 0
+jump L_101 greaterThanEq arc.frame.used arc.frame.cap
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.lp hash 1000
+op div P.lp P.lp 1000
+jump L_101 greaterThanEq P.lp P.leap
+op sub ldx nav.x cur.x
+op sub ldy nav.y cur.y
+op len llen ldx ldy
+jump L_101 lessThanEq llen 0.5
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod ldist hash leap.span
+op add ldist ldist leap.min
+op min ldist ldist llen
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod ljit hash 3
+op sub ljit ljit 1
+op div lux ldx llen
+op div luy ldy llen
+op mul ltx lux ldist
+op add ltx cur.x ltx
+op mul ltx.j luy ljit
+op sub ltx ltx ltx.j
+op floor ltx ltx 0
+op mul lty luy ldist
+op add lty cur.y lty
+op mul lty.j lux ljit
+op add lty lty lty.j
+op floor lty lty 0
+jump L_101 lessThan ltx 0
+jump L_101 greaterThanEq ltx @mapw
+jump L_101 lessThan lty 0
+jump L_101 greaterThanEq lty @maph
+getblock block best.ty ltx lty
+getblock building best.b ltx lty
+jump L_729 strictEqual best.ty @air
+jump L_101 strictEqual best.b null
+sensor t best.b @team
+jump L_101 equal t doralia.team
+L_729:
+op add arc.frame.used arc.frame.used 1
+op floor lcx cur.x 0
+op floor lcy cur.y 0
+set lstep 0
+effect lightBlock lcx lcy 1.0 %a6ff4d 
+L_734:
+jump L_758 greaterThanEq lstep bolt.max.steps
+op sub bdx ltx lcx
+op sub bdy lty lcy
+op abs abdx bdx 0
+op abs abdy bdy 0
+jump L_741 greaterThan abdx 1
+jump L_758 lessThanEq abdy 1
+L_741:
+set bsx 0
+jump L_745 lessThanEq bdx 0
+set bsx 1
+jump L_747 always 0 false
+L_745:
+jump L_747 greaterThanEq bdx 0
+set bsx -1
+L_747:
+set bsy 0
+jump L_751 lessThanEq bdy 0
+set bsy 1
+jump L_753 always 0 false
+L_751:
+jump L_753 greaterThanEq bdy 0
+set bsy -1
+L_753:
+op add lcx lcx bsx
+op add lcy lcy bsy
+op add lstep lstep 1
+effect lightBlock lcx lcy 0.95 %a6ff4d 
+jump L_734 always 0 false
+L_758:
+getblock ore best.ore ltx lty
+set best.x ltx
+set best.y lty
+effect lightBlock ltx lty 1.2 %b8ff7d 
+jump L_798 strictEqual best.ty @air
+L_763:
+sensor h best.b @health
+jump L_101 strictEqual h null
+sensor mh best.b @maxHealth
+op mul limit.h mh 0.1
+op sub h h limit.h
+op mul damage 500 cur.size
+jump L_771 strictEqual best.ore @air
+op mul damage damage ore.dmg.mult
+L_771:
+op sub h h damage
+jump L_796 greaterThan h 0
+jump L_796 strictEqual best.ty @dp-resonance
+fetch coreCount c.core t 0 0
+jump L_781 lessThanEq c.core 0
+set i.core 0
+L_777:
+fetch core tmp.core t i.core 0
+jump L_796 strictEqual tmp.core best.b
+op add i.core i.core 1
+jump L_777 lessThan i.core c.core
+L_781:
+setprop @team best.b doralia.team
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod rand hash 1001
+op div rand rand 1000
+op mul rand rand 0.5
+op add rand rand 0.5
+op mul rand rand mh
+setprop @health best.b rand
+sensor ax best.b @x
+sensor ay best.b @y
+sensor asz best.b @size
+effect wave ax ay asz %76ff5a 
+jump L_101 always 0 false
+L_796:
+setprop @health best.b h
+jump L_101 always 0 false
+L_798:
+set is.ore.path 0
+jump L_834 strictEqual best.ore @air
+jump L_811 strictEqual best.ore @dp-ore-doralia
+op mul hash hash hash.mul
+op add hash hash 10120613
+op mod hash hash hash.mod
+op mod P.cor hash 1000
+op div P.cor P.cor 1000
+jump L_817 greaterThanEq P.cor P.ore.corrupt
+setblock ore @dp-ore-doralia best.x best.y doralia.team 0
+effect lightBlock best.x best.y 1.0 %a6ff4d 
+set is.ore.path 1
+jump L_812 always 0 false
+L_811:
+set is.ore.path 1
+L_812:
+set crowd.qx best.x
+set crowd.qy best.y
+set crowd.ret 1
+jump L_855 always 0 false
+L_816:
+jump L_836 greaterThanEq crowd.cnt crowd.ore.cap
+L_817:
+setblock block @dp-activated-doralia best.x best.y doralia.team 0
+getblock block placed.ty best.x best.y
+jump L_101 notEqual placed.ty @dp-activated-doralia
+jump L_823 equal cur.is.node 1
+jump L_823 strictEqual cur.build null
+effect smokeCloud cur.x cur.y null %5ddf65 
+L_823:
+jump L_101 equal is.ore.path 0
+jump L_101 greaterThanEq hop max.hop
+op add hop hop 1
+set prev.x cur.x
+set prev.y cur.y
+getblock building cur.build best.x best.y
+set cur.x best.x
+set cur.y best.y
+set cur.size 1
+set cur.is.node 1
+jump L_115 always 0 false
+L_834:
+setblock block @dp-activated-doralia best.x best.y doralia.team 0
+jump L_101 always 0 false
+L_836:
+effect lightBlock best.x best.y 0.9 %8dff66 
+jump L_101 greaterThanEq hop max.hop
+op add hop hop 1
+set prev.x cur.x
+set prev.y cur.y
+set cur.build null
+set cur.x best.x
+set cur.y best.y
+set cur.size 1
+set cur.is.node 1
+jump L_115 always 0 false
+L_847:
+jump L_101 equal cur.is.node 0
+jump L_101 strictEqual cur.build null
+sensor h cur.build @health
+sensor mh cur.build @maxHealth
+op add h h 1
+op min h h mh
+setprop @health cur.build h
+jump L_101 always 0 false
+L_855:
+query circle building doralia.team crowd.qx crowd.qy crowd.r 16
+sensor q.sz @queries @size
+set crowd.cnt 0
+set q.i 0
+L_859:
+jump L_866 greaterThanEq q.i q.sz
+read qb @queries q.i
+sensor qb.ty qb @type
+jump L_864 notEqual qb.ty @dp-activated-doralia
+op add crowd.cnt crowd.cnt 1
+L_864:
+op add q.i q.i 1
+jump L_859 always 0 false
+L_866:
+jump L_145 equal crowd.ret 0
+jump L_816 always 0 false
+L_868:
+set wait.target beat.next
+jump L_871 notEqual beat.stage 1
+set wait.target beat.dub.t
+L_871:
+op min wait.target wait.target next.work.t
+op sub rem.ticks wait.target @tick
+jump L_43 lessThanEq rem.ticks 0
+op min rem.ticks rem.ticks 12
+op div rem.sec rem.ticks 60
+wait rem.sec
+jump L_43 always 0 false

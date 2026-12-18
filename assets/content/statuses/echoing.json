@@ -1,1 +1,1 @@
-{"localizedName":"[#7585D5]回响[]","description":"消去潜艇的潜伏,并继承其减速效果。","reactive":"true","speedMultiplier":0.5,"dragMultiplier":3.0,"effectChance":0.001,"effect":{"type":"WaveEffect","sizeTo":20.0,"strokeFrom":3.0}}
+{"reactive":"true","speedMultiplier":0.5,"dragMultiplier":3.0,"effectChance":0.001,"effect":{"type":"WaveEffect","sizeTo":20.0,"strokeFrom":3.0},"hideDetails":false}

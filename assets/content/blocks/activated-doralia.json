@@ -1,1 +1,1 @@
-{"type":"Wall","variants":3.0,"variantRegions":["dp-activated-doralia1","dp-activated-doralia2","dp-activated-doralia3"],"hasShadow":"false","health":240.0,"flashHit":"true","chanceDeflect":0.99,"flashColor":"d2ffa362","localizedName":"活化多诺晶","armor":120.0}
+{"type":"Wall","variants":3.0,"variantRegions":["dp-activated-doralia1","dp-activated-doralia2","dp-activated-doralia3"],"hasShadow":"false","health":240.0,"flashHit":"true","chanceDeflect":0.99,"flashColor":"d2ffa362","armor":120.0,"hideDetails":false}

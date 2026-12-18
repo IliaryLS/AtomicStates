@@ -1,0 +1,157 @@
+{
+  "type": "GenericCrafter",
+  "credit": "DP-原子物态",
+  "category": "logic",
+  "databaseTag": "logic",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 3,
+  "health": 540,
+  "hasItems": true,
+  "itemCapacity": 100,
+  "dumpTime": 1,
+  "craftTime": 120,
+  "warmupSpeed": 0.025,
+  "ambientSound": "loopTech",
+  "ambientSoundVolume": 0.03,
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "phase-fabric",
+          "amount": 1
+        },
+        {
+          "item": "dp-entangle-operator",
+          "amount": 0
+        }
+      ]
+    }
+  },
+  "outputItems": [
+    {
+      "item": "dp-entangle-operator",
+      "amount": 0
+    },
+    {
+      "item": "dp-entangle-operator",
+      "amount": 0
+    }
+  ],
+  "updateEffect": {
+    "type": "ParticleEffect",
+    "particles": 2,
+    "length": 8.0,
+    "baseLength": 2.0,
+    "lifetime": 28.0,
+    "interp": "pow2Out",
+    "sizeInterp": "pow2In",
+    "sizeFrom": 2.0,
+    "sizeTo": 0.25,
+    "colorFrom": "e0b8ffee",
+    "colorTo": "7c4dff00",
+    "lightColor": "b67dff66",
+    "lightScl": 0.75
+  },
+  "updateEffectChance": 0.035,
+  "updateEffectSpread": 3.5,
+  "craftEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "lifetime": 26.0,
+        "sizeFrom": 2.0,
+        "sizeTo": 10.5,
+        "strokeFrom": 1.5,
+        "strokeTo": 0.0,
+        "colorFrom": "c088ffbb",
+        "colorTo": "7c4dff00"
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 4,
+        "line": true,
+        "length": 11.0,
+        "baseLength": 2.5,
+        "lifetime": 22.0,
+        "lenFrom": 2.8,
+        "lenTo": 0.4,
+        "strokeFrom": 1.25,
+        "strokeTo": 0.35,
+        "colorFrom": "edd0ffee",
+        "colorTo": "b67dff00"
+      }
+    ]
+  },
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawCircles",
+        "color": "b67dffb0",
+        "amount": 2,
+        "sides": 4,
+        "radius": 9.5,
+        "radiusOffset": 1.5,
+        "strokeMin": 0.2,
+        "strokeMax": 1.15,
+        "timeScl": 110.0
+      },
+      {
+        "type": "DrawSpikes",
+        "color": "d4a3ffb0",
+        "amount": 4,
+        "layers": 2,
+        "stroke": 1.05,
+        "rotateSpeed": 0.65,
+        "layerSpeed": -1.25,
+        "radius": 5.0,
+        "length": 2.2
+      },
+      {
+        "type": "DrawShape",
+        "color": "e6c4ffdd",
+        "sides": 4,
+        "radius": 2.6,
+        "timeScl": 1.8,
+        "useWarmupRadius": true
+      },
+      {
+        "type": "DrawParticles",
+        "color": "b67dff",
+        "alpha": 0.62,
+        "particles": 8,
+        "particleLife": 90.0,
+        "particleRad": 10.5,
+        "particleSize": 2.0,
+        "fadeMargin": 0.35,
+        "rotateScl": 1.2
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 140
+    },
+    {
+      "item": "silicon",
+      "amount": 160
+    },
+    {
+      "item": "thorium",
+      "amount": 80
+    },
+    {
+      "item": "plastanium",
+      "amount": 60
+    }
+  ],
+  "hideDetails": false
+}

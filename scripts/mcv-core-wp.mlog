@@ -1,0 +1,431 @@
+# ==============================================================================
+# Atomic States - MCV Mobile Core System (World Processor v2.0)
+#   - Original author: Iliary艾铭 (v1.9); Multi-team PvP upgrade v2.0
+#   - REQUIRED LINK: `cell1` MUST be a `world-cell` (512 slots) or `memory-bank`
+#     (512 slots). Do NOT use a 64-slot `memory-cell` (overflows past 2 teams!).
+#   - PLACEMENT NOTE: Leave tile (`@thisx + 2`, `@thisy`) open as MCV cache tile.
+#   - Multi-team PvP fixes over v1.9:
+#       1. Fixed `i.cell.0` loop jump bug (v1.9 skipped `i.cell.0` recompute,
+#          causing ALL teams to overwrite `cell1[0..itemCount-1]`!).
+#       2. Fixed global `build.ty.rec` race across simultaneous shooting players.
+#       3. Fixed `player.c == 0` skipping MCV scan (prevented premature GameOver
+#          protection when a player briefly disconnects with an active MCV).
+#       4. Fixed 0-based `fetch player` / `fetch unit` off-by-one loops.
+#       5. Added `@dp-myriad-alloy` & `@dp-entangle-operator` + boot auto-dedup.
+#       6. Fixed deploy `getblock building core` to use snapped `(x.effect,y.effect)`,
+#          free-capacity clamp, and `setrate 1000` instant restore.
+# ==============================================================================
+set author "[blue]Ili[#8abcd1]ary[#654321]艾铭[#6335F8]"
+print "MCV逻辑多队PvP版2.0，by - Iliary艾铭"
+# --- Extra DP Items (max 5; auto-deduped at boot if already in @itemCount) ---
+set add.item.count 5
+set add.item1 @dp-crystal-thorium
+set add.item2 @dp-doralia
+set add.item3 @dp-einsteinium
+set add.item4 @dp-myriad-alloy
+set add.item5 @dp-entangle-operator
+# --- Register item variable names in @this symbol table (runs once at boot) ---
+draw triangle copper lead metaglass graphite sand coal
+draw triangle titanium thorium scrap silicon plastanium phase-fabric
+draw triangle surge-alloy spore-pod blast-compound pyratite beryllium tungsten
+draw triangle oxide carbide dp-crystal-thorium dp-doralia dp-einsteinium dp-myriad-alloy
+draw triangle dp-entangle-operator 0 0 0 0 0
+# --- Gameplay Tuning Knobs ---
+set fire.enable 0
+set distant.m 3
+set normal.ipt 50
+set ucap.limited 1
+set crush.damage(/tiles*s) 500
+set crush.size.limit 1
+set crushAir? 0
+set crushGround? 1
+set MCV.speed.mul 0.85
+set min.team 1
+set max.team 6
+set shard.unit @dp-aleph
+set foundation.unit @dp-bet
+set nucleus.unit @dp-gimel
+op div shiftofshard-locus 1 1
+op div shiftoffoundation-precept 1 1
+op div shiftofneu-vanquish 1 1
+op add cachey @thisy 0
+op add cachex @thisx 2
+printflush null
+setrate normal.ipt
+op div crush.damage(/tiles*ms) crush.damage(/tiles*s) 1000
+set time.marked @time
+set MCV.c.countall 0
+set CD.effect 0
+# --- Auto-dedup extra DP items if @itemCount already includes them ---
+set chk.i 0
+dedup_loop:
+jump dedup_done greaterThanEq chk.i @itemCount
+lookup item chk.it chk.i
+jump dedup_found strictEqual chk.it add.item1
+op add chk.i chk.i 1
+jump dedup_loop always 0 0
+dedup_found:
+set add.item.count 0
+dedup_done:
+op add itemCount @itemCount add.item.count
+setrule canGameOver 0 0 0 100 100
+# ==============================================================================
+# Main Frame Loop over teams `min.team .. max.team`
+# ==============================================================================
+frame_start:
+set i.team min.team
+team_loop:
+# CRITICAL: Per-team memory slice offset MUST be recomputed for every team!
+op sub i.cell.0 i.team min.team
+# ------------------------------------------------------------------------------
+# Stage 1: Core Pack Check (all players on i.team)
+# ------------------------------------------------------------------------------
+fetch playerCount player.c i.team 0 0
+jump mcv_scan_stage lessThanEq player.c 0
+op sub i.player player.c 1
+player_loop:
+fetch player player i.team i.player 0
+jump next_player strictEqual player null
+set starttime @time
+set MCV.spawned 0
+set MCV null
+set build.ty.rec null
+pack_hold_loop:
+sensor x player @shootX
+sensor y player @shootY
+sensor press player @shooting
+jump pack_abort notEqual press 1
+getblock building build x y
+getblock block build.ty x y
+jump pack_abort strictEqual build null
+sensor team build @team
+jump pack_abort notEqual team i.team
+jump core_type_ok equal build.ty @core-shard
+jump core_type_ok equal build.ty @core-foundation
+jump core_type_ok equal build.ty @core-nucleus
+jump pack_abort always 0 0
+core_type_ok:
+jump pack_rec_check equal MCV.spawned 1
+set build.ty.rec build.ty
+jump pack_core_ready always 0 0
+pack_rec_check:
+jump pack_abort notEqual build.ty build.ty.rec
+pack_core_ready:
+getblock building core x y
+jump pack_abort strictEqual core null
+sensor x core @x
+sensor y core @y
+sensor size core @size
+jump pack_progress equal MCV.spawned 1
+jump pack_ty_nuc equal build.ty @core-nucleus
+select u.ty equal build.ty @core-shard shard.unit foundation.unit
+select shift.number equal build.ty @core-shard shiftofshard-locus shiftoffoundation-precept
+jump pack_ty_done always 0 0
+pack_ty_nuc:
+set u.ty nucleus.unit
+set shift.number shiftofneu-vanquish
+pack_ty_done:
+sensor rot player @rotation
+op add rot rot 180
+setblock block @air cachex cachey 0 0
+fetch unitCount MCV.c.l i.team 0 u.ty
+spawn u.ty cachex cachey rot i.team MCV true
+set MCV.spawned 1
+pack_progress:
+op sub progress @time starttime
+op div progress progress 500
+op sub 1-progress 1 progress
+op mul size.display size 1-progress
+effect placeBlock x y size.display %ffffaa50
+jump pack_hold_loop lessThan progress 1
+# --- Pack complete: verify unit cap & transfer core items into cell1 ---
+fetch unitCount MCV.c i.team 0 u.ty
+jump pack_cap_ok notEqual MCV.c MCV.c.l
+jump pack_force_cap equal ucap.limited 0
+effect lightBlock x y size %ff00008f
+jump pack_abort always 0 0
+pack_force_cap:
+op add ucap.need MCV.c 1
+setrule unitCap ucap.need 0 0 100 100
+spawn u.ty cachex cachey rot i.team MCV true
+setrule unitCap MCV.c 0 0 100 100
+pack_cap_ok:
+fetch coreCount c.core i.team 0 0
+jump pack_keep_over greaterThan c.core 1
+setrule canGameOver 0 0 0 100 100
+pack_keep_over:
+sensor helth.core core @health
+setrate 1000
+# Snapshot pre-removal item counts into @this variable cache
+set i.item 0
+pack_snap_loop:
+jump pack_snap_done greaterThanEq i.item itemCount
+jump pack_snap_extra greaterThanEq i.item @itemCount
+lookup item item i.item
+jump pack_snap_read always 0 0
+pack_snap_extra:
+op sub ex.idx i.item @itemCount
+set item add.item1
+jump pack_snap_read equal ex.idx 0
+set item add.item2
+jump pack_snap_read equal ex.idx 1
+set item add.item3
+jump pack_snap_read equal ex.idx 2
+set item add.item4
+jump pack_snap_read equal ex.idx 3
+set item add.item5
+pack_snap_read:
+jump pack_snap_next strictEqual item null
+sensor n.item item @name
+sensor item.num core item
+write item.num @this n.item
+pack_snap_next:
+op add i.item i.item 1
+jump pack_snap_loop always 0 0
+pack_snap_done:
+# Remove core block and save lost item delta into i.team's cell1 slice
+setblock block @air x y i.team 0
+set i.item 0
+op mul i.cell i.cell.0 itemCount
+fetch core core i.team 0 0
+pack_save_loop:
+jump pack_save_done greaterThanEq i.item itemCount
+jump pack_save_extra greaterThanEq i.item @itemCount
+lookup item item i.item
+jump pack_save_calc always 0 0
+pack_save_extra:
+op sub ex.idx i.item @itemCount
+set item add.item1
+jump pack_save_calc equal ex.idx 0
+set item add.item2
+jump pack_save_calc equal ex.idx 1
+set item add.item3
+jump pack_save_calc equal ex.idx 2
+set item add.item4
+jump pack_save_calc equal ex.idx 3
+set item add.item5
+pack_save_calc:
+jump pack_save_next strictEqual item null
+set item.num 0
+jump pack_save_nocore strictEqual core null
+sensor item.num core item
+pack_save_nocore:
+sensor n.item item @name
+read item.num.l @this n.item
+op sub delta item.num.l item.num
+op max delta delta 0
+read item.cell cell1 i.cell
+op add item.cell item.cell delta
+write item.cell cell1 i.cell
+pack_save_next:
+op add i.item i.item 1
+op add i.cell i.cell 1
+jump pack_save_loop always 0 0
+pack_save_done:
+setrate normal.ipt
+op mul helth.MCV helth.core shift.number
+setprop @x MCV x
+setprop @y MCV y
+setprop @health MCV helth.MCV
+jump pack_skip_disarm equal fire.enable 1
+status false @status-disarmed MCV 100000000000000000
+pack_skip_disarm:
+sensor MCV.speed u.ty @speed
+op mul MCV.speed MCV.speed MCV.speed.mul
+setprop @speed MCV MCV.speed
+jump next_player always 0 0
+pack_abort:
+jump next_player strictEqual MCV null
+setprop @health MCV 0
+next_player:
+op sub i.player i.player 1
+jump player_loop greaterThanEq i.player 0
+# ------------------------------------------------------------------------------
+# Stage 2: Active MCV Crush & Core Deploy Check (always runs even if player.c==0)
+# ------------------------------------------------------------------------------
+mcv_scan_stage:
+set id.MCV 0
+mcv_type_loop:
+jump next_team greaterThan id.MCV 2
+set MCV.typ shard.unit
+jump mcv_type_ready equal id.MCV 0
+set MCV.typ foundation.unit
+jump mcv_type_ready equal id.MCV 1
+set MCV.typ nucleus.unit
+mcv_type_ready:
+fetch unitCount MCV.c i.team 0 MCV.typ
+jump next_mcv_type lessThanEq MCV.c 0
+op add MCV.c.countall MCV.c.countall MCV.c
+op sub i.MCV MCV.c 1
+mcv_unit_loop:
+fetch unit MCV i.team i.MCV MCV.typ
+jump next_mcv_unit strictEqual MCV null
+sensor ctrl MCV @controlled
+jump next_mcv_unit equal ctrl 0
+sensor sx MCV @shootX
+sensor x MCV @x
+op sub dx sx x
+sensor sy MCV @shootY
+sensor y MCV @y
+op sub dy sy y
+op len distant dy dx
+set displaymod 1
+jump deploy_use_self greaterThan distant distant.m
+set displaymod 0
+set y sy
+set x sx
+deploy_use_self:
+jump deploy_ty_nuc equal MCV.typ nucleus.unit
+select deploy.typ equal MCV.typ shard.unit @core-shard @core-foundation
+select shift.number equal MCV.typ shard.unit shiftofshard-locus shiftoffoundation-precept
+jump deploy_ty_ready always 0 0
+deploy_ty_nuc:
+set deploy.typ @core-nucleus
+set shift.number shiftofneu-vanquish
+deploy_ty_ready:
+sensor size deploy.typ @size
+op mod plus size 2
+jump deploy_odd_snap notEqual plus 0
+op div x.effect x 0.5
+op round x.effect x.effect 0
+op mul x.effect x.effect 0.5
+op div y.effect y 0.5
+op round y.effect y.effect 0
+op mul y.effect y.effect 0.5
+jump deploy_bounds always 0 0
+deploy_odd_snap:
+op round x.effect x 0
+op round y.effect y 0
+deploy_bounds:
+op div size/2 size 2
+op sub x0 x.effect size/2
+op round x0 x0 0
+set x.check x0
+op add xm x.effect size/2
+op round xm xm 0
+op sub y0 y.effect size/2
+op round y0 y0 0
+op add ym y.effect size/2
+op round ym ym 0
+jump deploy_check_start notEqual plus 0
+op ceil x.effect x.effect 0
+op sub x.effect x.effect 0.5
+op ceil y.effect y.effect 0
+op sub y.effect y.effect 0.5
+deploy_check_start:
+set y.check y0
+set availble 1
+op mul Crush.damage dual crush.damage(/tiles*ms)
+deploy_tile_loop:
+getblock block b x.check y.check
+sensor size.b b @size
+jump deploy_skip_crush greaterThan size.b crush.size.limit
+explosion i.team x.check y.check 1 Crush.damage crushAir? crushGround? false 0
+deploy_skip_crush:
+jump deploy_check_solid equal fire.enable 0
+jump deploy_mark_blocked equal displaymod 1
+deploy_check_solid:
+sensor s b @solid
+jump deploy_tile_ok notEqual s 1
+jump deploy_mark_blocked greaterThan CD.effect @time
+effect lightBlock x.check y.check 1 %ff42421b
+deploy_mark_blocked:
+set availble 0
+jump deploy_tile_next always 0 0
+deploy_tile_ok:
+jump deploy_tile_next notEqual displaymod 0
+jump deploy_tile_next greaterThan CD.effect @time
+effect lightBlock x.check y.check 1 %54ff241b
+deploy_tile_next:
+op add x.check x.check 1
+jump deploy_tile_loop lessThan x.check xm
+set x.check x0
+op add y.check y.check 1
+jump deploy_tile_loop lessThan y.check ym
+jump next_mcv_unit notEqual availble 1
+jump deploy_hold_init greaterThan CD.effect @time
+effect placeBlock x.effect y.effect size %ffaaff
+op add CD.effect @time 500
+deploy_hold_init:
+set starttime @time
+deploy_hold_loop:
+sensor deploy MCV @shooting
+jump next_mcv_unit notEqual deploy 1
+setprop @x MCV x
+setprop @y MCV y
+op sub progress @time starttime
+op div progress progress 1000
+op mul size.display progress size
+effect placeBlock x.effect y.effect size.display %ffaaff
+jump deploy_hold_loop lessThan progress 1
+# --- Deploy complete: place core & restore i.team's cell1 slice ---
+sensor health.MCV MCV @health
+setprop @x MCV cachex
+setprop @y MCV cachey
+setprop @health MCV 0
+jump deploy_place_odd notEqual plus 0
+op floor x.effect x.effect 0
+op floor y.effect y.effect 0
+deploy_place_odd:
+setblock block deploy.typ x.effect y.effect i.team 0
+getblock building core x.effect y.effect
+jump next_mcv_unit strictEqual core null
+op div shift.number 1 shift.number
+op mul health.core health.MCV shift.number
+setprop @health core health.core
+sensor item.c core @itemCapacity
+setrate 1000
+set i.item 0
+op mul i.cell i.cell.0 itemCount
+deploy_restore_loop:
+jump deploy_restore_done greaterThanEq i.item itemCount
+jump deploy_restore_extra greaterThanEq i.item @itemCount
+lookup item item i.item
+jump deploy_restore_apply always 0 0
+deploy_restore_extra:
+op sub ex.idx i.item @itemCount
+set item add.item1
+jump deploy_restore_apply equal ex.idx 0
+set item add.item2
+jump deploy_restore_apply equal ex.idx 1
+set item add.item3
+jump deploy_restore_apply equal ex.idx 2
+set item add.item4
+jump deploy_restore_apply equal ex.idx 3
+set item add.item5
+deploy_restore_apply:
+jump deploy_restore_next strictEqual item null
+sensor item.num core item
+read item.cell cell1 i.cell
+jump deploy_restore_next lessThanEq item.cell 0
+op sub free.cap item.c item.num
+op max free.cap free.cap 0
+op min give.amt item.cell free.cap
+op sub rem.cell item.cell give.amt
+op add item.num item.num give.amt
+setprop item core item.num
+write rem.cell cell1 i.cell
+deploy_restore_next:
+op add i.item i.item 1
+op add i.cell i.cell 1
+jump deploy_restore_loop always 0 0
+deploy_restore_done:
+setrate normal.ipt
+next_mcv_unit:
+op sub i.MCV i.MCV 1
+jump mcv_unit_loop greaterThanEq i.MCV 0
+next_mcv_type:
+op add id.MCV id.MCV 1
+jump mcv_type_loop always 0 0
+# ------------------------------------------------------------------------------
+# End of Team & Frame
+# ------------------------------------------------------------------------------
+next_team:
+op add i.team i.team 1
+jump team_loop lessThanEq i.team max.team
+select ca greaterThan MCV.c.countall 0 0 1
+setrule canGameOver ca 0 0 100 100
+set MCV.c.countall 0
+op sub dual @time time.marked
+set time.marked @time
+jump frame_start always 0 0

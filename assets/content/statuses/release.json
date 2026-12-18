@@ -1,0 +1,10 @@
+{
+  "color": "ff773cff",
+  "reactive": true,
+  "show": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "fullOverride": "missile-large",
+  "hideDetails": false
+}
