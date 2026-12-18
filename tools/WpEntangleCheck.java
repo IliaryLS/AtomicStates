@@ -180,12 +180,55 @@ public class WpEntangleCheck implements ApplicationListener {
             var v=world.build(x+2,54).items;
             check(v.get(Items.copper)==sent && v.get(fuel)==60-sent &&
                 world.build(x,54).items.get(Items.copper)==60-sent,"coreless transfer for pair " + i);
+            if (perTeam && i==0) testPlayerSwitches(start,ownerWithoutCore);
             world.tile(x,54).setAir();
             world.tile(x+2,54).setAir();
             world.tile(x+2,56).setAir();
         }
         if (ownerWithoutCore!=team) exec.build.changeTeam(team);
         check(exec.build.team==team,"test processor failed to return to team 6");
+    }
+
+    // Use the ordinary, unprivileged control instruction, not an assignment
+    // to Building.enabled. No core is available to absorb an unmatched stack.
+    void testPlayerSwitches(int x, Team owner) {
+        var a = world.build(x,54);
+        var v = world.build(x+2,54);
+        var u = (UnloaderBuild)world.build(x+2,56);
+        var fuel = content.item("dp-entangle-operator");
+        world.tile(x+5,54).setBlock(Blocks.microProcessor,owner);
+        var micro = (LogicBuild)world.build(x+5,54);
+        var devices = List.of(a,v,u);
+        var program = new StringBuilder();
+        for (int i=0; i<devices.size(); i++) {
+            var device = devices.get(i);
+            check(micro.validLink(device), "cannot link " + device);
+            micro.links.add(new LogicLink(device.tileX(),device.tileY(),"target"+i,true));
+            program.append("getlink target ").append(i).append("\n")
+                   .append("control enabled target 0 0 0 0\nsensor active target @enabled\n")
+                   .append("control enabled target 1 0 0 0\nsensor active target @enabled\n");
+        }
+        micro.updateCode(program.toString());
+        var player = micro.executor;
+        check(!player.privileged && player.links.length==3, "expected three regular player links");
+        for (var device : devices) {
+            a.items.set(Items.copper,60);
+            v.items.set(Items.copper,0);
+            v.items.set(fuel,60);
+            for (int j=0; j<3; j++) player.runOnce();
+            check(player.optionalVar("active").num()==0 && !device.enabled, "disable " + device);
+            runFrame();
+            check(!device.enabled && u.sortItem==Items.copper && a.items.get(Items.copper)==60 &&
+                v.items.get(Items.copper)==0 && v.items.get(fuel)==60, "ignored player disable " + device);
+            player.runOnce();
+            player.runOnce();
+            check(player.optionalVar("active").num()==1 && device.enabled, "enable " + device);
+            runFrame();
+            check(a.items.get(Items.copper)==0 && v.items.get(Items.copper)==60 && v.items.get(fuel)==0,
+                "no recovery after enabling " + device);
+            System.out.println("PASS micro-processor switch " + device.block.name);
+        }
+        micro.tile.setAir();
     }
 
     void testLogistics() {

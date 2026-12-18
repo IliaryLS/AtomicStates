@@ -8,6 +8,7 @@ import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
 import mindustry.io.SaveIO;
+import mindustry.logic.LAccess;
 import mindustry.logic.LExecutor;
 import mindustry.logic.LVar;
 import mindustry.type.Item;
@@ -146,7 +147,10 @@ public class WpRefillCheck implements ApplicationListener {
         testRefill();
         testSources();
         testInterleaving();
-        if (perTeam) testOwnershipChanges();
+        if (perTeam) {
+            testOwnershipChanges();
+            testEnabled();
+        }
         testQueue();
         testBatches();
         if (useCell) testForeignCell();
@@ -475,6 +479,87 @@ public class WpRefillCheck implements ApplicationListener {
         check(anchor.get(copper)==60 && core.get(op)==500 && core.get(copper)==0,
             "old owner accepted cargo after processor recolor");
         processor.changeTeam(team);
+    }
+
+    void testEnabled() {
+        var receiver = world.build(110,80);
+        var sender = world.build(100,90);
+
+        // Only one route is funded per test. Check both ends of its ledger,
+        // including the first pass after the player turns the endpoint back on.
+        for (int route : new int[]{commitPc, directPc, returnPc}) {
+            boolean refill = route == commitPc, toCore = route == returnPc;
+            String path = refill ? "core refill" : toCore ? "return" : "direct";
+            for (Building endpoint : new Building[]{receiver, gates[0], sender}) {
+                if ((toCore && endpoint != sender) || (refill && endpoint == sender)) continue;
+                for (boolean queued : new boolean[]{false,true}) {
+                    int coreFuel = refill || toCore ? 90 : 0;
+                    int vaultFuel = toCore ? 0 : 60;
+                    reset(coreFuel, refill ? 60 : 0);
+                    if (!refill) anchor.set(copper,60);
+                    vault[0].set(op,vaultFuel);
+                    if (!queued) gates[0].sortItem = null;
+                    String name = path + " " + endpoint.block.name + (queued ? " disabled at commit" : " disabled before scan");
+                    Runnable disable = () -> endpoint.control(LAccess.enabled,0,0,0,0);
+                    if (queued) run(name,route,() -> {
+                        disable.run();
+                        nextTick();
+                    });
+                    else {
+                        disable.run();
+                        run(name);
+                    }
+                    check(!endpoint.enabled && core.get(op)==coreFuel && vault[0].get(op)==vaultFuel &&
+                        anchor.get(copper)==(refill ? 0 : 60) && core.get(copper)==(refill ? 60 : 0) &&
+                        vault[0].get(copper)==0, "disabled endpoint was changed or charged: " + name);
+                    endpoint.control(LAccess.enabled,1,0,0,0);
+                    run(path + " resume " + endpoint.block.name);
+                    check(endpoint.enabled && anchor.get(copper)==0 && vault[0].get(copper)==(toCore ? 0 : 60) &&
+                        core.get(copper)==(toCore ? 60 : 0) && core.get(op)==(refill || toCore ? 30 : 0) &&
+                        vault[0].get(op)==0, "incorrect resume or fuel cost: " + name);
+                }
+            }
+        }
+
+        // Reject disabled candidates during selection, not just at commit.
+        for (boolean refill : new boolean[]{false,true}) {
+            for (Building skip : new Building[]{receiver, gates[0]}) {
+                reset(refill ? 90 : 0,refill ? 60 : 0);
+                if (!refill) anchor.set(copper,60);
+                vault[0].set(op,60);
+                vault[1].set(op,60);
+                vault[1].set(copper,1);
+                skip.control(LAccess.enabled,0,0,0,0);
+                run((refill ? "refill" : "direct") + " bypasses disabled " + skip.block.name);
+                check(!skip.enabled && vault[0].get(copper)==0 && vault[0].get(op)==60 &&
+                    vault[1].get(copper)==61 && vault[1].get(op)==0 && core.get(op)==(refill ? 30 : 0),
+                    "disabled low-stock candidate blocked a valid route");
+                skip.control(LAccess.enabled,1,0,0,0);
+            }
+        }
+
+        reset(90,60);
+        core.set(lead,60);
+        vault[0].set(lead,1);
+        vault[0].set(op,60);
+        gates[0].sortItem = null;
+        gates[0].control(LAccess.enabled,0,0,0,0);
+        second.sortItem = lead;
+        run("disabled wildcard does not mask a live explicit request");
+        check(!gates[0].enabled && gates[0].sortItem==null && second.sortItem==lead && second.enabled &&
+            vault[0].get(copper)==0 && vault[0].get(lead)==61 && vault[0].get(op)==0 && core.get(op)==30,
+            "inactive wildcard overrode a live gate or a gate was reconfigured");
+        gates[0].control(LAccess.enabled,1,0,0,0);
+
+        reset(90,60);
+        vault[0].set(op,60);
+        run("gate disabled after final validation; tick fence must retry", fencePc, () -> {
+            gates[0].control(LAccess.enabled,0,0,0,0);
+            nextTick();
+        });
+        check(!gates[0].enabled && vault[0].get(copper)==0 && vault[0].get(op)==60 &&
+            core.get(copper)==60 && core.get(op)==90, "late disable bypassed tick check");
+        gates[0].control(LAccess.enabled,1,0,0,0);
     }
 
     void testQueue() {

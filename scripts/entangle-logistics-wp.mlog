@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.11)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.12)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
 #   - One processor per participating team. The building owner is the only
@@ -11,11 +11,12 @@
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.11 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#   - Allocation Engine v0.12 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
 #       * Stock priority + locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
-#       * Read adjacent same-team Unloaders without changing their state.
+#       * Only enabled Anchors and Vaults participate in transfers. Read enabled
+#         same-team Unloaders on the perimeter without changing their state.
 #         Empty selection mirrors all cargo. Operators are fuel only and
 #         can be extracted locally by normal Unloaders.
 #       * Anchor (1x1, cap 60): needs 0 ops, triggers at >30 and drains max
@@ -51,16 +52,12 @@ set frameCnt 0
 set linkHead 0
 set linkTail 0
 # Extra non-operator DP items for Wildcard (@unloader=null) & mixed-item scans
-set dpItem0 @dp-crystal-thorium
-set dpItem1 @dp-doralia
-set dpItem2 @dp-einsteinium
-set dpItem3 @dp-myriad-alloy
 set extraItemCnt 4
 set chkI 0
 dedup_dp_loop:
 jump dedup_dp_done greaterThanEq chkI @itemCount
 lookup item chkIt chkI
-jump dedup_dp_found strictEqual chkIt dpItem0
+jump dedup_dp_found strictEqual chkIt @dp-crystal-thorium
 op add chkI chkI 1
 jump dedup_dp_loop always 0 0
 dedup_dp_found:
@@ -156,22 +153,14 @@ sensor atype adj @type
 jump p_msg equal atype @message
 jump p_msg equal atype @world-message
 jump p_cell equal atype @memory-cell
-jump p_w_micro equal atype @micro-processor
-jump p_w_logic equal atype @logic-processor
-jump p_w_hyper equal atype @hyper-processor
-jump p_w_quant equal atype @dp-quantum-processor
-jump p_next always 0 0
-p_w_micro:
 set pWeight 2
-jump p_add_proc always 0 0
-p_w_logic:
+jump p_add_proc equal atype @micro-processor
 set pWeight 8
-jump p_add_proc always 0 0
-p_w_hyper:
+jump p_add_proc equal atype @logic-processor
 set pWeight 25
-jump p_add_proc always 0 0
-p_w_quant:
+jump p_add_proc equal atype @hyper-processor
 set pWeight 60
+jump p_next notEqual atype @dp-quantum-processor
 p_add_proc:
 control enabled adj 0 0 0 0
 op add rawCompute rawCompute pWeight
@@ -328,6 +317,11 @@ jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2A: Vault Top Diamond Maintenance
 # ------------------------------------------------------------------------------
+vault_off:
+jump v_maint_next greaterThanEq vi 64
+op add vmid vBase vi
+setmarker remove vmid 0 0 0
+jump v_maint_next always 0 0
 stage2_init:
 set demandMask 0
 set anyWild 0
@@ -349,7 +343,8 @@ op mod vi frameCnt stride
 v_maint_loop:
 jump stage2b_anchors greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump v_maint_next strictEqual vault null
+sensor active vault @enabled
+jump vault_off notEqual active 1
 sensor vx vault @x
 sensor vy vault @y
 jump vm_index greaterThanEq vi 64
@@ -401,7 +396,8 @@ sensor coreOps core @dp-entangle-operator
 op greaterThan canReturn coreOps coreOpReserve
 a2v_loop:
 fetch build anc ti ai @dp-entangle-anchor
-jump a2v_next strictEqual anc null
+sensor active anc @enabled
+jump anchor_off notEqual active 1
 sensor ax anc @x
 sensor ay anc @y
 jump a2v_draw_skip greaterThanEq ai 64
@@ -460,7 +456,8 @@ set vi 0
 a2v_vloop:
 jump a2v_vdone greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump a2v_vnext strictEqual vault null
+sensor active vault @enabled
+jump a2v_vnext notEqual active 1
 sensor vOps vault @dp-entangle-operator
 jump a2v_vnext lessThan vOps 1
 sensor vCap vault @itemCapacity
@@ -566,25 +563,16 @@ set origin19 anc
 set cargo19 retItem
 jump a2v_resume always 0 0
 a2v_deliver:
-# Long scans can cross game ticks. Refresh counts before writing.
+# Use the same live vault/unloader check as core refills.
 set commitTick @tick
-sensor selfTeam @this @team
-jump frame_wait notEqual selfTeam ti
-sensor removed bestGate @dead
-jump a2v_resume notEqual removed 0
-sensor ownerTeam bestGate @team
-jump a2v_resume notEqual ownerTeam ti
-sensor configNow bestGate @config
-jump a2v_deliver_ok strictEqual configNow null
-jump a2v_resume notEqual configNow retItem
+set bestItem retItem
+jump validate_request always 0 0
 a2v_deliver_ok:
+sensor active anc @enabled
+jump a2v_next notEqual active 1
 sensor removed anc @dead
 jump a2v_resume notEqual removed 0
 sensor ownerTeam anc @team
-jump a2v_resume notEqual ownerTeam ti
-sensor removed bestV @dead
-jump a2v_resume notEqual removed 0
-sensor ownerTeam bestV @team
 jump a2v_resume notEqual ownerTeam ti
 sensor avail anc retItem
 jump a2v_resume lessThanEq avail sendThreshold
@@ -607,6 +595,10 @@ effect wave bestVx bestVy 2.4 %b67dff9c
 op add resumeLink @counter 1
 jump link_effect always 0 0
 jump a2v_resume always 0 0
+anchor_off:
+jump a2v_next greaterThanEq ai 64
+op add amid aBase ai
+setmarker remove amid 0 0 0
 a2v_next:
 op sub leftAnchors leftAnchors 1
 jump stage2c_core_pull lessThanEq leftAnchors 0
@@ -654,7 +646,8 @@ set vi 0
 c2v_vloop:
 jump c2v_ready greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump c2v_vnext strictEqual vault null
+sensor active vault @enabled
+jump c2v_vnext notEqual active 1
 sensor vOps vault @dp-entangle-operator
 jump c2v_vnext lessThan vOps 1
 sensor vx vault @x
@@ -665,15 +658,17 @@ set bestStock receiveThreshold
 scan_gates:
 op floor bx vx 0
 op floor by vy 0
-op add bx1 bx 1
-op add by1 by 1
-op add bx2 bx 2
+# A matching first gate (including a wildcard) can finish the scan here.
+# Compute offsets for the other seven positions only on continuation.
 op add by2 by 2
-op sub bxm bx 1
-op sub bym by 1
 getblock building adj bx by2
 op add resumeGate @counter 1
 jump cs_chk notEqual adj null
+op add bx1 bx 1
+op add by1 by 1
+op add bx2 bx 2
+op sub bxm bx 1
+op sub bym by 1
 getblock building adj bx1 by2
 op add resumeGate @counter 1
 jump cs_chk notEqual adj null
@@ -703,6 +698,8 @@ sensor atype adj @type
 jump cs_next notEqual atype @unloader
 sensor ateam adj @team
 jump cs_next notEqual ateam ti
+sensor active adj @enabled
+jump cs_next notEqual active 1
 sensor cfg adj @config
 jump as_chk equal scanMode 2
 jump index_request equal scanMode 1
@@ -914,6 +911,9 @@ set bestItem type0
 set bestV vault0
 set bestCore core0
 jump c2v_apply always 0 0
+request_invalid:
+jump a2v_resume equal scanMode 2
+jump c2v_pop always 0 0
 heap_pop:
 jump stage3_return lessThanEq queued 0
 sensor removed spool @dead
@@ -958,23 +958,31 @@ heap_commit:
 op sub burst burst 1
 c2v_apply:
 set commitTick @tick
+validate_request:
+# Both routes may have crossed ticks or queued this request. The original
+# gate must still be enabled, selected for this cargo and on our team.
 sensor selfTeam @this @team
 jump frame_wait notEqual selfTeam ti
+sensor active bestGate @enabled
+jump request_invalid notEqual active 1
 sensor removed bestGate @dead
-jump c2v_pop notEqual removed 0
+jump request_invalid notEqual removed 0
 sensor ownerTeam bestGate @team
-jump c2v_pop notEqual ownerTeam ti
+jump request_invalid notEqual ownerTeam ti
 sensor configNow bestGate @config
-jump c2v_apply_ok strictEqual configNow null
-jump c2v_pop notEqual configNow bestItem
-c2v_apply_ok:
+jump validate_vault strictEqual configNow null
+jump request_invalid notEqual configNow bestItem
+validate_vault:
+sensor active bestV @enabled
+jump request_invalid notEqual active 1
+sensor removed bestV @dead
+jump request_invalid notEqual removed 0
+sensor ownerTeam bestV @team
+jump request_invalid notEqual ownerTeam ti
+jump a2v_deliver_ok equal scanMode 2
 sensor removed bestCore @dead
 jump c2v_pop notEqual removed 0
 sensor ownerTeam bestCore @team
-jump c2v_pop notEqual ownerTeam ti
-sensor removed bestV @dead
-jump c2v_pop notEqual removed 0
-sensor ownerTeam bestV @team
 jump c2v_pop notEqual ownerTeam ti
 sensor bestStock bestV bestItem
 jump c2v_pop greaterThanEq bestStock receiveThreshold
@@ -1096,6 +1104,8 @@ op add resumeCore @counter 1
 jump nearest_core always 0 0
 s3_core_done:
 set commitTick @tick
+sensor active anc @enabled
+jump s3_next notEqual active 1
 sensor selfTeam @this @team
 jump frame_wait notEqual selfTeam ti
 sensor removed anc @dead
@@ -1137,13 +1147,9 @@ lookup item candIt ii
 jump a2v_mix_test always 0 0
 a2v_mix_dp:
 op sub dpIdx ii @itemCount
-set candIt dpItem0
-jump a2v_mix_test equal dpIdx 0
-set candIt dpItem1
-jump a2v_mix_test equal dpIdx 1
-set candIt dpItem2
-jump a2v_mix_test equal dpIdx 2
-set candIt dpItem3
+select candIt equal dpIdx 0 @dp-crystal-thorium @dp-doralia
+jump a2v_mix_test lessThan dpIdx 2
+select candIt equal dpIdx 2 @dp-einsteinium @dp-myriad-alloy
 a2v_mix_test:
 set @counter resumeItem
 nearest_core:
