@@ -1,1 +1,12 @@
-{"reactive":true,"speedMultiplier":0.5,"dragMultiplier":3.0,"effectChance":0.001,"effect":{"type":"WaveEffect","sizeTo":20.0,"strokeFrom":3.0},"hideDetails":false}
+{
+  "reactive": true,
+  "speedMultiplier": 0.5,
+  "dragMultiplier": 3.0,
+  "effectChance": 0.001,
+  "effect": {
+    "type": "WaveEffect",
+    "sizeTo": 20.0,
+    "strokeFrom": 3.0
+  },
+  "hideDetails": false
+}

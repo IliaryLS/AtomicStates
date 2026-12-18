@@ -1,1 +1,25 @@
-{"color":"ffeba2ff","effect":"fireSmoke","reloadMultiplier":1.2,"damageMultiplier":0.6,"buildSpeedMultiplier":0.2,"speedMultiplier":0.8,"opposites":["freezing","wet"],"affinities":["melting","tarred"],"transitionDamage":18.0,"healthMultiplier":1.1,"dragMultiplier":0.8,"credit":"DP-原子物态","reactive":false,"shownPlanets":["serpulo"],"hideDetails":false}
+{
+  "color": "ffeba2ff",
+  "effect": "fireSmoke",
+  "reloadMultiplier": 1.2,
+  "damageMultiplier": 0.6,
+  "buildSpeedMultiplier": 0.2,
+  "speedMultiplier": 0.8,
+  "opposites": [
+    "freezing",
+    "wet"
+  ],
+  "affinities": [
+    "melting",
+    "tarred"
+  ],
+  "transitionDamage": 18.0,
+  "healthMultiplier": 1.1,
+  "dragMultiplier": 0.8,
+  "credit": "DP-原子物态",
+  "reactive": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false
+}

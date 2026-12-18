@@ -1,1 +1,18 @@
-{"color":"ffb6c1ff","radioactivity":5.5,"explosiveness":0.55,"alwaysUnlocked":true,"hideDetails":false,"hidden":false,"flammability":0.2,"shownPlanets":["sun","erekir","serpulo"],"hardness":6.0,"cost":1.2,"healthScaling":1.3,"credit":"DP-原子物态"}
+{
+  "color": "ffb6c1ff",
+  "radioactivity": 5.5,
+  "explosiveness": 0.55,
+  "alwaysUnlocked": true,
+  "hideDetails": false,
+  "hidden": false,
+  "flammability": 0.2,
+  "shownPlanets": [
+    "sun",
+    "erekir",
+    "serpulo"
+  ],
+  "hardness": 6.0,
+  "cost": 1.2,
+  "healthScaling": 1.3,
+  "credit": "DP-原子物态"
+}
