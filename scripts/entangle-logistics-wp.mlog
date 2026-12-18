@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.7)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.8)
 #   - Multi-team support (teams 1..6, strict integer @team isolation)
 #   - v0.6 verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
@@ -8,15 +8,15 @@
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.7 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#   - Allocation Engine v0.8 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
 #       * Anti-starvation + Locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
 #       * Read adjacent same-team Unloaders without changing their state.
 #         Empty selection mirrors all cargo. Operators are fuel only and
 #         can be extracted locally by normal Unloaders.
-#       * Anchor (1x1, cap 20): needs 0 ops, triggers at >=10 and drains max
-#         possible (with mixed-item fallback if @totalItems >= 10).
+#       * Anchor (1x1, cap 60): needs 0 ops, triggers at >30 and drains max
+#         possible (per item, skipping blocked cargo).
 #       * Multi-Core: Stage 2C & Stage 3 always link to NEAREST Core on team `ti`
 #         while strictly protecting `coreOpReserve = 30`.
 #   - Visuals:
@@ -29,8 +29,8 @@ set loopDelay 0.05
 set logScale 40
 set rateDiv 120
 set blockReward 8
-set batchSize 10
-set corePullThreshold 100
+set sendThreshold 30
+set receiveThreshold 100
 set coreOpReserve 30
 set minTeams 1
 set maxTeams 6
@@ -295,17 +295,25 @@ jump v_maint_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2B (Priority #1): Anchor Diamond + Anchor -> Lowest-Stock Nearest Vault
 #   - 0 Core ops consumed! Supports multi-item Vaults & Wildcard (@unloader=null).
-#   - Anchor triggers at >=10 and drains max possible `min(avail, vOps, vSpace)`.
+#   - Anchor triggers at >30 and drains max possible `min(avail, vOps, vSpace)`.
 # ------------------------------------------------------------------------------
 stage2b_anchors:
+set returning 0
+set firstMiss aCount
+set lastMiss -1
+set largestRemainder 0
 jump stage2c_core_pull lessThanEq aCount 0
 set ai 0
 a2v_loop:
+jump a2v_fetch equal returning 0
+jump team_next greaterThan ai lastMiss
+a2v_fetch:
 jump stage2c_core_pull greaterThanEq ai aCount
 fetch build anc ti ai @dp-entangle-anchor
 jump a2v_next strictEqual anc null
 sensor ax anc @x
 sensor ay anc @y
+jump a2v_draw_skip notEqual returning 0
 jump a2v_draw_skip greaterThanEq ai 64
 op add amid aBase ai
 makemarker shape amid ax ay false
@@ -317,18 +325,21 @@ setmarker drawLayer amid 35 0 0
 setmarker color amid %ff8a47b8 0 0
 setmarker rotation amid rotNeg 0 0
 a2v_draw_skip:
-jump a2v_next lessThanEq vCount 0
-# Fast path: check @firstItem; fallback scan only if mixed-item Anchor has totalItems >= 10
-sensor retItem anc @firstItem
-jump a2v_next strictEqual retItem null
-jump a2v_mix_check strictEqual retItem @dp-entangle-operator
-sensor avail anc retItem
-jump a2v_have_item greaterThanEq avail batchSize
-a2v_mix_check:
-sensor totA anc @totalItems
-jump a2v_next lessThan totA batchSize
-set ii 0
-a2v_mix_loop:
+# Try the first stack in O(1). Bound fallback by unexamined stock.
+sensor remaining anc @totalItems
+jump a2v_next lessThanEq remaining sendThreshold
+sensor firstStack anc @firstItem
+jump a2v_next strictEqual firstStack null
+sensor avail anc firstStack
+op sub remaining remaining avail
+set ii -1
+set retItem firstStack
+jump a2v_resume strictEqual retItem @dp-entangle-operator
+jump a2v_have_item greaterThan avail sendThreshold
+a2v_resume:
+jump a2v_next lessThanEq remaining sendThreshold
+a2v_mix_n:
+op add ii ii 1
 jump a2v_next greaterThanEq ii totalItemCnt
 jump a2v_mix_dp greaterThanEq ii @itemCount
 lookup item candIt ii
@@ -344,20 +355,22 @@ jump a2v_mix_test equal dpIdx 2
 set candIt dpItem3
 a2v_mix_test:
 jump a2v_mix_n strictEqual candIt null
-jump a2v_mix_n strictEqual candIt @dp-entangle-operator
+jump a2v_mix_n strictEqual candIt firstStack
 sensor avail anc candIt
-jump a2v_mix_n lessThan avail batchSize
+jump a2v_mix_n lessThanEq avail 0
+op sub remaining remaining avail
+jump a2v_resume strictEqual candIt @dp-entangle-operator
+jump a2v_resume lessThanEq avail sendThreshold
 set retItem candIt
-jump a2v_have_item always 0 0
-a2v_mix_n:
-op add ii ii 1
-jump a2v_mix_loop always 0 0
 # Find lowest-stock matching Vault (tie-break by closest squared distance dist2)
 a2v_have_item:
+# If a partial batch was delivered, recheck demand before returning leftovers.
+jump a2v_find equal returning 0
+jump s3_have_item lessThanEq largestRemainder sendThreshold
+a2v_find:
 set bestV null
-set bestStock 999999
+set bestStock receiveThreshold
 set bestD2 999999999
-set bestOps 0
 set bestCap 0
 set bestVx 0
 set bestVy 0
@@ -367,10 +380,12 @@ jump a2v_vdone greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
 jump a2v_vnext strictEqual vault null
 sensor vOps vault @dp-entangle-operator
+jump a2v_check_stock notEqual returning 0
 jump a2v_vnext lessThan vOps 1
+a2v_check_stock:
 sensor vCap vault @itemCapacity
 sensor vCur vault retItem
-jump a2v_vnext greaterThanEq vCur vCap
+jump a2v_vnext greaterThanEq vCur receiveThreshold
 # Short-circuit BEFORE scanning 8 neighbors if Vault can't beat current best!
 jump a2v_vnext greaterThan vCur bestStock
 sensor vx vault @x
@@ -438,10 +453,10 @@ sensor cfg adj @config
 jump as_match strictEqual cfg null
 jump as_next notEqual cfg retItem
 as_match:
+jump a2v_resume notEqual returning 0
 set bestV vault
 set bestStock vCur
 set bestD2 d2
-set bestOps vOps
 set bestCap vCap
 set bestVx vx
 set bestVy vy
@@ -453,12 +468,24 @@ a2v_vnext:
 op add vi vi 1
 jump a2v_vloop always 0 0
 a2v_vdone:
-jump a2v_next strictEqual bestV null
+jump s3_have_item notEqual returning 0
+jump a2v_deliver notEqual bestV null
+op min firstMiss firstMiss ai
+set lastMiss ai
+jump a2v_resume always 0 0
+a2v_deliver:
+# Long scans can cross game ticks. Refresh counts before writing.
+sensor avail anc retItem
+jump a2v_resume lessThanEq avail sendThreshold
+sensor bestStock bestV retItem
+jump a2v_resume greaterThanEq bestStock receiveThreshold
+sensor bestOps bestV @dp-entangle-operator
 op sub vSpace bestCap bestStock
 op min xfer avail bestOps
 op min xfer xfer vSpace
-jump a2v_next lessThan xfer 1
+jump a2v_resume lessThan xfer 1
 op sub newAnc avail xfer
+op max largestRemainder largestRemainder newAnc
 op sub newOps bestOps xfer
 op add newCur bestStock xfer
 setprop retItem anc newAnc
@@ -476,15 +503,16 @@ setmarker colori mid 0 %ff8a4778 0
 setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
-jump a2v_next notEqual linkHead linkTail
+jump a2v_resume notEqual linkHead linkTail
 op add linkTail linkTail 1
 op mod linkTail linkTail linkMax
+jump a2v_resume always 0 0
 a2v_next:
 op add ai ai 1
 jump a2v_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2C (Priority #2): Nearest Core -> Globally Neediest (Vault, Item) < 100
-#   - Hysteresis: ONLY pulls when curItem < corePullThreshold (100), then fills
+#   - Hysteresis: ONLY pulls when curItem < receiveThreshold (100), then fills
 #     straight to 200! Eliminates 199/200 tick-spam so Core ops grow past 30.
 #   - Supports multi-item Vaults AND Wildcard ("空选装卸器" @unloader) mirroring!
 # ------------------------------------------------------------------------------
@@ -497,12 +525,10 @@ op sub freeCoreOps coreOps coreOpReserve
 jump stage3_return lessThan freeCoreOps 1
 set bestV null
 set bestItem null
-set bestStock corePullThreshold
+set bestStock receiveThreshold
 set bestD2 999999999
 set bestCore core
-set bestOps 0
 set bestCap 0
-set bestCAvail 0
 set bestVx 0
 set bestVy 0
 set vi 0
@@ -539,10 +565,9 @@ jump c2v_cloop always 0 0
 c2v_cdone:
 op floor bx vx 0
 op floor by vy 0
-set isWild 0
 set side 0
 c2v_sloop:
-jump c2v_wild_check greaterThanEq side 8
+jump c2v_vnext greaterThanEq side 8
 jump cs0 equal side 0
 jump cs1 equal side 1
 jump cs2 equal side 2
@@ -590,13 +615,10 @@ jump cs_next notEqual ateam ti
 sensor atype adj @type
 jump cs_next notEqual atype @unloader
 sensor cfg adj @config
-jump cs_eval notEqual cfg null
-set isWild 1
-jump cs_next always 0 0
-cs_eval:
+jump c2v_wild_check strictEqual cfg null
 jump cs_next strictEqual cfg @dp-entangle-operator
 sensor vCur vault cfg
-jump cs_next greaterThanEq vCur corePullThreshold
+jump cs_next greaterThanEq vCur receiveThreshold
 jump cs_next greaterThan vCur bestStock
 jump cs_take_ok lessThan vCur bestStock
 jump cs_next greaterThanEq vCoreD2 bestD2
@@ -608,20 +630,18 @@ set bestItem cfg
 set bestStock vCur
 set bestD2 vCoreD2
 set bestCore vNearCore
-set bestOps vOps
 set bestCap vCap
-set bestCAvail cAvail
 set bestVx vx
 set bestVy vy
 cs_next:
 op add side side 1
 jump c2v_sloop always 0 0
 # --- Wildcard ("空选装卸器") Scan: every Core item < 100 in this Vault ---
+# Rotate ties so a continuously drained first item cannot monopolize refills.
 c2v_wild_check:
-jump c2v_vnext equal isWild 0
-set ii 0
+op mod ii frameCnt totalItemCnt
+set leftItems totalItemCnt
 c2v_wloop:
-jump c2v_vnext greaterThanEq ii totalItemCnt
 jump c2v_wdp greaterThanEq ii @itemCount
 lookup item candIt ii
 jump c2v_wtest always 0 0
@@ -640,7 +660,7 @@ jump c2v_wnext strictEqual candIt @dp-entangle-operator
 sensor cAvail core candIt
 jump c2v_wnext lessThan cAvail 1
 sensor vCur vault candIt
-jump c2v_wnext greaterThanEq vCur corePullThreshold
+jump c2v_wnext greaterThanEq vCur receiveThreshold
 jump c2v_wnext greaterThan vCur bestStock
 jump c2v_wtake lessThan vCur bestStock
 jump c2v_wnext greaterThanEq vCoreD2 bestD2
@@ -650,13 +670,16 @@ set bestItem candIt
 set bestStock vCur
 set bestD2 vCoreD2
 set bestCore vNearCore
-set bestOps vOps
 set bestCap vCap
-set bestCAvail cAvail
 set bestVx vx
 set bestVy vy
+jump c2v_vnext equal bestStock 0
 c2v_wnext:
+op sub leftItems leftItems 1
+jump c2v_vnext lessThanEq leftItems 0
 op add ii ii 1
+jump c2v_wloop lessThan ii totalItemCnt
+set ii 0
 jump c2v_wloop always 0 0
 c2v_vnext:
 op add vi vi 1
@@ -664,6 +687,12 @@ jump c2v_vloop always 0 0
 # Execute Core -> Vault burst refill straight toward 200!
 c2v_apply:
 jump stage3_return strictEqual bestV null
+sensor bestStock bestV bestItem
+jump stage3_return greaterThanEq bestStock receiveThreshold
+sensor bestOps bestV @dp-entangle-operator
+sensor bestCAvail bestCore bestItem
+sensor coreOps bestCore @dp-entangle-operator
+op sub freeCoreOps coreOps coreOpReserve
 op sub vSpace bestCap bestStock
 op min xfer vSpace bestOps
 op min xfer xfer freeCoreOps
@@ -697,67 +726,25 @@ op mod linkTail linkTail linkMax
 # ------------------------------------------------------------------------------
 # Stage 3 (Priority #3): Remaining Anchors -> Nearest Core Auto-Return
 #   - Uses leftover Core ops above `coreOpReserve=30`; Anchor needs 0 ops!
-#   - Triggers at >=10 and drains max possible `min(avail, freeCoreOps, cSpace)`.
+#   - Triggers at >30 and drains max possible `min(avail, freeCoreOps, cSpace)`.
 # ------------------------------------------------------------------------------
 stage3_return:
-jump team_next lessThanEq aCount 0
+jump team_next lessThan lastMiss 0
 jump team_next lessThanEq cCnt 0
 jump team_next strictEqual core null
 sensor coreOps core @dp-entangle-operator
-op sub freeCoreOps coreOps coreOpReserve
-jump team_next lessThan freeCoreOps 1
+jump team_next lessThanEq coreOps coreOpReserve
 sensor coreCap core @itemCapacity
-set ai 0
-s3_loop:
-jump team_next greaterThanEq ai aCount
-op sub freeCoreOps coreOps coreOpReserve
-jump team_next lessThan freeCoreOps 1
-fetch build anc ti ai @dp-entangle-anchor
-jump s3_next strictEqual anc null
-sensor retItem anc @firstItem
-jump s3_next strictEqual retItem null
-jump s3_mix_check strictEqual retItem @dp-entangle-operator
-sensor avail anc retItem
-jump s3_have_item greaterThanEq avail batchSize
-s3_mix_check:
-sensor totA anc @totalItems
-jump s3_next lessThan totA batchSize
-set ii 0
-s3_mix_loop:
-jump s3_next greaterThanEq ii totalItemCnt
-jump s3_mix_dp greaterThanEq ii @itemCount
-lookup item candIt ii
-jump s3_mix_test always 0 0
-s3_mix_dp:
-op sub dpIdx ii @itemCount
-set candIt dpItem0
-jump s3_mix_test equal dpIdx 0
-set candIt dpItem1
-jump s3_mix_test equal dpIdx 1
-set candIt dpItem2
-jump s3_mix_test equal dpIdx 2
-set candIt dpItem3
-s3_mix_test:
-jump s3_mix_n strictEqual candIt null
-jump s3_mix_n strictEqual candIt @dp-entangle-operator
-sensor avail anc candIt
-jump s3_mix_n lessThan avail batchSize
-set retItem candIt
-jump s3_have_item always 0 0
-s3_mix_n:
-op add ii ii 1
-jump s3_mix_loop always 0 0
+set returning 1
+set ai firstMiss
+jump a2v_loop always 0 0
 s3_have_item:
 sensor cCur core retItem
 op sub cSpace coreCap cCur
-jump s3_next lessThan cSpace 1
-op min xfer avail freeCoreOps
-op min xfer xfer cSpace
-jump s3_next lessThan xfer 1
-sensor ax anc @x
-sensor ay anc @y
+jump a2v_resume lessThan cSpace 1
 set nearCore core
 set nearD2 999999999
+jump s3_core_done equal cCnt 1
 set ci 0
 s3_core_loop:
 jump s3_core_done greaterThanEq ci cCnt
@@ -777,6 +764,16 @@ s3_core_next:
 op add ci ci 1
 jump s3_core_loop always 0 0
 s3_core_done:
+sensor avail anc retItem
+jump a2v_resume lessThanEq avail sendThreshold
+sensor cCur nearCore retItem
+op sub cSpace coreCap cCur
+sensor coreOps nearCore @dp-entangle-operator
+op sub freeCoreOps coreOps coreOpReserve
+jump team_next lessThan freeCoreOps 1
+op min xfer avail freeCoreOps
+op min xfer xfer cSpace
+jump a2v_resume lessThan xfer 1
 sensor coreX nearCore @x
 sensor coreY nearCore @y
 op sub avail avail xfer
@@ -797,12 +794,10 @@ setmarker colori mid 0 %ff8a4778 0
 setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
-jump s3_next notEqual linkHead linkTail
+jump a2v_resume notEqual linkHead linkTail
 op add linkTail linkTail 1
 op mod linkTail linkTail linkMax
-s3_next:
-op add ai ai 1
-jump s3_loop always 0 0
+jump a2v_resume always 0 0
 team_next:
 op add ti ti 1
 jump team_loop always 0 0
