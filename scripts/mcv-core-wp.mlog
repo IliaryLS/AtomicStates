@@ -1,10 +1,10 @@
-# Atomic States MCV mobile cores v2.1 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.2 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
-# The engine cannot read the old canGameOver rule. Leave this 0 if a plugin or
-# scenario owns it. Set to 1 ONLY on maps with normal game-over enabled.
+# Protect the last core on maps that start with normal victory rules.
+# Set manage.gameover to 0 if a plugin or scenario owns the rule instead.
 set author "[blue]Ili[#8abcd1]ary[#654321]艾铭[#6335F8]"
-set manage.gameover 0
+set manage.gameover 1
 set min.team 1
 set max.team 6
 set normal.ipt 50
@@ -234,6 +234,16 @@ fetch coreCount c.core i.team 0 0
 jump pack_denied lessThan c.core 1
 sensor health.core core @health
 jump pack_denied lessThanEq health.core 0
+# Logic.update samples canGameOver before executing buildings. Arm protection
+# while the last core still exists, then yield via pack_preflight and repeat
+# all checks and the inventory snapshot before spawning or removing anything.
+jump pack_ready greaterThan c.core 1
+jump pack_ready equal manage.gameover 0
+jump pack_ready equal protected 1
+setrule canGameOver 0 0 0 100 100
+set protected 1
+jump pack_preflight always 0 0
+pack_ready:
 select u.ty equal build.ty @core-shard shard.unit foundation.unit
 jump pack_spawn notEqual build.ty @core-nucleus
 set u.ty nucleus.unit
@@ -253,17 +263,16 @@ jump pack_abort notEqual spawned.type u.ty
 getblock building locked x y
 jump pack_abort notEqual locked core
 jump pack_abort notEqual commit.tick @tick
-jump pack_remove greaterThan c.core 1
-set has.mobile 1
-jump pack_remove equal manage.gameover 0
-setrule canGameOver 0 0 0 100 100
-set protected 1
 pack_remove:
 op floor tile.x x 0
 op floor tile.y y 0
 setblock block @air tile.x tile.y i.team 0
 getblock building old tile.x tile.y
 jump pack_abort notEqual old null
+# The new MCV may not be in the per-team unit index until the next tick.
+jump pack_survivor greaterThan c.core 1
+set has.mobile 1
+pack_survivor:
 fetch core survivor i.team 0 0
 set idx 0
 pack_save_loop:
@@ -307,6 +316,9 @@ print "MCV - 请先断开相邻仓库或容器 / Disconnect linked storage."
 message notify 0 notice.sent
 pack_done:
 setrate normal.ipt
+# Discard leftover commit budget. A second scan in this tick would still
+# see the unit index from before spawn and could release the guard early.
+wait 0
 next_player:
 op sub i.player i.player 1
 jump player_loop always 0 0

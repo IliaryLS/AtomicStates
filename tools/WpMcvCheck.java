@@ -29,6 +29,9 @@ public class WpMcvCheck implements ApplicationListener {
     Team ti = Team.get(3);
     Unit pilot;
     int tests;
+    int tick;
+    boolean yieldedUnderGuard;
+    Boolean fixedRule;
 
     public static void main(String[] args) {
         map = args[0];
@@ -55,9 +58,9 @@ public class WpMcvCheck implements ApplicationListener {
         SaveIO.load(new Fi(map));
         logicVars.update();
         for (Building b : Groups.build) {
-            if (b instanceof LogicBuild l && l.code.contains("MCV.spawned")) proc = l;
+            if (b instanceof LogicBuild l && l.code.contains("@dp-aleph") && l.code.contains("cell1")) proc = l;
         }
-        if (proc == null || !ti.cores().isEmpty()) throw new AssertionError("Expected original Blueprint Lab fixture and free team 3");
+        if (proc == null || !ti.cores().isEmpty()) throw new AssertionError("Expected Blueprint Lab fixture and free team 3");
         var lines = new ArrayList<String>();
         for (String raw : new Fi(script).readString().split("\\R")) {
             var line = raw.trim();
@@ -93,17 +96,36 @@ public class WpMcvCheck implements ApplicationListener {
 
     LVar v(String name) { return Objects.requireNonNull(ex.optionalVar(name), name); }
     void go(String label) { ex.counter.numval = labels.get(label); }
+    void step() {
+        int cores = ti.cores().size;
+        boolean before = state.rules.canGameOver;
+        ex.runOnce();
+        boolean after = state.rules.canGameOver;
+        if (fixedRule != null && after != fixedRule)
+            throw new AssertionError("unexpected canGameOver=" + after + " at pc=" + ex.counter.numi());
+        if (before || after) yieldedUnderGuard = false;
+        if (cores == 1 && ti.cores().isEmpty() && fixedRule == null) {
+            check(!before && !after, "game over disabled before removing last core");
+            // Logic.update samples canGameOver before world processors run.
+            check(yieldedUnderGuard, "yielded under guard before removing last core");
+        }
+        if (ex.yield) {
+            yieldedUnderGuard = !after;
+            ex.yield = false;
+            logicVars.set("@tick", ++tick);
+        }
+    }
     int runTo(String label) {
         int n = 0;
         while (ex.counter.numi() != labels.get(label)) {
             if (++n > 20000) throw new AssertionError("timeout at "+ex.counter.numi()+" heading to "+label);
-            ex.runOnce();
+            step();
         }
         return n;
     }
     void frame() {
         state.teams.updateTeamStats();
-        ex.runOnce();
+        step();
         runTo("frame_start");
     }
     double read(int index) {
@@ -176,6 +198,21 @@ public class WpMcvCheck implements ApplicationListener {
         Tile b = clear(70,70);
         pilot = mindustry.content.UnitTypes.alpha.spawn(ti,40*8,44*8);
         a.setBlock(coreShard,ti);
+        // Run the unmodified default script with normal victory conditions.
+        state.rules.canGameOver = true;
+        pack(a);
+        Unit lost = carrier();
+        check(a.block() == air && lost != null && !lost.dead && !state.rules.canGameOver, "last core guarded by default");
+        fixedRule = false;
+        go("frame_start");
+        frame();
+        frame();
+        check(!state.rules.canGameOver, "pilotless mobile core remains protected across scans");
+        fixedRule = null;
+        lost.kill();
+        frame();
+        check(lost.dead && state.rules.canGameOver, "last carrier death restores game over");
+        a.setBlock(coreShard,ti);
         a.build.items.set(copper,1000);
         var box=world.tile(43,40);
         box.setBlock(vault,ti);
@@ -205,8 +242,6 @@ public class WpMcvCheck implements ApplicationListener {
         a.build.items.set(content.item("dp-entangle-operator"),13);
         var near=world.tile(42,40);
         near.setBlock(conveyor,ti);
-        v("manage.gameover").setnum(1);
-        state.rules.canGameOver=true;
         for(int i=0;i<10;i++){
             Tile from=i%2==0?a:b, to=i%2==0?b:a;
             int packSteps=pack(from);
@@ -215,6 +250,9 @@ public class WpMcvCheck implements ApplicationListener {
             preview(car,coreShard,to.x,to.y);
             int restoreSteps=deploy();
             check(to.block()==coreShard && to.build.items.get(copper)==1000 && to.build.items.get(content.item("dp-entangle-operator"))==13 && read(50)==0 && read(74)==0, "restore "+i+" steps="+restoreSteps);
+            go("frame_start");
+            frame();
+            check(state.rules.canGameOver, "redeployment restores game over " + i);
         }
         check(near.block()==conveyor,"adjacent unrelated building preserved");
         // Simulate a target replacement while the player is holding.
@@ -306,6 +344,7 @@ public class WpMcvCheck implements ApplicationListener {
         user.team(ti);
         user.unit(pilot);
         user.add();
+        fixedRule = true;
         aim(pilot,40,40);
         logicVars.set("@time",1000);
         frame();
@@ -317,5 +356,41 @@ public class WpMcvCheck implements ApplicationListener {
         logicVars.set("@time",2051);
         frame();
         check(a.block()==coreShard && b.block()==air,"completed hold packs only the locked core");
+        check(state.rules.canGameOver, "packing a non-final core never disables game over");
+
+        // Release the trigger exactly at the protected tick boundary.
+        aim(pilot,40,40);
+        logicVars.set("@time",2300);
+        frame();
+        fixedRule = null;
+        logicVars.set("@time",2801);
+        state.teams.updateTeamStats();
+        int vehicles = Groups.unit.count(u -> u.team == ti && u.type == content.unit("dp-aleph"));
+        for (int i=0; i<20000 && !yieldedUnderGuard; i++) step();
+        check(yieldedUnderGuard && a.block()==coreShard, "last core stays in place while guard takes effect");
+        pilot.isShooting = false;
+        runTo("frame_start");
+        check(a.block()==coreShard && state.rules.canGameOver &&
+              Groups.unit.count(u -> u.team == ti && u.type == content.unit("dp-aleph")) == vehicles,
+              "cancelled hold restores rule without spawning a carrier");
+
+        aim(pilot,40,40);
+        logicVars.set("@time",3100);
+        frame();
+        logicVars.set("@time",3601);
+        frame();
+        check(ti.cores().isEmpty() && !state.rules.canGameOver, "completed last-core hold ends its scan guarded");
+        pilot.isShooting = false;
+        a.setBlock(coreShard,ti);
+        frame();
+        check(state.rules.canGameOver, "replacement core releases guard");
+
+        // A plugin that owns the rule may explicitly opt out.
+        fixedRule = true;
+        v("manage.gameover").setnum(0);
+        pack(a);
+        go("frame_start");
+        frame();
+        check(ti.cores().isEmpty() && state.rules.canGameOver, "explicit opt-out leaves game over enabled");
     }
 }
