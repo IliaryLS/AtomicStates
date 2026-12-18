@@ -1,14 +1,12 @@
 # ==============================================================================
-# Atomic States - Activated Doralia Ecology & Assimilation (World Processor v2.2)
+# Atomic States - Activated Doralia Ecology & Assimilation (World Processor v2.3)
 #   - Upgraded from campaign WP[10] for multi-team PvP (no links required)
 #   - v2.1: Added Sundial Doralia-Seed Harvester (@dp-doralia-seed) — plants a
 #     5-tile @dp-ore-doralia cross + 1 @dp-activated-doralia (doralia.team) on
 #     meteor impact (with outer cardinal fallback if center 5 tiles are occupied).
-#   - v2.2: Added Global Assimilation Fingerprint Converter — detects non-player
-#     low-HP (<=20%) units carrying @status-dp-assimtherizing via its collision-free
-#     speedMultiplier fingerprint (0.79674 / wet 0.748936 / overdrive 0.916251;
-#     min gap >= 0.0030 vs all 1..4-status vanilla/DP combos) and converts them
-#     to doralia.team anywhere on the map.
+#   - v2.3: Fail closed on missing DP dependencies. Check the status directly
+#     and advance each team's unit window by four positions every round.
+#     Recheck targets after long searches and stop counting at crowd thresholds.
 #   - Configurable doralia.team (default 4 = @green; in 4-team PvP, assign
 #     players to teams 1/2/3/5 OR change doralia.team to 6 / unused team ID)
 #   - Multi-team fixes over v1:
@@ -64,6 +62,14 @@ set beat.next 0
 set beat.dub.t 0
 set beat.stage 0
 set beat.id 0
+# Missing UnitType filters make fetch return ordinary units. Do not run a
+# partial ecology, in particular never consume an unverified seed.
+jump L_dp_missing strictEqual @dp-doralia-seed null
+jump L_dp_missing strictEqual @dp-activated-doralia null
+jump L_dp_missing strictEqual @dp-ore-doralia null
+jump L_dp_missing strictEqual @dp-resonance null
+jump L_dp_missing strictEqual @status-dp-assimtherizing null
+set as.base 0
 L_43:
 # --- Sundial Doralia-Seed Harvester: harvest @dp-doralia-seed across teams 1..max.team ---
 set seed.t 1
@@ -80,10 +86,10 @@ sensor seed.hp seed.u @health
 jump L_seed_next_u lessThanEq seed.hp 0
 sensor seed.x seed.u @x
 sensor seed.y seed.u @y
-op add seed.x seed.x 0.5
-op floor seed.x seed.x 0
-op add seed.y seed.y 0.5
-op floor seed.y seed.y 0
+op round seed.x seed.x 0
+op round seed.y seed.y 0
+sensor seed.type seed.u @type
+jump L_seed_next_u notEqual seed.type @dp-doralia-seed
 setprop @health seed.u 0
 set seed.placed 0
 set seed.k 0
@@ -102,10 +108,8 @@ op cos seed.dx seed.ang 0
 op sin seed.dy seed.ang 0
 op mul seed.dx seed.dx seed.r
 op mul seed.dy seed.dy seed.r
-op add seed.dx seed.dx 0.5
-op floor seed.dx seed.dx 0
-op add seed.dy seed.dy 0.5
-op floor seed.dy seed.dy 0
+op round seed.dx seed.dx 0
+op round seed.dy seed.dy 0
 L_seed_apply:
 op add seed.tx seed.x seed.dx
 op add seed.ty seed.y seed.dy
@@ -128,6 +132,8 @@ jump L_seed_next_k always 0 false
 L_seed_open:
 setblock ore @dp-ore-doralia seed.tx seed.ty doralia.team 0
 jump L_seed_next_k equal seed.placed 1
+getblock block seed.blk seed.tx seed.ty
+jump L_seed_next_k notEqual seed.blk @air
 setblock block @dp-activated-doralia seed.tx seed.ty doralia.team 0
 effect wave seed.tx seed.ty 2.6 %76ff5a 
 effect lightBlock seed.tx seed.ty 1.6 %b8ff7d 
@@ -142,7 +148,7 @@ jump L_seed_unit lessThan seed.i seed.cnt
 L_seed_next_team:
 op add seed.t seed.t 1
 jump L_seed_team lessThanEq seed.t max.team
-# --- Global Assimilation Fingerprint Converter (speedMultiplier 0.79674) ---
+# --- Global assimilation. Each team scans [as.base, as.base + 4) modulo its own size. ---
 set as.t 1
 L_as_team:
 jump L_as_next_team equal as.t doralia.team
@@ -151,8 +157,8 @@ jump L_as_next_team lessThanEq as.cnt 0
 op min as.cap as.cnt 4
 set as.step 0
 L_as_unit:
-op mod as.idx as.cur as.cnt
-op add as.cur as.cur 1
+op add as.idx as.base as.step
+op mod as.idx as.idx as.cnt
 fetch unit as.u as.t as.idx 0
 jump L_as_next_u strictEqual as.u null
 sensor as.h as.u @health
@@ -162,21 +168,10 @@ op mul as.lim as.mh 0.2
 jump L_as_next_u greaterThan as.h as.lim
 sensor as.nm as.u @name
 jump L_as_next_u notEqual as.nm null
-sensor as.ty as.u @type
-sensor as.bs as.ty @speed
-jump L_as_next_u lessThanEq as.bs 0
-sensor as.cs as.u @speed
-op div as.r as.cs as.bs
-op sub as.d as.r 0.79674
-op abs as.d as.d 0
-jump L_as_conv lessThan as.d 0.00025
-op sub as.d as.r 0.748936
-op abs as.d as.d 0
-jump L_as_conv lessThan as.d 0.00025
-op sub as.d as.r 0.916251
-op abs as.d as.d 0
-jump L_as_next_u greaterThanEq as.d 0.00025
-L_as_conv:
+sensor as.remaining as.u @status-dp-assimtherizing
+jump L_as_next_u lessThanEq as.remaining 0
+sensor as.owner as.u @team
+jump L_as_next_u notEqual as.owner as.t
 setprop @team as.u doralia.team
 op mul as.nh as.mh 0.5
 setprop @health as.u as.nh
@@ -191,6 +186,7 @@ jump L_as_unit lessThan as.step as.cap
 L_as_next_team:
 op add as.t as.t 1
 jump L_as_team lessThanEq as.t max.team
+op add as.base as.base 4
 jump L_59 lessThan @tick beat.next
 op add beat.id beat.id 1
 set beat.t0 @tick
@@ -303,6 +299,7 @@ op mod hash hash hash.mod
 set crowd.qx cur.x
 set crowd.qy cur.y
 set crowd.ret 0
+set crowd.limit crowd.hi
 jump L_855 always 0 false
 L_145:
 set crowd.n crowd.cnt
@@ -361,7 +358,11 @@ op mod hash hash hash.mod
 op mod P hash 1000
 op div P P 1000
 jump L_196 greaterThanEq P P.dissipate.cur
-effect lightBlock cur.x cur.y 1.1 %f8ff86 
+getblock building live cur.x cur.y
+jump L_101 notEqual live cur.build
+sensor owner live @team
+jump L_101 notEqual owner doralia.team
+effect lightBlock cur.x cur.y 1.1 %f8ff86
 setblock ore @dp-ore-doralia cur.x cur.y doralia.team 0
 setblock block @air cur.x cur.y doralia.team 0
 jump L_101 always 0 false
@@ -393,8 +394,6 @@ sensor size.q @queries @size
 jump L_395 equal size.q 0
 set best.arc.b null
 set best.arc.ratio 1.0
-set best.arc.h 0
-set best.arc.mh 0
 set idle.arc.b null
 set i.a 0
 L_224:
@@ -410,8 +409,6 @@ op div arat ah amh
 jump L_239 greaterThanEq arat best.arc.ratio
 set best.arc.ratio arat
 set best.arc.b ab
-set best.arc.h ah
-set best.arc.mh amh
 jump L_241 always 0 false
 L_239:
 jump L_241 notEqual idle.arc.b null
@@ -459,22 +456,8 @@ op abs abdy bdy 0
 jump L_279 greaterThan abdx tgt.rad
 jump L_380 lessThanEq abdy tgt.rad
 L_279:
-set bsx 0
-jump L_283 lessThanEq bdx 0
-set bsx 1
-jump L_285 always 0 false
-L_283:
-jump L_285 greaterThanEq bdx 0
-set bsx -1
-L_285:
-set bsy 0
-jump L_289 lessThanEq bdy 0
-set bsy 1
-jump L_291 always 0 false
-L_289:
-jump L_291 greaterThanEq bdy 0
-set bsy -1
-L_291:
+op sign bsx bdx 0
+op sign bsy bdy 0
 set best.bs -1
 set best.bx bolt.x
 set best.by bolt.y
@@ -580,7 +563,14 @@ setprop @health best.bb mbh
 set arc.did.heal 1
 jump L_272 always 0 false
 L_380:
+# A multi-hop bolt can outlive its target or span damage from other ticks.
+getblock building live arc.x1 arc.y1
+jump L_101 notEqual live arc.tgt
+sensor owner live @team
+jump L_101 notEqual owner doralia.team
 jump L_386 equal arc.is.heal 0
+sensor best.arc.mh arc.tgt @maxHealth
+sensor best.arc.h arc.tgt @health
 op mul heal.add best.arc.mh arc.heal.pct
 op add heal.add heal.add arc.heal.flat
 op add new.h best.arc.h heal.add
@@ -653,10 +643,11 @@ jump L_462 equal size.q 0
 L_435:
 read unit @queries i.u
 sensor t.unit unit @team
-jump L_460 equal t.unit doralia.team
+jump L_460 notEqual t.unit t.scan
 sensor mh unit @maxHealth
 op mul limit.h mh 0.2
 sensor h unit @health
+jump L_460 lessThanEq h 0
 jump L_455 greaterThan h limit.h
 sensor name.unit unit @name
 jump L_460 notEqual name.unit null
@@ -737,8 +728,7 @@ jump L_512 greaterThanEq dx 0
 set chemo.dir -1
 op sub cand.x cur.x ring.out
 L_512:
-op add ty.tmp nav.y 0.5
-op floor ty.tmp ty.tmp 0
+op round ty.tmp nav.y 0
 op sub y.min cur.y ring.out
 op add y.max cur.y ring.out
 op max ty.tmp ty.tmp y.min
@@ -754,8 +744,7 @@ jump L_527 greaterThanEq dy 0
 set chemo.dir -1
 op sub cand.y cur.y ring.out
 L_527:
-op add tx.tmp nav.x 0.5
-op floor tx.tmp tx.tmp 0
+op round tx.tmp nav.x 0
 op sub x.min cur.x ring.out
 op add x.max cur.x ring.out
 op max tx.tmp tx.tmp x.min
@@ -912,6 +901,8 @@ L_659:
 jump L_101 lessThanEq best.score 0
 L_660:
 jump L_798 strictEqual best.ty @air
+getblock building live best.x best.y
+jump L_101 notEqual live best.b
 jump L_664 strictEqual best.ty @dp-activated-doralia
 sensor t best.b @team
 jump L_763 notEqual t doralia.team
@@ -998,22 +989,8 @@ op abs abdy bdy 0
 jump L_741 greaterThan abdx 1
 jump L_758 lessThanEq abdy 1
 L_741:
-set bsx 0
-jump L_745 lessThanEq bdx 0
-set bsx 1
-jump L_747 always 0 false
-L_745:
-jump L_747 greaterThanEq bdx 0
-set bsx -1
-L_747:
-set bsy 0
-jump L_751 lessThanEq bdy 0
-set bsy 1
-jump L_753 always 0 false
-L_751:
-jump L_753 greaterThanEq bdy 0
-set bsy -1
-L_753:
+op sign bsx bdx 0
+op sign bsy bdy 0
 op add lcx lcx bsx
 op add lcy lcy bsy
 op add lstep lstep 1
@@ -1026,6 +1003,10 @@ set best.y lty
 effect lightBlock ltx lty 1.2 %b8ff7d 
 jump L_798 strictEqual best.ty @air
 L_763:
+getblock building live best.x best.y
+jump L_101 notEqual live best.b
+sensor owner live @team
+jump L_101 notEqual owner t
 sensor h best.b @health
 jump L_101 strictEqual h null
 sensor mh best.b @maxHealth
@@ -1066,6 +1047,9 @@ L_796:
 setprop @health best.b h
 jump L_101 always 0 false
 L_798:
+getblock block live.type best.x best.y
+jump L_101 notEqual live.type @air
+getblock ore best.ore best.x best.y
 set is.ore.path 0
 jump L_834 strictEqual best.ore @air
 jump L_811 strictEqual best.ore @dp-ore-doralia
@@ -1085,10 +1069,14 @@ L_812:
 set crowd.qx best.x
 set crowd.qy best.y
 set crowd.ret 1
+set crowd.limit crowd.ore.cap
 jump L_855 always 0 false
 L_816:
 jump L_836 greaterThanEq crowd.cnt crowd.ore.cap
 L_817:
+# The crowd query can cross ticks. Never displace a new building.
+getblock block live.type best.x best.y
+jump L_101 notEqual live.type @air
 setblock block @dp-activated-doralia best.x best.y doralia.team 0
 getblock block placed.ty best.x best.y
 jump L_101 notEqual placed.ty @dp-activated-doralia
@@ -1108,6 +1096,8 @@ set cur.size 1
 set cur.is.node 1
 jump L_115 always 0 false
 L_834:
+getblock block live.type best.x best.y
+jump L_101 notEqual live.type @air
 setblock block @dp-activated-doralia best.x best.y doralia.team 0
 jump L_101 always 0 false
 L_836:
@@ -1142,6 +1132,7 @@ read qb @queries q.i
 sensor qb.ty qb @type
 jump L_864 notEqual qb.ty @dp-activated-doralia
 op add crowd.cnt crowd.cnt 1
+jump L_866 greaterThanEq crowd.cnt crowd.limit
 L_864:
 op add q.i q.i 1
 jump L_859 always 0 false
@@ -1160,3 +1151,6 @@ op min rem.ticks rem.ticks 12
 op div rem.sec rem.ticks 60
 wait rem.sec
 jump L_43 always 0 false
+L_dp_missing:
+set ecology.error "Missing Doralia DP content"
+stop
