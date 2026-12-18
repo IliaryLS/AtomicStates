@@ -31,6 +31,7 @@
   "credit": "DP-原子物态",
   "requirements": [
     {
+      "item": "copper",
       "amount": 520.0
     },
     {
