@@ -192,6 +192,28 @@ public class WpMapCheck implements ApplicationListener {
         player.add();
         for (int i=0; i<120; i++) tick();
         require(!state.gameOver && state.rules.canGameOver, "invalid start");
+        if (Groups.build.contains(b -> b instanceof LogicBuild l && l.code.contains("set keep.last 1"))) {
+            for (int i=0; i<240; i++) {
+                shoot(player,x,y);
+                tick();
+                require(team.core()==core && state.rules.canGameOver && !state.gameOver, "sole core lost");
+            }
+            var extra = world.tile(core.tileX()+12, core.tileY());
+            extra.setBlock(Blocks.coreShard,team);
+            for (int i=0; i<300 && team.cores().size==2; i++) {
+                shoot(player,x,y);
+                tick();
+                require(state.rules.canGameOver && !state.gameOver, "victory rule changed");
+            }
+            require(team.cores().size==1 && team.core().tile==extra, "spare core not packed");
+            for (int i=0; i<240; i++) {
+                shoot(player,extra.build.x,extra.build.y);
+                tick();
+                require(team.cores().size==1 && state.rules.canGameOver && !state.gameOver, "remaining core lost");
+            }
+            System.out.println("PASS embedded last-core lock, spare pack and remaining core lock");
+            return;
+        }
         for (int cycle=0; cycle<2; cycle++) {
             int armed = -1, packed = -1;
             for (int i=0; i<300; i++) {
