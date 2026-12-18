@@ -25,7 +25,7 @@
   "ignoreLiquidFullness": false,
   "consumes": {
     "liquids": {
-      "liquids": [{"liquid": "water", "amount": 0.001}],
+      "liquids": [{"liquid": "water", "amount": 0.000001}],
       "optional": true,
       "update": false
     },
