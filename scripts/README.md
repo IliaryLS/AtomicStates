@@ -6,7 +6,7 @@
 
 | 位置 | 内嵌脚本和源码 | 版本 | 指令数 | 开局与运行条件 |
 | --- | --- | --- | ---: | --- |
-| (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/aac615d/scripts/mcv-core-wp.mlog) | 2.1 | 529 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。此图原本启用常规结算，内嵌版选用 `set manage.gameover 1` |
+| (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/f72f227/scripts/mcv-core-wp.mlog) | 2.2 | 533 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。保留默认的 `set manage.gameover 1`，提前保护末核 |
 | (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
 | 见下表 | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/eb20ad8/scripts/entangle-logistics-wp.mlog) | 0.11 | 每座 997 | 每队 1 座，独立链接同队 512 格世界内存元。每轮最多补 96 仓。只读同队贴边装卸器，空选镜像非算子货物 |
 | (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外七座继续运行 |
@@ -34,7 +34,8 @@
 - 倒计时使用游戏时间。保护期由外部系统管理，事件仅公告活化多诺晶。部署时另核对地图的 `[@pvpProtect=600]` 标签和服务器插件，避免开局再次禁用处理器。
 - 保留四组 2×2 活化晶，不额外铺矿。原落点被占时，按 90° 旋转对称在四片 8×8 区域内找同一组空位。49 组候选全部受阻时保留建筑，取消本局爆发并显示原因。
 - 事件标记 `as-radiation-outbreak-v1` 随规则存档，防止读档或重置代码后重新生成。制作新地图时从开局地图开始，避免拿已触发的对局存档作初始地图。
-- 移动核心要求专用的 512 格内存。0–149 为原有六队库存，150–209 和 250–300 为读条、物品表与临时数据。同队普通容器或仓库贴边时需先断开才能收核。由插件接管结算或原本禁用结算的地图沿用通用脚本的 `manage.gameover 0`。
+- 移动核心要求专用的 512 格内存。0–149 为原有六队库存，150–209 和 250–300 为读条、物品表与临时数据。同队普通容器或仓库贴边时需先断开才能收核。v2.2 默认启用末核保护。由插件接管结算或原本就禁用结算的地图，应显式改为 `set manage.gameover 0`，并由外部系统负责末核保护。世处不能读取原规则值。
+- v160.8 在每个 tick 开始时读取胜负规则。收起最后一座核心时，先执行 `setrule canGameOver 0`，等到下一 tick 重新检查玩家、核心、邻接仓库和库存，才生成载具并移除核心。只要还有受管队伍无核心且拥有存活的 MCV，就保持保护。所有相关队伍都展开核心或失去最后一辆载具后，恢复正常结算。
 
 ### 复查地图
 
@@ -46,11 +47,14 @@ $map = (Resolve-Path -LiteralPath './maps/辐射病-原子物态4队PvP.msav').P
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --full
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
+java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv
 ```
 
 第一条命令只盘点，打印坐标、队伍、开关、内存链接、编译长度、内嵌代码与源文件的规范化摘要以及缺失的 DP 常量。其他地图也可单独盘点。机械推进保留专用算力与奖励参数，蓝图实验室还有大量辅助处理器。出现 `DIFF` 时先比对用途和参数。
 
 `--full` 从开局连续推进到爆发，检查四向对称、存读档和重复执行。可以改用 `--quick` 跳过大部分倒计时，或用 `--blocked` 预放铜墙后快速验证避让。用 `--sealed` 封住一整片候选区可验证安全取消。四种模式末尾都可追加源码目录作为第三个参数，要求八座处理器与五份脚本逐一匹配。请使用上表提交的源码。相关 PR 独立验收期间，单个分支的 `scripts/` 可能只包含其中一项更新。
+
+`--mcv` 直接用内嵌脚本和游戏循环检查末核收放，单独运行，无需指定源码目录。测试在内存中保留本队一座核心，把辐射病缩减为两队对局，蓝图实验室则用可收起的初代核心替换卫城。先模拟长按收核、等待和重新展开，再收起一次并摧毁载具，核对胜负规则和实际游戏结束状态。测试不改写地图文件。
 
 ## 脚本配置对照
 
@@ -58,7 +62,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
 
 | 脚本 | 版本 | 指令数 | 链接要求 | 默认生效队伍 | 职责 |
 | --- | --- | --- | --- | --- | --- |
-| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.1 | 529 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心 MCV 收起 / 展开 / 碾压 / 资源跨队隔离保存（含万象合金、纠缠算子） |
+| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.2 | 533 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心 MCV 收起 / 展开 / 碾压 / 资源跨队隔离保存（含万象合金、纠缠算子） |
 | [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.3 | 993 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化、日晷种子落地 |
 | [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.0 | 39 | 无 | `1..6`（拦截全部敌队） | 「巡弋」装填钛弹自动拦截敌方核弹/经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.6 | 726 | 无 | `1..6`（严格同队隔离） | 量子纠缠物流：贴边信息板说明、相织布 `@efficiency` 断供停产、贴边逻辑自动禁用+对数产出(支持 `@timescale` 超速) / 61格PoW、优先级(节点→仓＞核心→仓＞回核)、最低库存优先+同库存就近分配、单仓多物品+空分类全物品镜像(＜100拉满200，核心算子不卡30)、多核心最近匹配、空选装卸器自动暂停 |

@@ -19,8 +19,9 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed]
- * No mode = inventory only. Simulation modes are for the 360x360 Radiation Sickness map.
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv]
+ * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
+ * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
 public class WpMapCheck implements ApplicationListener {
@@ -62,8 +63,13 @@ public class WpMapCheck implements ApplicationListener {
             state.rules = rules;
             System.out.printf("map=%s size=%dx%d pvp=%s canGameOver=%s%n",
                 argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
-            inventory();
-            if (argv.length > 1) exercise(argv[1]);
+            if (argv.length > 1 && argv[1].equals("--mcv")) {
+                require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
+                checkLastCore();
+            } else {
+                inventory();
+                if (argv.length > 1) exercise(argv[1]);
+            }
             System.exit(0);
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -99,9 +105,6 @@ public class WpMapCheck implements ApplicationListener {
             String name = identify(l.code);
             if (name == null) continue;
             var source = Files.readString(src.resolve(name + "-wp.mlog"));
-            // Only this map opts into restoring the normal victory rule.
-            if (name.equals("mcv-core") && l.code.contains("set manage.gameover 1") && state.rules.canGameOver)
-                source = source.replace("set manage.gameover 0", "set manage.gameover 1");
             var raw = normalize(l.code);
             if (name.equals("mcv-core") && raw.contains("set manage.gameover 1"))
                 System.out.println("  MCV manages last-core protection");
@@ -147,6 +150,91 @@ public class WpMapCheck implements ApplicationListener {
     private static void tick() {
         Time.delta = 1;
         logic.update();
+    }
+
+    // Drive Logic.update itself: v160.8 decides whether to check victory BEFORE
+    // world processors run. Testing only the rule value after setblock misses it.
+    private static void shoot(mindustry.gen.Player player, float x, float y) {
+        player.mouseX = x;
+        player.mouseY = y;
+        player.shooting = true;
+        player.unit().aimX = x;
+        player.unit().aimY = y;
+        player.unit().isShooting = true;
+    }
+
+    private static void checkLastCore() {
+        require(state.rules.canGameOver, "fixture must start with normal victory rules");
+        var team = state.rules.defaultTeam;
+        // Keep exactly two sides in PvP, so a single unguarded tick is fatal.
+        if (state.rules.pvp) {
+            Team.get(3).data().destroyToDerelict();
+            Team.get(5).data().destroyToDerelict();
+        }
+        require(team.core() != null, "missing player core");
+        var cores = team.cores().copy();
+        for (int i=1; i<cores.size; i++) cores.get(i).tile.setBlock(Blocks.air);
+        require(team.cores().size == 1, "expected one core after setup");
+        // Blueprint Lab starts with an Erekir core. Use a supported Serpulo
+        // core for the in-memory test only, without editing the map file.
+        if (team.core().block == Blocks.coreAcropolis) {
+            var tile = team.core().tile;
+            tile.setBlock(Blocks.air);
+            tile.setBlock(Blocks.coreShard, team);
+        }
+        var core = team.core();
+        float x = core.x, y = core.y;
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        var player = mindustry.gen.Player.create();
+        player.team(team);
+        player.unit(mindustry.content.UnitTypes.alpha.spawn(team, x, y));
+        player.add();
+        for (int i=0; i<120; i++) tick();
+        require(!state.gameOver && state.rules.canGameOver, "invalid start");
+        for (int cycle=0; cycle<2; cycle++) {
+            int armed = -1, packed = -1;
+            for (int i=0; i<300; i++) {
+                shoot(player, x, y);
+                boolean enabled = state.rules.canGameOver;
+                tick();
+                if (!state.rules.canGameOver && armed < 0) armed = i;
+                if (team.core() != null) continue;
+                packed = i;
+                System.out.printf("cycle=%d armed=%d removed=%d ruleAtStart=%s ruleAtEnd=%s gameOver=%s%n",
+                    cycle, armed, packed, enabled, state.rules.canGameOver, state.gameOver);
+                require(!enabled && !state.gameOver && !state.rules.canGameOver, "unprotected final core");
+                break;
+            }
+            require(armed >= 0 && packed > armed, "no advance guard or failed to pack");
+            player.shooting = player.unit().isShooting = false;
+            for (int i=0; i<120; i++) {
+                tick();
+                require(!state.rules.canGameOver && !state.gameOver, "premature guard release");
+            }
+            var car = Groups.unit.find(u -> u.team == team && !u.dead &&
+                (u.type == content.unit("dp-aleph") || u.type == content.unit("dp-bet") || u.type == content.unit("dp-gimel")));
+            require(car != null, "no MCV");
+            if (cycle == 0) {
+                player.unit(car);
+                for (int i=0; i<300 && team.core()==null; i++) {
+                    shoot(player, x, y);
+                    tick();
+                    require(!state.gameOver, "game ended during redeployment");
+                }
+                require(team.core()!=null, "no redeployment");
+                player.shooting = false;
+                player.unit(mindustry.content.UnitTypes.alpha.spawn(team, x, y));
+                for (int i=0; i<120; i++) tick();
+                require(!state.gameOver && state.rules.canGameOver, "no recovery after deployment");
+                System.out.println("PASS last core redeployed and victory rule restored");
+            } else {
+                car.kill();
+                for (int i=0; i<300 && !state.gameOver; i++) tick();
+                require(state.rules.canGameOver && state.gameOver, "last MCV lost but game did not end");
+                System.out.println("PASS final MCV lost and normal game over triggered");
+            }
+        }
     }
 
     private static Set<Integer> crystals() {
