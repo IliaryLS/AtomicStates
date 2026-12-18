@@ -9,6 +9,8 @@ import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.io.*;
 import mindustry.logic.LAssembler;
+import mindustry.logic.LExecutor;
+import mindustry.logic.MessageType;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -19,12 +21,13 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
 public class WpMapCheck implements ApplicationListener {
+    private static final String IMPACT = "as-radiation-impact-v1";
     private static final String FLAG = "as-radiation-outbreak-v1";
     private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
         "doralia-ecology", "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
@@ -63,8 +66,14 @@ public class WpMapCheck implements ApplicationListener {
             state.rules = rules;
             System.out.printf("map=%s size=%dx%d pvp=%s canGameOver=%s%n",
                 argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
-            if (argv.length > 1 && argv[1].equals("--mcv")) {
+            if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
                 require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
+                if (argv[1].equals("--mcv-mobile")) {
+                    for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
+                        require(l.code.contains("set keep.last 1"), "missing last-core setting");
+                        l.updateCode(l.code.replace("set keep.last 1", "set keep.last 0"), false, null);
+                    }
+                }
                 checkLastCore();
             } else {
                 inventory();
@@ -267,6 +276,87 @@ public class WpMapCheck implements ApplicationListener {
         return result;
     }
 
+    // Headless does not render or play audio. Observe the actual instructions
+    // and their timing, then delegate to the engine unchanged.
+    private static final class ImpactProbe {
+        int sounds, alerts;
+        double impactTick;
+        boolean sawSight, sawFall, sawPulse;
+        float firstY, firstSize;
+        final BitSet slag = new BitSet();
+        final BitSet center = new BitSet();
+
+        ImpactProbe() {
+            for (var tile : world.tiles) if (tile.floor() == Blocks.slag) {
+                slag.set(tile.pos());
+                if (tile.x >= 170 && tile.x < 190 && tile.y >= 170 && tile.y < 190)
+                    center.set(tile.pos());
+            }
+            require(center.cardinality() == 288 && slag.cardinality()>288, "unexpected central slag footprint");
+        }
+
+        void observe(LogicBuild event) {
+            var code = event.executor.instructions;
+            for (int i = 0; i < code.length; i++) {
+                var op = code[i];
+                if (op instanceof LExecutor.PlaySoundI sound) {
+                    require(!sound.positional && sound.id.name.equals("@sfx-explosionAfflict"),
+                        "incorrect impact sound " + sound.id.name);
+                    code[i] = exec -> {
+                        sounds++;
+                        impactTick = state.tick;
+                        require(sound.volume.num()>0 && sound.pan.num()==0, "muted or panned impact");
+                        op.run(exec);
+                    };
+                } else if (op instanceof LExecutor.FlushMessageI msg && msg.type == MessageType.announce) {
+                    code[i] = exec -> {
+                        if (exec.textBuffer.indexOf("PvP 保护结束") >= 0) {
+                            require(sounds==1 && state.tick==impactTick, "announcement not on impact");
+                            alerts++;
+                        }
+                        op.run(exec);
+                    };
+                } else if (op instanceof LExecutor.EffectI fx) {
+                    require(fx.type != null, "unknown logic effect");
+                }
+            }
+        }
+
+        void sample() {
+            if (state.tick == 35520) {
+                sawSight = state.markers.has(8200) && state.markers.has(8201) && !state.markers.has(8204);
+            } else if (state.tick == 35700 || state.tick == 35970) {
+                var rock = (mindustry.game.MapObjectives.TextureMarker)state.markers.get(8204);
+                require(rock!=null && "dp-sundial-meteor".equals(rock.texture.value), "missing meteor texture");
+                require(rock.width>0 && rock.width==rock.height && rock.pos.x==179.5f*8, "bad meteor size or path");
+                if (state.tick == 35700) {
+                    firstY = rock.pos.y;
+                    firstSize = rock.width;
+                } else {
+                    sawFall = firstY>rock.pos.y && rock.pos.y>179.5f*8 && firstSize<rock.width;
+                    require(sounds==0 && !state.rules.objectiveFlags.contains(IMPACT), "early impact");
+                    for (int pos=center.nextSetBit(0); pos>=0; pos=center.nextSetBit(pos+1))
+                        require(world.tile(pos).floor()==Blocks.slag, "terrain changed before impact");
+                }
+            } else if (state.tick == 36010) {
+                sawPulse = !state.markers.has(8204) && state.markers.has(8200) &&
+                    world.tile(179,179).floor()==Blocks.charr && world.tile(170,179).floor()==Blocks.slag;
+            }
+        }
+
+        void verify() {
+            require(sawSight && sawFall && sawPulse, "missing sight, descent or shock front");
+            require(sounds==1 && alerts==1 && impactTick>=36000 && impactTick<=36001,
+                "incorrect impact tick/count " + impactTick + "/" + sounds + "/" + alerts);
+            require(state.rules.objectiveFlags.contains(IMPACT), "missing impact flag");
+            for (int id=8200; id<=8204; id++) require(!state.markers.has(id), "stale marker " + id);
+            for (int pos=slag.nextSetBit(0); pos>=0; pos=slag.nextSetBit(pos+1))
+                require(world.tile(pos).floor()==(center.get(pos) ? Blocks.charr : Blocks.slag), "bad floor at " + pos);
+            System.out.printf("PASS meteor tick=%.0f, one global sound + PvP alert, %d char, %d slag retained%n",
+                impactTick, center.cardinality(), slag.cardinality()-center.cardinality());
+        }
+    }
+
     private void exercise(String mode) {
         require(Set.of("--full", "--quick", "--blocked", "--sealed").contains(mode), "unknown mode");
         require(world.width() == 360 && world.height() == 360 && state.rules.pvp, "not Radiation Sickness");
@@ -305,8 +395,22 @@ public class WpMapCheck implements ApplicationListener {
             for (int x=176; x<=183; x++) for (int y=159; y<=166; y++)
                 world.tile(x,y).setBlock(Blocks.copperWall, Team.sharded);
         }
-        if (!mode.equals("--full")) state.tick = 35995;
-        for (int i=0; i<36200 && !state.rules.objectiveFlags.contains(FLAG); i++) tick();
+        var impact = new ImpactProbe();
+        impact.observe(event);
+        if (!mode.equals("--full")) state.tick = 35160;
+        for (int i=0; i<36200 && !state.rules.objectiveFlags.contains(FLAG); i++) {
+            tick();
+            impact.sample();
+            // Model a server flag arriving one tick before local playback.
+            if (blocked && state.tick == 35999) state.rules.objectiveFlags.add(IMPACT);
+            if (sealed && state.tick == 36010) {
+                // Restart partway through cooling. Repeat only unfinished terrain work.
+                event.updateCode(event.code, false, null);
+                event.executor.counter.numval = 0;
+                impact.observe(event);
+            }
+        }
+        impact.verify();
         require(state.tick >= 36000 && state.tick < 36150 && state.rules.objectiveFlags.contains(FLAG),
             "outbreak timing " + state.tick);
         System.out.println("event counter=" + event.executor.counter.numi() + " candidate=" + event.executor.optionalVar("candidate").numi());
@@ -331,10 +435,12 @@ public class WpMapCheck implements ApplicationListener {
         var reloaded = (LogicBuild)world.tile(2,1).build;
         var before = crystals();
         reloaded.updateCode(reloaded.code, false, null);
+        impact.observe(reloaded);
         reloaded.executor.stop = false;
         reloaded.executor.counter.numval = 0;
         for (int i=0; i<500 && !reloaded.executor.stop; i++) reloaded.executor.runOnce();
         require(reloaded.executor.stop && before.equals(crystals()), "duplicated outbreak after reload");
+        impact.verify();
         System.out.println("PASS save/load and one-shot event");
         // Resume the saved game before checking live links. A saved instruction
         // counter alone can be nonzero even while the world is still paused.

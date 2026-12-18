@@ -1,18 +1,24 @@
-# Atomic States · 辐射病 (360 x 360), outbreak v2.1
+# Atomic States · 辐射病 (360 x 360), outbreak v2.2
 # Only the server controls PvP protection. This timer controls crystals.
 # Event and ecology must use the same non-player team.
 setrate 100
 set doraliaTeam 4
 set outbreakSec 600
+op mul impactTick outbreakSec 60
 set stage 0
+# Snapshot at program start, not on contact. A remote client may receive
+# the server's impact flag just before its own effects frame.
+getflag landed "as-radiation-impact-v1"
 getflag done "as-radiation-outbreak-v1"
 jump finish equal done 1
 jump bad_map notEqual @mapw 360
 jump bad_map notEqual @maph 360
 jump bad_map strictEqual @dp-activated-doralia null
+jump bad_map strictEqual @molten-slag null
+jump bad_map strictEqual @char null
 countdown:
 op sub rem outbreakSec @second
-jump erupt lessThanEq rem 0
+jump impact lessThanEq rem 0
 op ceil rem rem 0
 op idiv mins rem 60
 op mod secs rem 60
@@ -42,8 +48,8 @@ set nextStage 2
 print "[#ffe066][预警][] 中央活化多诺晶将在 5 分钟内爆发。"
 jump warn always 0 0
 last_minute:
-op mod pulse rem 2
-jump check_warning notEqual pulse 0
+op mod blink rem 2
+jump check_warning notEqual blink 0
 effect wave 179.5 162.5 5.0 %76ff5ab0
 effect wave 196.5 179.5 5.0 %76ff5ab0
 effect wave 179.5 196.5 5.0 %76ff5ab0
@@ -57,17 +63,199 @@ message announce 5 msgOk
 jump sleep equal msgOk 0
 set stage nextStage
 sleep:
-jump sleep_second greaterThan rem 2
-# Finish on the first update at 600 seconds without spamming the mission channel.
-last_ticks:
-wait 0
-jump last_ticks lessThan @second outbreakSec
-jump erupt always 0 0
-sleep_second:
+# Keep updating the countdown once per second. In the last 12 seconds,
+# absolute ticks drive the sight and fall so late joiners skip elapsed frames.
+jump approach lessThanEq rem 13
 wait 1
 jump countdown always 0 0
 
-erupt:
+approach:
+op sub left impactTick @tick
+jump impact lessThanEq left 0
+jump arm lessThanEq left 720
+wait 0
+jump approach always 0 0
+
+# IDs 8200..8204 belong to this event. Shape radii and strokes use world
+# units, texture sizes and positions use tiles. Do not borrow logistics IDs.
+arm:
+setrate 200
+set lastSecond -1
+set nextSpark 0
+set nextMark 0
+set falling 0
+makemarker shape 8200 179.5 179.5 true
+setmarker shape 8200 64 0 0
+setmarker outline 8200 0 0 0
+setmarker color 8200 %f5df92dc 0 0
+setmarker stroke 8200 1.6 0 0
+setmarker drawLayer 8200 109 0 0
+makemarker shape 8201 179.5 179.5 true
+setmarker shape 8201 4 0 0
+setmarker outline 8201 0 0 0
+setmarker color 8201 %b8ff7dee 0 0
+setmarker stroke 8201 2 0 0
+setmarker drawLayer 8201 109 0 0
+sight:
+op sub left impactTick @tick
+jump impact lessThanEq left 0
+op div sec left 60
+op ceil sec sec 0
+jump reticle equal lastSecond sec
+set lastSecond sec
+print "[#f5df92]多诺晶陨石撞击倒计时 [white]"
+print sec
+print " 秒[]"
+message mission 0 msgOk
+effect wave 179.5 179.5 56 %eac34f99
+reticle:
+op div frac left 720
+op mul radius frac 104
+op add radius radius 40
+setmarker radius 8200 radius 0 0
+op mul dial radius 0.75
+setmarker radius 8201 dial 0 0
+op mul angle left -0.5
+setmarker rotation 8201 angle 0 0
+# Sweep the twelve Sundial hour marks once per second on the shrinking ring.
+jump check_fall lessThan @tick nextMark
+op add nextMark @tick 5
+op mul hand left 6
+op cos dotX hand 0
+op sin dotY hand 0
+op div r radius 8
+op mul dotX dotX r
+op mul dotY dotY r
+op add dotX dotX 179.5
+op add dotY dotY 179.5
+effect sparkShoot dotX dotY hand %ffe899
+check_fall:
+jump next_frame greaterThan left 360
+jump descend equal falling 1
+# A gold wake and white core follow the rotating Sundial rock, never a
+# damaging projectile. The beam disappears on contact with the pool.
+set falling 1
+makemarker line 8202 179.5 179.5 true
+setmarker outline 8202 0 0 0
+setmarker drawLayer 8202 110 0 0
+setmarker colori 8202 0 %eac34fbb 0
+setmarker colori 8202 1 %eac34f00 0
+makemarker line 8203 179.5 179.5 true
+setmarker outline 8203 0 0 0
+setmarker drawLayer 8203 110.1 0 0
+setmarker colori 8203 0 %ffffffee 0
+setmarker colori 8203 1 %b8ff7d00 0
+makemarker texture 8204 179.5 179.5 true
+setmarker texture 8204 false "dp-sundial-meteor" 0
+setmarker drawLayer 8204 111 0 0
+descend:
+op div t left 360
+op sub t 1 t
+op mul travel t t
+op mul height travel -52
+op add my height 231.5
+op mul size travel 8
+op add size size 2
+op mul spin left 1.4
+setmarker pos 8204 179.5 my 0
+setmarker textureSize 8204 size size 0
+setmarker rotation 8204 spin 0 0
+op mul tail t 27
+op add tail tail 4
+op add endY my tail
+op mul width size 4
+setmarker pos 8202 179.5 my 0
+setmarker endPos 8202 179.5 endY 0
+setmarker stroke 8202 width 0 0
+setmarker pos 8203 179.5 my 0
+setmarker endPos 8203 179.5 endY 0
+setmarker stroke 8203 size 0 0
+jump next_frame lessThan @tick nextSpark
+op add nextSpark @tick 5
+effect sparkBig 179.5 my 90 %76ff5a
+effect smokeColor 179.5 my 90 %f5df92aa
+next_frame:
+wait 0
+jump sight always 0 0
+
+impact:
+setrate 1000
+setmarker remove 8202 0 0 0
+setmarker remove 8203 0 0 0
+setmarker remove 8204 0 0 0
+# The sound is non-positional and fires once, even if announcement slots
+# are busy or all four landing zones are blocked. Never change PvP rules.
+jump shock equal landed 1
+setflag "as-radiation-impact-v1" 1
+playsound false @sfx-explosionAfflict 1 0.78 0 0 0 false
+print "[#ff8a47]PvP 保护结束！[] 多诺晶陨石已撞击中央！"
+message announce 5 msgOk
+print "[#ff8a47]PvP 保护结束[] · 中央矿渣正在凝固"
+message mission 0 msgOk
+effect wave 179.5 179.5 80 %ffffffff
+effect sparkExplosion 179.5 179.5 0 %eac34f
+effect crossExplosion 179.5 179.5 88 %b8ff7d
+effect smokeCloud 179.5 179.5 0 %5a6d85
+shock:
+makemarker shape 8200 179.5 179.5 true
+setmarker shape 8200 64 0 0
+setmarker outline 8200 0 0 0
+setmarker color 8200 %fff8dcee 0 0
+setmarker stroke 8200 3 0 0
+setmarker drawLayer 8200 110 0 0
+makemarker shape 8201 179.5 179.5 true
+setmarker shape 8201 64 0 0
+setmarker outline 8201 0 0 0
+setmarker color 8201 %76ff5ab0 0 0
+setmarker stroke 8201 5 0 0
+setmarker drawLayer 8201 109 0 0
+# Grow by half a tile per tick. Sweep the 20x20 pool from the center
+# outward, one square shell per tile. Rotation visits each cell once.
+set shell 0
+pulse:
+op add shell shell 1
+op mul radius shell 8
+op sub edge radius 4
+setmarker radius 8200 edge 0 0
+op mul inner edge 0.8
+setmarker radius 8201 inner 0 0
+wait 0
+setmarker radius 8200 radius 0 0
+jump rays greaterThan shell 10
+op sub lo 180 shell
+op add hi 179 shell
+set cursor lo
+side:
+set tx cursor
+set ty lo
+set turns 4
+rotate:
+getblock floor ground tx ty
+jump turn notEqual ground @molten-slag
+# setblock floor also clears the overlay. Leave ore-bearing tiles intact.
+getblock ore overlay tx ty
+jump turn notEqual overlay @air
+setblock floor @char tx ty 0 0
+turn:
+op sub temp 359 ty
+set ty tx
+set tx temp
+op sub turns turns 1
+jump rotate greaterThan turns 0
+op add cursor cursor 1
+jump side lessThan cursor hi
+rays:
+op sub low 179.5 shell
+op add high 179.5 shell
+effect spark 179.5 low 270 %b8ff7d
+effect spark high 179.5 0 %b8ff7d
+effect spark 179.5 high 90 %b8ff7d
+effect spark low 179.5 180 %b8ff7d
+wait 0
+jump pulse lessThan shell 17
+setmarker remove 8200 0 0 0
+setmarker remove 8201 0 0 0
+setrate 100
 # Try the original four 2x2 squares first. Rotate the same offset around
 # (179.5,179.5) for the other three. Search the original 8x8 areas only.
 # Index 0..6 maps to 0,+1,-1,+2,-2,+3,-3.
@@ -176,21 +364,13 @@ op add y wy 0.5
 effect wave x y 10.0 %76ff5aff
 effect lightBlock x y 2.5 %b8ff7d
 effect spark x y 0 %76ff5a
-print "[#76ff5a]活化多诺晶已于中央爆发，可用共振晶塔抑制扩散。[]"
+print "[#ff8a47]PvP 保护结束[] · [#76ff5a]中央四处活化多诺晶开始扩散，可用共振晶塔抑制。[]"
 message mission 0 msgOk
-set attempts 0
-announce:
-print "[#76ff5a][活化爆发][] 中央四处活化多诺晶开始向外扩散！"
-message announce 6 msgOk
-jump finish equal msgOk 1
-op add attempts attempts 1
-jump finish greaterThanEq attempts 3
-wait 1
-jump announce always 0 0
+jump finish always 0 0
 occupied:
 op add candidate candidate 1
 jump search lessThan candidate 49
-print "[#ffe066]中央区域没有足够的对称空位，本次爆发取消。[]"
+print "[#ff8a47]PvP 保护结束[] · 中央没有足够的对称空位，本次活化取消。"
 message mission 0 msgOk
 setflag "as-radiation-outbreak-v1" 1
 jump finish always 0 0
