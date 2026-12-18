@@ -1,1 +1,47 @@
-{"size":"4","attribute":"light","scaleLiquidConsumption":true,"consumes":{"liquid":{"liquid":"water","amount":0.25}},"outputLiquid":{"liquid":"dp-steam-water","amount":0.25},"category":"production","credit":"DP-原子物态","databaseTag":"production","requirements":[{"item":"copper","amount":145.0},{"item":"graphite","amount":20.0},{"item":"metaglass","amount":80.0}],"displayEfficiency":false,"warmupSpeed":0.009,"craftTime":120.0,"craftEffect":"lightBlock","updateEffect":"steam","updateEffectSpread":1.0,"updateEffectChance":0.02,"consumesPower":false,"maxBoost":2.0,"hideDetails":false,"shownPlanets":["serpulo"],"buildVisibility":"shown","type":"AttributeCrafter"}
+{
+  "size": "4",
+  "attribute": "light",
+  "scaleLiquidConsumption": true,
+  "consumes": {
+    "liquid": {
+      "liquid": "water",
+      "amount": 0.25
+    }
+  },
+  "outputLiquid": {
+    "liquid": "dp-steam-water",
+    "amount": 0.25
+  },
+  "category": "production",
+  "credit": "DP-原子物态",
+  "databaseTag": "production",
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 145.0
+    },
+    {
+      "item": "graphite",
+      "amount": 20.0
+    },
+    {
+      "item": "metaglass",
+      "amount": 80.0
+    }
+  ],
+  "displayEfficiency": false,
+  "warmupSpeed": 0.009,
+  "craftTime": 120.0,
+  "craftEffect": "lightBlock",
+  "updateEffect": "steam",
+  "updateEffectSpread": 1.0,
+  "updateEffectChance": 0.02,
+  "consumesPower": false,
+  "maxBoost": 2.0,
+  "hideDetails": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "buildVisibility": "shown",
+  "type": "AttributeCrafter"
+}

@@ -1,1 +1,87 @@
-{"size":"2","heatRequirement":8.0,"maxEfficiency":4.0,"consumes":{"liquid":{"liquid":"water","amount":0.4}},"rotate":false,"lockRotation":true,"credit":"DP-原子物态","quickRotate":false,"category":"crafting","databaseTag":"crafting","alwaysUnlocked":true,"buildVisibility":"shown","drawer":{"type":"DrawMulti","drawers":[{"type":"DrawRegion","name":"dp-heat-exchanger-bottom"},{"type":"DrawLiquidTile","drawLiquid":"water","padBottom":0.0},{"type":"DrawBubbles","color":"dfdfdfff","amount":12.0,"radius":1.4,"sides":8.0,"recurrence":5.0,"spread":7.0,"fill":true},{"type":"DrawLiquidTile","drawLiquid":"dp-steam-water","alpha":0.55},{"type":"DrawRegion","name":"dp-heat-exchanger-fans","drawPlan":false,"buildingRotate":true,"rotateSpeed":6.0},{"type":"DrawRegion","suffix":"-top"},{"type":"DrawHeatInput"}]},"canOverdrive":false,"updateEffectChance":0.0,"requirements":[{"item":"copper","amount":75.0},{"item":"metaglass","amount":50.0},{"item":"graphite","amount":25.0}],"outputLiquid":{"liquid":"dp-steam-water","amount":0.4},"shownPlanets":["serpulo"],"type":"HeatCrafter","hideDetails":false}
+{
+  "size": "2",
+  "heatRequirement": 8.0,
+  "maxEfficiency": 4.0,
+  "consumes": {
+    "liquid": {
+      "liquid": "water",
+      "amount": 0.4
+    }
+  },
+  "rotate": false,
+  "lockRotation": true,
+  "credit": "DP-原子物态",
+  "quickRotate": false,
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "alwaysUnlocked": true,
+  "buildVisibility": "shown",
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "name": "dp-heat-exchanger-bottom"
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "water",
+        "padBottom": 0.0
+      },
+      {
+        "type": "DrawBubbles",
+        "color": "dfdfdfff",
+        "amount": 12.0,
+        "radius": 1.4,
+        "sides": 8.0,
+        "recurrence": 5.0,
+        "spread": 7.0,
+        "fill": true
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "dp-steam-water",
+        "alpha": 0.55
+      },
+      {
+        "type": "DrawRegion",
+        "name": "dp-heat-exchanger-fans",
+        "drawPlan": false,
+        "buildingRotate": true,
+        "rotateSpeed": 6.0
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-top"
+      },
+      {
+        "type": "DrawHeatInput"
+      }
+    ]
+  },
+  "canOverdrive": false,
+  "updateEffectChance": 0.0,
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 75.0
+    },
+    {
+      "item": "metaglass",
+      "amount": 50.0
+    },
+    {
+      "item": "graphite",
+      "amount": 25.0
+    }
+  ],
+  "outputLiquid": {
+    "liquid": "dp-steam-water",
+    "amount": 0.4
+  },
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "type": "HeatCrafter",
+  "hideDetails": false
+}

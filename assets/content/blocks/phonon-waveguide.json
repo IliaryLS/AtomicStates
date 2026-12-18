@@ -1,1 +1,42 @@
-{"requirements":[{"item":"graphite","amount":6.0},{"item":"dp-crystal-thorium","amount":3.0},{"item":"dp-doralia","amount":1.0}],"category":"crafting","databaseTag":"crafting","outputLiquids":[{"liquid":"water","amount":0.512},{"liquid":"dp-steam-water","amount":0.0}],"dumpExtraLiquid":false,"type":"HeatProducer","hideDetails":false,"credit":"DP-原子物态","consumes":{"liquid":{"liquid":"dp-steam-water","amount":0.512}},"shownPlanets":["serpulo"],"buildVisibility":"shown"}
+{
+  "requirements": [
+    {
+      "item": "graphite",
+      "amount": 6.0
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 3.0
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 1.0
+    }
+  ],
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "outputLiquids": [
+    {
+      "liquid": "water",
+      "amount": 0.512
+    },
+    {
+      "liquid": "dp-steam-water",
+      "amount": 0.0
+    }
+  ],
+  "dumpExtraLiquid": false,
+  "type": "HeatProducer",
+  "hideDetails": false,
+  "credit": "DP-原子物态",
+  "consumes": {
+    "liquid": {
+      "liquid": "dp-steam-water",
+      "amount": 0.512
+    }
+  },
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "buildVisibility": "shown"
+}

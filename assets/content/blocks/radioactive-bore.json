@@ -1,1 +1,70 @@
-{"sparkColor":"c6eafdff","glowColor":"edfffbff","drillMultipliers":{"dp-doralia":0.3,"dp-crystal-thorium":0.5},"blockedItems":["beryllium","graphite","tungsten","lead"],"tier":6,"laserWidth":0.8,"range":4,"drillTime":400,"consumes":{"liquid":{"liquid":"dp-steam-water","amount":0.05},"liquids":{"liquids":[{"liquid":"dp-liquid-doralian","amount":0.016666666666666666}],"optional":true,"booster":true}},"category":"crafting","requirements":[{"item":"copper","amount":25},{"item":"lead","amount":35},{"item":"silicon","amount":35},{"item":"surge-alloy","amount":15},{"item":"dp-crystal-thorium","amount":5}],"databaseCategory":"block","boostHeatColor":"61cc84ff","optionalBoostIntensity":38.3,"heatColor":"ffdb59e5","laserCenterBoost":"dp-drill-laser-boost-center","laserEndBoost":"dp-drill-laser-boost-end","laserBoost":"dp-drill-laser-boost","shownPlanets":["serpulo"],"buildVisibility":"shown","type":"BeamDrill","hideDetails":false}
+{
+  "sparkColor": "c6eafdff",
+  "glowColor": "edfffbff",
+  "drillMultipliers": {
+    "dp-doralia": 0.3,
+    "dp-crystal-thorium": 0.5
+  },
+  "blockedItems": [
+    "beryllium",
+    "graphite",
+    "tungsten",
+    "lead"
+  ],
+  "tier": 6,
+  "laserWidth": 0.8,
+  "range": 4,
+  "drillTime": 400,
+  "consumes": {
+    "liquid": {
+      "liquid": "dp-steam-water",
+      "amount": 0.05
+    },
+    "liquids": {
+      "liquids": [
+        {
+          "liquid": "dp-liquid-doralian",
+          "amount": 0.016666666666666666
+        }
+      ],
+      "optional": true,
+      "booster": true
+    }
+  },
+  "category": "crafting",
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 25
+    },
+    {
+      "item": "lead",
+      "amount": 35
+    },
+    {
+      "item": "silicon",
+      "amount": 35
+    },
+    {
+      "item": "surge-alloy",
+      "amount": 15
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 5
+    }
+  ],
+  "databaseCategory": "block",
+  "boostHeatColor": "61cc84ff",
+  "optionalBoostIntensity": 38.3,
+  "heatColor": "ffdb59e5",
+  "laserCenterBoost": "dp-drill-laser-boost-center",
+  "laserEndBoost": "dp-drill-laser-boost-end",
+  "laserBoost": "dp-drill-laser-boost",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "buildVisibility": "shown",
+  "type": "BeamDrill",
+  "hideDetails": false
+}
