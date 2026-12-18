@@ -42,7 +42,7 @@ public class P1Gameplay extends ClientLauncher {
         new SdlApplication(new P1Gameplay(), config);
     }
 
-    static void loadPack(String path) {
+    static void loadAssets(String path) {
         var root = new ZipFi(new Fi(path));
         var assets = new Seq<DataAsset>();
         for (var kind : DataAssetType.all) {
@@ -73,12 +73,16 @@ public class P1Gameplay extends ClientLauncher {
         for (var asset : state.data.getContent()) {
             if (asset.errored) throw new AssertionError(asset.name);
         }
+        System.out.println("PACK " + path + " " + assets.size);
+    }
+
+    static void loadPack(String path) {
+        loadAssets(path);
         world.beginMapLoad();
         world.resize(256, 256).fill();
         for (var tile : world.tiles) tile.setFloor(Blocks.stone.asFloor());
         world.endMapLoad();
         Time.delta = 1;
-        System.out.println("PACK " + path + " " + assets.size);
     }
 
     static void check(boolean condition, String name) {
