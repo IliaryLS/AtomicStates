@@ -65,6 +65,7 @@
       {
         "type": "RegionPart",
         "name": "dp-wasteland-barrel",
+        "outline": false,
         "layerOffset": 0.01,
         "progress": "recoil",
         "moveY": -3.25,
@@ -78,11 +79,13 @@
       {
         "type": "RegionPart",
         "name": "dp-wasteland-hub",
+        "outline": false,
         "layerOffset": 0.02
       },
       {
         "type": "RegionPart",
         "name": "dp-wasteland-left",
+        "outline": false,
         "layerOffset": 0.03,
         "progress": "warmup",
         "moveX": -1.25,
@@ -98,6 +101,7 @@
       {
         "type": "RegionPart",
         "name": "dp-wasteland-right",
+        "outline": false,
         "layerOffset": 0.03,
         "progress": "warmup",
         "moveX": 1.25,
