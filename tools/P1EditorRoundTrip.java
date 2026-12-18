@@ -24,7 +24,7 @@ import static mindustry.Vars.*;
  * Exercise actual scene button handlers, supplying the OS chooser results.
  */
 public class P1EditorRoundTrip extends ClientLauncher {
-    static final String[] ids = {
+    static String[] ids = {
         "cyano", "cyanonorm", "crystal-thorium-wall", "neat-crystal-thorium-wall",
         "micro-electricity-heater", "doralian-melter", "meridian-missile-oblivion",
         "spc-thorium-reactor", "heat-exchanger"
@@ -36,9 +36,10 @@ public class P1EditorRoundTrip extends ClientLauncher {
     long waitUntil;
 
     public static void main(String[] args) {
-        if (args.length != 2) throw new IllegalArgumentException("Expected pack.zip PatchEditor.jar");
+        if (args.length < 2) throw new IllegalArgumentException("Expected pack.zip PatchEditor.jar [content-id ...]");
+        if (args.length > 2) ids = Arrays.copyOfRange(args, 2, args.length);
         input = new Fi(args[0]);
-        dir = new Fi("dist/p1-ui/run-" + System.currentTimeMillis());
+        dir = new Fi(System.getProperty("test.output", "dist/p1-ui")).child("run-" + System.currentTimeMillis());
         output = dir.child("roundtrip.zip");
         var home = dir.child("data");
         home.child("mods/config/PatchEditor").mkdirs();
@@ -116,10 +117,22 @@ public class P1EditorRoundTrip extends ClientLauncher {
         }
     }
 
+    static void checkAsset(ContentAsset asset) {
+        if (asset == null || asset.errored) throw new AssertionError(asset);
+        if (asset.warnings.isEmpty()) return;
+        // The muted v160.8 editor reports this on the unmodified pack as well.
+        if (asset.name.equals("wake") && asset.warnings.size == 1 &&
+                asset.warnings.first().contains("Sound not found: dp-sonar")) {
+            System.out.println("BASELINE warning " + asset.warnings);
+            return;
+        }
+        throw new AssertionError(asset.name + " " + asset.warnings);
+    }
+
     void verify(String stage) {
         for (String id : ids) {
             var asset = state.data.getContent().find(a -> id.equals(a.name));
-            if (asset == null || asset.errored || !asset.warnings.isEmpty()) throw new AssertionError(id);
+            checkAsset(asset);
         }
         for (String name : new String[]{"cyano", "cyanonorm"}) {
             var unit = content.unit("dp-" + name);
@@ -134,7 +147,7 @@ public class P1EditorRoundTrip extends ClientLauncher {
         }
         if (!state.data.getMissingAssets().isEmpty()) throw new AssertionError("Missing assets");
         System.out.println(stage + " total=" + state.data.getAllAssets().size +
-            " content=" + state.data.getContent().size + " P1=9 missing=0");
+            " content=" + state.data.getContent().size + " checked=" + ids.length + " missing=0");
     }
 
     @Override public void update() {
@@ -169,7 +182,8 @@ public class P1EditorRoundTrip extends ClientLauncher {
                 }
                 case 10 -> {
                     ContentAsset a = Reflect.get(dialog, "asset");
-                    if (a.errored || !a.warnings.isEmpty() || next != null) throw new AssertionError(a.warnings);
+                    checkAsset(a);
+                    if (next != null) throw new AssertionError("File not applied");
                     System.out.println("APPLY " + a.name);
                     click("back");
                     if (++index < ids.length) phase = 8;
