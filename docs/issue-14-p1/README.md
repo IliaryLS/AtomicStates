@@ -56,7 +56,8 @@
 
 ## 检查边界
 
-- 静态检查通过。94 份 JSON 可解析，变更字段与资源引用、两套语言键及 640 项 ZIP 内容已核对。
+- 静态检查通过。94 份 JSON 可解析，变更字段与资源引用、两套语言键及 643 项 ZIP 内容已核对。
 - v160.8 客户端实测使用独立数据目录和 SDL 隐藏窗口。10 个改动定义无加载警告。既有 canticle 字段和音效、wake 音效警告仍在。
-- PatchEditor v1.19 用 ContentAssetEditor.setJson 对 ZIP 导入后的 10 个定义逐项应用，均收到回调，重新绘制两艇未见错误图。全包重生成仍触发 OreBlock.createIcons 第 59 行越界，未修改的基线包也可复现。未执行交互式导入导出全流程，整包验收保留。
-- 诊断时临时排除 ore-doralia 定义与 patches，10 项应用均完成，无上述越界。旧地图回读后再加载完整包，蓝藻和黑藻分别有 4 和 3 个部件，整齐墙图标为第 5 张。交付包保留矿石和全部补丁。
+- PatchEditor v1.19 使用完整 ZIP，经 v160.8 的 ZipFi 与 DataManager 导入，再调用 ContentAssetEditor.setJson 依次应用 10 个改动定义。10 次回调均完成，重新生成后无越界，两艇仍正常。未执行手动 UI 导出再导入。
+- 基线的 OreBlock.createIcons 第 59 行越界可复现。图标生成按方块名和序号查图，不能仅依赖场内 variantRegions。保留原文件，并在 assets/sprites/blocks/environment 下补充 ore-doralia1 至 3，与对应 ore-un1 至 3 逐字节相同。后续修改这三张原图时需同步。实测重生成后场内仍取 dp-ore-un1 至 3。上表性能数据采于补充矿石贴图前。
+- 旧地图回读后再加载完整包，蓝藻和黑藻分别有 4 和 3 个部件，整齐墙图标为第 5 张。交付包保留矿石和全部补丁。
