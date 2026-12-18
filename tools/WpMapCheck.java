@@ -170,7 +170,9 @@ public class WpMapCheck implements ApplicationListener {
         }
         require(mcv.executor.optionalVar("ready.cell").obj() == cell.build, "MCV cell not initialized");
         require(mcv.executor.optionalVar("manage.gameover").numi() == 1, "last core protection disabled");
-        require(processors.get("entangle-logistics").executor.optionalVar("frameCnt").numi() > 0, "no transfer scan");
+        var logistics = processors.get("entangle-logistics");
+        require(logistics.executor.optionalVar("frameCnt").numi() > 0, "no transfer scan");
+        checkLogisticsCell(logistics, mcv);
         require(content.block("dp-entangle-anchor").itemCapacity == 60, "sender capacity mismatch");
         require(processors.get("doralia-ecology").executor.optionalVar("as.base").numi() > 0, "no ecology scan");
         if (blocked) world.tile(179,162).setBlock(Blocks.copperWall, Team.sharded);
@@ -209,13 +211,72 @@ public class WpMapCheck implements ApplicationListener {
         for (int i=0; i<500 && !reloaded.executor.stop; i++) reloaded.executor.runOnce();
         require(reloaded.executor.stop && before.equals(crystals()), "duplicated outbreak after reload");
         System.out.println("PASS save/load and one-shot event");
+        // Resume the saved game before checking live links. A saved instruction
+        // counter alone can be nonzero even while the world is still paused.
+        var restored = (LogicBuild)world.tile(1,1).build;
+        double oldFrame = restored.executor.optionalVar("frameCnt").num();
+        double savedTick = state.tick;
+        state.set(GameState.State.playing);
         for (int i=0; i<180; i++) tick();
+        require(state.tick > savedTick && restored.executor.optionalVar("frameCnt").num() > oldFrame,
+            "logistics did not resume after reload");
         for (var wp : processors.values()) {
             var loaded = (LogicBuild)world.tile(wp.tileX(), wp.tileY()).build;
             require(loaded.enabled, "disabled after reload " + loaded);
             if (wp != event) require(!loaded.executor.stop && loaded.executor.counter.numi() > 0,
                 "not active after reload " + loaded);
         }
+        checkLogisticsCell((LogicBuild)world.tile(1,1).build, (LogicBuild)world.tile(0,0).build);
         System.out.println("PASS all five enabled after reload, four continuing");
+        checkReloadedRefill(restored);
+    }
+
+    // Only mutate the in-memory test world after all map and save assertions.
+    // Five requests in one pass distinguish the linked queue from the 4-slot fallback.
+    private static void checkReloadedRefill(LogicBuild logistics) {
+        var team = Team.get(6);
+        require(team.cores().isEmpty(), "need a free test team");
+        var fuel = content.item("dp-entangle-operator");
+        var copper = mindustry.content.Items.copper;
+        world.tile(100,80).setBlock(Blocks.coreShard, team);
+        var source = team.core().items;
+        source.clear();
+        source.set(copper, 1000);
+        source.set(fuel, 1030);
+        for (int i=0; i<5; i++) {
+            int x = 110+i*5;
+            world.tile(x,80).setBlock(content.block("dp-entangle-vault"), team);
+            world.tile(x,80).build.items.set(fuel, 200);
+            world.tile(x,82).setBlock(Blocks.unloader, team);
+        }
+        state.teams.updateTeamStats();
+        int start = logistics.executor.optionalVar("frameCnt").numi();
+        for (int i=0; i<40 && logistics.executor.optionalVar("frameCnt").numi()==start; i++) {
+            Time.delta=1;
+            state.tick++;
+            logicVars.update();
+            logistics.updateTile();
+        }
+        require(logistics.executor.optionalVar("frameCnt").numi()==start+1
+            && logistics.executor.optionalVar("spool").obj()==world.tile(1,2).build,
+            "reloaded processor did not use private memory");
+        require(source.get(copper)==0 && source.get(fuel)==30, "wrong core debit after reload");
+        for (int i=0; i<5; i++) {
+            var stock=world.tile(110+i*5,80).build.items;
+            require(stock.get(copper)==200 && stock.get(fuel)==0, "wrong refill after reload");
+        }
+        System.out.println("PASS reloaded logistics delivered 5 x 200 in one pass");
+    }
+
+    private static void checkLogisticsCell(LogicBuild logistics, LogicBuild mcv) {
+        var scratch = world.tile(1,2);
+        require(scratch.block() == Blocks.worldCell && scratch.team() == logistics.team
+            && logistics.links.size == 1 && logistics.optionalLink("cell1") == scratch.build
+            && logistics.executor.optionalVar("cell1").obj() == scratch.build,
+            "bad logistics scratch at (1,2), tile=" + scratch.build + ", links=" + logistics.links.size
+                + ", cell1=" + logistics.optionalLink("cell1") + ", var=" + logistics.executor.optionalVar("cell1").obj());
+        require(mcv.optionalLink("cell1") == world.tile(1,0).build && mcv.optionalLink("cell1") != scratch.build,
+            "MCV and logistics must have separate memory");
+        System.out.println("PASS logistics cell (1,2), MCV cell (1,0)");
     }
 }

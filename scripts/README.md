@@ -8,9 +8,17 @@
 | --- | --- | --- | ---: | --- |
 | (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/aac615d/scripts/mcv-core-wp.mlog) | 2.1 | 529 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。此图原本启用常规结算，内嵌版选用 `set manage.gameover 1` |
 | (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
-| (1,1) | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/9ea1db7/scripts/entangle-logistics-wp.mlog) | 0.9 | 905 | 同步使用容量 60 的发送节点和中英文指南。单种 31 起发，仓内单种低于 100 才接收。仅读取同队贴边装卸器，空选镜像全部非算子货物 |
+| (1,1) | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/8dfad62/scripts/entangle-logistics-wp.mlog) | 0.10 | 999 | `cell1` 独占 (1,2) 的 512 格同队世界内存元。每队每轮最多补 96 仓。发送节点容量 60。单种 31 起发，仓内单种低于 100 才接收。仅读取同队贴边装卸器，空选镜像全部非算子货物 |
 | (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外四座继续运行 |
 | (0,2) | [多诺莉安生态](https://github.com/IliaryLS/AtomicStates/blob/2bc7450/scripts/doralia-ecology-wp.mlog) | 2.3 | 993 | 4 队负责生态，玩家队为 1、2、3、5。未预铺多诺晶矿时仍需此脚本回收日晷种子并处理全局同化 |
+
+### 核心补仓与读档验证
+
+物流世处在 (1,1) 独立完成检测和分配。原 (1,2) 的一格 `dark-metal` 装饰墙已换成物流专用世界内存元。MCV 仍独占 (1,0) 的内存元，(2,0) 留空。两座世处各自使用链接名 `cell1`。不要将它们连到同一格。物流没有可用链接时每轮每队最多补 4 仓。
+
+[四队压力测试及复现步骤](https://github.com/IliaryLS/AtomicStates/blob/8dfad62/scripts/README.md)使用 v160.8 物流执行器，其他货位全满时同时消耗铜。每队 64 仓、每仓每秒消耗 60 件时，最低剩 3 件。每队 67 仓时首轮出现缺口。真实对局还受算子、核心库存、节点和装卸器速度影响。
+
+`WpMapCheck` 在开局和恢复存档后核对两条独立链接。读档测试会确认物流轮数继续前进，再在内存副本给 6 队配置五仓请求，检查内嵌世处一轮补齐 1,000 铜且核心保留 30 算子。
 
 ### 事件与地图规则
 
