@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.8)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.9)
 #   - Multi-team support (teams 1..6, strict integer @team isolation)
 #   - v0.6 verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
@@ -8,8 +8,8 @@
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.8 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
-#       * Anti-starvation + Locality: BOTH Anchor->Vault & Core->Vault select the
+#   - Allocation Engine v0.9 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#       * Stock priority + locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
 #       * Read adjacent same-team Unloaders without changing their state.
@@ -25,6 +25,17 @@
 # ==============================================================================
 # Stage 0: Global Tuning Knobs
 setrate 1000
+# Missing DP names can otherwise become null filters for fetch/build.
+jump missing_dp strictEqual @dp-entangle-anchor null
+jump missing_dp strictEqual @dp-entangle-vault null
+jump missing_dp strictEqual @dp-operator-synthesizer null
+jump missing_dp strictEqual @dp-entangle-operator null
+jump init_salt always 0 0
+missing_dp:
+stop
+init_salt:
+op rand salt 65521 0
+op floor salt salt 0
 set loopDelay 0.05
 set logScale 40
 set rateDiv 120
@@ -103,7 +114,6 @@ syn_loop:
 jump stage2_init greaterThanEq si synCount
 fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
-sensor curOps syn @dp-entangle-operator
 sensor synCap syn @itemCapacity
 sensor synEff syn @efficiency
 sensor sx syn @x
@@ -175,6 +185,7 @@ jump p_next always 0 0
 p_cell:
 jump p_next lessThanEq synEff 0
 jump p_next equal powDone 1
+sensor curOps syn @dp-entangle-operator
 jump p_next greaterThanEq curOps synCap
 read initFlag adj 63
 jump cell_init_tbl lessThanEq initFlag 0
@@ -182,14 +193,39 @@ read target adj 0
 read seed adj 1
 jump cell_new_blk lessThanEq target 0
 jump cell_new_blk lessThanEq seed 0
+jump cell_new_blk greaterThan seed 60
+op floor integral seed 0
+jump cell_new_blk notEqual integral seed
 read k adj 2
 jump p_next lessThanEq k 0
+op floor integral k 0
+jump p_next notEqual integral k
+set issuing 0
+jump cell_expected always 0 0
+cell_submit:
+jump cell_new_blk notEqual target expected
+# Recompute the immutable table rule. Memory is a public display, not proof.
+op mod k k 61
 op add ht k seed
 op mul ht ht k
 op mod ht ht 61
-op add hidx ht 3
-read hv adj hidx
-jump p_next notEqual hv target
+op mul hv ht 37
+op add hv hv 11
+op mod hv hv 61
+op add hv hv 1
+jump p_next notEqual hv expected
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
+sensor removed adj @dead
+jump p_next notEqual removed 0
+sensor ownerTeam adj @team
+jump p_next notEqual ownerTeam ti
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
@@ -212,20 +248,36 @@ cell_new_blk:
 op mul rng rng 73
 op add rng rng 19
 op mod rng rng 997
-op mod newSeed rng 60
-op add newSeed newSeed 1
-op mul rng rng 53
-op add rng rng 29
-op mod rng rng 997
-op mod secretK rng 60
+op mod seed rng 60
+op add seed seed 1
+set issuing 1
+cell_expected:
+# Bind the displayed challenge to this processor session, cell and seed.
+# Stateless verification preserves cells 0..63, not replay protection.
+op mul challenge salt seed
+sensor mx adj @x
+sensor my adj @y
+op mul mix mx 137
+op add challenge challenge mix
+op mul mix my 257
+op add challenge challenge mix
+op mod secretK challenge 997
+op mod secretK secretK 60
 op add secretK secretK 1
-op add bt secretK newSeed
+op add bt secretK seed
 op mul bt bt secretK
 op mod bt bt 61
-op add bidx bt 3
-read newTarget adj bidx
-write newTarget adj 0
-write newSeed adj 1
+op mul expected bt 37
+op add expected expected 11
+op mod expected expected 61
+op add expected expected 1
+jump cell_submit equal issuing 0
+sensor removed adj @dead
+jump p_next notEqual removed 0
+sensor ownerTeam adj @team
+jump p_next notEqual ownerTeam ti
+write expected adj 0
+write seed adj 1
 write 0 adj 2
 set powDone 1
 jump p_next always 0 0
@@ -237,7 +289,6 @@ jump perim_loop always 0 0
 # --- Apply Track A Logarithmic Compute Production ---
 perim_done:
 jump syn_next lessThanEq synEff 0
-jump syn_next greaterThanEq curOps synCap
 jump syn_next lessThanEq rawCompute 0
 op add c1 rawCompute 1
 op log logVal c1 0
@@ -258,6 +309,14 @@ jump p_no_extra greaterThanEq ph rem
 op add grant grant 1
 p_no_extra:
 jump syn_next lessThanEq grant 0
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
 op add curOps curOps grant
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
@@ -269,6 +328,9 @@ jump syn_loop always 0 0
 # Stage 2A: Vault Top Diamond Maintenance
 # ------------------------------------------------------------------------------
 stage2_init:
+set demandMask 0
+set anyWild 0
+set indexing 1
 fetch coreCount cCnt ti 0 0
 fetch core core ti 0 0
 jump stage2b_anchors lessThanEq vCount 0
@@ -279,7 +341,7 @@ fetch build vault ti vi @dp-entangle-vault
 jump v_maint_next strictEqual vault null
 sensor vx vault @x
 sensor vy vault @y
-jump v_maint_next greaterThanEq vi 64
+jump vm_index greaterThanEq vi 64
 op add vmid vBase vi
 makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
@@ -289,6 +351,24 @@ setmarker stroke vmid 1.05 0 0
 setmarker drawLayer vmid 35 0 0
 setmarker color vmid %b67dffb8 0 0
 setmarker rotation vmid rotPos 0 0
+vm_index:
+jump v_maint_next lessThanEq aCount 0
+jump v_maint_next notEqual anyWild 0
+sensor vOps vault @dp-entangle-operator
+jump v_maint_next lessThan vOps 1
+jump c2v_cdone always 0 0
+index_request:
+jump index_wild strictEqual cfg null
+sensor requestId cfg @id
+jump index_wild lessThan requestId 0
+jump index_wild strictEqual requestId null
+# A collision merely forces a full scan; always verify the actual config.
+op mod requestId requestId 48
+op shl bit 1 requestId
+op or demandMask demandMask bit
+jump cs_next always 0 0
+index_wild:
+set anyWild 1
 v_maint_next:
 op add vi vi 1
 jump v_maint_loop always 0 0
@@ -298,22 +378,21 @@ jump v_maint_loop always 0 0
 #   - Anchor triggers at >30 and drains max possible `min(avail, vOps, vSpace)`.
 # ------------------------------------------------------------------------------
 stage2b_anchors:
-set returning 0
-set firstMiss aCount
-set lastMiss -1
-set largestRemainder 0
+set indexing 0
+set missCount 0
 jump stage2c_core_pull lessThanEq aCount 0
-set ai 0
+# Rotate the first Anchor so that bounded return work is shared across frames.
+op mod ai frameCnt aCount
+set leftAnchors aCount
+set canReturn 0
+jump a2v_loop strictEqual core null
+sensor coreOps core @dp-entangle-operator
+op greaterThan canReturn coreOps coreOpReserve
 a2v_loop:
-jump a2v_fetch equal returning 0
-jump team_next greaterThan ai lastMiss
-a2v_fetch:
-jump stage2c_core_pull greaterThanEq ai aCount
 fetch build anc ti ai @dp-entangle-anchor
 jump a2v_next strictEqual anc null
 sensor ax anc @x
 sensor ay anc @y
-jump a2v_draw_skip notEqual returning 0
 jump a2v_draw_skip greaterThanEq ai 64
 op add amid aBase ai
 makemarker shape amid ax ay false
@@ -364,9 +443,14 @@ jump a2v_resume lessThanEq avail sendThreshold
 set retItem candIt
 # Find lowest-stock matching Vault (tie-break by closest squared distance dist2)
 a2v_have_item:
-# If a partial batch was delivered, recheck demand before returning leftovers.
-jump a2v_find equal returning 0
-jump s3_have_item lessThanEq largestRemainder sendThreshold
+jump a2v_find notEqual anyWild 0
+sensor requestId retItem @id
+jump a2v_find lessThan requestId 0
+jump a2v_find strictEqual requestId null
+op mod requestId requestId 48
+op shl bit 1 requestId
+op and matches demandMask bit
+jump a2v_miss equal matches 0
 a2v_find:
 set bestV null
 set bestStock receiveThreshold
@@ -380,9 +464,7 @@ jump a2v_vdone greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
 jump a2v_vnext strictEqual vault null
 sensor vOps vault @dp-entangle-operator
-jump a2v_check_stock notEqual returning 0
 jump a2v_vnext lessThan vOps 1
-a2v_check_stock:
 sensor vCap vault @itemCapacity
 sensor vCur vault retItem
 jump a2v_vnext greaterThanEq vCur receiveThreshold
@@ -453,8 +535,8 @@ sensor cfg adj @config
 jump as_match strictEqual cfg null
 jump as_next notEqual cfg retItem
 as_match:
-jump a2v_resume notEqual returning 0
 set bestV vault
+set bestGate adj
 set bestStock vCur
 set bestD2 d2
 set bestCap vCap
@@ -468,13 +550,97 @@ a2v_vnext:
 op add vi vi 1
 jump a2v_vloop always 0 0
 a2v_vdone:
-jump s3_have_item notEqual returning 0
 jump a2v_deliver notEqual bestV null
-op min firstMiss firstMiss ai
-set lastMiss ai
+a2v_miss:
+# Queue only failed (source, item) pairs, never partially delivered stacks.
+# No links needed. Each of the 20 slots below is exactly three instructions.
+jump a2v_resume equal canReturn 0
+jump a2v_resume greaterThanEq missCount 20
+sensor coreStock core retItem
+sensor coreCap core @itemCapacity
+jump a2v_resume greaterThanEq coreStock coreCap
+op mul skip missCount 3
+op add missCount missCount 1
+op add @counter @counter skip
+set origin0 anc
+set cargo0 retItem
+jump a2v_resume always 0 0
+set origin1 anc
+set cargo1 retItem
+jump a2v_resume always 0 0
+set origin2 anc
+set cargo2 retItem
+jump a2v_resume always 0 0
+set origin3 anc
+set cargo3 retItem
+jump a2v_resume always 0 0
+set origin4 anc
+set cargo4 retItem
+jump a2v_resume always 0 0
+set origin5 anc
+set cargo5 retItem
+jump a2v_resume always 0 0
+set origin6 anc
+set cargo6 retItem
+jump a2v_resume always 0 0
+set origin7 anc
+set cargo7 retItem
+jump a2v_resume always 0 0
+set origin8 anc
+set cargo8 retItem
+jump a2v_resume always 0 0
+set origin9 anc
+set cargo9 retItem
+jump a2v_resume always 0 0
+set origin10 anc
+set cargo10 retItem
+jump a2v_resume always 0 0
+set origin11 anc
+set cargo11 retItem
+jump a2v_resume always 0 0
+set origin12 anc
+set cargo12 retItem
+jump a2v_resume always 0 0
+set origin13 anc
+set cargo13 retItem
+jump a2v_resume always 0 0
+set origin14 anc
+set cargo14 retItem
+jump a2v_resume always 0 0
+set origin15 anc
+set cargo15 retItem
+jump a2v_resume always 0 0
+set origin16 anc
+set cargo16 retItem
+jump a2v_resume always 0 0
+set origin17 anc
+set cargo17 retItem
+jump a2v_resume always 0 0
+set origin18 anc
+set cargo18 retItem
+jump a2v_resume always 0 0
+set origin19 anc
+set cargo19 retItem
 jump a2v_resume always 0 0
 a2v_deliver:
 # Long scans can cross game ticks. Refresh counts before writing.
+set commitTick @tick
+sensor removed bestGate @dead
+jump a2v_resume notEqual removed 0
+sensor ownerTeam bestGate @team
+jump a2v_resume notEqual ownerTeam ti
+sensor configNow bestGate @config
+jump a2v_deliver_ok strictEqual configNow null
+jump a2v_resume notEqual configNow retItem
+a2v_deliver_ok:
+sensor removed anc @dead
+jump a2v_resume notEqual removed 0
+sensor ownerTeam anc @team
+jump a2v_resume notEqual ownerTeam ti
+sensor removed bestV @dead
+jump a2v_resume notEqual removed 0
+sensor ownerTeam bestV @team
+jump a2v_resume notEqual ownerTeam ti
 sensor avail anc retItem
 jump a2v_resume lessThanEq avail sendThreshold
 sensor bestStock bestV retItem
@@ -485,9 +651,9 @@ op min xfer avail bestOps
 op min xfer xfer vSpace
 jump a2v_resume lessThan xfer 1
 op sub newAnc avail xfer
-op max largestRemainder largestRemainder newAnc
 op sub newOps bestOps xfer
 op add newCur bestStock xfer
+jump a2v_deliver notEqual commitTick @tick
 setprop retItem anc newAnc
 setprop @dp-entangle-operator bestV newOps
 setprop retItem bestV newCur
@@ -508,7 +674,10 @@ op add linkTail linkTail 1
 op mod linkTail linkTail linkMax
 jump a2v_resume always 0 0
 a2v_next:
+op sub leftAnchors leftAnchors 1
+jump stage2c_core_pull lessThanEq leftAnchors 0
 op add ai ai 1
+op mod ai ai aCount
 jump a2v_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2C (Priority #2): Nearest Core -> Globally Neediest (Vault, Item) < 100
@@ -567,7 +736,7 @@ op floor bx vx 0
 op floor by vy 0
 set side 0
 c2v_sloop:
-jump c2v_vnext greaterThanEq side 8
+jump cs_done greaterThanEq side 8
 jump cs0 equal side 0
 jump cs1 equal side 1
 jump cs2 equal side 2
@@ -615,6 +784,7 @@ jump cs_next notEqual ateam ti
 sensor atype adj @type
 jump cs_next notEqual atype @unloader
 sensor cfg adj @config
+jump index_request notEqual indexing 0
 jump c2v_wild_check strictEqual cfg null
 jump cs_next strictEqual cfg @dp-entangle-operator
 sensor vCur vault cfg
@@ -626,6 +796,7 @@ cs_take_ok:
 sensor cAvail core cfg
 jump cs_next lessThan cAvail 1
 set bestV vault
+set bestGate adj
 set bestItem cfg
 set bestStock vCur
 set bestD2 vCoreD2
@@ -666,6 +837,7 @@ jump c2v_wtake lessThan vCur bestStock
 jump c2v_wnext greaterThanEq vCoreD2 bestD2
 c2v_wtake:
 set bestV vault
+set bestGate adj
 set bestItem candIt
 set bestStock vCur
 set bestD2 vCoreD2
@@ -681,12 +853,31 @@ op add ii ii 1
 jump c2v_wloop lessThan ii totalItemCnt
 set ii 0
 jump c2v_wloop always 0 0
+cs_done:
+jump v_maint_next notEqual indexing 0
 c2v_vnext:
 op add vi vi 1
 jump c2v_vloop always 0 0
 # Execute Core -> Vault burst refill straight toward 200!
 c2v_apply:
 jump stage3_return strictEqual bestV null
+set commitTick @tick
+sensor removed bestGate @dead
+jump stage3_return notEqual removed 0
+sensor ownerTeam bestGate @team
+jump stage3_return notEqual ownerTeam ti
+sensor configNow bestGate @config
+jump c2v_apply_ok strictEqual configNow null
+jump stage3_return notEqual configNow bestItem
+c2v_apply_ok:
+sensor removed bestCore @dead
+jump stage3_return notEqual removed 0
+sensor ownerTeam bestCore @team
+jump stage3_return notEqual ownerTeam ti
+sensor removed bestV @dead
+jump stage3_return notEqual removed 0
+sensor ownerTeam bestV @team
+jump stage3_return notEqual ownerTeam ti
 sensor bestStock bestV bestItem
 jump stage3_return greaterThanEq bestStock receiveThreshold
 sensor bestOps bestV @dp-entangle-operator
@@ -702,6 +893,7 @@ op sub coreOps coreOps xfer
 op sub newCAvail bestCAvail xfer
 op sub newOps bestOps xfer
 op add newCur bestStock xfer
+jump c2v_apply notEqual commitTick @tick
 setprop @dp-entangle-operator bestCore coreOps
 setprop bestItem bestCore newCAvail
 setprop @dp-entangle-operator bestV newOps
@@ -729,19 +921,84 @@ op mod linkTail linkTail linkMax
 #   - Triggers at >30 and drains max possible `min(avail, freeCoreOps, cSpace)`.
 # ------------------------------------------------------------------------------
 stage3_return:
-jump team_next lessThan lastMiss 0
-jump team_next lessThanEq cCnt 0
+jump team_next lessThanEq missCount 0
 jump team_next strictEqual core null
+sensor coreCap core @itemCapacity
+set readSlot 0
+s3_next:
+jump team_next greaterThanEq readSlot missCount
 sensor coreOps core @dp-entangle-operator
 jump team_next lessThanEq coreOps coreOpReserve
-sensor coreCap core @itemCapacity
-set returning 1
-set ai firstMiss
-jump a2v_loop always 0 0
+# Keep this dispatch aligned with the 20 three-instruction slots at a2v_miss.
+op mul skip readSlot 3
+op add readSlot readSlot 1
+op add @counter @counter skip
+set anc origin0
+set retItem cargo0
+jump s3_have_item always 0 0
+set anc origin1
+set retItem cargo1
+jump s3_have_item always 0 0
+set anc origin2
+set retItem cargo2
+jump s3_have_item always 0 0
+set anc origin3
+set retItem cargo3
+jump s3_have_item always 0 0
+set anc origin4
+set retItem cargo4
+jump s3_have_item always 0 0
+set anc origin5
+set retItem cargo5
+jump s3_have_item always 0 0
+set anc origin6
+set retItem cargo6
+jump s3_have_item always 0 0
+set anc origin7
+set retItem cargo7
+jump s3_have_item always 0 0
+set anc origin8
+set retItem cargo8
+jump s3_have_item always 0 0
+set anc origin9
+set retItem cargo9
+jump s3_have_item always 0 0
+set anc origin10
+set retItem cargo10
+jump s3_have_item always 0 0
+set anc origin11
+set retItem cargo11
+jump s3_have_item always 0 0
+set anc origin12
+set retItem cargo12
+jump s3_have_item always 0 0
+set anc origin13
+set retItem cargo13
+jump s3_have_item always 0 0
+set anc origin14
+set retItem cargo14
+jump s3_have_item always 0 0
+set anc origin15
+set retItem cargo15
+jump s3_have_item always 0 0
+set anc origin16
+set retItem cargo16
+jump s3_have_item always 0 0
+set anc origin17
+set retItem cargo17
+jump s3_have_item always 0 0
+set anc origin18
+set retItem cargo18
+jump s3_have_item always 0 0
+set anc origin19
+set retItem cargo19
+jump s3_have_item always 0 0
 s3_have_item:
+sensor ax anc @x
+sensor ay anc @y
 sensor cCur core retItem
 op sub cSpace coreCap cCur
-jump a2v_resume lessThan cSpace 1
+jump s3_next lessThan cSpace 1
 set nearCore core
 set nearD2 999999999
 jump s3_core_done equal cCnt 1
@@ -764,8 +1021,17 @@ s3_core_next:
 op add ci ci 1
 jump s3_core_loop always 0 0
 s3_core_done:
+set commitTick @tick
+sensor removed anc @dead
+jump s3_next notEqual removed 0
+sensor ownerTeam anc @team
+jump s3_next notEqual ownerTeam ti
+sensor removed nearCore @dead
+jump s3_next notEqual removed 0
+sensor ownerTeam nearCore @team
+jump s3_next notEqual ownerTeam ti
 sensor avail anc retItem
-jump a2v_resume lessThanEq avail sendThreshold
+jump s3_next lessThanEq avail sendThreshold
 sensor cCur nearCore retItem
 op sub cSpace coreCap cCur
 sensor coreOps nearCore @dp-entangle-operator
@@ -773,12 +1039,13 @@ op sub freeCoreOps coreOps coreOpReserve
 jump team_next lessThan freeCoreOps 1
 op min xfer avail freeCoreOps
 op min xfer xfer cSpace
-jump a2v_resume lessThan xfer 1
+jump s3_next lessThan xfer 1
 sensor coreX nearCore @x
 sensor coreY nearCore @y
 op sub avail avail xfer
 op sub coreOps coreOps xfer
 op add cCur cCur xfer
+jump s3_have_item notEqual commitTick @tick
 setprop retItem anc avail
 setprop @dp-entangle-operator nearCore coreOps
 setprop retItem nearCore cCur
@@ -794,10 +1061,10 @@ setmarker colori mid 0 %ff8a4778 0
 setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
 op mod linkHead linkHead linkMax
-jump a2v_resume notEqual linkHead linkTail
+jump s3_next notEqual linkHead linkTail
 op add linkTail linkTail 1
 op mod linkTail linkTail linkMax
-jump a2v_resume always 0 0
+jump s3_next always 0 0
 team_next:
 op add ti ti 1
 jump team_loop always 0 0
