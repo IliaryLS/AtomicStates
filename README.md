@@ -2,10 +2,29 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。初始基线来自 V1.1 的 `AtomicStatesAssets.zip`，本地参考版本为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V2.0 · 万象合金与纠缠物流
+
+[集成草稿 #6](https://github.com/IliaryLS/AtomicStates/pull/6) 汇集本轮内容。[验收清单 #10](https://github.com/IliaryLS/AtomicStates/issues/10) 跟踪客户端、编辑器和联机结果。当前版本仍在验收。
+
+| 模块 | 本轮内容 | 跟踪 |
+| --- | --- | --- |
+| 工业 | 地幔钻机抽取矿渣，淬相冶金炉可产出万象合金，神曲建造和炼狱弹使用合金 | [#13](https://github.com/IliaryLS/AtomicStates/issues/13) |
+| 纠缠物流 | 算子发生器、发送节点、接收仓、控制器与多队伍调度 | [#11](https://github.com/IliaryLS/AtomicStates/issues/11) |
+| 多诺莉安生态 | 日晷多诺晶陨石、晶种、扩散与同化 | [#12](https://github.com/IliaryLS/AtomicStates/issues/12) |
+| 防御 | 神曲三弹种、荒原三种区域压制弹、日晷陨石、经纬装填指示 | [#1](https://github.com/IliaryLS/AtomicStates/issues/1) · [#8](https://github.com/IliaryLS/AtomicStates/issues/8) |
+
+### 加载与迁移
+
+1. 在 PatchEditor 中导入下方打包步骤生成的资源 ZIP。仅检查炮台、贴图和双语面板时可直接使用内容包。
+2. 地图作者按[世处部署说明](scripts/README.md)配置移动核心、纠缠物流、生态和反导。导入 ZIP 不会把脚本写入地图。已有地图先检查内置世处，避免重复执行。
+3. [辐射病四队 PvP 地图](maps/辐射病-原子物态4队PvP.msav) 有专用事件脚本。联机前核对地图内嵌脚本版本及生态队号。
+
+从 V1.1 升级时，请用地图副本验收。神曲的方块 ID 从 `dp-divine` 改为 `dp-canticle`，旧的 `dp-entanglement-processor` 定义已移除。检查原位置的建筑、库存和逻辑链接，必要时重新放置并连接。旧存档迁移尚未实测。
+
 ## 项目目录
 
 - `assets/content/` 存放方块、单位、物品、液体、状态和天气定义。
-- `assets/bundles/` 存放神曲与关联状态的中英文名称、用途和背景。
+- `assets/bundles/` 存放中英文内容文案、弹药说明和纠缠算子指南。
 - `assets/patches/` 存放对已有内容的补丁。
 - `assets/sprites/` 和 `assets/sounds/` 存放游戏资源。
 - `pixil/` 存放像素画源工程。
