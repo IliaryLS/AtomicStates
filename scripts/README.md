@@ -8,7 +8,7 @@
 | --- | --- | --- | ---: | --- |
 | (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/f72f227/scripts/mcv-core-wp.mlog) | 2.2 | 533 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。保留默认的 `set manage.gameover 1`，提前保护末核 |
 | (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
-| 见下表 | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/eb20ad8/scripts/entangle-logistics-wp.mlog) | 0.11 | 每座 997 | 每队 1 座，独立链接同队 512 格世界内存元。每轮最多补 96 仓。只读同队贴边装卸器，空选镜像非算子货物 |
+| 见下表 | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/9516973/scripts/entangle-logistics-wp.mlog) | 0.12 | 每座 998 | 每队 1 座，独立链接同队 512 格世界内存元。每轮最多补 96 仓。只读已启用的同队贴边装卸器，空选镜像非算子货物 |
 | (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外七座继续运行 |
 | (0,2) | [多诺莉安生态](https://github.com/IliaryLS/AtomicStates/blob/2bc7450/scripts/doralia-ecology-wp.mlog) | 2.3 | 993 | 4 队负责生态，玩家队为 1、2、3、5。未预铺多诺晶矿时仍需此脚本回收日晷种子并处理全局同化 |
 
@@ -23,9 +23,11 @@
 
 每轮用 `sensor ti @this @team` 确定服务队伍。4 队留给生态。各队使用独立的请求队列和标记编号。MCV 仍独占 (1,0)，(2,0) 留空。与上一版共享物流地图相比，除替换 (1,1) 程序外，仅把六格角落装饰墙改成另外三对设备。其他脚本、规则和地板保留。
 
+v0.12 支持玩家处理器通过 `control enabled` 管理纠缠运输。禁用接收仓会暂停直送和核心补仓，禁用发送节点会暂停直送和回核。禁用装卸器只撤掉它自己的请求，世处继续检查同仓其余启用的装卸器。写入前复核相关开关，重新启用后正常调度。普通物流按原版规则进出。从 v0.11 升级只需替换四座物流世处的程序。
+
 迁移旧图时先替换共享物流，再将同一份程序分别给其他玩家队伍各放一份。只改原世处会导致其他队伍失去物流。不要让旧版与新版并行写库存。没有有效内存元的队伍每轮最多处理 4 仓。
 
-[四队压力测试及复现步骤](https://github.com/IliaryLS/AtomicStates/blob/eb20ad8/scripts/README.md)使用 v160.8 物流执行器，在持续补充货源及两端算子的条件下，四队各 96 仓、每仓每秒消耗 60 铜、另 25 种货物满仓时，最长等待 41 tick，最低剩 58 铜。每座保留 1,000 IPT，繁忙时四座合计预算上限 4,000 条/tick。
+[四队压力测试及复现步骤](https://github.com/IliaryLS/AtomicStates/blob/9516973/scripts/README.md)使用 v160.8 物流执行器，在持续补充货源及两端算子的条件下，四队各 96 仓、每仓每秒消耗 60 铜、另 25 种货物满仓时，各队首轮 41 tick 补齐，最长等待 42 tick，最低剩 58 铜。每座保留 1,000 IPT，繁忙时四座合计预算上限 4,000 条/tick。
 
 `WpMapCheck` 核对四座的脚本一致、玩家队各一座、五条内存链接相互独立、标记编号无重叠。读档后检查四座物流轮数继续前进，逐队补仓时其他队库存保持不变。淘汰 3 队后检查其他玩家核心和所有特权设备。`--full` 另在恢复后的内存副本里让四队各 96 仓同步运行 3,600 tick，模拟供需并逐 tick 核对两端账目。测试仓远离爆发区，防止生态同化改变归属。
 
