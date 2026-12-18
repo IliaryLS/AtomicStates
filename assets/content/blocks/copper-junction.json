@@ -1,0 +1,49 @@
+{
+  "type": "GenericCrafter",
+  "category": "liquid",
+  "buildVisibility": "shown",
+  "shownPlanets": ["serpulo"],
+  "alwaysUnlocked": true,
+  "credit": "DP-原子物态",
+  "requirements": [
+    {"item": "copper", "amount": 2},
+    {"item": "metaglass", "amount": 1}
+  ],
+  "rotate": true,
+  "lockRotation": false,
+  "isDuct": true,
+  "noSideBlend": true,
+  "solid": false,
+  "crushFragile": true,
+  "allowRectanglePlacement": false,
+  "allowDiagonal": false,
+  "conveyorPlacement": true,
+  "canOverdrive": false,
+  "ambientSound": "none",
+  "liquidCapacity": 80,
+  "dumpExtraLiquid": false,
+  "ignoreLiquidFullness": false,
+  "consumes": {
+    "liquids": {
+      "liquids": [{"liquid": "water", "amount": 0}],
+      "optional": true
+    },
+    "liquid": {"liquid": "dp-steam-water", "amount": 0.05}
+  },
+  "outputLiquids": [
+    {"liquid": "dp-steam-water", "amount": 0.0245},
+    {"liquid": "water", "amount": 0.0005},
+    {"liquid": "dp-steam-water", "amount": 0.0245},
+    {"liquid": "water", "amount": 0.0005}
+  ],
+  "liquidOutputDirections": [0, 1, 2, 3],
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {"type": "DrawRegion", "suffix": "-bottom"},
+      {"type": "DrawLiquidRegion", "drawLiquid": "dp-steam-water", "suffix": "-steam"},
+      {"type": "DrawLiquidRegion", "drawLiquid": "water", "suffix": "-water"},
+      {"type": "DrawRegion", "suffix": "-top", "buildingRotate": true}
+    ]
+  }
+}
