@@ -2,23 +2,32 @@
 
 ## 《辐射病》四队 PvP
 
-[地图文件](../maps/辐射病-原子物态4队PvP.msav) 已内嵌五份脚本，五座世界处理器均归 1 队且默认开启。创建新对局即可使用。旧存档保留自身的建筑、程序和开关，更换地图文件不会改写正在进行的对局。
+[地图文件](../maps/辐射病-原子物态4队PvP.msav) 已内嵌五种脚本，共八座世界处理器，全部默认开启。MCV、反导、辐射病事件和多诺莉安生态归 1 队。四座物流处理器使用同一份脚本，各自服务所属的玩家队伍。创建新对局即可使用。旧存档保留自身的建筑、程序和开关，更换地图文件不会改写正在进行的对局。
 
 | 位置 | 内嵌脚本和源码 | 版本 | 指令数 | 开局与运行条件 |
 | --- | --- | --- | ---: | --- |
 | (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/aac615d/scripts/mcv-core-wp.mlog) | 2.1 | 529 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。此图原本启用常规结算，内嵌版选用 `set manage.gameover 1` |
 | (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
-| (1,1) | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/8dfad62/scripts/entangle-logistics-wp.mlog) | 0.10 | 999 | `cell1` 独占 (1,2) 的 512 格同队世界内存元。每队每轮最多补 96 仓。发送节点容量 60。单种 31 起发，仓内单种低于 100 才接收。仅读取同队贴边装卸器，空选镜像全部非算子货物 |
-| (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外四座继续运行 |
+| 见下表 | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/eb20ad8/scripts/entangle-logistics-wp.mlog) | 0.11 | 每座 997 | 每队 1 座，独立链接同队 512 格世界内存元。每轮最多补 96 仓。只读同队贴边装卸器，空选镜像非算子货物 |
+| (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外七座继续运行 |
 | (0,2) | [多诺莉安生态](https://github.com/IliaryLS/AtomicStates/blob/2bc7450/scripts/doralia-ecology-wp.mlog) | 2.3 | 993 | 4 队负责生态，玩家队为 1、2、3、5。未预铺多诺晶矿时仍需此脚本回收日晷种子并处理全局同化 |
 
-### 核心补仓与读档验证
+### 物流世处与读档验证
 
-物流世处在 (1,1) 独立完成检测和分配。原 (1,2) 的一格 `dark-metal` 装饰墙已换成物流专用世界内存元。MCV 仍独占 (1,0) 的内存元，(2,0) 留空。两座世处各自使用链接名 `cell1`。不要将它们连到同一格。物流没有可用链接时每轮每队最多补 4 仓。
+| 玩家队伍 | 物流世处 | 独占的 `cell1` |
+|---:|---|---|
+| 1 | (1,1) | (1,2) |
+| 2 | (358,358) | (358,357) |
+| 3 | (358,1) | (358,2) |
+| 5 | (1,358) | (1,357) |
 
-[四队压力测试及复现步骤](https://github.com/IliaryLS/AtomicStates/blob/8dfad62/scripts/README.md)使用 v160.8 物流执行器，其他货位全满时同时消耗铜。每队 64 仓、每仓每秒消耗 60 件时，最低剩 3 件。每队 67 仓时首轮出现缺口。真实对局还受算子、核心库存、节点和装卸器速度影响。
+每轮用 `sensor ti @this @team` 确定服务队伍。4 队留给生态。各队使用独立的请求队列和标记编号。MCV 仍独占 (1,0)，(2,0) 留空。与上一版共享物流地图相比，除替换 (1,1) 程序外，仅把六格角落装饰墙改成另外三对设备。其他脚本、规则和地板保留。
 
-`WpMapCheck` 在开局和恢复存档后核对两条独立链接。读档测试会确认物流轮数继续前进，再在内存副本给 6 队配置五仓请求，检查内嵌世处一轮补齐 1,000 铜且核心保留 30 算子。
+迁移旧图时先替换共享物流，再将同一份程序分别给其他玩家队伍各放一份。只改原世处会导致其他队伍失去物流。不要让旧版与新版并行写库存。没有有效内存元的队伍每轮最多处理 4 仓。
+
+[四队压力测试及复现步骤](https://github.com/IliaryLS/AtomicStates/blob/eb20ad8/scripts/README.md)使用 v160.8 物流执行器，在持续补充货源及两端算子的条件下，四队各 96 仓、每仓每秒消耗 60 铜、另 25 种货物满仓时，最长等待 41 tick，最低剩 58 铜。每座保留 1,000 IPT，繁忙时四座合计预算上限 4,000 条/tick。
+
+`WpMapCheck` 核对四座的脚本一致、玩家队各一座、五条内存链接相互独立、标记编号无重叠。读档后检查四座物流轮数继续前进，逐队补仓时其他队库存保持不变。淘汰 3 队后检查其他玩家核心和所有特权设备。`--full` 另在恢复后的内存副本里让四队各 96 仓同步运行 3,600 tick，模拟供需并逐 tick 核对两端账目。测试仓远离爆发区，防止生态同化改变归属。
 
 ### 事件与地图规则
 
@@ -41,7 +50,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
 
 第一条命令只盘点，打印坐标、队伍、开关、内存链接、编译长度、内嵌代码与源文件的规范化摘要以及缺失的 DP 常量。其他地图也可单独盘点。机械推进保留专用算力与奖励参数，蓝图实验室还有大量辅助处理器。出现 `DIFF` 时先比对用途和参数。
 
-`--full` 从开局连续推进到爆发，检查四向对称、存读档和重复执行。可以改用 `--quick` 跳过大部分倒计时，或用 `--blocked` 预放铜墙后快速验证避让。用 `--sealed` 封住一整片候选区可验证安全取消。四种模式末尾都可追加源码目录作为第三个参数，要求五份脚本逐一匹配。请使用上表提交的源码。相关 PR 独立验收期间，单个分支的 `scripts/` 可能只包含其中一项更新。
+`--full` 从开局连续推进到爆发，检查四向对称、存读档和重复执行。可以改用 `--quick` 跳过大部分倒计时，或用 `--blocked` 预放铜墙后快速验证避让。用 `--sealed` 封住一整片候选区可验证安全取消。四种模式末尾都可追加源码目录作为第三个参数，要求八座处理器与五份脚本逐一匹配。请使用上表提交的源码。相关 PR 独立验收期间，单个分支的 `scripts/` 可能只包含其中一项更新。
 
 ## 脚本配置对照
 
@@ -54,10 +63,11 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
 | [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.0 | 39 | 无 | `1..6`（拦截全部敌队） | 「巡弋」装填钛弹自动拦截敌方核弹/经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.6 | 726 | 无 | `1..6`（严格同队隔离） | 量子纠缠物流：贴边信息板说明、相织布 `@efficiency` 断供停产、贴边逻辑自动禁用+对数产出(支持 `@timescale` 超速) / 61格PoW、优先级(节点→仓＞核心→仓＞回核)、最低库存优先+同库存就近分配、单仓多物品+空分类全物品镜像(＜100拉满200，核心算子不卡30)、多核心最近匹配、空选装卸器自动暂停 |
 
-## 推荐摆放布局（地图角落 4×2 封闭区）
+## 单队示例布局（其他玩家队伍各自追加物流世处和内存元）
 
 ```
-(x+0, y+1) [world-processor: entangle-logistics-wp.mlog]
+(x+0, y+1) [world-processor: entangle-logistics-wp.mlog] -> 链接 cell1 至 (x+3, y+1)
+(x+3, y+1) [world-cell]  <- 本队物流专用
 (x+1, y+1) [world-processor: scathe-antimissile-wp.mlog]
 (x+2, y+1) [world-processor: doralia-ecology-wp.mlog]   <- 日晷种子和全局同化也依赖生态脚本
 
@@ -66,7 +76,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
 (x+2, y+0) [空地 air]                          <- MCV 缓存格 (cachex = @thisx + 2, cachey = @thisy)，必须留空！
 ```
 
-> **重要**：所有 `world-processor` 与 `world-cell` **严禁放在灰队（`team 0 / derelict`）**——Mindustry 源码 `BuildingComp.allowUpdate()` 会直接跳过 `Team.derelict` 导致全部世处停转！请统一放在**黄队（`team 1 / @sharded`）**或其他非废墟队伍（且 `mcv-core-wp` 与 `world-cell` 须同队以维持 `cell1` 链接）。
+> 不要将世处设为废墟队。每队的物流世处和专用世界内存元均归该队，两者须同队。
 
 ## 四队 PvP 阵营槽位建议（如《辐射病》）
 
