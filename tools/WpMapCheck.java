@@ -295,7 +295,8 @@ public class WpMapCheck implements ApplicationListener {
             require(wp.enabled && wp.executor.counter.numi()>0 && !wp.executor.stop, "inactive " + entry.getKey());
         }
         require(mcv.executor.optionalVar("ready.cell").obj() == cell.build, "MCV cell not initialized");
-        require(mcv.executor.optionalVar("manage.gameover").numi() == 1, "last core protection disabled");
+        require(mcv.executor.optionalVar("keep.last").numi() == 1 &&
+                mcv.executor.optionalVar("manage.gameover").numi() == 0, "expected last-core lock without rule changes");
         checkLogisticsCells();
         require(content.block("dp-entangle-anchor").itemCapacity == 60, "sender capacity mismatch");
         require(processors.get("doralia-ecology").executor.optionalVar("as.base").numi() > 0, "no ecology scan");
