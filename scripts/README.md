@@ -1,32 +1,57 @@
-# Atomic States — Multi-Team Gameplay World Processor Suite
+# 原子物态 · 世界处理器
 
-本目录收纳《原子物态 · Atomic States》全部**核心玩法世处**（已从战役图 `蚀月沙洲-原子物态DP战役测试(81%).msav` 剥离剧情/副官世处，并完成多队伍 PvP 适配与 Mlogent v160.7 静态+仿真校验）。
+## 《辐射病》四队 PvP
 
-## 辐射病地图专用事件
+[地图文件](../maps/辐射病-原子物态4队PvP.msav) 已内嵌五份脚本，五座世界处理器均归 1 队且默认开启。创建新对局即可使用。旧存档保留自身的建筑、程序和开关，更换地图文件不会改写正在进行的对局。
 
-[`radiation-sickness-wp.mlog`](radiation-sickness-wp.mlog) 是[辐射病四队 PvP](../maps/辐射病-原子物态4队PvP.msav) 的额外事件世处。它按 360×360 地图中心矿区布局，在 600 秒保护期结束时生成活化多诺晶，之后由生态世处接管。下方四个通用世处的布局和历史校验记录均不含这一项。
+| 位置 | 内嵌脚本和源码 | 版本 | 指令数 | 开局与运行条件 |
+| --- | --- | --- | ---: | --- |
+| (0,0) | [移动核心](https://github.com/IliaryLS/AtomicStates/blob/aac615d/scripts/mcv-core-wp.mlog) | 2.1 | 529 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。此图原本启用常规结算，内嵌版选用 `set manage.gameover 1` |
+| (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
+| (1,1) | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/9ea1db7/scripts/entangle-logistics-wp.mlog) | 0.9 | 905 | 同步使用容量 60 的发送节点和中英文指南。单种 31 起发，仓内单种低于 100 才接收。仅读取同队贴边装卸器，空选镜像全部非算子货物 |
+| (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.1 | 173 | 600 秒爆发，完成后 `stop`。另外四座继续运行 |
+| (0,2) | [多诺莉安生态](https://github.com/IliaryLS/AtomicStates/blob/2bc7450/scripts/doralia-ecology-wp.mlog) | 2.3 | 993 | 4 队负责生态，玩家队为 1、2、3、5。未预铺多诺晶矿时仍需此脚本回收日晷种子并处理全局同化 |
 
-检查地图内嵌版本后再部署。事件中的 `doraliaTeam` 和生态脚本中的 `doralia.team` 默认均为 4。若 4 队由玩家使用，两个脚本应同步改用空闲队号，同时核对保护期和事件倒计时。
+### 事件与地图规则
 
-## 套件清单（4 世处 + 1 世界内存元 = 5 格角落集群）
+- 倒计时使用游戏时间。保护期由外部系统管理，事件仅公告活化多诺晶。部署时另核对地图的 `[@pvpProtect=600]` 标签和服务器插件，避免开局再次禁用处理器。
+- 保留四组 2×2 活化晶，不额外铺矿。原落点被占时，按 90° 旋转对称在四片 8×8 区域内找同一组空位。49 组候选全部受阻时保留建筑，取消本局爆发并显示原因。
+- 事件标记 `as-radiation-outbreak-v1` 随规则存档，防止读档或重置代码后重新生成。制作新地图时从开局地图开始，避免拿已触发的对局存档作初始地图。
+- 移动核心要求专用的 512 格内存。0–149 为原有六队库存，150–209 和 250–300 为读条、物品表与临时数据。同队普通容器或仓库贴边时需先断开才能收核。由插件接管结算或原本禁用结算的地图沿用通用脚本的 `manage.gameover 0`。
+
+### 复查地图
+
+在仓库根目录使用 JDK 17 和 Mindustry v160.8 服务端 JAR。每次只加载一张地图。检查只写入 `dist/` 下的临时设置和读档测试副本。
+
+```powershell
+$jar = (Resolve-Path -LiteralPath './server-release.jar').Path
+$map = (Resolve-Path -LiteralPath './maps/辐射病-原子物态4队PvP.msav').Path
+java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map
+java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --full
+java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
+```
+
+第一条命令只盘点，打印坐标、队伍、开关、内存链接、编译长度、内嵌代码与源文件的规范化摘要以及缺失的 DP 常量。其他地图也可单独盘点。机械推进保留专用算力与奖励参数，蓝图实验室还有大量辅助处理器。出现 `DIFF` 时先比对用途和参数。
+
+`--full` 从开局连续推进到爆发，检查四向对称、存读档和重复执行。可以改用 `--quick` 跳过大部分倒计时，或用 `--blocked` 预放铜墙后快速验证避让。用 `--sealed` 封住一整片候选区可验证安全取消。四种模式末尾都可追加源码目录作为第三个参数，要求五份脚本逐一匹配。请使用上表提交的源码。相关 PR 独立验收期间，单个分支的 `scripts/` 可能只包含其中一项更新。
+
+## 脚本配置对照
+
+下表也列出旧地图可能使用的版本。部署《辐射病》时以上方内嵌版本为准。单个处理器最多 1,000 条指令，逐个检查程序长度、每轮实际执行量和每 tick 预算。
 
 | 脚本 | 版本 | 指令数 | 链接要求 | 默认生效队伍 | 职责 |
 | --- | --- | --- | --- | --- | --- |
-| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.0 | 336 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心 MCV 收起 / 展开 / 碾压 / 资源跨队隔离保存（含万象合金、纠缠算子） |
-| [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.0 | 882 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化（地图无野生多诺晶时可省略） |
+| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.1 | 529 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心 MCV 收起 / 展开 / 碾压 / 资源跨队隔离保存（含万象合金、纠缠算子） |
+| [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.3 | 993 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化、日晷种子落地 |
 | [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.0 | 39 | 无 | `1..6`（拦截全部敌队） | 「巡弋」装填钛弹自动拦截敌方核弹/经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.6 | 726 | 无 | `1..6`（严格同队隔离） | 量子纠缠物流：贴边信息板说明、相织布 `@efficiency` 断供停产、贴边逻辑自动禁用+对数产出(支持 `@timescale` 超速) / 61格PoW、优先级(节点→仓＞核心→仓＞回核)、最低库存优先+同库存就近分配、单仓多物品+空分类全物品镜像(＜100拉满200，核心算子不卡30)、多核心最近匹配、空选装卸器自动暂停 |
-
-> **为什么拆分为 4 个独立世处而非合并为 1 个？**
-> 1. Mindustry 单个处理器硬上限为 **1000 条指令**（`LExecutor.java:41`），4 套逻辑总计 1,983 条指令，物理上无法合入单核。
-> 2. MCV 收起/展开存在 0.5s~1.0s 阻塞读条且动态切换 `setrate 50 ↔ 1000`，独立运行可避免拖慢反导拦截、纠缠迁跃与多诺晶心跳。
 
 ## 推荐摆放布局（地图角落 4×2 封闭区）
 
 ```
 (x+0, y+1) [world-processor: entangle-logistics-wp.mlog]
 (x+1, y+1) [world-processor: scathe-antimissile-wp.mlog]
-(x+2, y+1) [world-processor: doralia-ecology-wp.mlog]   <- 无野生活化多诺晶的图可不放
+(x+2, y+1) [world-processor: doralia-ecology-wp.mlog]   <- 日晷种子和全局同化也依赖生态脚本
 
 (x+0, y+0) [world-processor: mcv-core-wp.mlog] -> 链接 cell1 至 (x+1, y+0)
 (x+1, y+0) [world-cell]                        <- 必须 512 格，严禁换 64 格 memory-cell
@@ -38,7 +63,7 @@
 ## 四队 PvP 阵营槽位建议（如《辐射病》）
 
 - **推荐方案**：4 个玩家队伍使用 **`1 (@sharded 黄)`、`2 (@crux 红)`、`3 (@malis 紫)`、`5 (@blue 蓝)`**，把 **`4 (@green 绿)`** 专留给野生「活化多诺晶」（绿色阵营色与多诺晶特效完全匹配）。
-- **备选方案**：若地图必须让玩家占 `1, 2, 3, 4`，且仍想保留野生活化多诺晶，只需把 `doralia-ecology-wp.mlog` 顶部的 `set doralia.team 4` 改为 `set doralia.team 6`（或任意未占用的自定义队号 `7..255`）。若地图无野生多诺晶，直接不放 `doralia-ecology-wp.mlog` 即可。
+- 若 4 队已有玩家，请选择空闲的生态队号，统一修改生态脚本的 `doralia.team` 与事件的 `doraliaTeam`，并核对各脚本扫描的队号范围。
 
 ## 校验记录（Mlogent v160.7）
 

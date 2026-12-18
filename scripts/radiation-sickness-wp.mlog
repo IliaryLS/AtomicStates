@@ -1,114 +1,201 @@
-# ==============================================================================
-# Atomic States - "Radiation Sickness" Activated Doralia Outbreak Event (WP v2.0)
-#   - Map: 辐射病 (360x360, 4-Team PvP, synced with [@pvpProtect=600])
-#   - Replaces v1.0 Wither/Sapped hazard with a 10-minute (600s) Activated Doralia
-#     Outbreak synchronized with PvP protection lift:
-#       * Live MM:SS countdown via `message mission`
-#       * Warnings at 0:02, 5:00 (5 min left), 9:00 (60s left + central green pulses)
-#       * At 10:00 (600s): spawns 4 strictly 90-deg symmetric 2x2 clusters (16 nodes)
-#         of @dp-activated-doralia (team 4) dead-center on the 4 central 8x8
-#         dp-ore-doralia patches, handing off to doralia-ecology-wp.mlog!
-#       * Stops cleanly after outbreak (0 post-event CPU overhead).
-# ==============================================================================
+# Atomic States · 辐射病 (360 x 360), outbreak v2.1
+# Only the server controls PvP protection. This timer controls crystals.
+# Event and ecology must use the same non-player team.
 setrate 100
 set doraliaTeam 4
 set outbreakSec 600
-set warn5Sec 300
-set warn1Sec 540
 set stage 0
-set pulseTick 0
-countdown_loop:
+getflag done "as-radiation-outbreak-v1"
+jump finish equal done 1
+jump bad_map notEqual @mapw 360
+jump bad_map notEqual @maph 360
+jump bad_map strictEqual @dp-activated-doralia null
+countdown:
 op sub rem outbreakSec @second
-jump do_outbreak lessThanEq rem 0
+jump erupt lessThanEq rem 0
 op ceil rem rem 0
 op idiv mins rem 60
 op mod secs rem 60
-print "[#76ff5a]活化多诺晶爆发 & PvP解锁倒计时: "
-jump pad_min_ok greaterThanEq mins 10
+print "[#76ff5a]活化多诺晶爆发倒计时 "
+jump min_ok greaterThanEq mins 10
 print "0"
-pad_min_ok:
+min_ok:
 print mins
 print ":"
-jump pad_sec_ok greaterThanEq secs 10
+jump sec_ok greaterThanEq secs 10
 print "0"
-pad_sec_ok:
+sec_ok:
 print secs
 print "[]"
 message mission 0 msgOk
-jump chk_warn5 notEqual stage 0
-jump post_warn lessThan @second 2
-print "[#76ff5a]《辐射病》[] 10 分钟后 PvP 保护解除，中央多诺晶矿脉将爆发[#76ff5a]活化多诺晶[]！"
-message announce 5 msgOk
-set stage 1
-jump post_warn always 0 0
-chk_warn5:
-jump chk_warn1 notEqual stage 1
-jump post_warn lessThan @second warn5Sec
-print "[#ffe066][预警][] 距中央[#76ff5a]活化多诺晶[]爆发与 PvP 保护解除还有 5 分钟！"
-message announce 5 msgOk
-set stage 2
-jump post_warn always 0 0
-chk_warn1:
-jump pre_pulse notEqual stage 2
-jump post_warn lessThan @second warn1Sec
-print "[#ff8a47][警报][] 距中央[#76ff5a]活化多诺晶[]爆发与 PvP 保护解除仅剩 60 秒！"
-message announce 5 msgOk
-set stage 3
-pre_pulse:
-jump post_warn lessThan stage 3
-op add pulseTick pulseTick 1
-op mod pMod pulseTick 2
-jump post_warn notEqual pMod 0
+# A late start or reload must not play the earlier warnings in sequence.
+jump last_minute lessThanEq rem 60
+jump five_minutes lessThanEq rem 300
+jump sleep greaterThanEq stage 1
+jump sleep lessThan @second 2
+set nextStage 1
+print "[#76ff5a]《辐射病》[] 开局 10 分钟后，中央区域将爆发活化多诺晶！"
+jump warn always 0 0
+five_minutes:
+jump sleep greaterThanEq stage 2
+set nextStage 2
+print "[#ffe066][预警][] 中央活化多诺晶将在 5 分钟内爆发。"
+jump warn always 0 0
+last_minute:
+op mod pulse rem 2
+jump check_warning notEqual pulse 0
 effect wave 179.5 162.5 5.0 %76ff5ab0
 effect wave 196.5 179.5 5.0 %76ff5ab0
 effect wave 179.5 196.5 5.0 %76ff5ab0
 effect wave 162.5 179.5 5.0 %76ff5ab0
-post_warn:
-jump loop_wait notEqual msgOk -999
-loop_wait:
-wait 1.0
-jump countdown_loop always 0 0
-# ------------------------------------------------------------------------------
-# 10:00 Outbreak: Spawn 4 strictly 90-deg symmetric 2x2 clusters (16 nodes)
-# ------------------------------------------------------------------------------
-do_outbreak:
-# South central dp-ore-doralia patch (176..183, 159..166)
-setblock block @dp-activated-doralia 179 162 doraliaTeam 0
-setblock block @dp-activated-doralia 180 162 doraliaTeam 0
-setblock block @dp-activated-doralia 179 163 doraliaTeam 0
-setblock block @dp-activated-doralia 180 163 doraliaTeam 0
-# East central dp-ore-doralia patch (193..200, 176..183)
-setblock block @dp-activated-doralia 196 179 doraliaTeam 0
-setblock block @dp-activated-doralia 197 179 doraliaTeam 0
-setblock block @dp-activated-doralia 196 180 doraliaTeam 0
-setblock block @dp-activated-doralia 197 180 doraliaTeam 0
-# North central dp-ore-doralia patch (176..183, 193..200)
-setblock block @dp-activated-doralia 179 196 doraliaTeam 0
-setblock block @dp-activated-doralia 180 196 doraliaTeam 0
-setblock block @dp-activated-doralia 179 197 doraliaTeam 0
-setblock block @dp-activated-doralia 180 197 doraliaTeam 0
-# West central dp-ore-doralia patch (159..166, 176..183)
-setblock block @dp-activated-doralia 162 179 doraliaTeam 0
-setblock block @dp-activated-doralia 163 179 doraliaTeam 0
-setblock block @dp-activated-doralia 162 180 doraliaTeam 0
-setblock block @dp-activated-doralia 163 180 doraliaTeam 0
-# Outbreak shockwave VFX on all 4 patches
-effect wave 179.5 162.5 10.0 %76ff5aff
-effect lightBlock 179.5 162.5 2.5 %b8ff7d
-effect spark 179.5 162.5 0 %76ff5a
-effect wave 196.5 179.5 10.0 %76ff5aff
-effect lightBlock 196.5 179.5 2.5 %b8ff7d
-effect spark 196.5 179.5 0 %76ff5a
-effect wave 179.5 196.5 10.0 %76ff5aff
-effect lightBlock 179.5 196.5 2.5 %b8ff7d
-effect spark 179.5 196.5 0 %76ff5a
-effect wave 162.5 179.5 10.0 %76ff5aff
-effect lightBlock 162.5 179.5 2.5 %b8ff7d
-effect spark 162.5 179.5 0 %76ff5a
-print "[#76ff5a]活化多诺晶已于中央爆发 — 用共振晶塔抑制扩散[]"
+check_warning:
+jump sleep greaterThanEq stage 3
+set nextStage 3
+print "[#ff8a47][警报][] 中央活化多诺晶将在 60 秒内爆发！"
+warn:
+message announce 5 msgOk
+jump sleep equal msgOk 0
+set stage nextStage
+sleep:
+jump sleep_second greaterThan rem 2
+# Finish on the first update at 600 seconds without spamming the mission channel.
+last_ticks:
+wait 0
+jump last_ticks lessThan @second outbreakSec
+jump erupt always 0 0
+sleep_second:
+wait 1
+jump countdown always 0 0
+
+erupt:
+# Try the original four 2x2 squares first. Rotate the same offset around
+# (179.5,179.5) for the other three. Search the original 8x8 areas only.
+# Index 0..6 maps to 0,+1,-1,+2,-2,+3,-3.
+set candidate 0
+search:
+op mod col candidate 7
+op idiv row candidate 7
+op add dx col 1
+op idiv dx dx 2
+op mod odd col 2
+jump col_ok equal odd 1
+op mul dx dx -1
+col_ok:
+op add dy row 1
+op idiv dy dy 2
+op mod odd row 2
+jump row_ok equal odd 1
+op mul dy dy -1
+row_ok:
+op add sx 179 dx
+op add sy 162 dy
+op sub ex 358 sy
+set ey sx
+op sub nx 358 sx
+set ny ex
+set wx sy
+set wy nx
+op add sx1 sx 1
+op add sy1 sy 1
+op add ex1 ex 1
+op add ey1 ey 1
+op add nx1 nx 1
+op add ny1 ny 1
+op add wx1 wx 1
+op add wy1 wy 1
+# Yield before the final check. The success path fits in a 100 IPT slice.
+wait 0
+getflag done "as-radiation-outbreak-v1"
+jump finish equal done 1
+getblock block occupant sx sy
+jump occupied notEqual occupant @air
+getblock block occupant sx1 sy
+jump occupied notEqual occupant @air
+getblock block occupant sx sy1
+jump occupied notEqual occupant @air
+getblock block occupant sx1 sy1
+jump occupied notEqual occupant @air
+getblock block occupant ex ey
+jump occupied notEqual occupant @air
+getblock block occupant ex1 ey
+jump occupied notEqual occupant @air
+getblock block occupant ex ey1
+jump occupied notEqual occupant @air
+getblock block occupant ex1 ey1
+jump occupied notEqual occupant @air
+getblock block occupant nx ny
+jump occupied notEqual occupant @air
+getblock block occupant nx1 ny
+jump occupied notEqual occupant @air
+getblock block occupant nx ny1
+jump occupied notEqual occupant @air
+getblock block occupant nx1 ny1
+jump occupied notEqual occupant @air
+getblock block occupant wx wy
+jump occupied notEqual occupant @air
+getblock block occupant wx1 wy
+jump occupied notEqual occupant @air
+getblock block occupant wx wy1
+jump occupied notEqual occupant @air
+getblock block occupant wx1 wy1
+jump occupied notEqual occupant @air
+setflag "as-radiation-outbreak-v1" 1
+setblock block @dp-activated-doralia sx sy doraliaTeam 0
+setblock block @dp-activated-doralia sx1 sy doraliaTeam 0
+setblock block @dp-activated-doralia sx sy1 doraliaTeam 0
+setblock block @dp-activated-doralia sx1 sy1 doraliaTeam 0
+setblock block @dp-activated-doralia ex ey doraliaTeam 0
+setblock block @dp-activated-doralia ex1 ey doraliaTeam 0
+setblock block @dp-activated-doralia ex ey1 doraliaTeam 0
+setblock block @dp-activated-doralia ex1 ey1 doraliaTeam 0
+setblock block @dp-activated-doralia nx ny doraliaTeam 0
+setblock block @dp-activated-doralia nx1 ny doraliaTeam 0
+setblock block @dp-activated-doralia nx ny1 doraliaTeam 0
+setblock block @dp-activated-doralia nx1 ny1 doraliaTeam 0
+setblock block @dp-activated-doralia wx wy doraliaTeam 0
+setblock block @dp-activated-doralia wx1 wy doraliaTeam 0
+setblock block @dp-activated-doralia wx wy1 doraliaTeam 0
+setblock block @dp-activated-doralia wx1 wy1 doraliaTeam 0
+op add x sx 0.5
+op add y sy 0.5
+effect wave x y 10.0 %76ff5aff
+effect lightBlock x y 2.5 %b8ff7d
+effect spark x y 0 %76ff5a
+op add x ex 0.5
+op add y ey 0.5
+effect wave x y 10.0 %76ff5aff
+effect lightBlock x y 2.5 %b8ff7d
+effect spark x y 0 %76ff5a
+op add x nx 0.5
+op add y ny 0.5
+effect wave x y 10.0 %76ff5aff
+effect lightBlock x y 2.5 %b8ff7d
+effect spark x y 0 %76ff5a
+op add x wx 0.5
+op add y wy 0.5
+effect wave x y 10.0 %76ff5aff
+effect lightBlock x y 2.5 %b8ff7d
+effect spark x y 0 %76ff5a
+print "[#76ff5a]活化多诺晶已于中央爆发，可用共振晶塔抑制扩散。[]"
 message mission 0 msgOk
-print "[#76ff5a][活化爆发][] PvP 保护已解除！中央四处多诺晶矿脉已爆发活化多诺晶并向外扩散！"
+set attempts 0
+announce:
+print "[#76ff5a][活化爆发][] 中央四处活化多诺晶开始向外扩散！"
 message announce 6 msgOk
-jump finish_stop notEqual msgOk -999
-finish_stop:
+jump finish equal msgOk 1
+op add attempts attempts 1
+jump finish greaterThanEq attempts 3
+wait 1
+jump announce always 0 0
+occupied:
+op add candidate candidate 1
+jump search lessThan candidate 49
+print "[#ffe066]中央区域没有足够的对称空位，本次爆发取消。[]"
+message mission 0 msgOk
+setflag "as-radiation-outbreak-v1" 1
+jump finish always 0 0
+bad_map:
+print "[scarlet]辐射病事件未启动，请检查地图尺寸和活化多诺晶内容。[]"
+message mission 0 msgOk
+finish:
 stop
