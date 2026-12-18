@@ -79,6 +79,7 @@ public class WpMcvCheck implements ApplicationListener {
         check(ex.instructions.length == lines.size() && lines.size() <= 1000, lines.size()+" instructions");
         cell = (MemoryBuild)v("cell1").obj();
         runTo("frame_start");
+        check(v("keep.last").num()==1 && v("manage.gameover").num()==0, "default lock leaves game-over rules alone");
         state.rules.canGameOver = false;
         frame();
         check(v("ready.cell").obj() == cell && cell.sense(LAccess.memoryCapacity) >= 301, "valid linked storage");
@@ -222,8 +223,15 @@ public class WpMcvCheck implements ApplicationListener {
         runTo("next_player");
         check(a.block()==coreShard && carrier().dead, "abort when second core disappears");
         fixedRule = null;
-        v("keep.last").setnum(0);
-        v("manage.gameover").setnum(1);
+        // Recompile with just the public switch changed, then run the legacy suite.
+        String mobile = proc.code.replace("set keep.last 1", "set keep.last 0");
+        proc.updateCode(mobile, false, null);
+        ex = proc.executor;
+        ex.counter.numval = 0;
+        runTo("frame_start");
+        pilot.isShooting = false;
+        frame();
+        check(v("keep.last").num()==0 && v("manage.gameover").num()==1, "single switch arms mobile victory guard");
         pack(a);
         Unit lost = carrier();
         check(a.block() == air && lost != null && !lost.dead && !state.rules.canGameOver, "legacy last core guarded");

@@ -1,10 +1,11 @@
-# Atomic States MCV mobile cores v2.3 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.4 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
-# Keep one deployed core per team. Legacy mobile-only maps use 0 and 1 respectively.
+# keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
+# Configure before starting the match, never during a protected move.
 set author "[blue]Ili[#8abcd1]ary[#654321]艾铭[#6335F8]"
 set keep.last 1
-set manage.gameover 0
+op equal manage.gameover keep.last 0
 set min.team 1
 set max.team 6
 set normal.ipt 50
