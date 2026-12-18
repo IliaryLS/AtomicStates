@@ -1,1 +1,175 @@
-{"speed":0.0,"weapons":[{"type":"Weapon","bullet":{"type":"ExplosionBulletType","damage":0.0,"splashDamagePierce":"true","splashDamageRadius":240.0,"splashDamage":5000.0,"hitEffect":{"type":"MultiEffect","effects":[{"type":"WaveEffect","colorFrom":"b6c8ffff","colorTo":"84caff5d","sizeTo":300.0,"strokeFrom":4.0,"strokeTo":0.0,"lifetime":56.0},{"type":"ParticleEffect","line":"true","colorFrom":"ffad4dff","colorTo":"4f6cffff","particles":17.0,"sizeFrom":5.0,"sizeTo":0.0,"strokeFrom":2.0,"strokeTo":0.0,"lenFrom":16.0,"lenTo":0.0,"lifetime":220.0,"interp":"pow10Out","length":251.0,"offsetX":22.0,"offsetY":16.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ff","colorTo":"ffced5ff","particles":31.0,"interp":"pow10Out","sizeInterp":"smoother","length":240.0,"lifetime":253.0,"sizeFrom":18.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ff","colorTo":"83cbffff","particles":41.0,"interp":"pow10Out","sizeInterp":"smoother","length":232.0,"lifetime":271.0,"sizeFrom":15.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ff","colorTo":"ffced5ff","particles":20.0,"interp":"pow10Out","sizeInterp":"smoother","lifetime":313.0,"sizeFrom":27.0,"length":252.0,"layer":99.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ff","colorTo":"ffd3d9ff","length":251.0,"sizeInterp":"smooth","particles":30.0,"lenFrom":11.0,"lenTo":0.0,"strokeTo":0.0,"lifetime":220.0,"sizeFrom":4.0,"sizeTo":0.0,"line":"true","interp":"pow10Out","offsetY":12.0,"offsetX":12.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ff","colorTo":"ffced5ff","particles":27.0,"interp":"pow10Out","sizeInterp":"smoother","length":292.0,"lifetime":90.0,"sizeFrom":11.0,"offsetY":5.0,"offsetX":5.0},{"type":"ParticleEffect","colorFrom":"ffb6c1ca","colorTo":"ffced500","particles":27.0,"interp":"pow10Out","sizeInterp":"smoother","length":292.0,"lifetime":180.0,"sizeFrom":35.0,"offsetY":5.0,"offsetX":5.0}]}},"controllable":"false","aiControllable":"false","shootCone":361.0,"minWarmup":0.94,"alwaysShooting":"true","shootWarmupSpeed":0.005,"shootOnDeath":"true"}],"hitSize":68.0,"parts":[{"type":"EffectSpawnerPart","effect":"fire","useProgress":"false","width":40.0,"height":120.0,"effectChance":1.0},{"type":"HaloPart","sides":3.0,"radius":0.0,"radiusTo":30.0,"haloRadiusTo":30.0,"haloRotateSpeed":0.5,"shapeRotation":180.0,"colorTo":"ffb6c1ff"},{"type":"ShapePart","circle":"true","radiusTo":240.0,"color":"ffb6c1ff","stroke":0.0,"strokeTo":3.0,"radius":0.0,"hollow":"true"},{"type":"ShapePart","circle":"true","color":"ffb6c1ff","radius":0.0,"radiusTo":10.0}],"targetable":"false","drawCell":"false","health":24000.0,"hidden":"true","hideDetails":false}
+{
+  "speed": 0.0,
+  "weapons": [
+    {
+      "type": "Weapon",
+      "bullet": {
+        "type": "ExplosionBulletType",
+        "damage": 0.0,
+        "splashDamagePierce": true,
+        "splashDamageRadius": 240.0,
+        "splashDamage": 5000.0,
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "colorFrom": "b6c8ffff",
+              "colorTo": "84caff5d",
+              "sizeTo": 300.0,
+              "strokeFrom": 4.0,
+              "strokeTo": 0.0,
+              "lifetime": 56.0
+            },
+            {
+              "type": "ParticleEffect",
+              "line": true,
+              "colorFrom": "ffad4dff",
+              "colorTo": "4f6cffff",
+              "particles": 17.0,
+              "sizeFrom": 5.0,
+              "sizeTo": 0.0,
+              "strokeFrom": 2.0,
+              "strokeTo": 0.0,
+              "lenFrom": 16.0,
+              "lenTo": 0.0,
+              "lifetime": 220.0,
+              "interp": "pow10Out",
+              "length": 251.0,
+              "offsetX": 22.0,
+              "offsetY": 16.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ff",
+              "colorTo": "ffced5ff",
+              "particles": 31.0,
+              "interp": "pow10Out",
+              "sizeInterp": "smoother",
+              "length": 240.0,
+              "lifetime": 253.0,
+              "sizeFrom": 18.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ff",
+              "colorTo": "83cbffff",
+              "particles": 41.0,
+              "interp": "pow10Out",
+              "sizeInterp": "smoother",
+              "length": 232.0,
+              "lifetime": 271.0,
+              "sizeFrom": 15.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ff",
+              "colorTo": "ffced5ff",
+              "particles": 20.0,
+              "interp": "pow10Out",
+              "sizeInterp": "smoother",
+              "lifetime": 313.0,
+              "sizeFrom": 27.0,
+              "length": 252.0,
+              "layer": 99.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ff",
+              "colorTo": "ffd3d9ff",
+              "length": 251.0,
+              "sizeInterp": "smooth",
+              "particles": 30.0,
+              "lenFrom": 11.0,
+              "lenTo": 0.0,
+              "strokeTo": 0.0,
+              "lifetime": 220.0,
+              "sizeFrom": 4.0,
+              "sizeTo": 0.0,
+              "line": true,
+              "interp": "pow10Out",
+              "offsetY": 12.0,
+              "offsetX": 12.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ff",
+              "colorTo": "ffced5ff",
+              "particles": 27.0,
+              "interp": "pow10Out",
+              "sizeInterp": "smoother",
+              "length": 292.0,
+              "lifetime": 90.0,
+              "sizeFrom": 11.0,
+              "offsetY": 5.0,
+              "offsetX": 5.0
+            },
+            {
+              "type": "ParticleEffect",
+              "colorFrom": "ffb6c1ca",
+              "colorTo": "ffced500",
+              "particles": 27.0,
+              "interp": "pow10Out",
+              "sizeInterp": "smoother",
+              "length": 292.0,
+              "lifetime": 180.0,
+              "sizeFrom": 35.0,
+              "offsetY": 5.0,
+              "offsetX": 5.0
+            }
+          ]
+        }
+      },
+      "controllable": false,
+      "aiControllable": false,
+      "shootCone": 361.0,
+      "minWarmup": 0.94,
+      "alwaysShooting": true,
+      "shootWarmupSpeed": 0.005,
+      "shootOnDeath": true
+    }
+  ],
+  "hitSize": 68.0,
+  "parts": [
+    {
+      "type": "EffectSpawnerPart",
+      "effect": "fire",
+      "useProgress": false,
+      "width": 40.0,
+      "height": 120.0,
+      "effectChance": 1.0
+    },
+    {
+      "type": "HaloPart",
+      "sides": 3.0,
+      "radius": 0.0,
+      "radiusTo": 30.0,
+      "haloRadiusTo": 30.0,
+      "haloRotateSpeed": 0.5,
+      "shapeRotation": 180.0,
+      "colorTo": "ffb6c1ff"
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "radiusTo": 240.0,
+      "color": "ffb6c1ff",
+      "stroke": 0.0,
+      "strokeTo": 3.0,
+      "radius": 0.0,
+      "hollow": true
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "color": "ffb6c1ff",
+      "radius": 0.0,
+      "radiusTo": 10.0
+    }
+  ],
+  "targetable": false,
+  "drawCell": false,
+  "health": 24000.0,
+  "hidden": true,
+  "hideDetails": false
+}

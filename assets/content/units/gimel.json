@@ -1,1 +1,149 @@
-{"hitSize":31.0,"type":"tank","speed":0.68,"omniMovement":"false","rotateSpeed":1.0,"commands":["move","enterPayload"],"parts":[{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f0c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"useProgress":"false","under":"true","effectChance":1.0,"x":7.0,"y":8.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f0c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"useProgress":"false","under":"true","effectChance":1.0,"x":-7.0,"y":8.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f1c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"y":10.0,"useProgress":"false","under":"true","effectChance":1.0,"x":6.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f1c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"y":10.0,"useProgress":"false","under":"true","effectChance":1.0,"x":-6.0}],"health":6000.0,"armor":23.0,"rotateMoveFirst":"true","deathExplosionEffect":"massiveExplosion","deathSound":"explosionCore","shownPlanets":["serpulo"],"databaseTabs":["serpulo"],"stances":["stop","ram"],"hideDetails":false}
+{
+  "hitSize": 31.0,
+  "type": "tank",
+  "speed": 0.68,
+  "omniMovement": false,
+  "rotateSpeed": 1.0,
+  "commands": [
+    "move",
+    "enterPayload"
+  ],
+  "parts": [
+    {
+      "type": "EffectSpawnerPart",
+      "effect": {
+        "type": "MultiEffect",
+        "lifetime": 250.0,
+        "layer": 50.0,
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 1.0,
+            "length": 0.0,
+            "cone": 0.0,
+            "lifetime": 250.0,
+            "colorFrom": "3f3f3f0c",
+            "colorTo": "3f3f3f00",
+            "layer": 10.0,
+            "sizeFrom": 3.5,
+            "widthInterp": "fade",
+            "widthChangeStart": 200.0,
+            "sizeChangeStart": 450.0,
+            "sizeInterp": "fade"
+          }
+        ]
+      },
+      "useProgress": false,
+      "under": true,
+      "effectChance": 1.0,
+      "x": 7.0,
+      "y": 8.0
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "effect": {
+        "type": "MultiEffect",
+        "lifetime": 250.0,
+        "layer": 50.0,
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 1.0,
+            "length": 0.0,
+            "cone": 0.0,
+            "lifetime": 250.0,
+            "colorFrom": "3f3f3f0c",
+            "colorTo": "3f3f3f00",
+            "layer": 10.0,
+            "sizeFrom": 3.5,
+            "widthInterp": "fade",
+            "widthChangeStart": 200.0,
+            "sizeChangeStart": 450.0,
+            "sizeInterp": "fade"
+          }
+        ]
+      },
+      "useProgress": false,
+      "under": true,
+      "effectChance": 1.0,
+      "x": -7.0,
+      "y": 8.0
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "effect": {
+        "type": "MultiEffect",
+        "lifetime": 250.0,
+        "layer": 50.0,
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 1.0,
+            "length": 0.0,
+            "cone": 0.0,
+            "lifetime": 250.0,
+            "colorFrom": "3f3f3f1c",
+            "colorTo": "3f3f3f00",
+            "layer": 10.0,
+            "sizeFrom": 3.5,
+            "widthInterp": "fade",
+            "widthChangeStart": 200.0,
+            "sizeChangeStart": 450.0,
+            "sizeInterp": "fade"
+          }
+        ]
+      },
+      "y": 10.0,
+      "useProgress": false,
+      "under": true,
+      "effectChance": 1.0,
+      "x": 6.0
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "effect": {
+        "type": "MultiEffect",
+        "lifetime": 250.0,
+        "layer": 50.0,
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 1.0,
+            "length": 0.0,
+            "cone": 0.0,
+            "lifetime": 250.0,
+            "colorFrom": "3f3f3f1c",
+            "colorTo": "3f3f3f00",
+            "layer": 10.0,
+            "sizeFrom": 3.5,
+            "widthInterp": "fade",
+            "widthChangeStart": 200.0,
+            "sizeChangeStart": 450.0,
+            "sizeInterp": "fade"
+          }
+        ]
+      },
+      "y": 10.0,
+      "useProgress": false,
+      "under": true,
+      "effectChance": 1.0,
+      "x": -6.0
+    }
+  ],
+  "health": 6000.0,
+  "armor": 23.0,
+  "rotateMoveFirst": true,
+  "deathExplosionEffect": "massiveExplosion",
+  "deathSound": "explosionCore",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "databaseTabs": [
+    "serpulo"
+  ],
+  "stances": [
+    "stop",
+    "ram"
+  ],
+  "hideDetails": false
+}

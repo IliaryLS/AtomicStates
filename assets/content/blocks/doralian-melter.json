@@ -1,1 +1,82 @@
-{"size":"2","overheatScale":1.0,"heatRequirement":14.0,"outputLiquid":{"liquid":"dp-liquid-doralian","amount":0.3},"drawer":{"type":"DrawMulti","drawers":[{"type":"DrawRegion","region":"dp-doralian-melter-bottom","name":"dp-doralian-melter-bottom"},{"type":"DrawLiquidTile","drawLiquid":"dp-liquid-doralian"},{"type":"DrawHeatRegion","color":"ff8208ff","pulseScl":30.0,"layer":-1.0},{"type":"DrawRegion","region":"dp-doralian-melter-top","name":"dp-doralian-melter-top"}]},"consumes":{"items":{"items":[{"item":"dp-doralia","amount":3.0},{"item":"dp-einsteinium","amount":1.0}]}},"type":"HeatCrafter","requirements":[{"item":"titanium","amount":75.0},{"item":"metaglass","amount":75.0},{"item":"silicon","amount":65.0},{"item":"phase-fabric","amount":15.0},{"item":"dp-doralia","amount":85.0}],"category":"crafting","databaseTag":"crafting","liquidCapacity":25.0,"craftTime":160.0,"maxEfficiency":3.2,"credit":"DP-原子物态","hideDetails":"false","fullOverride":"doralian-melter-full","shownPlanets":["serpulo"],"buildVisibility":"shown"}
+{
+  "size": "2",
+  "overheatScale": 1.0,
+  "heatRequirement": 14.0,
+  "outputLiquid": {
+    "liquid": "dp-liquid-doralian",
+    "amount": 0.3
+  },
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "region": "dp-doralian-melter-bottom",
+        "name": "dp-doralian-melter-bottom"
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "dp-liquid-doralian"
+      },
+      {
+        "type": "DrawHeatRegion",
+        "color": "ff8208ff",
+        "pulseScl": 30.0,
+        "layer": -1.0
+      },
+      {
+        "type": "DrawRegion",
+        "region": "dp-doralian-melter-top",
+        "name": "dp-doralian-melter-top"
+      }
+    ]
+  },
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "dp-doralia",
+          "amount": 3.0
+        },
+        {
+          "item": "dp-einsteinium",
+          "amount": 1.0
+        }
+      ]
+    }
+  },
+  "type": "HeatCrafter",
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 75.0
+    },
+    {
+      "item": "metaglass",
+      "amount": 75.0
+    },
+    {
+      "item": "silicon",
+      "amount": 65.0
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 15.0
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 85.0
+    }
+  ],
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "liquidCapacity": 25.0,
+  "craftTime": 160.0,
+  "maxEfficiency": 3.2,
+  "credit": "DP-原子物态",
+  "hideDetails": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "buildVisibility": "shown"
+}

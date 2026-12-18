@@ -1,1 +1,55 @@
-{"baseColor":"c980feff","phaseColor":"3fd5ffff","speedBoostPhase":2.25,"speedBoost":2.75,"range":6.0,"buildVisibility":"shown","shownPlanets":["serpulo"],"consumes":{"items":{"items":[{"item":"dp-einsteinium","amount":1.0}],"booster":"true","optional":"true"},"power":{"usage":11.0},"liquid":{"liquid":"water","amount":0.21,"optional":"true","booster":"true"}},"type":"OverdriveProjector","category":"effect","credit":"DP-原子物态","requirements":[{"item":"titanium","amount":25.0},{"item":"plastanium","amount":80.0},{"item":"surge-alloy","amount":30.0},{"item":"dp-crystal-thorium","amount":20.0}],"alwaysUnlocked":"true","hideDetails":false}
+{
+  "baseColor": "c980feff",
+  "phaseColor": "3fd5ffff",
+  "speedBoostPhase": 2.25,
+  "speedBoost": 2.75,
+  "range": 6.0,
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "dp-einsteinium",
+          "amount": 1.0
+        }
+      ],
+      "booster": true,
+      "optional": true
+    },
+    "power": {
+      "usage": 11.0
+    },
+    "liquid": {
+      "liquid": "water",
+      "amount": 0.21,
+      "optional": true,
+      "booster": true
+    }
+  },
+  "type": "OverdriveProjector",
+  "category": "effect",
+  "credit": "DP-原子物态",
+  "requirements": [
+    {
+      "item": "titanium",
+      "amount": 25.0
+    },
+    {
+      "item": "plastanium",
+      "amount": 80.0
+    },
+    {
+      "item": "surge-alloy",
+      "amount": 30.0
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 20.0
+    }
+  ],
+  "alwaysUnlocked": true,
+  "hideDetails": false
+}

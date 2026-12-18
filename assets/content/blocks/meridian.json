@@ -18,10 +18,10 @@
       ]
     }
   },
-  "rotate": "false",
-  "targetGround": "false",
-  "targetAir": "false",
-  "targetBlocks": "false",
+  "rotate": false,
+  "targetGround": false,
+  "targetAir": false,
+  "targetBlocks": false,
   "maxAmmo": 225.0,
   "ammoPerShot": 75.0,
   "heatRequirement": 12.0,
@@ -31,6 +31,7 @@
   "credit": "DP-原子物态",
   "requirements": [
     {
+      "item": "copper",
       "amount": 520.0
     },
     {
@@ -59,11 +60,11 @@
     }
   ],
   "reload": 50000.0,
-  "linearWarmup": "false",
+  "linearWarmup": false,
   "shootSound": "padLaunch",
   "shake": 12.0,
   "cooldownTime": 320.0,
-  "generateIcons": "true",
+  "generateIcons": true,
   "maxHeatEfficiency": 2.4,
   "range": 40.0,
   "fullOverride": "dp-meridian-full",
@@ -184,8 +185,8 @@
         "type": "RegionPart",
         "name": "dp-meridian-part1",
         "moveRot": 60.0,
-        "clampProgress": "false",
-        "heatLight": "true",
+        "clampProgress": false,
+        "heatLight": true,
         "heatLightOpacity": 0.5,
         "moveY": 15.0,
         "moveX": -15.0,
@@ -210,8 +211,8 @@
       {
         "type": "RegionPart",
         "name": "dp-meridian-part2",
-        "clampProgress": "false",
-        "heatLight": "true",
+        "clampProgress": false,
+        "heatLight": true,
         "heatLightOpacity": 0.5,
         "moveRot": 60.0,
         "moveX": 15.0,
@@ -226,15 +227,15 @@
           "type": "RegionPart",
           "name": "dp-spc-thorium-reactor",
           "colorTo": "ffffffff",
-          "heatLight": "true",
+          "heatLight": true,
           "heatLightOpacity": 0.5,
           "color": "3a3a3aff",
           "layerOffset": -2.0,
           "mixColor": "ffb6c1ff",
           "mixColorTo": "00000000",
-          "turretShading": "true",
-          "under": "true",
-          "clampProgress": "false"
+          "turretShading": true,
+          "under": true,
+          "clampProgress": false
         }
       ]
     }
