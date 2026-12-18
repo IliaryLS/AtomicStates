@@ -24,7 +24,7 @@ import static mindustry.Vars.*;
 import static mindustry.content.Items.*;
 
 /**
- * v160.8 headless regression. Loads the Radiation PvP fixture in memory.
+ * v160.8 headless regression. Loads a patched map in memory.
  * WpRefillCheck <map.msav> [script.mlog] [--baseline | --cell] [--limit N]
  * The baseline switch expects the old limit of one Core refill per team.
  * Runs full passes with synthetic tick boundaries at wait 0 or after 1000
@@ -32,9 +32,9 @@ import static mindustry.content.Items.*;
  */
 public class WpRefillCheck implements ApplicationListener {
     static String map, source;
-    static boolean baseline, useCell;
+    static boolean baseline, useCell, perTeam;
     static int limit;
-    static int commitPc = -1, fencePc = -1;
+    static int commitPc = -1, fencePc = -1, directPc, returnPc;
     static final Team team = Team.get(6);
     static final int count = 8;
     final ItemModule[] vault = new ItemModule[count];
@@ -72,6 +72,12 @@ public class WpRefillCheck implements ApplicationListener {
                 check(labels.put(line.substring(0, line.length()-1), lines.size()) == null, "duplicate " + line);
             } else lines.add(line);
         }
+        perTeam = lines.contains("sensor ti @this @team");
+        check(perTeam || lines.contains("set ti minTeams"), "unknown team selection logic");
+        if (perTeam) {
+            directPc=labels.get("a2v_deliver");
+            returnPc=labels.get("s3_core_done");
+        }
         // Locate the final Core -> Vault read/validate/write sequence, independent of jump offsets.
         for (int i = labels.get("stage2c_core_pull"); i < labels.get("stage3_return"); i++) {
             var line = lines.get(i);
@@ -97,7 +103,7 @@ public class WpRefillCheck implements ApplicationListener {
     }
 
     @Override public void init() {
-        Core.settings.setDataDirectory(Core.files.local("dist/refill-test/config-" + System.nanoTime()));
+        Core.settings.setDataDirectory(Core.files.local("dist/wp-stress/reg-team/refill-" + System.nanoTime()));
         loadLocales = false;
         headless = true;
         loadSettings();
@@ -112,32 +118,23 @@ public class WpRefillCheck implements ApplicationListener {
         netServer = new NetServer();
         SaveIO.load(new Fi(map));
         logicVars.update();
-        var processor = (LogicBuild)Groups.build.find(
-            b -> b instanceof LogicBuild l && l.code.contains("dp-entangle-vault"));
-        check(processor != null, "missing logistics processor");
-        // Test a standalone processor even when the saved map already contains links.
-        processor.links.clear();
-        if (useCell) {
-            var cell = world.tile(95,90);
-            check(cell.build == null, "test site for world-cell is occupied");
-            cell.setBlock(Blocks.worldCell, processor.team);
-            processor.links.add(new LogicLink(95,90,"cell1",true));
-            System.out.println("cell1 slots=" + ((MemoryBlock)cell.block()).memoryCapacity);
+        // The in-memory test grid must preserve all embedded processors and private cells.
+        var embedded = new IdentityHashMap<Building,Team>();
+        for (var build : Groups.build) {
+            if (build.block==Blocks.worldProcessor || build.block==Blocks.worldCell)
+                embedded.put(build,build.team);
         }
-        processor.updateCode(source);
-        exec = processor.executor;
-        if (useCell) {
-            check(exec.links.length == 1 && exec.links[0] == world.build(95,90) &&
-                exec.optionalVar("cell1").obj() == exec.links[0], "cell1 link missing");
-        } else check(exec.links.length == 0, "unexpected processor link");
+        state.rules.disableWorldProcessors=false;
+        exec = processorFor(team,0).executor;
         waitPc = exec.instructions.length - 2;
         check(source.lines().count() == waitPc + 2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
         op = content.item("dp-entangle-operator");
         doralia = content.item("dp-doralia");
         check(content.block("dp-entangle-anchor").itemCapacity == 60 && op != null && doralia != null, "wrong DP fixture");
-        check(team.cores().isEmpty(), "expected a free team 6");
+        // Some shared maps already have one or more team 6 cores.
         world.tile(100,80).setBlock(Blocks.coreShard,team);
-        core = team.core().items;
+        core = world.build(100,80).items;
+        check(team.core()!=null && team.core().items==core,"team 6 core is not shared");
         world.tile(100,90).setBlock(content.block("dp-entangle-anchor"), team);
         anchor = world.tile(100,90).build.items;
         for (int i=0;i<count;i++) {
@@ -149,17 +146,46 @@ public class WpRefillCheck implements ApplicationListener {
         testRefill();
         testSources();
         testInterleaving();
+        if (perTeam) testOwnershipChanges();
         testQueue();
         testBatches();
         if (useCell) testForeignCell();
         testTeams();
+        embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
+            "test grid overwrote a map processor or world cell at " + build.tile));
         System.out.println("PASS " + cases + " cases, " + exec.instructions.length + " instructions, baseline=" + baseline +
-            ", cell=" + useCell + ", limit=" + limit);
+            ", perTeam=" + perTeam + ", cell=" + useCell + ", limit=" + limit);
         System.exit(0);
     }
 
     static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
+    }
+
+    LogicBuild processorFor(Team owner, int index) {
+        // Leave every embedded script and link untouched, including MCV cell1.
+        int x=94-3*index, y=90;
+        check(world.build(x,y)==null, "processor test site occupied");
+        world.tile(x,y).setBlock(Blocks.worldProcessor,owner);
+        var processor = (LogicBuild)world.build(x,y);
+        check(processor.team==owner && processor.isValid(), "wrong processor owner");
+        if (useCell) {
+            var cell = world.tile(x+1,y);
+            check(cell.build == null, "world-cell test site occupied");
+            for (var build : Groups.build) if (build instanceof LogicBuild existing)
+                for (var link : existing.links)
+                    check(link.x!=x+1 || link.y!=y, "test world-cell already linked");
+            cell.setBlock(Blocks.worldCell,owner);
+            processor.links.add(new LogicLink(x+1,y,"cell1",true));
+        }
+        processor.updateCode(source);
+        var ex = processor.executor;
+        check(ex.thisv.obj()==processor && ex.privileged, "missing world processor context");
+        if (useCell) {
+            check(ex.links.length==1 && ex.links[0]==world.build(x+1,y) &&
+                ex.links[0].team==owner && ex.optionalVar("cell1").obj()==ex.links[0], "cell1 link missing");
+        } else check(ex.links.length==0, "unexpected processor link");
+        return processor;
     }
 
     static ItemModule vaultAt(int x, int y, Team owner) {
@@ -201,6 +227,8 @@ public class WpRefillCheck implements ApplicationListener {
 
     void run(String name, int hookPc, Runnable hook) {
         state.teams.updateTeamStats();
+        // Mirror LogicBuild.updateTile before invoking runOnce directly.
+        exec.team = exec.build.team;
         var stock = new HashMap<Item,Integer>();
         for (var it : content.items()) if (it != op) stock.put(it,total(it));
         int reserve = Math.min(core.get(op),30);
@@ -419,6 +447,36 @@ public class WpRefillCheck implements ApplicationListener {
             "threshold not refreshed on tick change");
     }
 
+    void testOwnershipChanges() {
+        // Simulate a recolor after choosing a route, before any inventory writes.
+        var processor = exec.build;
+        Runnable recolor = () -> {
+            processor.changeTeam(Team.get(4));
+            nextTick();
+        };
+        reset(500,500);
+        vault[0].set(op,200);
+        run("owner changed before core refill",commitPc,recolor);
+        check(vault[0].get(copper)==0 && vault[0].get(op)==200 && core.get(op)==500,
+            "old owner charged after processor recolor");
+        processor.changeTeam(team);
+
+        reset(500,0);
+        anchor.set(copper,60);
+        vault[0].set(op,200);
+        run("owner changed before node delivery",directPc,recolor);
+        check(anchor.get(copper)==60 && vault[0].get(copper)==0 && vault[0].get(op)==200,
+            "old owner dispatched cargo after processor recolor");
+        processor.changeTeam(team);
+
+        reset(500,0);
+        anchor.set(copper,60);
+        run("owner changed before node return",returnPc,recolor);
+        check(anchor.get(copper)==60 && core.get(op)==500 && core.get(copper)==0,
+            "old owner accepted cargo after processor recolor");
+        processor.changeTeam(team);
+    }
+
     void testQueue() {
         reset(250,1600);
         for(var v : vault) v.set(op,200);
@@ -507,8 +565,17 @@ public class WpRefillCheck implements ApplicationListener {
         var stock = new int[n];
         var rank = new IdentityHashMap<ItemModule,Long>();
         var selectors = new UnloaderBuild[n];
+        int slot=0;
         for (int i=0;i<n;i++) {
-            int x=105+4*(i%16), y=112+4*(i/16);
+            int x, y;
+            // Leave holes for pre-existing buildings on shared maps.
+            do {
+                x=105+4*(slot%16);
+                y=112+4*(slot/16);
+                slot++;
+                check(y+2<world.height() && x+1<world.width(),"no free batch test site");
+            } while (world.build(x,y)!=null || world.build(x+1,y)!=null ||
+                world.build(x,y+1)!=null || world.build(x+1,y+1)!=null || world.build(x,y+2)!=null);
             stores[i] = vaultAt(x,y,team);
             extra.add(stores[i]);
             selectors[i] = gateAt(x,y+2,team,copper);
@@ -593,25 +660,67 @@ public class WpRefillCheck implements ApplicationListener {
         vault[0].set(op,200);
         var owners = new Team[]{Team.get(1),Team.get(2),Team.get(3),Team.get(5)};
         var stock = new ItemModule[owners.length];
+        var cores = new Building[owners.length];
         for(int i=0;i<owners.length;i++) {
-            Team owner=owners[i];
-            check(owner.cores().size==1,"fixture must have one core per PvP team");
-            var c=owner.core().items;
+            Team owner = owners[i];
+            int x = 110+5*i;
+            // The Blueprint Lab and other single-team maps need synthetic opponents.
+            if (owner.core()==null) world.tile(x,100).setBlock(Blocks.coreShard,owner);
+            cores[i] = owner.core();
+            var c = cores[i].items;
             c.clear();
             c.set(op,230);
             c.set(lead,50+i);
-            stock[i]=vaultAt(110+i*5,105,owner);
+            stock[i] = vaultAt(x,105,owner);
             stock[i].set(op,200);
-            gateAt(110+i*5,107,owner,lead);
+            gateAt(x,107,owner,lead);
         }
         gates[0].sortItem=op;
         gateAt(112,80,owners[0],copper);
         run("four PvP teams and a foreign gate");
+        checkTeams(owners,cores,stock,perTeam ? 0 : owners.length);
+        if (!perTeam) return;
+
+        // Keep @this and its instruction state. Only the building team changes.
+        var primary = exec.build;
+        gates[0].sortItem=copper;
+        primary.changeTeam(owners[0]);
+        run("transfer ownership to first PvP team between passes");
+        checkTeams(owners,cores,stock,1);
+        primary.changeTeam(team);
+        run("restore original owner without recompiling");
+        check(vault[0].get(copper)==200 && core.get(op)==300 && core.get(copper)==300,
+            "restored processor did not service its own team");
+
+        // Share the map, never a cell. Run copies one at a time to expose cross-team writes.
+        var copies = new LogicBuild[owners.length];
+        for(int i=0;i<owners.length;i++) copies[i]=processorFor(owners[i],i+1);
+        stock[0].clear();
+        stock[0].set(op,200);
+        cores[0].items.set(op,230);
+        cores[0].items.set(lead,50);
+        reset(500,500);
+        vault[0].set(op,200);
         for(int i=0;i<owners.length;i++) {
-            var c=owners[i].core().items;
-            check(stock[i].get(lead)==50+i && stock[i].get(op)==150-i &&
-                c.get(lead)==0 && c.get(op)==180-i,"cross-team stock or cost " + owners[i]);
+            exec = copies[i].executor;
+            run("isolated PvP processor for team " + owners[i].id);
+            checkTeams(owners,cores,stock,i+1);
+            for(int j=0;j<copies.length;j++)
+                check(copies[j].isValid() && copies[j].team==owners[j],"processor missing or reassigned");
         }
-        check(vault[0].get(copper)==0 && core.get(op)==500 && core.get(copper)==500,"foreign gate accepted");
+        exec = primary.executor;
+    }
+
+    void checkTeams(Team[] owners, Building[] cores, ItemModule[] stock, int processed) {
+        for(int i=0;i<owners.length;i++) {
+            check(cores[i].isValid() && cores[i].team==owners[i] && owners[i].core()==cores[i],
+                "core missing or reassigned for team " + owners[i].id);
+            int sent = i<processed ? 50+i : 0;
+            var c = cores[i].items;
+            check(stock[i].get(lead)==sent && stock[i].get(op)==200-sent &&
+                c.get(lead)==50+i-sent && c.get(op)==230-sent,"cross-team stock or cost " + owners[i]);
+        }
+        check(vault[0].get(copper)==0 && vault[0].get(op)==200 &&
+            core.get(op)==500 && core.get(copper)==500, "foreign processor or gate served team 6");
     }
 }

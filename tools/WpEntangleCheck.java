@@ -10,6 +10,7 @@ import mindustry.io.SaveIO;
 import mindustry.logic.LExecutor;
 import mindustry.logic.LVar;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicLink;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
 import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
 import java.nio.file.Files;
@@ -17,26 +18,33 @@ import java.nio.file.Path;
 import java.util.*;
 import static mindustry.Vars.*;
 
-/** Headless v160.8 tests. Only modifies the in-memory copy of the Blueprint Lab map. */
+/** v160.8, in memory only. WpEntangleCheck map.msav [script.mlog] [--cell]. */
 public class WpEntangleCheck implements ApplicationListener {
     private static String map, source;
+    private static boolean useCell, perTeam;
     private static final Team team = Team.get(6);
     private LExecutor exec;
     private int waitPc;
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 1) throw new IllegalArgumentException("Provide Blueprint Lab .msav");
-        map = args[0];
+        var inputs = new ArrayList<>(List.of(args));
+        useCell = inputs.remove("--cell");
+        if (inputs.isEmpty() || inputs.size()>2)
+            throw new IllegalArgumentException("WpEntangleCheck map.msav [script.mlog] [--cell]");
+        map = inputs.get(0);
+        var path = Path.of(inputs.size()==2 ? inputs.get(1) : "scripts/entangle-logistics-wp.mlog");
         // Resolve labels before loading the exact candidate, irrespective of the embedded version.
         var lines = new ArrayList<String>();
         var labels = new HashMap<String, Integer>();
-        for (String raw : Files.readAllLines(Path.of("scripts/entangle-logistics-wp.mlog"))) {
+        for (String raw : Files.readAllLines(path)) {
             String line = raw.trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
             if (line.endsWith(":")) {
                 check(labels.put(line.substring(0, line.length()-1), lines.size()) == null, "duplicate " + line);
             } else lines.add(line);
         }
+        perTeam = lines.contains("sensor ti @this @team");
+        check(perTeam || lines.contains("set ti minTeams"), "unknown team selection logic");
         lines.replaceAll(line -> {
             if (!line.startsWith("jump ")) return line;
             var parts = line.split(" ", 3);
@@ -51,7 +59,7 @@ public class WpEntangleCheck implements ApplicationListener {
     }
 
     @Override public void init() {
-        Core.settings.setDataDirectory(Core.files.local("dist/wp-entangle-test/config-" + System.nanoTime()));
+        Core.settings.setDataDirectory(Core.files.local("dist/wp-stress/reg-team/entangle-" + System.nanoTime()));
         loadLocales = false;
         headless = true;
         loadSettings();
@@ -65,16 +73,40 @@ public class WpEntangleCheck implements ApplicationListener {
         logic = new Logic();
         netServer = new NetServer();
         SaveIO.load(new Fi(map));
-        var processor = (LogicBuild) mindustry.gen.Groups.build.find(
-            b -> b instanceof LogicBuild l && l.code.contains("dp-entangle-vault"));
-        check(processor != null, "no entangle processor");
+        // The in-memory test grid must preserve all embedded processors and private cells.
+        var embedded = new IdentityHashMap<mindustry.gen.Building,Team>();
+        for (var build : mindustry.gen.Groups.build) {
+            if (build.block==Blocks.worldProcessor || build.block==Blocks.worldCell)
+                embedded.put(build,build.team);
+        }
+        state.rules.disableWorldProcessors=false;
+        logicVars.update();
+        // Do not run or reconfigure any of the map's existing processors.
+        check(world.build(94,90)==null,"processor test site occupied");
+        world.tile(94,90).setBlock(Blocks.worldProcessor,team);
+        var processor = (LogicBuild)world.build(94,90);
+        if (useCell) {
+            check(world.build(95,90)==null,"world-cell test site occupied");
+            for (var build : mindustry.gen.Groups.build) if (build instanceof LogicBuild existing)
+                for (var link : existing.links)
+                    check(link.x!=95 || link.y!=90, "world-cell test site already linked");
+            world.tile(95,90).setBlock(Blocks.worldCell,team);
+            processor.links.add(new LogicLink(95,90,"cell1",true));
+        }
         processor.updateCode(source);
         exec = processor.executor;
+        check(exec.thisv.obj()==processor && processor.team==team && exec.privileged,
+            "wrong world processor context");
+        check(useCell ? exec.links.length==1 && exec.links[0]==world.build(95,90)
+            && exec.links[0].team==team : exec.links.length==0, "unexpected processor links");
         waitPc = exec.instructions.length - 2;
         check(source.lines().count() == waitPc + 2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
+        testWithoutCore();
         testLogistics();
         testMining();
-        System.out.println("PASS " + exec.instructions.length + " instructions");
+        embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
+            "test grid overwrote a map processor or world cell at " + build.tile));
+        System.out.println("PASS " + exec.instructions.length + " instructions, perTeam=" + perTeam + ", cell=" + useCell);
         System.exit(0);
     }
 
@@ -85,14 +117,75 @@ public class WpEntangleCheck implements ApplicationListener {
     // Count one pass, omitting the scheduler wait. This is not a TPS benchmark.
     int runFrame() {
         state.teams.updateTeamStats();
+        exec.team=exec.build.team;
         if (exec.counter.numval == waitPc) {
             exec.counter.numval++;
             exec.runOnce();
         }
         int steps = 0;
-        while (exec.counter.numval != waitPc && steps++ < 500000) exec.runOnce();
+        int inTick = 0;
+        while (exec.counter.numval != waitPc && steps++ < 500000) {
+            exec.runOnce();
+            if (++inTick==1000 || exec.yield) {
+                exec.yield=false;
+                inTick=0;
+                state.tick++;
+                logicVars.update();
+            }
+        }
         check(steps < 500000, "step limit");
         return steps;
+    }
+
+    void testWithoutCore() {
+        // Shared maps may already have a team 6 core. Recolor just this test copy
+        // to a free team for direct delivery, then restore it for the main suite.
+        Team ownerWithoutCore=team;
+        if (team.core()!=null) {
+            for (int id=1;id<= (perTeam ? 255 : 6);id++) {
+                if (id!=4 && Team.get(id).core()==null) {
+                    ownerWithoutCore=Team.get(id);
+                    break;
+                }
+            }
+        }
+        if (perTeam) check(ownerWithoutCore.core()==null,"fixture needs a coreless team");
+        if (ownerWithoutCore!=team) exec.build.changeTeam(ownerWithoutCore);
+        var fuel = content.item("dp-entangle-operator");
+        // Lab maps can already contain logic near the conventional test grid.
+        int start = -1;
+        outer: for (int left=10;left+14<world.width();left++) {
+            for (int x=left-1;x<=left+12;x++) for (int y=53;y<=57;y++)
+                if (world.build(x,y)!=null) continue outer;
+            start = left;
+            break;
+        }
+        check(start>=0,"no free strip for coreless delivery");
+        // Direct node delivery must work even with no Core. A per-team copy
+        // must also leave the otherwise identical foreign pair untouched.
+        for (int i=0;i<2;i++) {
+            int x=start+8*i;
+            var owner = i==0 ? ownerWithoutCore : Team.get(4);
+            world.tile(x,54).setBlock(content.block("dp-entangle-anchor"),owner);
+            world.tile(x+2,54).setBlock(content.block("dp-entangle-vault"),owner);
+            world.tile(x+2,56).setBlock(Blocks.unloader,owner);
+            ((UnloaderBuild)world.build(x+2,56)).sortItem=Items.copper;
+            world.build(x,54).items.set(Items.copper,60);
+            world.build(x+2,54).items.set(fuel,60);
+        }
+        runFrame();
+        for (int i=0;i<2;i++) {
+            int x=start+8*i;
+            int sent = i==0 || !perTeam ? 60 : 0;
+            var v=world.build(x+2,54).items;
+            check(v.get(Items.copper)==sent && v.get(fuel)==60-sent &&
+                world.build(x,54).items.get(Items.copper)==60-sent,"coreless transfer for pair " + i);
+            world.tile(x,54).setAir();
+            world.tile(x+2,54).setAir();
+            world.tile(x+2,56).setAir();
+        }
+        if (ownerWithoutCore!=team) exec.build.changeTeam(team);
+        check(exec.build.team==team,"test processor failed to return to team 6");
     }
 
     void testLogistics() {

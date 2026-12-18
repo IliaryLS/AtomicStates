@@ -1,8 +1,9 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.10)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.11)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
-#   - Multi-team support (teams 1..6, strict integer @team isolation)
+#   - One processor per participating team. The building owner is the only
+#     managed team. Do not combine with a shared processor or a second copy.
 #   - v0.6 verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
 #       * Adjacent @message / @world-message auto-guide (throttled every ~2s)
@@ -10,7 +11,7 @@
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.10 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#   - Allocation Engine v0.11 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
 #       * Stock priority + locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
@@ -45,9 +46,6 @@ set blockReward 8
 set sendThreshold 30
 set receiveThreshold 100
 set coreOpReserve 30
-set minTeams 1
-set maxTeams 6
-set linkMax 12
 set rng 37
 set frameCnt 0
 set linkHead 0
@@ -73,22 +71,23 @@ op add totalItemCnt @itemCount extraItemCnt
 # Main Frame Loop (returns here each cycle so rng/frameCnt/link ring persist!)
 # ------------------------------------------------------------------------------
 frame_start:
+# Refresh ownership at every pass, including after save/load.
+sensor ti @this @team
+jump frame_wait lessThanEq ti 0
 op mod msgMod frameCnt 40
 op mod sweepIdx frameCnt 64
 op mul rotPos frameCnt 3
 op mod rotPos rotPos 360
 op sub rotNeg 360 rotPos
-op mod rotNeg rotNeg 360
-set ti minTeams
-team_loop:
-jump frame_wait greaterThan ti maxTeams
 fetch buildCount synCount ti 0 @dp-operator-synthesizer
 fetch buildCount vCount ti 0 @dp-entangle-vault
 fetch buildCount aCount ti 0 @dp-entangle-anchor
 # Rotating sweep of stale top-diamond ShapeMarkers for destroyed buildings
-op mul tOff ti 64
-op add aBase 9200 tOff
-op add vBase 9600 tOff
+# Markers are global. Reserve 256 IDs per owner for shapes and lines.
+op mul tOff ti 256
+op add aBase 9100 tOff
+op add vBase 9164 tOff
+op add lineBase 9228 tOff
 jump sweep_a_ok lessThan sweepIdx aCount
 op add clrId aBase sweepIdx
 setmarker remove clrId 0 0 0
@@ -107,7 +106,7 @@ setmarker remove clrId 0 0 0
 sweep_v_exact:
 op add totB synCount vCount
 op add totB totB aCount
-jump team_next lessThanEq totB 0
+jump frame_wait lessThanEq totB 0
 # ------------------------------------------------------------------------------
 # Stage 1: Operator Synthesizer (@dp-operator-synthesizer, 3x3)
 # ------------------------------------------------------------------------------
@@ -332,8 +331,8 @@ jump syn_loop always 0 0
 stage2_init:
 set demandMask 0
 set anyWild 0
-set indexing 1
-set anchorScan 0
+# Shared gate scanner: 1 = demand index, 2 = anchor delivery, 3 = core refill.
+set scanMode 1
 fetch coreCount cCnt ti 0 0
 fetch core core ti 0 0
 sensor originX core @x
@@ -390,8 +389,7 @@ jump v_maint_loop always 0 0
 #   - Anchor triggers at >30 and drains max possible `min(avail, vOps, vSpace)`.
 # ------------------------------------------------------------------------------
 stage2b_anchors:
-set indexing 0
-set anchorScan 1
+set scanMode 2
 set missCount 0
 jump stage2c_core_pull lessThanEq aCount 0
 # Rotate the first Anchor so that bounded return work is shared across frames.
@@ -570,6 +568,8 @@ jump a2v_resume always 0 0
 a2v_deliver:
 # Long scans can cross game ticks. Refresh counts before writing.
 set commitTick @tick
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
 sensor removed bestGate @dead
 jump a2v_resume notEqual removed 0
 sensor ownerTeam bestGate @team
@@ -632,8 +632,7 @@ jump scratch_done strictEqual cell1 null
 sensor scratchType cell1 @type
 jump scratch_done notEqual scratchType @world-cell
 sensor ownerTeam cell1 @team
-sensor ourTeam @this @team
-jump scratch_done notEqual ownerTeam ourTeam
+jump scratch_done notEqual ownerTeam ti
 sensor capacity cell1 @memoryCapacity
 jump scratch_done lessThan capacity 512
 sensor removed cell1 @dead
@@ -644,7 +643,7 @@ jump scratch_done notEqual checkOwner @this
 set spool cell1
 set queued 0
 scratch_done:
-set anchorScan 0
+set scanMode 3
 set noBid 1000000000000
 set worst noBid
 set key0 noBid
@@ -696,8 +695,8 @@ jump cs_chk notEqual adj null
 getblock building adj bxm by1
 op add resumeGate @counter 1
 jump cs_chk notEqual adj null
-jump a2v_vnext notEqual anchorScan 0
-jump v_maint_next notEqual indexing 0
+jump a2v_vnext equal scanMode 2
+jump v_maint_next equal scanMode 1
 jump c2v_bid always 0 0
 cs_chk:
 sensor atype adj @type
@@ -705,8 +704,8 @@ jump cs_next notEqual atype @unloader
 sensor ateam adj @team
 jump cs_next notEqual ateam ti
 sensor cfg adj @config
-jump as_chk notEqual anchorScan 0
-jump index_request notEqual indexing 0
+jump as_chk equal scanMode 2
+jump index_request equal scanMode 1
 jump c2v_wild_check strictEqual cfg null
 jump cs_next strictEqual cfg @dp-entangle-operator
 cs_item:
@@ -959,6 +958,8 @@ heap_commit:
 op sub burst burst 1
 c2v_apply:
 set commitTick @tick
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
 sensor removed bestGate @dead
 jump c2v_pop notEqual removed 0
 sensor ownerTeam bestGate @team
@@ -1011,14 +1012,14 @@ jump c2v_pop always 0 0
 #   - Triggers at >30 and drains max possible `min(avail, freeCoreOps, cSpace)`.
 # ------------------------------------------------------------------------------
 stage3_return:
-jump team_next lessThanEq missCount 0
-jump team_next strictEqual core null
+jump frame_wait lessThanEq missCount 0
+jump frame_wait strictEqual core null
 sensor coreCap core @itemCapacity
 set readSlot 0
 s3_next:
-jump team_next greaterThanEq readSlot missCount
+jump frame_wait greaterThanEq readSlot missCount
 sensor coreOps core @dp-entangle-operator
-jump team_next lessThanEq coreOps coreOpReserve
+jump frame_wait lessThanEq coreOps coreOpReserve
 # Keep this dispatch aligned with the 20 three-instruction slots at a2v_miss.
 op mul skip readSlot 3
 op add readSlot readSlot 1
@@ -1095,6 +1096,8 @@ op add resumeCore @counter 1
 jump nearest_core always 0 0
 s3_core_done:
 set commitTick @tick
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
 sensor removed anc @dead
 jump s3_next notEqual removed 0
 sensor ownerTeam anc @team
@@ -1109,7 +1112,7 @@ sensor cCur vNearCore retItem
 op sub cSpace coreCap cCur
 sensor coreOps vNearCore @dp-entangle-operator
 op sub freeCoreOps coreOps coreOpReserve
-jump team_next lessThan freeCoreOps 1
+jump frame_wait lessThan freeCoreOps 1
 op min xfer avail freeCoreOps
 op min xfer xfer cSpace
 jump s3_next lessThan xfer 1
@@ -1173,7 +1176,7 @@ c2v_cdone:
 set @counter resumeCore
 # Link markers use (ax, ay) -> (bestVx, bestVy) in all three directions.
 link_effect:
-op add mid 9100 linkHead
+op add mid lineBase linkHead
 makemarker line mid ax ay true
 setmarker endPos mid bestVx bestVy 0
 setmarker outline mid 0 0 0
@@ -1182,15 +1185,12 @@ setmarker drawLayer mid 75 0 0
 setmarker colori mid 0 %ff8a4778 0
 setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
-op mod linkHead linkHead linkMax
+op mod linkHead linkHead 12
 jump link_done notEqual linkHead linkTail
 op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
+op mod linkTail linkTail 12
 link_done:
 set @counter resumeLink
-team_next:
-op add ti ti 1
-jump team_loop always 0 0
 # ------------------------------------------------------------------------------
 # Frame Tail: Link Line TTL Sweep + Frame Pacing
 # ------------------------------------------------------------------------------
@@ -1198,10 +1198,10 @@ frame_wait:
 op mod linkSweep frameCnt 16
 jump link_ttl_skip notEqual linkSweep 0
 jump link_ttl_skip equal linkTail linkHead
-op add cid 9100 linkTail
+op add cid lineBase linkTail
 setmarker remove cid 0 0 0
 op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
+op mod linkTail linkTail 12
 link_ttl_skip:
 op add frameCnt frameCnt 1
 wait loopDelay
