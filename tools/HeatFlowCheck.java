@@ -21,6 +21,8 @@ import mindustry.world.blocks.heat.HeatConductor;
 import mindustry.world.blocks.heat.HeatConductor.HeatConductorBuild;
 import mindustry.world.blocks.heat.HeatProducer;
 import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicLink;
 import mindustry.world.blocks.production.HeatCrafter;
 import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
 
@@ -31,6 +33,8 @@ public class HeatFlowCheck implements ApplicationListener {
     static Liquid steam;
     static HeatConductor transmitter, router;
     static HeatCrafter exchanger;
+    static HeatProducer releaser;
+    static final float releaseRate = 20.48f;
 
     public static void main(String[] args) {
         Locale.setDefault(Locale.ROOT);
@@ -69,12 +73,19 @@ public class HeatFlowCheck implements ApplicationListener {
         transmitter = (HeatConductor)content.block("dp-phonon-transmitter");
         router = (HeatConductor)content.block("dp-phonon-router");
         exchanger = (HeatCrafter)content.block("dp-infinite-heat-exchanger");
+        releaser = (HeatProducer)content.block("dp-infinite-heat-releaser");
         check(transmitter.size == 1 && transmitter.rotate && !transmitter.splitHeat, "transmitter");
         check(router.size == 1 && router.rotate && router.splitHeat, "router");
         check(exchanger.size == 2 && !exchanger.canOverdrive && !exchanger.ignoreLiquidFullness, "exchanger");
         near(exchanger.heatRequirement, 1, "rating");
         near(exchanger.maxEfficiency, 400, "max multiplier");
         near(exchanger.liquidCapacity, 600, "liquid buffer");
+        check(releaser.size == 2 && releaser.rotate && !releaser.canOverdrive, "releaser");
+        check(!releaser.ignoreLiquidFullness && !releaser.dumpExtraLiquid &&
+            releaser.outputLiquids.length == 1 && releaser.outputLiquids[0].liquid == Liquids.water,
+            "only condensate leaves the releaser");
+        near(releaser.liquidCapacity, 600, "releaser buffer");
+        near(releaser.heatOutput, 400, "releaser maximum");
         distribution();
         heatLoop();
         production();
@@ -88,6 +99,15 @@ public class HeatFlowCheck implements ApplicationListener {
         pulses((HeatProducer)content.block("dp-steam-router"), .4f, .1f, 4);
         closedLoop();
         variableStep();
+        releasePorts();
+        releaseFlow();
+        releaseLoop();
+        releasePipes(20, 1, 1);
+        releasePipes(40, 2, 1);
+        releasePipes(60, 2, .01f);
+        pair(80, 163.84f, false);
+        pair(100, 400, false);
+        pair(120, 400, true);
         System.out.println("PASS fixed-step heat tests");
     }
 
@@ -389,6 +409,161 @@ public class HeatFlowCheck implements ApplicationListener {
         return ratio;
     }
 
+    // A 2x2 producer shares its heat across the two tiles of its front edge.
+    static void releasePorts() {
+        for (int rot = 0; rot < 4; rot++) {
+            int x = 20 + 12 * rot, y = 108;
+            var b = (HeatProducerBuild)place(releaser, x, y, rot);
+            b.liquids.set(steam, releaser.liquidCapacity);
+            var taps = new HeatConductorBuild[8];
+            for (int i = 0; i < taps.length; i++) {
+                int side = (rot + i / 2) % 4;
+                var d = Geometry.d4[side];
+                int dx = d.x == 0 ? i % 2 : d.x > 0 ? 2 : -1;
+                int dy = d.y == 0 ? i % 2 : d.y > 0 ? 2 : -1;
+                taps[i] = (HeatConductorBuild)place(transmitter, x + dx, y + dy, side);
+            }
+            tick(b, taps[0], taps[1], taps[2], taps[3], taps[4], taps[5], taps[6], taps[7]);
+            for (int i = 0; i < taps.length; i++) near(taps[i].heat, i < 2 ? 200 : 0, "edge heat");
+            taps[1].tile.setAir();
+            tick(b, taps[0]);
+            near(taps[0].heat, 200, "single tap cannot take the missing half");
+            taps[0].tile.setAir();
+            var d = Geometry.d4[rot];
+            var load = (HeatCrafterBuild)place(exchanger, x + 2 * d.x, y + 2 * d.y, 0);
+            tick(b, load);
+            near(load.heat, 400, "full width contact");
+            System.out.printf("RELEASE rot=%d pair=200+200 single=200 full=%.0f side/back=0%n", rot, load.heat);
+        }
+    }
+
+    static void releaseFlow() {
+        var b = (HeatProducerBuild)place(releaser, 80, 108, 0);
+        check(b.acceptLiquid(b, steam) && !b.acceptLiquid(b, Liquids.water), "steam inlet filter");
+        b.applyBoost(3, 10000);
+        for (float input : new float[]{0, .0512f, 5.12f, 8.192f, 10.24f, 20, releaseRate, 600, 0, releaseRate}) {
+            b.liquids.clear();
+            b.liquids.set(steam, input);
+            tick(b);
+            float used = Math.min(input, releaseRate);
+            near(input - b.liquids.get(steam), used, "steam used");
+            near(b.liquids.get(Liquids.water), used, "water returned");
+            near(b.heat, 400 * (used / releaseRate), "heat from steam");
+            near(b.timeScale(), 1, "boost rejected");
+            System.out.printf("RELEASE steam=%.4f water=%.4f heat=%.5f%n", input, b.liquids.get(Liquids.water), b.heat);
+        }
+        for (int i = 0; i < 600; i++) {
+            b.liquids.clear();
+            b.liquids.set(steam, 8.192f);
+            tick(b);
+            near(b.heat, 160, "sustained 160 heat");
+            near(b.liquids.get(steam), 0, "measured feed consumed");
+            near(b.liquids.get(Liquids.water), 8.192, "metered condensate");
+        }
+        b.liquids.set(steam, 100);
+        b.liquids.set(Liquids.water, releaser.liquidCapacity - .25f);
+        tick(b);
+        near(b.liquids.get(Liquids.water), releaser.liquidCapacity, "last condensate space");
+        near(b.liquids.get(steam), 100 - releaseRate, "steam charged before clipping");
+        near(b.heat, 400, "heat independent of condensate clipping");
+        System.out.printf("RELEASE last space=.25 used=%.5f heat=%.0f%n", 100 - b.liquids.get(steam), b.heat);
+        for (int i = 0; i < 120; i++) {
+            tick(b);
+            near(b.heat, 0, "no heat while blocked");
+            near(b.liquids.get(steam), 100 - releaseRate, "no steam used while blocked");
+        }
+        b.liquids.set(Liquids.water, 0);
+        tick(b);
+        near(b.heat, 400, "restarted after clearing water");
+        for (float step : new float[]{1, .25f, .1f}) {
+            Time.delta = step;
+            releasePulse(b, false);
+            releasePulse(b, true);
+        }
+        Time.delta = 1;
+    }
+
+    // Both runs start at full heat. Alternate steam cutoff or logic disable with a full-load step.
+    static void releasePulse(HeatProducerBuild b, boolean control) {
+        double consumed = 0, heat = 0;
+        for (int i = 0; i < 1200; i++) {
+            boolean on = i % 2 == 1;
+            float input = on || control ? releaseRate * Time.delta : 0;
+            b.liquids.clear();
+            b.liquids.set(steam, input);
+            if (control) b.control(mindustry.logic.LAccess.enabled, on ? 1 : 0, 0, 0, 0);
+            tick(b);
+            near(b.heat, on ? 400 : 0, "no residual release");
+            near(b.liquids.get(Liquids.water), on ? input : 0, "pulse condensate");
+            near(input - b.liquids.get(steam), on ? input : 0, "pulse consumption");
+            consumed += input - b.liquids.get(steam);
+            heat += b.heat * Time.delta;
+        }
+        double ratio = heat / (20 * consumed);
+        near(ratio, .9765625, "pulsed recovery");
+        System.out.printf("RELEASE %s dt=%.2f used=%.5f heat=%.4f ratio=%.7f%n",
+            control ? "enabled" : "supply", Time.delta, consumed, heat, ratio);
+    }
+
+    // Both taps feed one exchanger. Only the two liquids produced can circulate.
+    static void releaseLoop() {
+        var b = (HeatProducerBuild)place(releaser, 90, 108, 0);
+        var lower = (HeatConductorBuild)place(transmitter, 92, 108, 0);
+        var upper = (HeatConductorBuild)place(transmitter, 92, 109, 0);
+        var load = (HeatCrafterBuild)place(exchanger, 93, 108, 0);
+        b.liquids.set(steam, releaseRate);
+        for (int i = 0; i < 120; i++) {
+            tick(b, lower, upper, load);
+            near(load.heat, b.heat, "both taps combined");
+            load.liquids.add(Liquids.water, b.liquids.get(Liquids.water));
+            b.liquids.add(steam, load.liquids.get(steam));
+            b.liquids.set(Liquids.water, 0);
+            load.liquids.set(steam, 0);
+            near(load.liquids.get(Liquids.water) + b.liquids.get(steam), releaseRate, "closed mass");
+            if (i % 2 == 1) near(b.liquids.get(steam), releaseRate * Math.pow(.9765625, (i + 1) / 2), "closed steam");
+        }
+        System.out.printf("RELEASE return 60 cycles steam=%.6f water=%.6f%n",
+            b.liquids.get(steam), load.liquids.get(Liquids.water));
+    }
+
+    // Remote reservoirs are the only externally controlled inventories. The two taps measure delivered heat.
+    static void releasePipes(int x, int lanes, float feed) {
+        int y = 130;
+        var b = place(releaser, x, y, 1);
+        var input = place(content.block("dp-highpress-tank"), x - 3, y, 0);
+        var output = place(Blocks.liquidContainer, x + 3, y, 0);
+        var a = (HeatConductorBuild)place(transmitter, x, y + 2, 1);
+        var c = (HeatConductorBuild)place(transmitter, x + 1, y + 2, 1);
+        for (int i = 0; i < lanes; i++) {
+            place(Blocks.pulseConduit, x - 1, y + i, 0);
+            place(Blocks.pulseConduit, x + 2, y + i, 0);
+        }
+        Building[] steps = {input, world.build(x - 1, y), world.build(x - 1, y + 1), b, a, c,
+            world.build(x + 2, y), world.build(x + 2, y + 1)};
+        float level = input.block.liquidCapacity * feed;
+        double used = 0, returned = 0, heat = 0;
+        for (int i = -600; i < 600; i++) {
+            input.liquids.set(steam, level);
+            output.liquids.clear();
+            tick(steps);
+            if (i >= 0) {
+                used += level - input.liquids.get(steam);
+                returned += output.liquids.get(Liquids.water);
+                heat += a.heat + c.heat;
+            }
+        }
+        System.out.printf("RELEASE pipes=%d feed=%.2f steam/t=%.6f water/t=%.6f heat=%.5f%n",
+            lanes, feed, used / 600, returned / 600, heat / 600);
+        near((used - returned) / 600, 0, "releaser pipe mass");
+        near(heat / (20 * used), .9765625, "releaser pipe efficiency");
+        if (feed == 1) {
+            near(used / 600, releaseRate, "releaser pipe capacity");
+            near(heat / 600, 400, "loaded full heat");
+        } else {
+            check(heat > 0 && heat < 400 * 600, "limited steam pressure");
+        }
+    }
+
     // Ideal lossless return pipe: transfer only the liquids already produced by the two devices.
     static void closedLoop() {
         var wave = (HeatProducerBuild)place(content.block("dp-phonon-waveguide"), 50, 90, 0);
@@ -408,6 +583,51 @@ public class HeatFlowCheck implements ApplicationListener {
         double gas = wave.liquids.get(steam);
         near(gas, .512 * Math.pow(10 / (20 * .512), 60), "closed steam");
         System.out.printf("RETURN steam .512 -> %.6f water %.6f%n", gas, b.liquids.get(Liquids.water));
+    }
+
+    // Feed the actual two machines through a pulse conduit. Only the heat source,
+    // upstream water supply and empty return tank are held at a fixed level.
+    static void pair(int x, float inputHeat, boolean control) {
+        int y = 130;
+        var hot = (HeatCrafterBuild)place(exchanger, x, y, 0);
+        source(x, y - 1, 1, inputHeat);
+        var tank = place(Blocks.liquidContainer, x - 3, y, 0);
+        var water = place(Blocks.pulseConduit, x - 1, y, 0);
+        var gas = place(Blocks.pulseConduit, x + 2, y, 0);
+        var cold = (HeatProducerBuild)place(releaser, x + 3, y, 1);
+        var drain = place(Blocks.pulseConduit, x + 5, y, 0);
+        var out = place(Blocks.liquidContainer, x + 6, y, 0);
+        var left = (HeatConductorBuild)place(transmitter, x + 3, y + 2, 1);
+        var right = (HeatConductorBuild)place(transmitter, x + 4, y + 2, 1);
+        LogicBuild processor = null;
+        if (control) {
+            processor = (LogicBuild)place(Blocks.microProcessor, x, y + 4, 0);
+            processor.links.add(new LogicLink(x, y, processor.findLinkName(exchanger), true));
+            processor.updateCode(new Fi("docs/issue-15/release-control.mlog").readString("UTF-8"), false, null);
+        }
+        // 7500 ticks cover full control periods at a target of 160 and 2 instructions/tick.
+        double used = 0, returned = 0, heat = 0;
+        float low = 400, high = 0;
+        for (int t = -1800; t < 7500; t++) {
+            tank.liquids.set(Liquids.water, tank.block.liquidCapacity);
+            out.liquids.clear();
+            tick(processor, tank, water, hot, gas, cold, drain, left, right);
+            if (t >= 0) {
+                used += tank.block.liquidCapacity - tank.liquids.get(Liquids.water);
+                returned += out.liquids.get(Liquids.water);
+                heat += left.heat + right.heat;
+                low = Math.min(low, left.heat + right.heat);
+                high = Math.max(high, left.heat + right.heat);
+            }
+        }
+        double expected = control ? 160 : inputHeat * .9765625;
+        near(heat / 7500, expected, "paired average heat");
+        near(returned / 7500, expected * .0512, "paired steam converted to water");
+        near((used - returned) / 7500, 0, "paired water balance");
+        if (control) check(low < expected && high > expected, "expected pulses");
+        else near(high - low, 0, "steady heat through a conduit");
+        System.out.printf("PAIR control=%s in=%.3f water/t=%.6f returned/t=%.6f heat=%.5f range=%.4f..%.4f%n",
+            control, inputHeat, used / 7500, returned / 7500, heat / 7500, low, high);
     }
 
     // Diagnostic only. HeatCrafter samples heat one update before spending the water.

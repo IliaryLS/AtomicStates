@@ -14,6 +14,7 @@ import mindustry.entities.units.BuildPlan;
 import mindustry.game.Team;
 import mindustry.world.Block;
 import mindustry.world.blocks.heat.HeatConductor.HeatConductorBuild;
+import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
 import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
 import mindustry.world.blocks.production.Separator.SeparatorBuild;
 import static mindustry.Vars.*;
@@ -134,6 +135,36 @@ public class HeatVisualCheck extends ClientLauncher {
         }
     }
 
+    static void captureReleaser() {
+        Gl.clear(Gl.colorBufferBit);
+        var block = verify("infinite-heat-releaser", "", "-bottom", "-water", "-steam",
+            "-top1", "-top2", "-heat", "-full");
+        for (int rot=0; rot<4; rot++) {
+            var tile = world.tile(10+4*rot,50);
+            tile.setBlock(block,Team.sharded,rot);
+            var b = (HeatProducerBuild)tile.build;
+            int x=84+164*rot;
+            var plan = new BuildPlan(tile.x,tile.y,rot,block);
+            center(plan.drawx(),plan.drawy(),x,412);
+            block.drawPlanRegion(plan,new Seq<>());
+            center(b.x,b.y,x,248);
+            b.draw();
+            center(b.x,b.y,x,84);
+            b.heat=400;
+            b.liquids.set(Liquids.water,450);
+            b.liquids.set(content.liquid("dp-steam-water"),450);
+            b.draw();
+        }
+        Draw.flush();
+        ScreenUtils.saveScreenshot(dir.child("releaser.png"),0,0,660,496);
+        for (int rot=0; rot<4; rot++) {
+            int x=20+164*rot;
+            var plan = ScreenUtils.getFrameBufferPixels(x,348,128,128,false);
+            var placed = ScreenUtils.getFrameBufferPixels(x,184,128,128,false);
+            P1Gameplay.check(java.util.Arrays.equals(plan,placed), "Releaser plan differs at rotation "+rot);
+        }
+    }
+
     @Override public void update() {
         if (!clientLoaded) { super.update(); return; }
         try {
@@ -142,6 +173,7 @@ public class HeatVisualCheck extends ClientLauncher {
             capture(0);
             capture(7);
             capture(21);
+            captureReleaser();
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();

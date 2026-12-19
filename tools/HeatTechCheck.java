@@ -34,7 +34,7 @@ import static mindustry.Vars.*;
 public class HeatTechCheck implements ApplicationListener {
     private static final Team team = Team.sharded;
     private static String[] args;
-    private Block transmitter, router, exchanger, smelter;
+    private Block transmitter, router, exchanger, releaser, smelter;
     private Item myriad;
     private PlacementFragment menu;
     private Unit builder;
@@ -83,6 +83,7 @@ public class HeatTechCheck implements ApplicationListener {
             transmitter = content.block("dp-phonon-transmitter");
             router = content.block("dp-phonon-router");
             exchanger = content.block("dp-infinite-heat-exchanger");
+            releaser = content.block("dp-infinite-heat-releaser");
             smelter = content.block("dp-phase-quench-smelter");
             myriad = content.item("dp-myriad-alloy");
             builder = UnitTypes.alpha.create(team);
@@ -137,7 +138,7 @@ public class HeatTechCheck implements ApplicationListener {
         boolean crucible = listed(Blocks.carbideCrucible) && Blocks.carbideCrucible.isPlaceable();
         System.out.printf("%s W=%d Be=%d recyclable carbide walls=%d/%d E crucible=%s%n",
             kind, tungsten, beryllium, recyclable, walls, crucible);
-        check(space != null && listed(router) && listed(exchanger) && listed(smelter), "S chain");
+        check(space != null && listed(router) && listed(exchanger) && listed(releaser) && listed(smelter), "S chain");
         switch (kind) {
             case "P" -> check(state.getPlanet() == Planets.serpulo && !crucible && tungsten == 0 && beryllium == 0, "P");
             case "A" -> check(Blocks.carbideCrucible.isBanned() && !crucible && tungsten == 0
@@ -162,7 +163,8 @@ public class HeatTechCheck implements ApplicationListener {
         for (var planet : new mindustry.type.Planet[]{Planets.serpulo, Planets.erekir, Planets.sun}) {
             state.rules.planet = planet;
             boolean hasS = planet != Planets.erekir;
-            check(listed(router) == hasS && listed(exchanger) == hasS && listed(smelter) == hasS, "S menu");
+            check(listed(router) == hasS && listed(exchanger) == hasS
+                && listed(releaser) == hasS && listed(smelter) == hasS, "S menu");
             check(listed(Blocks.carbideCrucible) == (planet != Planets.serpulo), "E menu");
             availability(space, planet == Planets.sun);
         }
@@ -188,6 +190,15 @@ public class HeatTechCheck implements ApplicationListener {
         check(space.block() == transmitter, "incomplete transmitter");
         check(core.items.get(Items.carbide) == 0 && core.items.get(myriad) == 0, "cost not fully deducted");
         System.out.println("3+2 and 4+1 unaffordable, 4+2 built and deducted");
+        var site = world.tile(19, 10);
+        core.items.clear();
+        core.items.add(Items.metaglass, 85);
+        core.items.add(Items.titanium, 65);
+        core.items.add(Items.phaseFabric, 40);
+        core.items.add(myriad, 15);
+        tryConstruct(releaser, site);
+        check(site.block() == releaser && core.items.empty(), "releaser cost");
+        System.out.println("Infinite Heat Releaser built with 85 glass, 65 titanium, 40 phase fabric and 15 alloy");
     }
 
     private void tryConstruct(Block block, Tile tile) {
