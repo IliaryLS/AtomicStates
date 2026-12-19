@@ -1,6 +1,7 @@
 import arc.*;
 import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
+import arc.math.geom.Vec2;
 import arc.struct.Seq;
 import arc.util.Time;
 import mindustry.ai.UnitStance;
@@ -51,6 +52,7 @@ public class GlintGameplay extends Logic {
                 logic = test;
                 netServer = new NetServer();
                 if (args.length == 1 && args[0].equals("--compare-patrol")) test.comparePatrol();
+                else if (args.length == 1 && args[0].equals("--sweep-bombs")) test.sweepBombs();
                 else test.checkLine();
                 System.exit(0);
             }
@@ -205,12 +207,12 @@ public class GlintGameplay extends Logic {
 
         InputHandler.setUnitStance(pilot, ids, UnitStance.holdFire, true);
         check(!bomber.command().shouldFire(), "hold fire ignored");
-        bomber.command().commandPosition(new arc.math.geom.Vec2(1000, 640));
+        bomber.command().commandPosition(new Vec2(1000, 640));
         boolean detected = false;
         for (int i = 0; i < 230; i++) {
             tick();
             check(!bomber.mounts[0].charging && bomber.mounts[0].totalShots == 0, "bomb during hold fire");
-            check(bomber.mounts[1].totalShots == 0 && shadowOpacity(bomber) == 0 && bomber.speedMultiplier == 1,
+            check(bomber.mounts[1].totalShots == 0 && revealProgress(bomber) == 0 && bomber.speedMultiplier == 1,
                 "attack telegraph during hold fire");
             detected |= Groups.unit.contains(u -> u.type == echo);
         }
@@ -233,14 +235,26 @@ public class GlintGameplay extends Logic {
         System.out.println("Skim held fire, passed the target, remained detectable and released one queued bomb");
     }
 
-    void bombing(boolean commanded) {
+    void sweepBombs() {
+        loadDefinitions();
+        float worst = 0;
+        for (int heading = 0; heading < 360; heading += 30) {
+            worst = Math.max(worst, bombing(false, heading));
+            worst = Math.max(worst, bombing(true, heading));
+        }
+        System.out.println("PASS 48 bombs, max impact offset=" + worst / tilesize + " tiles");
+    }
+
+    float bombing(boolean commanded, int heading) {
         arena();
-        var bomber = type("skim").spawn(blue, 295, 640);
-        bomber.rotation = 0;
+        var offset = new Vec2(-345, 0).rotate(heading);
+        var bomber = type("skim").spawn(blue, 640 + offset.x, 640 + offset.y);
+        bomber.rotation = heading;
         if (!commanded) bomber.controller(new FlyingAI());
         var aircraft = UnitTypes.zenith.spawn(red, 640, 640);
         aircraft.controller(new NoAI());
-        var nearby = UnitTypes.dagger.spawn(red, 400, 570);
+        offset.set(-240, -70).rotate(heading);
+        var nearby = UnitTypes.dagger.spawn(red, 640 + offset.x, 640 + offset.y);
         nearby.controller(new NoAI());
         world.tile(80, 80).setBlock(Blocks.combustionGenerator, red);
         var target = world.build(80, 80);
@@ -254,10 +268,12 @@ public class GlintGameplay extends Logic {
             var ai = (FlyingAI)bomber.controller();
             check(ai.findMainTarget(bomber.x, bomber.y, bomber.range(), false, true) == target, "building priority");
         }
-        int start = -1, drops = 0, lastId = -1;
+        int start = -1, drops = 0, impacts = 0;
         boolean charging = false;
         float worstMiss = 0;
         for (int i = 0; i < 500; i++) {
+            // The delayed shot runs before the carrier moves on this tick.
+            float vx = bomber.vel.x, vy = bomber.vel.y;
             tick();
             var mount = bomber.mounts[0];
             if (!charging && mount.charging) {
@@ -272,30 +288,56 @@ public class GlintGameplay extends Logic {
             }
             if (start >= 0 && i == start + 100) check(bomber.speedMultiplier == 1, "brake persisted");
             var bomb = Groups.bullet.find(b -> b.type instanceof BombBulletType);
-            if (bomb != null && bomb.id != lastId) {
+            if (bomb != null && bomb.time == 1) {
                 check(i - start == 90 && bomber.within(target, 22), "release timing or position");
-                // The bomb has no drag and does not inherit the bomber's velocity.
-                float miss = target.dst(bomb.x + bomb.vel.x * (bomb.lifetime - bomb.time),
-                    bomb.y + bomb.vel.y * (bomb.lifetime - bomb.time));
-                worstMiss = Math.max(worstMiss, miss);
-                check(miss < 12, "missed stationary building by " + miss);
-                lastId = bomb.id;
+                check(bomb.vel.dst(vx, vy) < 0.001f && bomb.lifetime == 24, "incorrect inherited velocity or lifetime");
                 drops++;
             }
+            if (bomb != null && bomb.time == bomb.lifetime - 1) {
+                // The last integration step moves first, then applies drag.
+                float miss = target.dst(bomb.x + bomb.vel.x, bomb.y + bomb.vel.y);
+                worstMiss = Math.max(worstMiss, miss);
+                check(miss < tilesize, "missed stationary building by " + miss);
+                impacts++;
+            }
         }
-        check(drops == 2 && target.maxHealth - target.health > 300, "failed second pass");
+        check(drops == 2 && impacts == 2 && target.maxHealth - target.health > 300, "failed second pass");
         check(aircraft.health == aircraft.maxHealth, "splash hit air");
-        System.out.println("Skim passed twice, commanded=" + commanded + ", damage=" + (2000 - target.health)
+        System.out.println("Skim passed twice, heading=" + heading + ", commanded=" + commanded + ", damage=" + (2000 - target.health)
             + ", max impact offset=" + worstMiss / tilesize + " tiles");
+        return worstMiss;
     }
 
-    static float shadowOpacity(Unit bomber) {
-        var shadow = (RegionPart)bomber.type.parts.find(p -> p instanceof RegionPart r && r.layer == 80);
-        check(shadow != null && shadow.weaponIndex == 1 && shadow.name.equals("dp-skim")
-            && shadow.color.a == 0 && shadow.colorTo.a > 0, "missing Skim shadow");
+    void crossingRelease() {
+        arena();
+        var bomber = type("skim").spawn(blue, 320, 320);
+        bomber.controller(new NoAI());
+        bomber.rotation = 0;
+        bomber.aim(528, 320);
+        bomber.controlWeapons(true, true);
+        for (int i = 0; i < 4 && !bomber.mounts[0].charging; i++) {
+            bomber.vel.set(bomber.speed(), 0);
+            tick();
+        }
+        check(bomber.mounts[0].charging, "failed to queue bomb");
+        bomber.controlWeapons(false, false);
+        for (int i = 1; i < 90; i++) tick();
+        // Slip sideways at release, then turn back. The bomb must keep the lateral velocity.
+        bomber.vel.set(0, 2);
+        tick();
+        var bomb = Groups.bullet.find(b -> b.type instanceof BombBulletType);
+        check(bomb != null && bomb.vel.dst(0, 2) < 0.001f, "bomb followed nose instead of motion");
+        bomber.vel.set(2, 0);
+        tick();
+        check(bomb.vel.dst(0, 1.7f) < 0.001f, "drag or ballistic separation");
+    }
+
+    static float revealProgress(Unit bomber) {
+        var body = (RegionPart)bomber.type.parts.find(p -> p instanceof RegionPart r && "dp-skim".equals(r.name));
+        check(body != null && body.weaponIndex == 1 && body.color.a < 0.4f && body.colorTo.a == 1, "Skim reveal");
         var params = new DrawPart.PartParams();
-        params.heat = bomber.mounts[shadow.weaponIndex].heat;
-        return shadow.progress.getClamp(params) * shadow.colorTo.a;
+        params.heat = bomber.mounts[body.weaponIndex].heat;
+        return body.progress.getClamp(params);
     }
 
     void exposure(Block turret, boolean intercept) {
@@ -312,7 +354,7 @@ public class GlintGameplay extends Logic {
         check(!echo.useUnitCap && !echo.hittable && echo.targetable, "echo can absorb fire or costs cap");
         for (int i = 0; i < 45; i++) tick();
         check(Units.closestEnemy(red, gun.x, gun.y, 300, u -> true) == null && bomber.hittable(), "cruise");
-        check(shadowOpacity(bomber) == 0, "shadow during cruise");
+        check(revealProgress(bomber) == 0, "revealed during cruise");
         bomber.aim(528, 320);
         bomber.controlWeapons(true, true);
         int start = -1, lock = -1, drop = -1, dead = -1;
@@ -324,9 +366,9 @@ public class GlintGameplay extends Logic {
             if (start < 0 && bomber.mounts[0].charging) start = i;
             if (start >= 0 && !bomber.dead) {
                 int age = i - start;
-                if (age <= 115) check(shadowOpacity(bomber) > 0.2f, "shadow flickered on attack");
-                if (age == 128) check(shadowOpacity(bomber) > 0 && shadowOpacity(bomber) < 0.2f, "shadow fade");
-                if (age >= 138) check(shadowOpacity(bomber) == 0, "shadow after recovery");
+                if (age <= 115) check(revealProgress(bomber) >= 0.5f, "attack reveal flickered");
+                if (age == 128) check(revealProgress(bomber) > 0 && revealProgress(bomber) < 0.5f, "reveal fade");
+                if (age >= 138) check(revealProgress(bomber) == 0, "still revealed after recovery");
             }
             if (gun.target instanceof Unit u && lock < 0) {
                 check(u.type == echo, "lock on actual bomber");
@@ -423,7 +465,7 @@ public class GlintGameplay extends Logic {
             }
         }
         check(first >= 0 && first < 17, "no automatic contact");
-        check(shadowOpacity(bomber) == 0, "patrol alone triggered attack shadow");
+        check(revealProgress(bomber) == 0, "patrol alone triggered attack reveal");
         check(bomber.health == bomber.maxHealth && patrol.health == patrol.maxHealth, "contact damage");
         if (fog) check(patrol.inFogTo(blue), "bomber gained vision of patrol");
         // No attack order. Let the enemy fighter acquire a contact and fire on its own.
@@ -496,6 +538,11 @@ public class GlintGameplay extends Logic {
         loadDefinitions();
         var glint = type("glint");
         var skim = type("skim");
+        var bomb = skim.weapons.first().bullet;
+        check(bomb.speed == 0 && bomb.keepVelocity && !bomb.scaleKeepVelocity && bomb.drag == 0.15f,
+            "Skim inertial bomb");
+        check(skim.shadowElevationScl == UnitTypes.horizon.shadowElevationScl && skim.shadowElevationScl > 0
+            && !skim.parts.contains(p -> p instanceof RegionPart r && r.layer == 80), "non-native or double shadow");
         float hit = mindustry.entities.Damage.applyArmor(glint.weapons.first().bullet.damage, skim.armor);
         record Encounter(String name, int x, int y, int angle, int ticks, int escortTicks) {}
         var cases = new Encounter[]{
@@ -559,8 +606,9 @@ public class GlintGameplay extends Logic {
             "bomb and attack echoes must start together");
         interceptor(type("glint"));
         interceptor(type("equinox"));
-        bombing(false);
-        bombing(true);
+        bombing(false, 0);
+        bombing(true, 0);
+        crossingRelease();
         holdFire();
         exposure(Blocks.duo, false);
         exposure(Blocks.scatter, false);
