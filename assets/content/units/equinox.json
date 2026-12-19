@@ -97,11 +97,11 @@
   "shownPlanets": [
     "serpulo"
   ],
-  "health": 300.0,
+  "health": 750.0,
   "omniMovement": false,
   "engineOffset": 8.0,
   "trailColor": "ffdaa7b4",
   "trailLength": 12.0,
-  "fogRadius": 20.0,
+  "fogRadius": 21.0,
   "hideDetails": false
 }

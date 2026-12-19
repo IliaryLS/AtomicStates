@@ -18,7 +18,7 @@
   "hoverable": false,
   "physics": false,
   "bounded": false,
-  "lifetime": 8,
+  "lifetime": 30,
   "hitSize": 8,
   "health": 1,
   "speed": 2.45,

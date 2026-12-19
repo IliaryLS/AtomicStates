@@ -7,6 +7,7 @@ import mindustry.ai.types.*;
 import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.Units;
+import mindustry.entities.abilities.MoveEffectAbility;
 import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.entities.bullet.*;
 import mindustry.game.*;
@@ -45,7 +46,8 @@ public class GlintGameplay extends Logic {
                 var test = new GlintGameplay();
                 logic = test;
                 netServer = new NetServer();
-                test.checkLine();
+                if (args.length == 1 && args[0].equals("--compare-patrol")) test.comparePatrol();
+                else test.checkLine();
                 System.exit(0);
             }
         }, e -> { e.printStackTrace(); System.exit(1); });
@@ -130,6 +132,8 @@ public class GlintGameplay extends Logic {
         var plan = assembler.plan();
         var jet = type("equinox");
         var onboard = type("frontier-equinox");
+        check(jet.health == 750 && jet.fogRadius == 21, "ordinary Equinox");
+        check(onboard.health == 800 && onboard.fogRadius == 22, "carrier Equinox");
         check(plan.unit == type("frontier") && plan.requirements.size == 2, "Frontier plan");
         check(plan.requirements.contains(r -> r.item == jet && r.amount == 24), "Equinox count");
         check(plan.requirements.contains(r -> r.item == UnitTypes.omura && r.amount == 1), "Omura");
@@ -199,25 +203,37 @@ public class GlintGameplay extends Logic {
         }
         int start = -1, drops = 0, lastId = -1;
         boolean charging = false;
+        float worstMiss = 0;
         for (int i = 0; i < 500; i++) {
             tick();
             var mount = bomber.mounts[0];
             if (!charging && mount.charging) {
                 start = i;
-                check(bomber.dst(target) > 210, "late approach");
+                check(bomber.dst(target) >= 198 && bomber.dst(target) < 216, "approach distance");
             }
             charging = mount.charging;
             if (charging) check(bomber.vel.len() > 1.6f, "stalled on approach");
+            if (start >= 0 && i == start + 55) {
+                check(charging && Math.abs(bomber.speedMultiplier - 0.9f) < 0.001f, "approach brake");
+                check(Math.abs(bomber.vel.len() - 0.9f * bomber.type.speed) < 0.1f, "approach speed");
+            }
+            if (start >= 0 && i == start + 100) check(bomber.speedMultiplier == 1, "brake persisted");
             var bomb = Groups.bullet.find(b -> b.type instanceof BombBulletType);
             if (bomb != null && bomb.id != lastId) {
-                check(i - start == 90 && bomber.within(target, 30), "release timing or position");
+                check(i - start == 90 && bomber.within(target, 22), "release timing or position");
+                // The bomb has no drag and does not inherit the bomber's velocity.
+                float miss = target.dst(bomb.x + bomb.vel.x * (bomb.lifetime - bomb.time),
+                    bomb.y + bomb.vel.y * (bomb.lifetime - bomb.time));
+                worstMiss = Math.max(worstMiss, miss);
+                check(miss < 12, "missed stationary building by " + miss);
                 lastId = bomb.id;
                 drops++;
             }
         }
         check(drops == 2 && target.maxHealth - target.health > 300, "failed second pass");
         check(aircraft.health == aircraft.maxHealth, "splash hit air");
-        System.out.println("Skim passed twice, commanded=" + commanded + ", damage=" + (2000 - target.health));
+        System.out.println("Skim passed twice, commanded=" + commanded + ", damage=" + (2000 - target.health)
+            + ", max impact offset=" + worstMiss / tilesize + " tiles");
     }
 
     void exposure(Block turret, boolean intercept) {
@@ -234,13 +250,13 @@ public class GlintGameplay extends Logic {
         check(!echo.useUnitCap && !echo.hittable && echo.targetable, "echo can absorb fire or costs cap");
         for (int i = 0; i < 45; i++) tick();
         check(Units.closestEnemy(red, gun.x, gun.y, 300, u -> true) == null && bomber.hittable(), "cruise");
-        bomber.aim(552, 320);
+        bomber.aim(528, 320);
         bomber.controlWeapons(true, true);
         int start = -1, lock = -1, drop = -1, dead = -1;
         boolean hit = false;
         for (int i = 0; i < 165; i++) {
             if (i == 3) bomber.controlWeapons(false, false);
-            bomber.vel.set(bomber.type.speed, 0);
+            bomber.vel.set(bomber.speed(), 0);
             tick();
             if (start < 0 && bomber.mounts[0].charging) start = i;
             if (gun.target instanceof Unit u && lock < 0) {
@@ -250,7 +266,7 @@ public class GlintGameplay extends Logic {
             if (bomber.dead && dead < 0) dead = i;
             if (i < 90 && bomber.health < bomber.maxHealth) hit = true;
             if (drop < 0 && Groups.bullet.contains(b -> b.type instanceof BombBulletType)) drop = i;
-            if (i > 136 || dead >= 0 && i > dead + 8) {
+            if (i > 138 || (dead >= 0 && i > dead + echo.lifetime + 1)) {
                 check(!Groups.unit.contains(u -> u.type == echo), "leftover echo");
             }
         }
@@ -272,17 +288,17 @@ public class GlintGameplay extends Logic {
         var bomber = type("skim").spawn(blue, 280, 320);
         bomber.controller(new NoAI());
         bomber.rotation = 0;
-        var runner = UnitTypes.dagger.spawn(red, 572, 320);
+        var runner = UnitTypes.dagger.spawn(red, 549, 320);
         runner.controller(new NoAI());
         boolean released = false;
         for (int i = 0; i < 190; i++) {
-            bomber.vel.set(bomber.type.speed, 0);
+            bomber.vel.set(bomber.speed(), 0);
             if (i == 25) {
-                bomber.aim(572, 320);
+                bomber.aim(549, 320);
                 bomber.controlWeapons(true, true);
             }
             if (i == 29) bomber.controlWeapons(false, false);
-            if (i >= 110) runner.vel.set(0, 2.5f);
+            if (i >= 107) runner.vel.set(0, 2.5f);
             tick();
             fogControl.update();
             if (Groups.bullet.contains(b -> b.type instanceof BombBulletType)) released = true;
@@ -331,12 +347,13 @@ public class GlintGameplay extends Logic {
             tick();
             if (fog) fogControl.update();
             var contact = Groups.unit.find(u -> u.type == echo);
+            check(first < 0 || contact != null, "gap in stationary patrol at " + i);
             if (contact != null) {
                 check(contact.within(bomber, 1f) && contact.vel.isZero(), "drifting idle echo");
                 if (first == -1) first = i;
             }
         }
-        check(first >= 0 && first < 26, "no automatic contact");
+        check(first >= 0 && first < 17, "no automatic contact");
         check(bomber.health == bomber.maxHealth && patrol.health == patrol.maxHealth, "contact damage");
         if (fog) check(patrol.inFogTo(blue), "bomber gained vision of patrol");
         // No attack order. Let the enemy fighter acquire a contact and fire on its own.
@@ -350,20 +367,99 @@ public class GlintGameplay extends Logic {
                 check(fogControl.getDiscovered(blue).isEmpty(), "contact revealed terrain");
             }
             if (Units.closestEnemy(red, patrol.x, patrol.y, 104, u -> u.type == echo) != null) acquired = true;
-            if (bomber.health < bomber.maxHealth) break;
+            if (bomber.maxHealth - bomber.health >= 72) break;
         }
-        check(acquired && bomber.health < bomber.maxHealth, "patrol did not intercept");
+        check(acquired && bomber.maxHealth - bomber.health >= 72, "patrol failed to land four hits");
         check(patrol.health == patrol.maxHealth && ground.health == ground.maxHealth, "patrol took damage");
         check(bomber.mounts[0].totalShots == 0 && bomber.mounts[1].totalShots == 0, "contact fired bomb");
         patrol.remove();
         for (int i = 0; i < 90; i++) {
             tick();
-            if (i > 14) check(!Groups.unit.contains(u -> u.type == echo), "contact persisted after departure");
+            if (i > echo.lifetime + 5) check(!Groups.unit.contains(u -> u.type == echo), "contact persisted after departure");
         }
         check(Units.closestEnemy(red, 320, 320, 104, u -> true) == null, "failed to return to stealth");
         System.out.println("Patrol fog=" + fog + " flyingAI=" + flyingAI + " first=" + first
             + " Skim health=" + bomber.health + " stealth restored");
         state.rules.fog = state.rules.staticFog = false;
+    }
+
+    void movingContact(boolean intercept) {
+        arena();
+        var echo = type("skim-echo");
+        var bomber = type("skim").spawn(blue, 300, 640);
+        bomber.controller(new NoAI());
+        bomber.rotation = 0;
+        var jet = type("glint").spawn(red, 390, 688);
+        jet.rotation = 320;
+        if (!intercept) jet.controller(new NoAI());
+        int first = -1;
+        for (int i = 0; i < 180; i++) {
+            bomber.vel.set(bomber.speed(), 0);
+            // First test the detector at a constant separation. Then let the fighter fly freely.
+            if (!intercept) jet.vel.set(bomber.speed(), 0);
+            tick();
+            check(bomber.speedMultiplier == 1 && !bomber.mounts[0].charging, "patrol braked bomber");
+            if (!intercept) {
+                boolean tracking = Groups.unit.contains(u -> u.type == echo && u.within(bomber, 4f)
+                    && u.vel.x > 2 && Math.abs(u.vel.y) < 0.1f);
+                if (first == -1 && tracking) first = i;
+                check(first == -1 || tracking, "gap in moving contacts at " + i);
+            }
+        }
+        if (intercept) {
+            check(bomber.health < bomber.maxHealth, "moving interception");
+        } else {
+            check(first >= 0 && first < 17, "late moving contact");
+            check(bomber.health == bomber.maxHealth, "contact damage in flight");
+        }
+        jet.remove();
+        for (int i = 0; i < 65; i++) {
+            bomber.vel.set(bomber.speed(), 0);
+            tick();
+        }
+        check(!Groups.unit.contains(u -> u.type == echo), "visual trail exposed cruising bomber");
+        System.out.println("Moving contact intercept=" + intercept + " damage=" + (bomber.maxHealth - bomber.health));
+    }
+
+    // Run the same fixture in a checkout of either revision, independently of its balance assertions.
+    void comparePatrol() {
+        loadDefinitions();
+        var glint = type("glint");
+        var skim = type("skim");
+        float hit = mindustry.entities.Damage.applyArmor(glint.weapons.first().bullet.damage, skim.armor);
+        record Encounter(String name, int x, int y, int angle, int ticks, int escortTicks) {}
+        var cases = new Encounter[]{
+            new Encounter("hover", 380, 640, 180, 600, 0),
+            new Encounter("crossing", 373, 661, 190, 300, 0),
+            new Encounter("flank", 390, 688, 320, 300, 0),
+            new Encounter("pursuit", 268, 680, 0, 300, 45)
+        };
+        for (boolean flyingAI : new boolean[]{false, true}) {
+            for (var scenario : cases) {
+                int shots = 0, hits = 0;
+                for (int phase = 0; phase < 24; phase += 3) {
+                    arena();
+                    Time.time = 1020;
+                    var bomber = skim.spawn(blue, 300, 640);
+                    bomber.controller(new NoAI());
+                    bomber.rotation = 0;
+                    bomber.health = bomber.maxHealth = 5000; // Measure every shot, even past lethal damage.
+                    for (int i = 2; i < bomber.mounts.length; i++) bomber.mounts[i].reload = phase;
+                    var jet = glint.spawn(red, scenario.x(), scenario.y());
+                    jet.rotation = scenario.angle();
+                    if (flyingAI) jet.controller(new FlyingAI());
+                    for (int i = 0; i < scenario.ticks(); i++) {
+                        if (!scenario.name().equals("hover")) bomber.vel.set(skim.speed, 0);
+                        if (i < scenario.escortTicks()) jet.vel.set(skim.speed, 0);
+                        tick();
+                    }
+                    for (var mount : jet.mounts) shots += mount.totalShots;
+                    hits += Math.round((bomber.maxHealth - bomber.health) / hit);
+                }
+                System.out.printf("flyingAI=%s case=%s runs=8 shots=%d hits=%d%n",
+                    flyingAI, scenario.name(), shots, hits);
+            }
+        }
     }
 
     void checkLine() {
@@ -386,6 +482,11 @@ public class GlintGameplay extends Logic {
         var skim = type("skim");
         check(!skim.targetAir && skim.targetGround && !skim.weapons.first().bullet.collidesAir, "Skim target mask");
         check(skim.fogRadius == 0 && type("skim-echo").fogRadius == 0, "Skim vision");
+        check(skim.abilities.contains(a -> a instanceof MoveEffectAbility trail && trail.teamColor
+            && trail.minVelocity > 0 && trail.minVelocity < skim.speed && !trail.parentizeEffects
+            && trail.effect == Fx.overdriveBlockFull), "team-colored flight trail");
+        check(skim.weapons.first().bullet.range == 208 && skim.weapons.get(1).bullet.range == 208,
+            "bomb and attack echoes must start together");
         interceptor(type("glint"));
         interceptor(type("equinox"));
         bombing(false);
@@ -397,6 +498,8 @@ public class GlintGameplay extends Logic {
         patrol(false, false);
         patrol(true, true);
         patrol(true, false);
+        movingContact(false);
+        movingContact(true);
         sight();
         System.out.println("PASS");
     }
