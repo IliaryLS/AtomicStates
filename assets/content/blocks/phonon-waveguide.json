@@ -27,6 +27,8 @@
   ],
   "dumpExtraLiquid": false,
   "type": "HeatProducer",
+  "warmupRate": 1000000,
+  "canOverdrive": false,
   "hideDetails": false,
   "credit": "DP-原子物态",
   "consumes": {
