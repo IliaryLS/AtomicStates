@@ -2,6 +2,8 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。初始基线来自 V1.1 的 `AtomicStatesAssets.zip`，本地参考版本为 Mindustry v160.8 和 PatchEditor v1.19。
 
+准备教程图时可按[七站教学路线](docs/issue-57/README.md)安排物资和分工，或在[科技依赖速查](docs/issue-57/dependencies.md)里查建造成本、运行条件、单位改装与世处要求。
+
 ## V2.0 · 万象合金与纠缠物流
 
 [集成草稿 #6](https://github.com/IliaryLS/AtomicStates/pull/6) 汇集本轮内容。[验收清单 #10](https://github.com/IliaryLS/AtomicStates/issues/10) 跟踪客户端、编辑器和联机结果。当前版本仍在验收。
