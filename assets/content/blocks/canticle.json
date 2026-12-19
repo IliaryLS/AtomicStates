@@ -5594,7 +5594,6 @@
               "smokeEffect": "none",
               "hitEffect": "none",
               "despawnSound": "shootLancer",
-              "despawnSoundVolume": 0.55,
               "despawnEffect": {
                 "type": "MultiEffect",
                 "effects": [
@@ -5687,7 +5686,7 @@
                 "lightRadius": 72.0,
                 "lightOpacity": 0.85,
                 "hitShake": 3.5,
-                "hitSound": "hitLancer",
+                "hitSound": "shootLancer",
                 "hitSoundVolume": 0.4,
                 "trailColor": "dc103cee",
                 "trailWidth": 3.4,
@@ -6037,7 +6036,7 @@
                   "lightRadius": 72.0,
                   "lightOpacity": 0.85,
                   "hitShake": 3.5,
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLancer",
                   "hitSoundVolume": 0.4,
                   "trailColor": "dc103cee",
                   "trailWidth": 3.4,
@@ -6724,7 +6723,7 @@
             "status": "dp-release",
             "statusDuration": 1.0,
             "hitShake": 8.0,
-            "hitSound": "plasmaboom",
+            "hitSound": "explosionPlasmaSmall",
             "hitSoundVolume": 0.85,
             "hitColor": "ff294aff",
             "shootEffect": "none",
@@ -7213,7 +7212,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -7362,7 +7361,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -7511,7 +7510,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -7660,7 +7659,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -7809,7 +7808,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -7958,7 +7957,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
@@ -8107,7 +8106,7 @@
                   "shootEffect": "none",
                   "smokeEffect": "none",
                   "despawnEffect": "none",
-                  "hitSound": "hitLancer",
+                  "hitSound": "shootLaser",
                   "hitSoundVolume": 0.22,
                   "hitEffect": {
                     "type": "MultiEffect",
