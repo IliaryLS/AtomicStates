@@ -1,0 +1,25 @@
+[Unit]
+Description=Atomic States in-game DP preflight
+After=network-online.target
+
+[Service]
+Type=simple
+User=mlog
+WorkingDirectory=/opt/atomicstates-dp
+EnvironmentFile=/etc/atomicstates-dp.env
+ExecStart=/opt/atomicstates-dp/python -IB worker.py --tools ${WORLD_TOOLS} --home ${ASDP_HOME} --java ${ASDP_JAVA} --jar ${ASDP_JAR}
+ExecStop=/opt/atomicstates-dp/python -IB worker.py --tools ${WORLD_TOOLS} --home ${ASDP_HOME} --java ${ASDP_JAVA} --jar ${ASDP_JAR} --unregister
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+UMask=0077
+Nice=10
+MemoryMax=256M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/mlogent/out/_asdp
+
+[Install]
+WantedBy=multi-user.target
