@@ -15,7 +15,7 @@ import static mindustry.content.Blocks.*;
 import static mindustry.content.Items.copper;
 
 /**
- * Offline v160.8 MCV regression, launched from a scratch directory.
+ * Offline v160.7 / v160.8 MCV regression, launched from a scratch directory.
  * javac -cp server-release.jar -d . ../tools/WpMcvCheck.java
  * java -cp ".;server-release.jar" WpMcvCheck <blueprint-lab.msav> <mcv-core-wp.mlog>
  * Loads a copy in memory, never saves a map. The only file output is test settings.
@@ -194,6 +194,180 @@ public class WpMcvCheck implements ApplicationListener {
 
     Unit carrier() {return (Unit)v("MCV").obj();}
 
+    mindustry.type.Item registered(int i) {
+        var at = new LVar("at");
+        at.setnum(250+i);
+        var item = new LVar("item");
+        cell.read(at,item);
+        return (mindustry.type.Item)item.obj();
+    }
+
+    // Count each ItemModule once, even when both cores and the vault share it.
+    void conserved(int expected, Tile... tiles) {
+        var pools = new HashSet<mindustry.world.modules.ItemModule>();
+        for(var t:tiles) if(t.build!=null) pools.add(t.build.items);
+        for(int i=0; i<25; i++) {
+            var item = registered(i);
+            double total = read(50+i);
+            for(var pool:pools) total += pool.get(item);
+            if(total!=expected) throw new AssertionError(item+" total="+total+" expected="+expected);
+        }
+    }
+
+    void nextPoll() {
+        pilot.isShooting = false;
+        logicVars.set("@tick",tick+=31);
+        go("frame_start");
+        frame();
+    }
+
+    // Simulate a server dropping just the operator write while allowing the
+    // previous 24 items. The normal script still has to verify each result.
+    void blockOperatorWrites() {
+        var op = content.item("dp-entangle-operator");
+        for(int i=0; i<ex.instructions.length; i++) {
+            if(ex.instructions[i] instanceof LExecutor.SetPropI prop)
+                ex.instructions[i] = e -> { if(prop.type.obj()!=op) prop.run(e); };
+        }
+    }
+
+    void linkedStorage(Tile a, Tile b) {
+        var box = world.tile(43,40);
+        var small = world.tile(40,42);
+        var other = clear(90,90);
+        var op = content.item("dp-entangle-operator");
+        a.setBlock(coreShard,ti);
+        box.setBlock(vault,ti);
+        other.setBlock(coreShard,ti);
+        a.build.items.set(copper,1000);
+        pack(a);
+        check(a.block()==air && box.build.items.get(copper)==0 && other.build.items.get(copper)==1000
+            && read(50)==0, "empty detached vault, low inventory returned to the other core");
+        carrier().kill();
+        a.setBlock(coreShard,ti);
+        small.setBlock(container,ti);
+        var vaultRef = box.build;
+        var smallRef = small.build;
+        int cap = (int)a.build.sense(LAccess.itemCapacity);
+        check(cap==9300, "both vault and container linked");
+        for(int i=0; i<25; i++) a.build.items.set(registered(i),cap);
+        var instructions = ex.instructions.clone();
+        blockOperatorWrites();
+        pack(a);
+        check(a.block()==coreShard && carrier().dead && read(50)==0
+            && a.build.items.get(copper)==cap && a.build.items.get(op)==cap, "failed debit rolled back");
+        conserved(cap,a,box,small,other);
+        ex.instructions = instructions;
+
+        // Simulate a server declining the removal itself, with and without
+        // permission to return the withdrawn items to the original core.
+        for(boolean refund : new boolean[]{true,false}) {
+            ex.instructions = instructions.clone();
+            for(int i=0;i<ex.instructions.length;i++) {
+                if(instructions[i] instanceof LExecutor.SetBlockI) ex.instructions[i] = e -> {};
+                if(!refund && instructions[i] instanceof LExecutor.SetPropI prop)
+                    ex.instructions[i] = e -> {
+                        if(!(prop.type.obj() instanceof mindustry.type.Item) || prop.value.num()==0) prop.run(e);
+                    };
+            }
+            int steps=pack(a);
+            check(steps<=1000 && a.block()==coreShard && carrier().dead && read(50)==(refund?0:cap),
+                "removal rejected, refund="+refund+" steps="+steps);
+            conserved(cap,a,box,small,other);
+            ex.instructions = instructions;
+            nextPoll();
+            check(a.build.items.get(op)==cap && read(50)==0 && read(74)==0, "refund recovered");
+            conserved(cap,a,box,small,other);
+        }
+
+        int maxSteps=0;
+        for(int i=0;i<10;i++) {
+            Tile from=i%2==0?a:b, to=i%2==0?b:a;
+            maxSteps = Math.max(maxSteps,pack(from));
+            Unit car = carrier();
+            check(from.block()==air && !car.dead && box.build==vaultRef && small.build==smallRef,
+                "pack without demolition "+i);
+            check(other.build.items.get(copper)==4000 && read(50)==cap-4000
+                && box.build.items.total()==0 && small.build.items.total()==0, "empty detached storage "+i);
+            conserved(cap,a,b,box,small,other);
+            preview(car,coreShard,to.x,to.y);
+            deploy();
+            check(to.block()==coreShard, "mixed storage redeploy "+i);
+            conserved(cap,a,b,box,small,other);
+            nextPoll();
+            conserved(cap,a,b,box,small,other);
+        }
+        check(maxSteps<=1000 && read(50)==0, "full stacks, ten trips, peak pack steps="+maxSteps);
+
+        // Full core, dead vehicle, partial use, blocked DP credit, then more space.
+        pack(a);
+        carrier().kill();
+        nextPoll();
+        int held=(int)read(50);
+        check(held>0 && other.build.items.get(copper)==4000 && read(74)==held, "refill after MCV death");
+        conserved(cap,a,box,small,other);
+        other.build.items.remove(copper,137);
+        other.build.items.remove(op,51);
+        frame();
+        check(read(50)==held, "poll cooldown");
+        instructions = ex.instructions.clone();
+        blockOperatorWrites();
+        nextPoll();
+        check(other.build.items.get(copper)==4000 && read(50)==held-137 && read(74)==held
+            && other.build.items.get(op)==3949, "only verified credits debit reserves");
+        ex.instructions = instructions;
+        // Force a registry rebuild, as on a new processor with a populated cell.
+        v("ready.cell").objval=null;
+        nextPoll();
+        check(other.build.items.get(op)==4000 && read(74)==held-51, "relink recovers existing reserve");
+        a.setBlock(coreShard,ti);
+        nextPoll();
+        check(a.build.items.get(copper)==cap-137 && a.build.items.get(op)==cap-51
+            && read(50)==0 && read(74)==0 && read(212)==-1, "expansion drains reserve, empty poll sleeps");
+
+        a.build.items.clear();
+        small.setBlock(air);
+        other.setBlock(air);
+        var farSide=world.tile(46,40);
+        farSide.setBlock(coreShard,ti);
+        a.build.items.set(copper,9000);
+        pack(a);
+        carrier().kill();
+        nextPoll();
+        check(box.build==vaultRef && box.build.items==farSide.build.items
+            && farSide.build.items.get(copper)==5000 && read(50)==4000,
+            "vault still connected to second core counted once");
+        farSide.build.items.remove(copper,4000);
+        nextPoll();
+        check(read(50)==0 && farSide.build.items.get(copper)==5000, "full remaining reserve delivered");
+        farSide.build.items.clear();
+        farSide.setBlock(air);
+        box.setBlock(air);
+        // More than ten cores must still reclaim the whole surviving capacity.
+        var extra = new ArrayList<Tile>();
+        for(int i=0;i<12;i++) {
+            Tile t = clear(130+i*15,120);
+            t.setBlock(coreShard,ti);
+            extra.add(t);
+        }
+        a.setBlock(coreShard,ti);
+        for(int i=0;i<25;i++) a.build.items.set(registered(i),52000);
+        int steps = pack(a);
+        check(a.block()==air && steps<=1000, "13 cores, 25 full stacks, pack steps="+steps);
+        carrier().kill();
+        nextPoll();
+        var first = extra.get(0);
+        conserved(52000,first);
+        check(read(50)==4000 && first.build.items.get(copper)==48000, "remaining cores reclaim all free space");
+        for(int i=0;i<25;i++) first.build.items.remove(registered(i),4000);
+        nextPoll();
+        conserved(48000,first);
+        check(read(50)==0 && read(74)==0, "large team's reserve drained after consumption");
+        first.build.items.clear();
+        for(var t:extra) t.setBlock(air);
+        a.setBlock(coreShard,ti);
+    }
+
     void regression() {
         Tile a = clear(40,40);
         Tile b = clear(70,70);
@@ -222,6 +396,7 @@ public class WpMcvCheck implements ApplicationListener {
         b.setBlock(air);
         runTo("next_player");
         check(a.block()==coreShard && carrier().dead, "abort when second core disappears");
+        linkedStorage(a,b);
         fixedRule = null;
         // Recompile with just the public switch changed, then run the legacy suite.
         String mobile = proc.code.replace("set keep.last 1", "set keep.last 0");
@@ -249,18 +424,16 @@ public class WpMcvCheck implements ApplicationListener {
         var box=world.tile(43,40);
         box.setBlock(vault,ti);
         pack(a);
-        check(a.block()==coreShard && a.build.items.get(copper)==1000 && read(50)==0, "single core + linked vault blocked");
+        check(a.block()==air && box.block()==vault && box.build.items.get(copper)==0 && read(50)==1000,
+            "single core packs once without dismantling vault");
+        carrier().kill();
+        nextPoll();
+        check(ti.cores().isEmpty() && read(50)==1000 && state.rules.canGameOver, "retain balance without carrier or core");
+        a.setBlock(coreShard,ti);
+        nextPoll();
+        check(read(50)==0 && a.build.items.get(copper)==1000, "new core recovers team cache");
         var other=clear(90,90);
-        other.setBlock(coreFoundation,ti);
-        world.tile(40,43).setBlock(container,ti);
-        int shared=(int)a.build.sense(LAccess.itemCapacity)-1;
-        a.build.items.set(copper,shared);
-        pack(a);
-        check(a.block()==coreShard && a.build.items.get(copper)==shared && read(50)==0, "two cores + mixed linked storage at capacity");
-        a.build.items.clear();
-        world.tile(40,43).setBlock(air);
         box.setBlock(air);
-        other.setBlock(air);
         a.build.items.set(copper,1000);
         var pad=world.tile(proc.tile.x+2,proc.tile.y);
         pad.setBlock(conveyor,ti);
@@ -356,7 +529,10 @@ public class WpMcvCheck implements ApplicationListener {
         preview(pending,coreShard,a.x,a.y);
         deploy();
         check(a.build.items.get(copper)==room && read(50)==400, "overflow remains in storage");
-        second.remove();
+        second.kill();
+        a.build.items.remove(copper,400);
+        nextPoll();
+        check(a.build.items.get(copper)==room && read(50)==0, "two MCVs share reserve even after second dies");
         a.build.items.clear();
         a.setBlock(air);
         b.setBlock(air);

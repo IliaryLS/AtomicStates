@@ -24,7 +24,7 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--scathe]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--scathe]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
@@ -72,6 +72,9 @@ public class WpMapCheck implements ApplicationListener {
                 argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
             if (argv.length > 1 && argv[1].equals("--scathe")) {
                 checkScathe();
+            } else if (argv.length > 1 && argv[1].equals("--mcv-stock")) {
+                require(argv.length == 2, "--mcv-stock runs the embedded script, omit sourceDir");
+                checkSharedStock();
             } else if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
                 require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
                 if (argv[1].equals("--mcv-mobile")) {
@@ -244,6 +247,111 @@ public class WpMapCheck implements ApplicationListener {
         player.unit().aimX = x;
         player.unit().aimY = y;
         player.unit().isShooting = true;
+    }
+
+    private static mindustry.logic.LVar stockCell(int index) {
+        var cell = (mindustry.world.blocks.logic.MemoryBlock.MemoryBuild)world.tile(1,0).build;
+        var key = new mindustry.logic.LVar("key");
+        key.setnum(index);
+        var value = new mindustry.logic.LVar("value");
+        cell.read(key, value);
+        return value;
+    }
+
+    private static int initial(int id, int slot) { return 9000-id*100-slot; }
+    private static int spent(int id, int slot) { return (slot+1)*id; }
+
+    // Detached storage must stay empty on both v160.7 and v160.8.
+    // Consumption is different per team and item to detect crossed balances.
+    private static void checkBalances(List<String> cargo, boolean consumed) {
+        for (int id : PLAYERS) {
+            var team = Team.get(id);
+            var vault = world.tile(60+40*id+3,120).build;
+            require(team.cores().size==1 && vault != null && vault.block==Blocks.vault
+                && vault.items!=team.core().items, "expected detached vault for team " + id);
+            for (int offset=0;offset<cargo.size();offset++) {
+                var item = content.item(cargo.get(offset));
+                int reserve = stockCell(25*(id-1)+offset).numi();
+                int expected = initial(id,offset)-4000-(consumed ? spent(id,offset) : 0);
+                require(team.core().items.get(item)==4000 && vault.items.total()==0 && reserve==expected,
+                    "team " + id + " " + item + " core=" + team.core().items.get(item)
+                    + " vault=" + vault.items.get(item) + " reserve=" + reserve + " expected=" + expected);
+            }
+        }
+    }
+
+    // Real player input, processor scheduling and SaveIO. All fixture edits
+    // affect only the disposable world loaded from the four-team PvP map.
+    private static void checkSharedStock() throws Exception {
+        require(world.width()==360 && world.height()==360 && state.rules.pvp, "requires Radiation Sickness");
+        var pilots = new ArrayList<mindustry.gen.Player>();
+        for (int id : PLAYERS) {
+            var team = Team.get(id);
+            int x = 60+40*id;
+            for (var core : team.cores().copy()) core.tile.setBlock(Blocks.air);
+            for (int i=x-3;i<=x+15;i++) for (int j=117;j<=123;j++) {
+                world.tile(i,j).setBlock(Blocks.air);
+                world.tile(i,j).setFloor(Blocks.stone.asFloor());
+            }
+            world.tile(x,120).setBlock(Blocks.coreShard,team);
+            world.tile(x+12,120).setBlock(Blocks.coreShard,team);
+            world.tile(x+3,120).setBlock(Blocks.vault,team);
+            var player = mindustry.gen.Player.create();
+            player.team(team);
+            player.unit(mindustry.content.UnitTypes.alpha.spawn(team,x*8,124*8));
+            player.add();
+            pilots.add(player);
+        }
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        for (int i=0;i<120;i++) tick();
+        var cargo = new ArrayList<String>();
+        for (int i=0;i<25;i++) cargo.add(((mindustry.type.Item)stockCell(250+i).obj()).name);
+        require(new HashSet<>(cargo).size()==25 && cargo.get(0).equals("copper")
+            && cargo.get(24).equals("dp-entangle-operator"), "invalid shared stock registry");
+        for (int id : PLAYERS) {
+            var core = Team.get(id).core();
+            require(core.sense(mindustry.logic.LAccess.itemCapacity)==9000, "linked vault for team " + id);
+            core.items.clear();
+            for (int i=0;i<cargo.size();i++) core.items.set(content.item(cargo.get(i)),initial(id,i));
+        }
+        for (int i=0;i<300;i++) {
+            for (var player : pilots) shoot(player,(60+40*player.team().id)*8,120*8);
+            tick();
+            require(!state.gameOver && state.rules.canGameOver, "unexpected victory rule change");
+            if (pilots.stream().allMatch(p -> p.team().cores().size==1)) break;
+        }
+        for (var player : pilots) {
+            player.shooting = player.unit().isShooting = false;
+            player.remove();
+            var car = Groups.unit.find(u -> u.team==player.team() && u.type==content.unit("dp-aleph") && !u.dead);
+            require(car!=null,"missing MCV for team " + player.team());
+            car.kill();
+        }
+        for (int i=0;i<120;i++) tick();
+        checkBalances(cargo,false);
+        var save = Core.settings.getDataDirectory().child("shared-stock.msav");
+        SaveIO.write(save);
+        SaveIO.load(save);
+        state.set(GameState.State.playing);
+        checkBalances(cargo,false);
+        for (int id : PLAYERS) {
+            var pool = Team.get(id).core().items;
+            for (int i=0;i<cargo.size();i++) pool.remove(content.item(cargo.get(i)),spent(id,i));
+        }
+        for (int i=0;i<180;i++) tick();
+        checkBalances(cargo,true);
+        for (int id : PLAYERS) world.tile(60+40*id,120).setBlock(Blocks.coreShard,Team.get(id));
+        for (int i=0;i<120;i++) tick();
+        for (int id : PLAYERS) {
+            var pool = Team.get(id).core().items;
+            for (int i=0;i<cargo.size();i++) {
+                require(pool.get(content.item(cargo.get(i)))==initial(id,i)-spent(id,i)
+                    && stockCell((id-1)*25+i).numi()==0, "after rebuilding team " + id + " " + cargo.get(i));
+            }
+            require(stockCell(209+id).numi()==-1, "expected empty reserve for team " + id);
+        }
+        System.out.println("PASS four teams x 25 items, vault detach, MCV death, save/reload, partial and complete refill");
     }
 
     private static void checkLastCore() {
