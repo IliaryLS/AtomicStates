@@ -5,6 +5,11 @@
   "hideDetails": false,
   "selectionSize": 48.0,
   "type": "StaticProp",
+  "size": 2,
+  "update": true,
+  "unitMoveBreakable": false,
+  "targetable": false,
+  "drawTeamOverlay": false,
   "shownPlanets": [
     "serpulo"
   ],
