@@ -1,0 +1,71 @@
+{
+  "type": "HeatProducer",
+  "credit": "DP-原子物态",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": false,
+  "size": 1,
+  "health": 720,
+  "rotate": true,
+  "rotateDraw": false,
+  "quickRotate": true,
+  "canOverdrive": false,
+  "heatOutput": 400,
+  "warmupRate": 1000000,
+  "liquidCapacity": 600,
+  "ignoreLiquidFullness": true,
+  "dumpExtraLiquid": false,
+  "consumes": {
+    "liquid": {
+      "liquid": "dp-steam-water",
+      "amount": 20.48
+    }
+  },
+  "outputLiquid": {
+    "liquid": "water",
+    "amount": 20.48
+  },
+  "updateEffectChance": 0,
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "suffix": "-bottom"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "suffix": "-water",
+        "drawLiquid": "water"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "suffix": "-steam",
+        "drawLiquid": "dp-steam-water"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": ""
+      },
+      {
+        "type": "DrawHeatOutput",
+        "heatColor": "ff7838ff",
+        "heatPulse": 0.12,
+        "drawGlow": false
+      }
+    ]
+  },
+  "fullOverride": "dp-infinite-heat-releaser-full",
+  "requirements": [
+    {"item": "metaglass", "amount": 85},
+    {"item": "titanium", "amount": 65},
+    {"item": "phase-fabric", "amount": 40},
+    {"item": "dp-myriad-alloy", "amount": 15}
+  ],
+  "hideDetails": false
+}

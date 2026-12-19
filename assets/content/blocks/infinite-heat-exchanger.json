@@ -1,0 +1,75 @@
+{
+  "type": "HeatCrafter",
+  "credit": "DP-原子物态",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": false,
+  "size": 2,
+  "health": 720,
+  "rotate": false,
+  "lockRotation": true,
+  "quickRotate": false,
+  "canOverdrive": false,
+  "heatRequirement": 1,
+  "overheatScale": 1,
+  "maxEfficiency": 400,
+  "liquidCapacity": 600,
+  "ignoreLiquidFullness": false,
+  "dumpExtraLiquid": false,
+  "consumes": {
+    "liquid": {
+      "liquid": "water",
+      "amount": 0.05
+    }
+  },
+  "outputLiquid": {
+    "liquid": "dp-steam-water",
+    "amount": 0.05
+  },
+  "updateEffectChance": 0,
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "suffix": "-bottom"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "suffix": "-water",
+        "drawLiquid": "water"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "suffix": "-steam",
+        "drawLiquid": "dp-steam-water"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-rotor",
+        "rotateSpeed": 3.5
+      },
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawHeatInput",
+        "heatColor": "ff7838ff",
+        "heatPulse": 0.14
+      }
+    ]
+  },
+  "fullOverride": "dp-infinite-heat-exchanger-full",
+  "requirements": [
+    {"item": "metaglass", "amount": 85},
+    {"item": "titanium", "amount": 65},
+    {"item": "phase-fabric", "amount": 40},
+    {"item": "dp-myriad-alloy", "amount": 15}
+  ],
+  "hideDetails": false
+}
