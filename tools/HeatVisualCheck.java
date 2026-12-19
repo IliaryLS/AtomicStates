@@ -3,6 +3,7 @@ import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
 import arc.graphics.Gl;
+import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.Draw;
 import arc.struct.Seq;
 import arc.util.ScreenUtils;
@@ -38,9 +39,14 @@ public class HeatVisualCheck extends ClientLauncher {
     static Block verify(String id, String... layers) {
         Block b = content.block("dp-" + id);
         P1Gameplay.check(b.uiIcon.found() && b.fullIcon.found() && b.description != null, id);
+        // Inspect the pixel edges at exactly 2x without changing the player's graphics settings.
+        b.uiIcon.texture.setFilter(TextureFilter.nearest);
+        b.fullIcon.texture.setFilter(TextureFilter.nearest);
+        b.region.texture.setFilter(TextureFilter.nearest);
         for (var suffix : layers) {
             var r = Core.atlas.find(b.name+suffix);
             P1Gameplay.check(r.found() && r.width == b.size*32 && r.height == r.width, id+suffix);
+            r.texture.setFilter(TextureFilter.nearest);
         }
         System.out.println(b.name+"  "+b.localizedName+"  "+b.uiIcon.width+"  "+b.description);
         return b;
@@ -118,6 +124,14 @@ public class HeatVisualCheck extends ClientLauncher {
         }
         Draw.flush();
         ScreenUtils.saveScreenshot(dir.child("workshop-"+frame+".png"));
+        // The default plan can show ports from the full icon underneath the rotated top layer.
+        for (int y : new int[]{224,136}) {
+            for (int rot=0; rot<4; rot++) {
+                var plan = ScreenUtils.getFrameBufferPixels(196+rot*88-32,y-32,64,64,false);
+                var placed = ScreenUtils.getFrameBufferPixels(592+rot*88-32,y-32,64,64,false);
+                P1Gameplay.check(java.util.Arrays.equals(plan,placed), "Plan differs from cold block at y="+y+" rot="+rot);
+            }
+        }
     }
 
     @Override public void update() {

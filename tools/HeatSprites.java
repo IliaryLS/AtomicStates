@@ -3,199 +3,229 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Pixel sources for #15. Run with JDK 17 from the repo root. No filtering or external textures. */
+/** Editable pixel sources for the #15 machines. Run with JDK 17 from the repo root. */
 public class HeatSprites {
-    static final int ink = 0x353440, pit = 0x262531, coal = 0x484755, dark = 0x5e5b6c,
-        metal = 0x888897, light = 0xb5b8c7, steel = 0xdce0ec, white = 0xfffdf8,
-        rust = 0xa84c38, copper = 0xdc673a, orange = 0xff9047, hot = 0xffcf78,
-        gold = 0xeac34f, bronze = 0xa87137, lemon = 0xffed99, water = 0x7891cf;
+    static final int hole = -1, well = 0x2e2f34;
+    static final int shadow = 0x4a4b53, grey = 0x6e7080, steel = 0x989aa4, silver = 0xb0bac0;
+    static final int red = 0xbc5452, rose = 0xea8878, peach = 0xfeb380;
+    static final int ice = 0xd1efff, blue = 0x8ca9e8, navy = 0x6569c9, white = 0xffffff;
+    static final int fired = 0xb83b2c, alloy = 0xff8a47, gold = 0xffb87c;
     static File dir;
 
-    // Coordinates are inclusive. Turns are counterclockwise, as in BuildPlan.
+    // All coordinates are pixel boundaries. The right and bottom coordinates are exclusive.
+    // Quarter turns follow the game. Light comes from the upper right in world space.
     static class Layer extends BufferedImage {
         final int n;
         int turn;
         Layer(int n) { super(n, n, TYPE_INT_ARGB); this.n = n; }
 
-        void dot(int x, int y, int c) {
-            for (int i = 0; i < turn; i++) {
-                int t = x;
-                x = y;
-                y = n - 1 - t;
+        void put(int x, int y, int c) {
+            for (int i=0; i<turn; i++) {
+                int t=x;
+                x=y;
+                y=n-1-t;
             }
-            setRGB(x, y, c < 0 ? 0 : 0xff000000 | c);
+            setRGB(x, y, c==hole ? 0 : 0xff000000 | c);
         }
-        void box(int x, int y, int r, int b, int c) {
+
+        void rect(int x, int y, int r, int b, int c) {
             cut(x,y,r,b,0,c);
         }
-        void cut(int x, int y, int r, int b, int d, int c) {
-            for (int j = y; j <= b; j++) {
-                int inset = Math.max(0, d - Math.min(j-y,b-j));
-                for (int i = x+inset; i <= r-inset; i++) dot(i,j,c);
+
+        void cut(int x, int y, int r, int b, int bevel, int c) {
+            for (int j=y; j<b; j++) {
+                int trim=Math.max(0,bevel-Math.min(j-y,b-1-j));
+                for (int i=x+trim; i<r-trim; i++) put(i,j,c);
             }
         }
-        void rim(int margin, int d, int c) {
-            cut(margin,margin,n-margin-1,n-margin-1,d,c);
-        }
-        // A square-ended pipe with a 45-degree elbow, mirrored into each quadrant.
-        void pipe(int low, int bend, int high, int width, int c) {
-            for (int j=low; j<=high; j++) for (int i=low; i<=high; i++) {
-                int k = Math.min(Math.min(i-low, j-low), i+j-bend-low);
-                if (k >= 0 && k < width) dot(i,j,c);
+
+        // Each horizontal scan line cuts one continuous span. Edges are straight or 45 degrees.
+        void face(int c, int... xy) {
+            for (int y=0; y<n; y++) {
+                int left=n, right=0;
+                for (int i=0, j=xy.length-2; i<xy.length; j=i, i+=2) {
+                    int y1=xy[j+1], y2=xy[i+1];
+                    if ((y1>y)==(y2>y)) continue;
+                    int slope=(xy[i]-xy[j])/(y2-y1);
+                    int x=xy[j]+slope*(y-y1)+Math.min(0,slope);
+                    left=Math.min(left,x);
+                    right=Math.max(right,x);
+                }
+                for (int x=left; x<right; x++) put(x,y,c);
             }
         }
+
+        // Only the additive heat mask has soft edges. The hardware stays on the pixel grid.
+        void radiate(int radius) {
+            var source=new Layer(n).over(this);
+            for (int y=0; y<n; y++) for (int x=0; x<n; x++) {
+                int d=radius*radius;
+                for (int i=Math.max(0,x-radius); i<=Math.min(n-1,x+radius); i++) {
+                    for (int j=Math.max(0,y-radius); j<=Math.min(n-1,y+radius); j++) {
+                        if (source.getRGB(i,j)!=0) d=Math.min(d,(x-i)*(x-i)+(y-j)*(y-j));
+                    }
+                }
+                int alpha=(int)(174*Math.pow(1-Math.sqrt(d)/radius,2));
+                if (alpha>0) setRGB(x,y,(alpha<<24)|0xff6e9e);
+            }
+        }
+
+        void center(int radius, int bevel, int c) {
+            cut(n/2-radius,n/2-radius,n/2+radius,n/2+radius,bevel,c);
+        }
+
+        // Facets of a square casting, with an optional chamfer and a flat strip along the diagonal.
+        void casting(int x, int y, int r, int b, int bevel, int band, int dark, int mid, int light) {
+            for (int j=y; j<b; j++) {
+                int trim=Math.max(0,bevel-Math.min(j-y,b-1-j));
+                for (int i=x+trim; i<r-trim; i++) {
+                    int u=2*i+1-x-r, v=2*j+1-y-b;
+                    int plane=switch(turn) {
+                        case 0 -> u-v;
+                        case 1 -> u+v;
+                        case 2 -> v-u;
+                        default -> -u-v;
+                    };
+                    put(i,j,plane>2*band ? light : plane < -2*band ? dark : mid);
+                }
+            }
+        }
+
+        // A pair of opposing mitres on a horizontal port, facing right.
+        void notch(int tip, int halfWidth, int depth, int c) {
+            for (int i=0; i<halfWidth; i++) {
+                int r=tip-i;
+                rect(r-depth,n/2-1-i,r,n/2-i,c);
+                rect(r-depth,n/2+i,r,n/2+1+i,c);
+            }
+        }
+
         Layer over(Layer... layers) {
-            var g = createGraphics();
+            var g=createGraphics();
             for (var layer : layers) g.drawImage(layer,0,0,null);
             g.dispose();
             return this;
         }
+
         void save(String name) throws IOException {
-            ImageIO.write(this, "PNG", new File(dir,name + ".png"));
+            ImageIO.write(this,"PNG",new File(dir,name+".png"));
         }
     }
 
     static void conductor(boolean split) throws IOException {
-        String name = split ? "phonon-router" : "phonon-transmitter";
-        var body = new Layer(32);
-        var face = new Layer(32);
-        var heat = new Layer(32);
-        body.rim(0,3,ink);
-        body.rim(1,3,coal);
-        body.rim(3,4,pit);
-        for (int q=0; q<4; q++) {
-            body.turn=q;
-            body.cut(1,1,10,10,2,q==2?light:dark);
-            body.cut(2,1,9,8,2,q==1?dark:metal);
-            body.box(4,4,6,6,ink);
-            body.box(4,4,6,4,light);
-            body.box(11,0,20,6,ink);
-            body.box(12,0,19,3,coal);
-        }
+        String name=split ? "phonon-router" : "phonon-transmitter";
+        var body=new Layer(32);
+        var heat=new Layer(32);
+        body.casting(0,0,32,32,0,9,shadow,grey,steel);
+        body.center(16,8,grey);
         for (int pass=0; pass<2; pass++) {
+            var top=new Layer(32);
+            // Build plans draw the unrotated full icon first. Cover its ports before turning.
+            top.center(16,8,grey);
             for (int q=0; q<4; q++) {
-                face.turn = heat.turn = q;
-                boolean lit = (q<2) == (pass==0);
-                if (!split && q%2!=0) {
-                    face.cut(10,7,29,24,3,ink);
-                    face.box(24,10,29,21,lit?light:dark);
-                    face.box(24,12,27,19,metal);
-                    face.box(25,13,28,18,ink);
-                    face.box(26,14,27,17,orange);
+                top.turn=q;
+                boolean lit=(q<2)==(pass==0);
+                if ((q&1)==1 && !split) {
+                    top.face(lit?steel:shadow, 23,16, 30,9, 32,9, 32,23, 30,23);
                     continue;
                 }
-                face.box(15,8,29,23,ink);
-                face.box(16,9,28,22,lit?metal:dark);
-                face.box(16,11,31,20,ink);
-                face.box(16,13,31,18,coal);
-                heat.box(16,14,31,17,white);
+                top.face(lit?peach:red, 21,16, 28,9, 32,9, 32,23, 28,23);
+                top.face(rose, 21,16, 25,12, 28,12, 32,16, 28,20, 25,20);
             }
-            face.turn = heat.turn = 0;
+            top.turn=0;
             if (split) {
-                face.rim(9,4,pit);
-                face.rim(11,3,copper);
-                face.rim(12,2,orange);
-                face.rim(14,1,hot);
-                heat.rim(12,2,white);
+                top.center(8,6,grey);
+                top.center(5,4,pass==0?shadow:steel);
+                top.center(2,1,grey);
+                for (int q : new int[]{0,1,3}) {
+                    top.turn=q;
+                    top.notch(30,5,3,white);
+                }
             } else {
-                face.box(0,9,31,22,ink);
-                face.box(0,11,31,20,coal);
-                face.box(0,14,31,17,pit);
-                heat.box(0,14,31,17,white);
-            }
-            for (int q=0; q<4; q++) {
-                face.turn=q;
-                if (q==2 || (!split && q!=0)) continue;
-                int[] tips=split?new int[]{29}:new int[]{14,26};
-                for (int tip : tips) for (int j=9;j<=22;j++) {
-                    int x=tip-Math.max(j-16,15-j);
-                    face.box(x-4,j,x,j,light);
-                    face.box(x-2,j,x,j,white);
+                top.cut(5,6,27,26,8,pass==0?shadow:steel);
+                top.cut(5,9,27,23,5,grey);
+                for (int tip : new int[]{16,24}) {
+                    top.notch(tip,6,3,white);
                 }
             }
-            // Keep the flow arrows readable even when heatFrac exceeds 1.
-            for (int y=0; y<32; y++) for (int x=0; x<32; x++) {
-                int c = face.getRGB(x,y) & 0xffffff;
-                if (c==white || c==light || c==hot) heat.setRGB(x,y,0);
+            top.save(name+"-top"+(pass+1));
+            if (pass==0) new Layer(32).over(body,top).save(name+"-full");
+        }
+        body.save(name);
+        for (int q=0; q<4; q+=split?1:2) {
+            heat.turn=q;
+            heat.face(white, 17,16, 25,8, 32,8, 32,24, 25,24);
+        }
+        heat.turn=0;
+        if (split) heat.center(5,4,white);
+        else heat.rect(3,12,29,20,white);
+        heat.radiate(8);
+        if (split) {
+            for (int q : new int[]{0,1,3}) {
+                heat.turn=q;
+                heat.notch(30,5,3,hole);
             }
-            face.save(name+"-top"+(pass+1));
-            if (pass==0) new Layer(32).over(body,face).save(name+"-full");
+        } else {
+            for (int tip : new int[]{16,24}) heat.notch(tip,6,3,hole);
         }
         heat.save(name+"-heat");
-        body.save(name);
     }
 
+
     static void exchanger() throws IOException {
-        String name = "infinite-heat-exchanger";
+        String name="infinite-heat-exchanger";
         var base=new Layer(64);
         var top=new Layer(64);
-        var blue=new Layer(64);
+        var water=new Layer(64);
         var steam=new Layer(64);
         var rotor=new Layer(64);
         var heat=new Layer(64);
-        base.rim(0,5,ink);
-        base.rim(2,5,coal);
-        base.rim(6,8,pit);
-        base.rim(13,11,dark);
-        base.rim(15,10,ink);
+        base.rect(0,0,64,64,well);
+        top.casting(0,0,64,64,0,15,shadow,grey,steel);
+        top.center(32,12,grey);
+
+        // Hot faces stop at the edge of the diagonal tubes.
         for (int q=0; q<4; q++) {
-            top.turn=base.turn=rotor.turn=q;
-            var fluid = q%2==0?blue:steam;
-            fluid.turn=q;
-            int shade = q==1?dark:q==3?light:metal;
-            top.cut(1,1,19,19,5,ink);
-            top.cut(2,2,18,18,4,shade);
-            top.cut(4,4,16,16,4,ink);
-            top.cut(6,6,14,14,2,q%2==0?water:light);
-            base.cut(7,7,13,13,2,pit);
-            top.cut(7,7,13,13,2,-1);
-            fluid.cut(7,7,13,13,2,white);
-            top.cut(19,0,44,10,3,ink);
-            top.cut(21,1,42,8,2,shade);
-            top.box(24,2,39,7,ink);
-            top.box(25,3,38,6,0x683f3b);
-            top.box(29,9,34,14,ink);
-            top.box(30,9,33,14,0x683f3b);
-            base.pipe(10,26,30,4,q%2==0?0x455684:metal);
-            fluid.pipe(10,26,30,4,white);
-            // Swept blades rotate under the fixed outer cowl and hub.
-            rotor.cut(32,16,36,31,2,dark);
-            for (int i=0; i<9; i++) {
-                rotor.box(32-i,17+i,37-i,17+i,metal);
-                rotor.box(32-i,17+i,33-i,17+i,light);
-            }
+            top.turn=rotor.turn=q;
+            top.face(q<2?steel:shadow, 44,32, 58,18, 64,18, 64,46, 58,46);
+            top.face(q<2?peach:red, 51,32, 61,22, 64,22, 64,42, 61,42);
+            top.face(rose, 57,32, 64,25, 64,39);
+            rotor.face(steel, 29,32, 29,23, 26,20, 34,20, 34,24, 32,26, 32,32);
+        }
+        heat.face(white, 47,32, 59,20, 64,20, 64,44, 59,44);
+        heat.radiate(9);
+
+        // Blue feed and white return share one diagonal manifold.
+        for (int q=0; q<2; q++) {
+            top.turn=2*q;
+            var liquid=q==0?water:steam;
+            liquid.turn=top.turn;
+            top.face(q==0?steel:shadow, 36,21, 50,7, 57,14, 43,28);
+            top.face(grey, 41,20, 50,11, 53,14, 44,23);
+            top.cut(0,0,36,36,15,grey);
+            top.casting(4,4,32,32,10,4,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
+            top.cut(10,10,26,26,5,hole);
+            liquid.cut(10,10,26,26,5,white);
         }
         top.turn=0;
-        top.rim(12,11,ink);
-        top.rim(14,10,light);
-        top.rim(16,9,dark);
-        top.rim(17,9,-1);
-        top.rim(23,5,ink);
-        top.rim(25,4,steel);
-        top.rim(27,3,ink);
-        top.rim(29,2,orange);
-        heat.box(57,25,60,38,white);
-        heat.box(49,30,54,33,white);
+        top.casting(17,17,47,47,10,5,shadow,grey,steel);
+        top.center(11,6,hole);
+        top.center(4,2,silver);
         base.save(name+"-bottom");
-        blue.save(name+"-water");
-        steam.save(name+"-steam");
-        rotor.save(name+"-rotor");
-        heat.save(name+"-heat");
         top.save(name);
+        water.save(name+"-water");
+        steam.save(name+"-steam");
+        heat.save(name+"-heat");
+        rotor.save(name+"-rotor");
         new Layer(64).over(base,rotor,top).save(name+"-full");
     }
-
     static Layer piston(boolean lit) {
-        var p = new Layer(128);
-        p.cut(80,54,115,73,3,pit);
-        p.box(85,56,115,71,lit?dark:light);
-        p.box(85,lit?56:59,115,lit?68:71,metal);
-        p.box(85,lit?56:69,115,lit?58:71,steel);
-        p.cut(79,55,87,72,2,ink);
-        p.box(81,57,85,70,rust);
-        p.box(81,58,83,69,orange);
-        p.box(81,60,82,67,hot);
-        p.box(89,56,91,71,dark);
+        var p=new Layer(128);
+        p.rect(90,55,114,73,lit?steel:grey);
+        p.rect(90,60,114,68,lit?silver:steel);
+        p.cut(84,49,98,79,6,lit?silver:grey);
+        p.face(lit?gold:fired, 82,57, 90,49, 94,49, 94,79, 90,79, 82,71);
+        p.face(alloy, 82,57, 88,51, 88,77, 82,71);
         return p;
     }
 
@@ -209,85 +239,49 @@ public class HeatSprites {
         var pistons=new Layer(128);
         var east=piston(true);
         var west=piston(false);
-        bed.rim(0,13,ink);
-        bed.rim(3,12,coal);
-        bed.rim(9,10,dark);
-        bed.rim(12,10,pit);
-        bed.rim(35,17,ink);
-        bed.rim(37,16,metal);
-        bed.rim(40,14,dark);
-        bed.rim(42,13,pit);
-        bed.rim(44,12,0x673c39);
-        bed.rim(47,10,0x9a4c39);
-        slag.rim(44,12,white);
-        glow.rim(49,9,0x98412d);
-        glow.rim(53,6,0xffbc72);
+        bed.rect(0,0,128,128,well);
+        slag.center(30,16,white);
+        lid.casting(0,0,128,128,0,12,grey,steel,silver);
+        lid.center(64,34,steel);
+        lid.casting(16,16,112,112,30,11,grey,steel,silver);
+        lid.center(36,20,shadow);
+        lid.center(30,16,hole);
+
         for (int q=0; q<4; q++) {
-            lid.turn=bed.turn=fluid.turn=pistons.turn=glow.turn=q;
+            pistons.turn=q;
             var arm=q<2?east:west;
-            for (int y=54;y<74;y++) for (int x=79;x<=115;x++)
-                if (arm.getRGB(x,y)!=0) pistons.dot(x,y,arm.getRGB(x,y)&0xffffff);
-            // Corner armor with three parallel diagonal air intakes.
-            for (int y=2;y<=43;y++) for (int x=2;x<=43;x++) {
-                int t=x+y;
-                if (t<16 || t>60) continue;
-                int c=ink;
-                if (x>=4 && x<=41 && y>=4 && y<=41 && t>=18 && t<=57) {
-                    c = q==3?light:q==1?dark:metal;
-                    if (x<8 || y<8 || t<23 || x>37 || y>37 || t>52) {
-                        boolean lit = switch(q) {
-                            case 0 -> y<8 || x>37;
-                            case 1 -> x>37 || y>37 || t>52;
-                            case 2 -> x<8 || y>37;
-                            default -> x<8 || y<8 || t<23;
-                        };
-                        c=lit?(q==3?steel:light):(q==1?coal:dark);
-                    }
-                    if (t>=32 && t<=44 && Math.abs(x-y)<=16 && Math.floorMod(x-y+3,12)<6)
-                        c=t>41?coal:ink;
-                }
-                lid.dot(x,y,c);
+            for (int y=0; y<arm.n; y++) for (int x=0; x<arm.n; x++) {
+                int color=arm.getRGB(x,y);
+                if (color!=0) pistons.put(x,y,color&0xffffff);
             }
-            // Paired coolant channels and four fluid gauges.
-            for (int k : new int[]{29,36}) {
-                bed.pipe(k,43,52,5,bronze);
-                bed.pipe(k,43,52,3,gold);
-                bed.pipe(k,43,52,1,lemon);
-            }
-            lid.cut(42,27,51,42,2,ink);
-            lid.cut(44,29,49,40,1,bronze);
-            lid.box(45,30,48,39,gold);
-            lid.cut(27,42,42,51,2,ink);
-            lid.cut(29,44,40,49,1,bronze);
-            lid.box(30,45,39,48,gold);
-            lid.cut(23,23,36,36,4,ink);
-            lid.cut(25,25,34,34,3,light);
-            lid.cut(27,27,32,32,1,-1);
-            bed.cut(27,27,32,32,1,0x345446);
-            fluid.cut(27,27,32,32,1,white);
-            // Cylinder cap, fixed sleeve, hot indicators and crucible lips.
-            lid.cut(105,45,127,82,6,ink);
-            lid.cut(107,47,125,80,5,q<2?light:coal);
-            lid.cut(109,49,123,78,4,q<2?metal:dark);
-            lid.box(120,53,125,74,ink);
-            lid.box(122,54,125,73,q<2?steel:metal);
-            lid.box(110,56,116,71,ink);
-            lid.box(112,58,114,69,copper);
-            glow.box(112,58,114,69,white);
-            lid.cut(97,49,108,78,3,ink);
-            lid.cut(99,51,106,76,2,q<2?light:dark);
-            lid.box(100,54,103,73,q<2?steel:metal);
-            for (int i=0;i<10;i++) {
-                bed.box(46+i,52-i,49+i,54-i,rust);
-                glow.box(47+i,52-i,48+i,53-i,hot);
-            }
+
+            lid.turn=fluid.turn=glow.turn=q;
+            // Diagonal quench channels and their forked alloy collars.
+            int rail=q==3?steel:q==1?shadow:grey;
+            lid.face(rail, 0,16, 16,0, 36,20, 20,36);
+            lid.face(rail, 0,29, 17,46, 17,55, 0,38);
+            lid.face(rail, 29,0, 46,17, 55,17, 38,0);
+            lid.face(shadow, 6,14, 14,6, 31,23, 23,31);
+            lid.face(hole, 11,19, 19,11, 29,21, 21,29);
+            fluid.face(white, 11,19, 19,11, 29,21, 21,29);
+            lid.face(q==1?grey:q==3?silver:steel, 12,38, 38,12, 51,25, 25,51);
+            lid.face(q==1?fired:q==3?gold:alloy, 19,39, 39,19, 46,26, 26,46);
+            glow.face(white, 19,39, 39,19, 46,26, 26,46);
         }
-        lid.turn=glow.turn=0;
-        lid.rim(55,8,rust);
-        lid.rim(57,6,orange);
-        lid.rim(59,4,hot);
-        lid.rim(61,2,white);
-        glow.rim(55,8,-1);
+        for (int q=0; q<4; q++) {
+            lid.turn=q;
+            boolean lit=q<2;
+            // Slots for the sliding heads. Their stems disappear under the fixed dies.
+            lid.rect(92,52,113,76,hole);
+            lid.face(lit?silver:grey, 101,51, 114,38, 128,38, 128,90, 114,90, 101,77);
+            lid.face(lit?steel:shadow, 109,55, 121,43, 128,43, 128,85, 121,85, 109,73);
+            lid.face(lit?gold:fired, 114,59, 126,47, 128,47, 128,81, 126,81, 114,69);
+            lid.face(alloy, 119,64, 128,55, 128,73);
+        }
+        glow.turn=0;
+        glow.center(19,10,0x98462e);
+        glow.center(12,7,0xffd17d);
+        glow.center(6,3,white);
         bed.save(name+"-bottom");
         fluid.save(name+"-doralian");
         slag.save(name+"-liquid");
@@ -301,7 +295,7 @@ public class HeatSprites {
     }
 
     public static void main(String[] args) throws IOException {
-        dir = new File(args.length>0 ? args[0] : "assets/sprites");
+        dir=new File(args.length>0 ? args[0] : "assets/sprites");
         dir.mkdirs();
         conductor(false);
         conductor(true);
