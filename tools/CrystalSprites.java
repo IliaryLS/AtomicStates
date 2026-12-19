@@ -3,7 +3,7 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Pixel sources for the two static crystal items. Pass the destination sprite directory. */
+/** Pixel sources for the two crystal items and their orange Myriad Alloy phases. */
 public class CrystalSprites {
     private final BufferedImage icon = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
 
@@ -22,43 +22,118 @@ public class CrystalSprites {
         }
     }
 
-    private void thorium() {
-        int shade = 0xa94a73, body = 0xf886b1, light = 0xffd5e3;
-        // Lay the three rods back to front, with a bevel at each exposed end.
-        for (int i = 0; i < 3; i++) {
-            int x = 2 + 6*i, y = 14 - 6*i;
-            face(shade, x,y+4, x+4,y, x+7,y, x+16,y+9, x+16,y+13, x+13,y+16, x+9,y+16, x,y+7);
-            face(body, x,y+3, x+3,y, x+7,y, x+16,y+9, x+16,y+12, x+13,y+15,
-                x+11,y+15, x+9,y+13, x+9,y+10, x+2,y+3);
-            face(light, x+2,y+1, x+3,y, x+7,y, x+15,y+8, x+11,y+8, x+10,y+9);
+    private static final int[] fuel = {0, 0xffa94a73, 0xfff886b1, 0xffffd5e3};
+    private static final int[] crystal = {0, 0xffb57523, 0xffeac34f, 0xffffeda9};
+    private static final int[] alloy = {0, 0xffb83b2c, 0xffff8a47, 0xffffb87c};
+
+    private void thorium(int[] colors) {
+        // Two cells in back, one in front. All three have the same hexagonal end face.
+        for (int x : new int[]{10, 24, 17}) {
+            int y = x == 17 ? 19 : 9;
+            for (int depth = 5; depth >= 0; depth--) {
+                int u = x - depth / 2, v = y + depth;
+                face(colors[depth == 0 ? 2 : 1], u,v-6, u+6,v-3, u+6,v+3, u,v+6, u-6,v+3, u-6,v-3);
+            }
+            face(colors[3], x-6,y-3, x,y-6, x+6,y-3, x+6,y+3, x+2,y+1, x+2,y-1);
         }
     }
 
-    private void doralia() {
-        int shade = 0xb57523, body = 0xeac34f, light = 0xffeda9;
-        // Two smaller offshoots flank the tall central point.
-        face(shade, 2,10, 8,10, 16,18, 16,30, 13,30, 2,19);
-        face(body, 2,10, 8,10, 15,17, 15,26, 2,13);
-        face(light, 2,10, 8,10, 14,16, 8,16);
+    private void doralia(int[] colors) {
+        int shade = colors[1], body = colors[2], light = colors[3];
+        // The long crystals grow outwards behind two shorter foreground shards.
+        face(shade, 1,8, 9,12, 16,26, 12,29, 4,21);
+        face(body, 1,8, 9,12, 16,26, 8,19);
+        face(light, 1,8, 9,12, 7,17);
 
-        face(shade, 10,8, 17,1, 24,8, 24,19, 13,30, 10,27);
-        face(body, 15,11, 21,5, 24,8, 24,19, 15,28);
-        face(light, 10,8, 17,1, 24,8, 17,15);
+        face(shade, 13,1, 20,9, 19,26, 12,30, 9,11);
+        face(body, 13,1, 20,9, 19,26, 14,28);
+        face(light, 13,1, 20,9, 14,15);
 
-        face(shade, 13,23, 22,14, 30,14, 30,21, 21,30, 13,30);
-        face(body, 13,26, 25,14, 30,14, 30,18, 21,27, 13,27);
-        face(light, 24,14, 30,14, 30,20, 24,20);
+        face(shade, 28,5, 28,15, 20,30, 12,30, 18,15);
+        face(body, 28,5, 28,15, 17,29, 13,29);
+        face(light, 28,5, 28,15, 21,18);
+
+        face(shade, 31,18, 27,26, 20,30, 15,30, 23,21);
+        face(body, 31,18, 27,24, 18,29, 23,21);
+        face(light, 31,18, 27,22, 23,21);
+
+        face(shade, 4,17, 12,20, 17,30, 10,29, 6,25);
+        face(body, 4,17, 12,20, 17,30);
+        face(light, 4,17, 12,20, 11,23);
+    }
+
+    // Signed distance to the edges of three nested masks: silhouette, midtones and highlights.
+    // Blending distances keeps all frames opaque or clear, using only the original alloy palette.
+    private static double[][] fields(BufferedImage frame) {
+        int[] pixels = frame.getRGB(0, 0, 32, 32, null, 0, 32);
+        int[] value = new int[pixels.length];
+        for (int i = 0; i < pixels.length; i++) {
+            int level = 0;
+            while (level < alloy.length && pixels[i] != alloy[level]) level++;
+            if (level == alloy.length) throw new IllegalArgumentException("Unexpected alloy color");
+            value[i] = level;
+        }
+        var distance = new double[alloy.length][pixels.length];
+        for (int layer = 1; layer < alloy.length; layer++) {
+            for (int i = 0; i < value.length; i++) {
+                boolean inside = value[i] >= layer;
+                int min = 32*32*2;
+                for (int j = 0; j < value.length; j++) {
+                    if ((value[j] >= layer) == inside) continue;
+                    int dx = i%32 - j%32, dy = i/32 - j/32;
+                    min = Math.min(min, dx*dx + dy*dy);
+                }
+                distance[layer][i] = (inside ? 1 : -1) * (Math.sqrt(min) - .5);
+            }
+        }
+        return distance;
+    }
+
+    private static void transition(File dir, int from, double[][] a, int to, double[][] b) throws IOException {
+        for (int n = from + 1; n < to; n++) {
+            double t = (n - from) / (double)(to - from);
+            t = t*t*(3 - 2*t);
+            var frame = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < 32*32; i++) {
+                int level = 0;
+                for (int k = 1; k < alloy.length; k++) {
+                    if (a[k][i]*(1 - t) + b[k][i]*t >= 0) level = k;
+                }
+                frame.setRGB(i%32, i/32, alloy[level]);
+            }
+            ImageIO.write(frame, "png", new File(dir, "myriad-alloy" + n + ".png"));
+        }
+    }
+
+    private static void phase(File dir, BufferedImage shape, int start, int center, int end) throws IOException {
+        var sprites = new File("assets/sprites");
+        var a = ImageIO.read(new File(sprites, "myriad-alloy" + start + ".png"));
+        var b = ImageIO.read(new File(sprites, "myriad-alloy" + (end == 121 ? 1 : end) + ".png"));
+        var key = fields(shape);
+        transition(dir, start, fields(a), center - 1, key);
+        for (int n = center - 1; n <= center + 1; n++) {
+            ImageIO.write(shape, "png", new File(dir, "myriad-alloy" + n + ".png"));
+        }
+        transition(dir, center + 1, key, end, fields(b));
     }
 
     public static void main(String[] args) throws IOException {
         if (args.length != 1) throw new IllegalArgumentException("Expected output directory");
         var dir = new File(args[0]);
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
-        var fuel = new CrystalSprites();
-        var crystal = new CrystalSprites();
-        fuel.thorium();
-        crystal.doralia();
-        ImageIO.write(fuel.icon, "png", new File(dir, "crystal-thorium.png"));
-        ImageIO.write(crystal.icon, "png", new File(dir, "doralia.png"));
+        var thorium = new CrystalSprites();
+        var doralia = new CrystalSprites();
+        thorium.thorium(fuel);
+        doralia.doralia(crystal);
+        ImageIO.write(thorium.icon, "png", new File(dir, "crystal-thorium.png"));
+        ImageIO.write(doralia.icon, "png", new File(dir, "doralia.png"));
+
+        // Draw the same facets in orange. Frame 1 follows 120 at the loop seam.
+        var alloyThorium = new CrystalSprites();
+        var alloyDoralia = new CrystalSprites();
+        alloyThorium.thorium(alloy);
+        alloyDoralia.doralia(alloy);
+        phase(dir, alloyDoralia.icon, 60, 72, 83);
+        phase(dir, alloyThorium.icon, 97, 108, 121);
     }
 }

@@ -1,4 +1,5 @@
 import arc.Core;
+import arc.Events;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
@@ -8,8 +9,13 @@ import arc.graphics.PixmapIO;
 import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
+import arc.graphics.g2d.TextureRegion;
 import arc.util.ScreenUtils;
+import arc.util.Time;
+import java.util.BitSet;
+import java.util.HashSet;
 import mindustry.ClientLauncher;
+import mindustry.game.EventType.Trigger;
 import mindustry.type.Item;
 
 import static mindustry.Vars.clientLoaded;
@@ -23,6 +29,9 @@ public class CrystalItemCheck extends ClientLauncher {
         "thorium", "dp-crystal-thorium", "dp-einsteinium", "dp-myriad-alloy", "dp-doralia", "surge-alloy"
     };
     static final int pitch = 152, width = ids.length * pitch, height = pitch + 48;
+    static final String[] targets = {"dp-doralia", "dp-crystal-thorium"};
+    static final int[] peaks = {72, 108}; // one-based sprite suffixes
+    static final int canvasHeight = 440, transitionHeight = pitch * targets.length;
     static String pack;
     static Fi out;
 
@@ -34,7 +43,7 @@ public class CrystalItemCheck extends ClientLauncher {
         System.setProperty("mindustry.data.dir", out.child("game").absolutePath());
         var cfg = new SdlConfig();
         cfg.width = width;
-        cfg.height = height;
+        cfg.height = canvasHeight;
         cfg.initialVisible = cfg.vSyncEnabled = false;
         cfg.disableAudio = true;
         new SdlApplication(new CrystalItemCheck(), cfg);
@@ -69,7 +78,7 @@ public class CrystalItemCheck extends ClientLauncher {
     static void preview() {
         Draw.flush();
         Draw.reset();
-        Draw.proj(0, 0, width, height);
+        Draw.proj(0, 0, width, canvasHeight);
         Gl.clearColor(.145f, .149f, .184f, 1);
         Gl.clear(Gl.colorBufferBit);
         Draw.color(.10f, .106f, .133f, 1);
@@ -101,6 +110,107 @@ public class CrystalItemCheck extends ClientLauncher {
         }
     }
 
+    static boolean same(TextureRegion a, TextureRegion b) {
+        return a.texture == b.texture && a.u == b.u && a.v == b.v && a.u2 == b.u2 && a.v2 == b.v2;
+    }
+
+    static void transitions(Item alloy) {
+        Gl.clearColor(.145f, .149f, .184f, 1);
+        Gl.clear(Gl.colorBufferBit);
+        Draw.color(.10f, .106f, .133f, 1);
+        Fill.rect(width - pitch / 2, transitionHeight / 2, pitch, transitionHeight);
+        Draw.reset();
+        for (int row = 0; row < targets.length; row++) {
+            int y = transitionHeight - pitch / 2 - row * pitch;
+            int[] offsets = {-10, -8, -5, -3, 0};
+            for (int col = 0; col < offsets.length; col++) {
+                var frame = Core.atlas.find(alloy.name + (peaks[row] + offsets[col]));
+                Draw.rect(frame, col * pitch + pitch / 2, y, 128, 128);
+            }
+            Draw.rect(content.item(targets[row]).fullIcon, width - pitch / 2, y, 128, 128);
+        }
+        Draw.flush();
+        ScreenUtils.saveScreenshot(out.child("myriad-transitions.png"), 0, 0, width, transitionHeight);
+    }
+
+    // Render each icon at 1:1, with a four-pixel gutter on all sides.
+    static void cell(TextureRegion icon, int index) {
+        icon.texture.setFilter(TextureFilter.nearest);
+        Draw.rect(icon, index % 12 * 40 + 20, 440 - index / 12 * 40 - 20, 32, 32);
+    }
+
+    // DataImagePacker antialiases sprites before packing. Check exact colors and masks in its input.
+    static BitSet silhouette(String id, boolean alloy) {
+        var asset = state.data.getImages().find(a -> id.equals("dp-" + a.name));
+        P1Gameplay.check(asset != null, "source " + id);
+        var image = new Pixmap(asset.getCacheFileNoNull());
+        var mask = new BitSet(1024);
+        var colors = new HashSet<Integer>();
+        try {
+            P1Gameplay.check(image.width == 32 && image.height == 32, id + " source size");
+            image.each((x, y) -> {
+                if (image.getA(x, y) == 0) return;
+                mask.set(y * 32 + x);
+                colors.add(image.get(x, y) >>> 8);
+            });
+        } finally {
+            image.dispose();
+        }
+        P1Gameplay.check(!mask.isEmpty(), "blank sprite " + id);
+        if (alloy) {
+            P1Gameplay.check(colors.size() == 3 && colors.contains(0xffb87c) && colors.contains(0xff8a47)
+                && colors.contains(0xb83b2c), id + " palette " + colors);
+        }
+        return mask;
+    }
+
+    static void frameSheet() {
+        Item alloy = content.item("dp-myriad-alloy");
+        P1Gameplay.check(alloy.frames == 120 && alloy.transitionFrames == 0 && alloy.frameTime == 8, "animation");
+        Gl.clearColor(.145f, .149f, .184f, 1);
+        Gl.clear(Gl.colorBufferBit);
+        // Item.loadIcon switches both mutable regions on Trigger.update. Include the wrap to frame 1.
+        for (int i = 0; i <= alloy.frames; i++) {
+            Time.globalTime = i * alloy.frameTime;
+            Events.fire(Trigger.update);
+            int frame = i % alloy.frames + 1;
+            var expected = Core.atlas.find(alloy.name + frame);
+            P1Gameplay.check(expected.found() && expected.width == 32 && expected.height == 32, "region " + frame);
+            P1Gameplay.check(same(alloy.uiIcon, expected) && same(alloy.fullIcon, expected), "frame " + frame);
+            if (i < alloy.frames) cell(alloy.fullIcon, i);
+        }
+        for (int j = 0; j < targets.length; j++) cell(content.item(targets[j]).fullIcon, alloy.frames + j);
+        Draw.flush();
+        var sheet = ScreenUtils.getFrameBufferPixmap(0, 0, 480, 440, true);
+        try {
+            PixmapIO.writePng(out.child("myriad-frames.png"), sheet);
+            transitions(alloy);
+            var masks = new BitSet[alloy.frames];
+            for (int i = 0; i < masks.length; i++) {
+                int left = i % 12 * 40 + 4, top = i / 12 * 40 + 4;
+                boolean visible = false;
+                for (int k = 0; k < 1024 && !visible; k++) {
+                    visible = sheet.get(left + k % 32, top + k / 32) != sheet.get(0, 0);
+                }
+                P1Gameplay.check(visible, "blank rendered frame " + (i + 1));
+                masks[i] = silhouette(alloy.name + (i + 1), true);
+            }
+            int differences = 0;
+            for (int j = 0; j < targets.length; j++) {
+                var reference = silhouette(targets[j], false);
+                for (int frame = peaks[j] - 1; frame <= peaks[j] + 1; frame++) {
+                    var mismatch = (BitSet)reference.clone();
+                    mismatch.xor(masks[frame - 1]);
+                    System.out.printf("FRAME %d %s silhouetteDiff=%d%n", frame, targets[j], mismatch.cardinality());
+                    differences += mismatch.cardinality();
+                }
+            }
+            P1Gameplay.check(differences == 0, "crystal silhouette pixels differ: " + differences);
+        } finally {
+            sheet.dispose();
+        }
+    }
+
     @Override public void update() {
         if (!clientLoaded) { super.update(); return; }
         try {
@@ -108,6 +218,7 @@ public class CrystalItemCheck extends ClientLauncher {
             P1Gameplay.loadAssets(pack);
             for (var patch : state.data.getPatches()) P1Gameplay.check(!patch.error, patch.name);
             preview();
+            frameSheet();
             System.out.println("PASS CrystalItemCheck");
             System.exit(0);
         } catch (Throwable t) {
