@@ -79,6 +79,28 @@
       "layerOffset": -0.01
     },
     {
+      "type": "RegionPart",
+      "name": "dp-skim",
+      "weaponIndex": 1,
+      "mirror": false,
+      "outline": false,
+      "layer": 80,
+      "x": -6.25,
+      "y": -6.75,
+      "progress": {
+        "type": "heat",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0,
+            "end": 0.5
+          }
+        ]
+      },
+      "color": "00000000",
+      "colorTo": "00000040"
+    },
+    {
       "type": "ShapePart",
       "weaponIndex": 0,
       "progress": "charge",

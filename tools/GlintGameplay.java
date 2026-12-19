@@ -10,6 +10,8 @@ import mindustry.entities.Units;
 import mindustry.entities.abilities.MoveEffectAbility;
 import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.entities.bullet.*;
+import mindustry.entities.part.DrawPart;
+import mindustry.entities.part.RegionPart;
 import mindustry.game.*;
 import mindustry.gen.*;
 import mindustry.mod.data.*;
@@ -236,6 +238,15 @@ public class GlintGameplay extends Logic {
             + ", max impact offset=" + worstMiss / tilesize + " tiles");
     }
 
+    static float shadowOpacity(Unit bomber) {
+        var shadow = (RegionPart)bomber.type.parts.find(p -> p instanceof RegionPart r && r.layer == 80);
+        check(shadow != null && shadow.weaponIndex == 1 && shadow.name.equals("dp-skim")
+            && shadow.color.a == 0 && shadow.colorTo.a > 0, "missing Skim shadow");
+        var params = new DrawPart.PartParams();
+        params.heat = bomber.mounts[shadow.weaponIndex].heat;
+        return shadow.progress.getClamp(params) * shadow.colorTo.a;
+    }
+
     void exposure(Block turret, boolean intercept) {
         arena();
         world.tile(66, 40).setBlock(turret, red);
@@ -250,6 +261,7 @@ public class GlintGameplay extends Logic {
         check(!echo.useUnitCap && !echo.hittable && echo.targetable, "echo can absorb fire or costs cap");
         for (int i = 0; i < 45; i++) tick();
         check(Units.closestEnemy(red, gun.x, gun.y, 300, u -> true) == null && bomber.hittable(), "cruise");
+        check(shadowOpacity(bomber) == 0, "shadow during cruise");
         bomber.aim(528, 320);
         bomber.controlWeapons(true, true);
         int start = -1, lock = -1, drop = -1, dead = -1;
@@ -259,6 +271,12 @@ public class GlintGameplay extends Logic {
             bomber.vel.set(bomber.speed(), 0);
             tick();
             if (start < 0 && bomber.mounts[0].charging) start = i;
+            if (start >= 0 && !bomber.dead) {
+                int age = i - start;
+                if (age <= 115) check(shadowOpacity(bomber) > 0.2f, "shadow flickered on attack");
+                if (age == 128) check(shadowOpacity(bomber) > 0 && shadowOpacity(bomber) < 0.2f, "shadow fade");
+                if (age >= 138) check(shadowOpacity(bomber) == 0, "shadow after recovery");
+            }
             if (gun.target instanceof Unit u && lock < 0) {
                 check(u.type == echo, "lock on actual bomber");
                 lock = i;
@@ -354,6 +372,7 @@ public class GlintGameplay extends Logic {
             }
         }
         check(first >= 0 && first < 17, "no automatic contact");
+        check(shadowOpacity(bomber) == 0, "patrol alone triggered attack shadow");
         check(bomber.health == bomber.maxHealth && patrol.health == patrol.maxHealth, "contact damage");
         if (fog) check(patrol.inFogTo(blue), "bomber gained vision of patrol");
         // No attack order. Let the enemy fighter acquire a contact and fire on its own.
