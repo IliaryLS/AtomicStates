@@ -4,6 +4,8 @@ import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
 import arc.util.Time;
 import mindustry.content.Blocks;
+import mindustry.content.Items;
+import mindustry.content.Liquids;
 import mindustry.core.*;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
@@ -11,6 +13,7 @@ import mindustry.io.*;
 import mindustry.logic.LAssembler;
 import mindustry.logic.LExecutor;
 import mindustry.logic.MessageType;
+import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -21,8 +24,9 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--scathe]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
+ * --scathe checks the embedded interceptor independently of other map scripts.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
@@ -66,7 +70,9 @@ public class WpMapCheck implements ApplicationListener {
             state.rules = rules;
             System.out.printf("map=%s size=%dx%d pvp=%s canGameOver=%s%n",
                 argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
-            if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
+            if (argv.length > 1 && argv[1].equals("--scathe")) {
+                checkScathe();
+            } else if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
                 require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
                 if (argv[1].equals("--mcv-mobile")) {
                     for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
@@ -159,6 +165,74 @@ public class WpMapCheck implements ApplicationListener {
     private static void tick() {
         Time.delta = 1;
         logic.update();
+    }
+
+    // The Blueprint Lab contains many unrelated helper scripts. Only this
+    // processor must be unique. Never enable it or inject code from disk.
+    private static LogicBuild interceptor() {
+        LogicBuild found = null;
+        for (var b : Groups.build) {
+            if (!(b instanceof LogicBuild l) || b.block != Blocks.worldProcessor
+                || !"scathe-antimissile".equals(identify(l.code))) continue;
+            require(found == null, "duplicate interceptor");
+            found = l;
+        }
+        require(found != null, "missing interceptor");
+        require(found.enabled && found.team == Team.sharded && found.links.isEmpty(), "interceptor wiring");
+        require(!found.executor.stop && found.executor.instructions.length > 0, "inactive interceptor");
+        return found;
+    }
+
+    private static void checkScathe() throws Exception {
+        var wp = interceptor();
+        var code = normalize(wp.code);
+        if (argv.length == 3) {
+            var source = Files.readString(Path.of(argv[2], "scathe-antimissile-wp.mlog"));
+            require(code.equals(normalize(source)), "interceptor source mismatch");
+        }
+        System.out.printf("scathe (%d,%d) team=%d instructions=%d code=%s%n",
+            wp.tileX(), wp.tileY(), wp.team.id, wp.executor.instructions.length, hash(code));
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        for (int i = 0; i < 60; i++) tick();
+        require(interceptor() == wp && wp.ipt == 100, "interceptor did not start");
+        var copy = Core.settings.getDataDirectory().child("scathe.msav");
+        SaveIO.write(copy);
+        SaveIO.load(copy);
+        wp = interceptor();
+        require(normalize(wp.code).equals(code), "interceptor changed after reload");
+
+        // Only modify the disposable, reloaded world. Keep the targets still
+        // and run the real processor scheduler without other targeting logic.
+        for (var unit : Groups.unit.copy()) unit.remove();
+        var tile = world.tile(60, 60);
+        tile.setBlock(Blocks.scathe, Team.sharded);
+        var gun = (TurretBuild)tile.build;
+        gun.liquids.add(Liquids.oil, 90);
+        for (int i = 0; i < 35; i++) gun.handleItem(gun, Items.titanium);
+        gun.updateConsumption();
+        require(gun.hasAmmo(), "missing titanium ammo");
+        for (var type : List.of("scathe-missile", "scathe-missile-phase",
+                "scathe-missile-surge", "dp-meridian-missile-oblivion")) {
+            require(content.unit(type) != null, "missing missile " + type);
+            var missile = content.unit(type).spawn(Team.crux, gun.x + 30 * tilesize, gun.y);
+            awaitShooting(wp, gun, true);
+            require(wp.executor.optionalVar("target").obj() == missile, "wrong target " + type);
+            missile.remove();
+            awaitShooting(wp, gun, false);
+            System.out.println("PASS intercept and release " + type);
+        }
+    }
+
+    private static void awaitShooting(LogicBuild wp, TurretBuild gun, boolean firing) {
+        state.teams.updateTeamStats();
+        for (int i = 0; i < 60 && gun.logicShooting != firing; i++) {
+            Time.delta = 1;
+            state.tick++;
+            logicVars.update();
+            wp.update();
+        }
+        require(gun.logicShooting == firing, "expected logicShooting=" + firing);
     }
 
     // Drive Logic.update itself: v160.8 decides whether to check victory BEFORE
