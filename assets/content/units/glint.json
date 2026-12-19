@@ -1,0 +1,119 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "flying": true,
+  "omniMovement": false,
+  "circleTarget": true,
+  "defaultCommand": "move",
+  "commands": [
+    "move",
+    "enterPayload",
+    "assist"
+  ],
+  "stances": [
+    "stop",
+    "patrol",
+    "pursuetarget",
+    "holdposition",
+    "ram"
+  ],
+  "isEnemy": false,
+  "itemCapacity": 0,
+  "health": 95,
+  "hitSize": 7,
+  "speed": 4,
+  "accel": 0.14,
+  "drag": 0.1,
+  "rotateSpeed": 8,
+  "engineOffset": 4.5,
+  "engineSize": 1.65,
+  "trailColor": "8abcd1b4",
+  "trailLength": 5,
+  "circleTargetRadius": 62,
+  "targetGround": false,
+  "targetAir": true,
+  "targetBuildingsMobile": false,
+  "weapons": [
+    {
+      "x": 3.875,
+      "y": -1,
+      "shootY": 2.25,
+      "mirror": true,
+      "alternate": true,
+      "reload": 32,
+      "shootCone": 26,
+      "shootSound": "shootMissileSmall",
+      "recoil": 0,
+      "ejectEffect": "none",
+      "bullet": {
+        "type": "MissileBulletType",
+        "damage": 19,
+        "speed": 6.4,
+        "lifetime": 28,
+        "rangeOverride": 104,
+        "keepVelocity": false,
+        "width": 4,
+        "height": 9,
+        "homingDelay": 3,
+        "homingRange": 94,
+        "homingPower": 0.06,
+        "weaveMag": 0,
+        "collidesGround": false,
+        "collidesTiles": false,
+        "targetBlocks": false,
+        "collidesAir": true,
+        "frontColor": "e6fcff",
+        "backColor": "8abcd1",
+        "trailColor": "8abcd1",
+        "trailWidth": 1.25,
+        "trailLength": 6,
+        "shootEffect": {
+          "type": "ParticleEffect",
+          "particles": 4,
+          "length": 7,
+          "lifetime": 8,
+          "cone": 28,
+          "sizeFrom": 1.6,
+          "sizeTo": 0,
+          "colorFrom": "f2fcff",
+          "colorTo": "8abcd100"
+        },
+        "smokeEffect": "none",
+        "despawnEffect": "none",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 9,
+              "sizeFrom": 1,
+              "sizeTo": 10,
+              "strokeFrom": 1.8,
+              "strokeTo": 0,
+              "colorFrom": "ffffff",
+              "colorTo": "8abcd100"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 7,
+              "length": 14,
+              "lifetime": 13,
+              "cone": 360,
+              "line": true,
+              "lenFrom": 4,
+              "lenTo": 0,
+              "strokeFrom": 1.4,
+              "strokeTo": 0,
+              "colorFrom": "d8faff",
+              "colorTo": "8abcd1"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
