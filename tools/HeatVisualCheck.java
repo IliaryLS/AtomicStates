@@ -54,9 +54,13 @@ public class HeatVisualCheck extends ClientLauncher {
     }
 
     static void center(float wx, float wy, int x, int y) {
+        center(wx,wy,x,y,8);
+    }
+
+    static void center(float wx, float wy, int x, int y, float scale) {
         Draw.flush();
         Draw.reset();
-        Draw.proj(wx-x/8f, wy-y/8f, 160, 80);
+        Draw.proj(wx-x/scale, wy-y/scale, Core.graphics.getWidth()/scale, Core.graphics.getHeight()/scale);
     }
 
     static void capture(int frame) {
@@ -139,17 +143,19 @@ public class HeatVisualCheck extends ClientLauncher {
         Gl.clear(Gl.colorBufferBit);
         var block = verify("infinite-heat-releaser", "", "-bottom", "-water", "-steam",
             "-top1", "-top2", "-heat", "-full");
+        P1Gameplay.check(block.size == 1 && block.uiIcon.width == 32, "releaser footprint and icon");
+        // Four screen pixels per sprite pixel for this single-tile detail view.
         for (int rot=0; rot<4; rot++) {
             var tile = world.tile(10+4*rot,50);
             tile.setBlock(block,Team.sharded,rot);
             var b = (HeatProducerBuild)tile.build;
             int x=84+164*rot;
             var plan = new BuildPlan(tile.x,tile.y,rot,block);
-            center(plan.drawx(),plan.drawy(),x,412);
+            center(plan.drawx(),plan.drawy(),x,412,16);
             block.drawPlanRegion(plan,new Seq<>());
-            center(b.x,b.y,x,248);
+            center(b.x,b.y,x,248,16);
             b.draw();
-            center(b.x,b.y,x,84);
+            center(b.x,b.y,x,84,16);
             b.heat=400;
             b.liquids.set(Liquids.water,450);
             b.liquids.set(content.liquid("dp-steam-water"),450);

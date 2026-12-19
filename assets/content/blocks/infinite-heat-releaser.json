@@ -8,7 +8,7 @@
     "serpulo"
   ],
   "alwaysUnlocked": false,
-  "size": 2,
+  "size": 1,
   "health": 720,
   "rotate": true,
   "rotateDraw": false,
@@ -17,7 +17,7 @@
   "heatOutput": 400,
   "warmupRate": 1000000,
   "liquidCapacity": 600,
-  "ignoreLiquidFullness": false,
+  "ignoreLiquidFullness": true,
   "dumpExtraLiquid": false,
   "consumes": {
     "liquid": {

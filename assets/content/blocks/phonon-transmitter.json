@@ -5,7 +5,7 @@
   "databaseTag": "crafting",
   "buildVisibility": "shown",
   "shownPlanets": [
-    "sun"
+    "serpulo"
   ],
   "alwaysUnlocked": false,
   "size": 1,
@@ -32,8 +32,8 @@
   },
   "fullOverride": "dp-phonon-transmitter-full",
   "requirements": [
-    {"item": "carbide", "amount": 4},
-    {"item": "dp-myriad-alloy", "amount": 2}
+    {"item": "surge-alloy", "amount": 8},
+    {"item": "dp-myriad-alloy", "amount": 4}
   ],
   "hideDetails": false
 }

@@ -219,52 +219,53 @@ public class HeatSprites {
         rotor.save(name+"-rotor");
         new Layer(64).over(base,rotor,top).save(name+"-full");
     }
+
     static void releaser() throws IOException {
         String name="infinite-heat-releaser";
-        var bed=new Layer(64);
-        var frame=new Layer(64);
-        var water=new Layer(64);
-        var steam=new Layer(64);
-        var heat=new Layer(64);
-        bed.rect(0,0,64,64,well);
-        frame.casting(0,0,64,64,0,15,shadow,grey,steel);
-        frame.center(32,14,grey);
-        // The two level gauges stay fixed, clear of the outlet in all four rotations.
+        var bed=new Layer(32);
+        var frame=new Layer(32);
+        var water=new Layer(32);
+        var steam=new Layer(32);
+        var heat=new Layer(32);
+        bed.rect(0,0,32,32,well);
+        frame.casting(0,0,32,32,0,9,shadow,grey,steel);
+        frame.center(16,8,grey);
+
+        // Fixed gauges leave the middle of every side free for the rotating outlet.
         for (int q=0; q<2; q++) {
             frame.turn=2*q;
             var liquid=q==0?water:steam;
             liquid.turn=frame.turn;
-            frame.casting(3,3,23,23,7,3,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
-            frame.cut(8,8,18,18,3,hole);
-            liquid.cut(8,8,18,18,3,white);
-            frame.face(q==0?steel:shadow, 43,13, 51,5, 59,13, 51,21);
-            frame.face(grey, 47,13, 51,9, 55,13, 51,17);
+            frame.casting(1,1,11,11,3,2,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
+            frame.cut(4,4,9,9,1,hole);
+            liquid.cut(4,4,9,9,1,white);
+            frame.face(q==0?steel:shadow, 20,7, 25,2, 30,7, 25,12);
+            frame.face(grey, 23,7, 25,5, 27,7, 25,9);
         }
         frame.turn=0;
-        frame.casting(15,15,49,49,12,8,grey,steel,silver);
-        frame.center(12,6,shadow);
+        frame.casting(8,8,24,24,6,3,grey,steel,silver);
+        frame.center(6,3,shadow);
         bed.save(name+"-bottom");
         frame.save(name);
         water.save(name+"-water");
         steam.save(name+"-steam");
 
-        // DrawHeatOutput turns only the nozzle, direction marks and heat halo.
         for (int pass=0; pass<2; pass++) {
-            var top=new Layer(64);
+            var top=new Layer(32);
             boolean lit=pass==0;
-            top.face(lit?shadow:steel, 0,23, 5,23, 14,32, 5,41, 0,41);
-            top.face(grey, 0,27, 2,27, 7,32, 2,37, 0,37);
-            top.face(lit?steel:shadow, 34,32, 44,22, 57,22, 60,19, 64,19, 64,45, 60,45, 57,42, 44,42);
-            top.face(lit?peach:red, 40,32, 47,25, 57,25, 60,22, 64,22, 64,42, 60,42, 57,39, 47,39);
-            top.face(rose, 48,32, 52,28, 64,28, 64,36, 52,36);
-            top.face(shadow, 21,27, 26,22, 36,22, 46,32, 36,42, 26,42, 21,37);
-            for (int tip : new int[]{32,41}) top.notch(tip,7,4,white);
+            top.face(lit?shadow:steel, 0,11, 3,11, 8,16, 3,21, 0,21);
+            top.face(grey, 0,13, 3,16, 0,19);
+            top.face(lit?steel:shadow, 17,16, 23,10, 32,10, 32,22, 23,22);
+            top.face(lit?peach:red, 20,16, 25,11, 32,11, 32,21, 25,21);
+            top.face(rose, 24,16, 26,14, 32,14, 32,18, 26,18);
+            top.face(shadow, 9,14, 12,11, 18,11, 23,16, 18,21, 12,21, 9,18);
+            for (int tip : new int[]{16,22}) top.notch(tip,5,3,white);
             top.save(name+"-top"+(pass+1));
-            if (lit) new Layer(64).over(bed,frame,top).save(name+"-full");
+            if (lit) new Layer(32).over(bed,frame,top).save(name+"-full");
         }
-        heat.face(white, 30,32, 37,25, 56,25, 60,21, 64,21, 64,43, 60,43, 56,39, 37,39);
-        heat.radiate(7);
-        for (int tip : new int[]{32,41}) heat.notch(tip,7,4,hole);
+        heat.face(white, 15,16, 20,11, 32,11, 32,21, 20,21);
+        heat.radiate(5);
+        for (int tip : new int[]{16,22}) heat.notch(tip,5,3,hole);
         heat.save(name+"-heat");
     }
 

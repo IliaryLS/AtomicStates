@@ -83,7 +83,7 @@ public class P2Logistics extends ClientLauncher {
         }
         if (actual.containsKey("dp-infinite-heat-exchanger")) {
             expected.put("dp-phonon-router", "{dp-myriad-alloy=4, phase-fabric=4, silicon=12}");
-            expected.put("dp-phonon-transmitter", "{carbide=4, dp-myriad-alloy=2}");
+            expected.put("dp-phonon-transmitter", "{dp-myriad-alloy=4, surge-alloy=8}");
             expected.put("dp-infinite-heat-exchanger", "{dp-myriad-alloy=15, metaglass=85, phase-fabric=40, titanium=65}");
             if (actual.containsKey("dp-infinite-heat-releaser")) {
                 expected.put("dp-infinite-heat-releaser", expected.get("dp-infinite-heat-exchanger"));
