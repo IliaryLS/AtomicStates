@@ -1,0 +1,62 @@
+setrate 96
+op mul emblem @thisy @mapw
+op add emblem emblem @thisx
+op mul emblem emblem 2
+op add emblem emblem 8000000
+op add title emblem 1
+set localMode -1
+frame:
+jump poll equal localMode @client
+set localMode @client
+jump clear always 0 0
+poll:
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+getlink logo 0
+jump absent equal logo null
+sensor kind logo @type
+jump inspect strictEqual kind @dp-AtomicStates
+jump absent always 0 0
+inspect:
+sensor x logo @x
+sensor y logo @y
+sensor dx @clientUnit @x
+sensor dy @clientUnit @y
+op sub dx dx x
+op sub dy dy y
+op len d dx dy
+jump absent greaterThan d 8
+jump pulse strictEqual logo active
+set active logo
+op add ty y 1.5
+op sub tx x 1.15
+makemarker texture emblem x y true
+setmarker texture emblem 0 kind 0
+setmarker drawLayer emblem 50 0 0
+setmarker minimap emblem 0 0 0
+setmarker color emblem %ffffff55 0 0
+makemarker text title tx ty true
+setmarker textAlign title @right 0 0
+setmarker drawLayer title 120 0 0
+setmarker minimap title 0 0 0
+setmarker fontSize title 1.1 0 0
+setmarker labelFlags title 1 1 0
+print "[#8abcd1]原子物态[] · [#ffb6c1]退潮以后[]"
+setmarker flushText title 0 0 0
+pulse:
+op mul a @tick 2
+op sin a a 0
+op mul side a 0.08
+op add side side 2.08
+setmarker textureSize emblem side side 0
+jump next always 0 0
+absent:
+jump next equal active null
+clear:
+set active null
+setmarker remove emblem 0 0 0
+setmarker remove title 0 0 0
+next:
+wait 0.05
+jump frame always 0 0

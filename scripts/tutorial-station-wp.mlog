@@ -1,0 +1,72 @@
+setrate 96
+op mul heatId @thisy @mapw
+op add heatId heatId @thisx
+op mul heatId heatId 4
+op add heatId heatId 9000000
+op add westId heatId 1
+op add eastId heatId 2
+op add northId heatId 3
+set localMode -1
+poll:
+jump reset notEqual localMode @client
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+op sub x x 248
+op sub y y 174
+op len distance x y
+jump absent greaterThan distance 17
+jump sample equal visible 1
+set visible 1
+makemarker text heatId 248 165.5 true
+makemarker text westId 237 174 true
+makemarker text eastId 259 174 true
+makemarker text northId 248 182 true
+set id heatId
+style:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 120 0 0
+setmarker fontSize id 1 0 0
+setmarker labelFlags id 1 1 0
+op add id id 1
+jump style lessThanEq id northId
+sample:
+getblock building center 248 174
+getblock building west 243 177
+getblock building east 254 173
+getblock building north 251 177
+sensor heat center @heat
+sensor steamW west @dp-steam-water
+sensor liquid east @dp-liquid-doralian
+sensor steamN north @dp-steam-water
+op floor heat heat 0
+op floor steamW steamW 0
+op floor liquid liquid 0
+op floor steamN steamN 0
+print "[#ffb6c1]01  热源[]  "
+print heat
+setmarker flushText heatId 0 0 0
+print "[#8abcd1]02  西罐蒸汽[]  "
+print steamW
+setmarker flushText westId 0 0 0
+print "[#eac34f]04  东罐熔液[]  "
+print liquid
+setmarker flushText eastId 0 0 0
+print "[#8abcd1]07  北罐蒸汽[]  "
+print steamN
+setmarker flushText northId 0 0 0
+jump next always 0 0
+absent:
+jump next notEqual visible 1
+reset:
+set localMode @client
+set visible 0
+setmarker remove heatId 0 0 0
+setmarker remove westId 0 0 0
+setmarker remove eastId 0 0 0
+setmarker remove northId 0 0 0
+next:
+wait 0.35
+jump poll always 0 0
