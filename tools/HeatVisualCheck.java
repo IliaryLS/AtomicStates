@@ -1,0 +1,137 @@
+import arc.Core;
+import arc.backend.sdl.SdlApplication;
+import arc.backend.sdl.SdlConfig;
+import arc.files.Fi;
+import arc.graphics.Gl;
+import arc.graphics.g2d.Draw;
+import arc.struct.Seq;
+import arc.util.ScreenUtils;
+import arc.util.Time;
+import mindustry.ClientLauncher;
+import mindustry.content.Liquids;
+import mindustry.entities.units.BuildPlan;
+import mindustry.game.Team;
+import mindustry.world.Block;
+import mindustry.world.blocks.heat.HeatConductor.HeatConductorBuild;
+import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
+import mindustry.world.blocks.production.Separator.SeparatorBuild;
+import static mindustry.Vars.*;
+
+/** Controlled render with the actual v160.8 block, plan and atlas paths. Pass an editor-exported ZIP and output folder. */
+public class HeatVisualCheck extends ClientLauncher {
+    static Fi dir;
+    static String zip;
+
+    public static void main(String[] args) {
+        zip = args[0];
+        dir = new Fi(args[1]);
+        dir.mkdirs();
+        System.setProperty("mindustry.data.dir", dir.child("game").absolutePath());
+        var cfg = new SdlConfig();
+        cfg.initialVisible = cfg.vSyncEnabled = false;
+        cfg.disableAudio = true;
+        cfg.width = 1280;
+        cfg.height = 640;
+        new SdlApplication(new HeatVisualCheck(),cfg);
+    }
+
+    static Block verify(String id, String... layers) {
+        Block b = content.block("dp-" + id);
+        P1Gameplay.check(b.uiIcon.found() && b.fullIcon.found() && b.description != null, id);
+        for (var suffix : layers) {
+            var r = Core.atlas.find(b.name+suffix);
+            P1Gameplay.check(r.found() && r.width == b.size*32 && r.height == r.width, id+suffix);
+        }
+        System.out.println(b.name+"  "+b.localizedName+"  "+b.uiIcon.width+"  "+b.description);
+        return b;
+    }
+
+    static void center(float wx, float wy, int x, int y) {
+        Draw.flush();
+        Draw.reset();
+        Draw.proj(wx-x/8f, wy-y/8f, 160, 80);
+    }
+
+    static void capture(int frame) {
+        Gl.clearColor(.125f,.127f,.165f,1);
+        Gl.clear(Gl.colorBufferBit);
+        Time.time=frame;
+        Block smelter = verify("phase-quench-smelter", "", "-bottom", "-liquid", "-doralian",
+            "-piston0", "-piston1", "-piston-icon", "-glow", "-full");
+        Block exchanger = verify("infinite-heat-exchanger", "", "-bottom", "-water", "-steam", "-rotor", "-heat", "-full");
+        for (int i=0; i<2; i++) {
+            var tile=world.tile(10+i*6,10);
+            tile.setBlock(smelter,Team.sharded);
+            var f=(SeparatorBuild)tile.build;
+            f.warmup=i;
+            f.totalProgress=frame*i;
+            f.liquids.set(Liquids.slag,i*80);
+            f.liquids.set(content.liquid("dp-liquid-doralian"),i*80);
+            center(f.x,f.y,168+304*i,470);
+            f.draw();
+        }
+        for (int i=0; i<4; i++) {
+            var tile=world.tile(10+i*4,20);
+            tile.setBlock(exchanger,Team.sharded);
+            var h=(HeatCrafterBuild)tile.build;
+            h.heat=h.sideHeat[i]=40;
+            h.warmup=1;
+            h.totalProgress=frame;
+            h.liquids.set(Liquids.water,500);
+            h.liquids.set(content.liquid("dp-steam-water"),420);
+            center(h.x,h.y,704+156*i,532);
+            h.draw();
+            h.heat=h.sideHeat[i]=h.warmup=h.totalProgress=0;
+            h.liquids.clear();
+            center(h.x,h.y,704+156*i,372);
+            if (i==0) h.draw();
+            if (i==1) Draw.rect(exchanger.uiIcon,h.x,h.y,16,16);
+            if (i==2) Draw.rect(smelter.uiIcon,h.x,h.y,16,16);
+            if (i==3) exchanger.drawPlanRegion(new BuildPlan(tile.x,tile.y,0,exchanger),new Seq<>());
+        }
+        int row=0;
+        for (String id : new String[]{"phonon-transmitter","phonon-router","copper-junction"}) {
+            boolean pipe = id.equals("copper-junction");
+            var block = pipe ? verify(id, "-bottom", "-water", "-steam", "-top")
+                : verify(id, "", "-top1", "-top2", "-heat", "-full");
+            int cy=224-88*row++;
+            center(0,0,72,cy);
+            Draw.rect(block.uiIcon,0,0,8,8);
+            for (int rot=0; rot<4; rot++) {
+                var tile = world.tile(10+rot*2,30+row*3);
+                tile.setBlock(block,Team.sharded,rot);
+                var build = tile.build;
+                var plan = new BuildPlan(tile.x,tile.y,rot,block);
+                center(plan.drawx(),plan.drawy(),196+rot*88,cy);
+                block.drawPlanRegion(plan,new Seq<>());
+                center(build.x,build.y,592+rot*88,cy);
+                if (pipe) build.liquids.clear();
+                else ((HeatConductorBuild)build).heat=0;
+                build.draw();
+                center(build.x,build.y,964+rot*88,cy);
+                if (pipe) {
+                    build.liquids.set(Liquids.water,70);
+                    build.liquids.set(content.liquid("dp-steam-water"),70);
+                } else ((HeatConductorBuild)build).heat=40;
+                build.draw();
+            }
+        }
+        Draw.flush();
+        ScreenUtils.saveScreenshot(dir.child("workshop-"+frame+".png"));
+    }
+
+    @Override public void update() {
+        if (!clientLoaded) { super.update(); return; }
+        try {
+            logic.reset();
+            P1Gameplay.loadPack(zip);
+            capture(0);
+            capture(7);
+            capture(21);
+            System.exit(0);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            System.exit(1);
+        }
+    }
+}

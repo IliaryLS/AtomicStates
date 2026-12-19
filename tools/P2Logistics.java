@@ -81,6 +81,11 @@ public class P2Logistics extends ClientLauncher {
             System.out.println("JUNCTION visible=" + block.isVisible() + " rotate=" + block.rotate + " UI=" + block.uiIcon);
             check(block.isVisible() && block.rotate && block.uiIcon.found(), "buildable junction");
         }
+        if (actual.containsKey("dp-infinite-heat-exchanger")) {
+            expected.put("dp-phonon-router", "{dp-myriad-alloy=4, phase-fabric=4, silicon=12}");
+            expected.put("dp-phonon-transmitter", "{carbide=4, dp-myriad-alloy=2}");
+            expected.put("dp-infinite-heat-exchanger", "{dp-myriad-alloy=15, metaglass=85, phase-fabric=40, titanium=65}");
+        }
         actual.forEach((name, bill) -> {
             if (!bill.equals(expected.get(name))) System.out.println("COST CHANGE " + name + " " + expected.get(name) + " -> " + bill);
         });
@@ -151,8 +156,6 @@ public class P2Logistics extends ClientLauncher {
         pix.dispose();
     }
 
-    // Preserve the old numeric-ID-to-name table. Writing old tiles with the new
-    // registry after state.data.load() can silently change unrelated buildings.
     static void swapPatches(String sample, SaveOptions opts) throws Exception {
         int removed = 0;
         var retained = new TreeMap<String, String>();
@@ -163,6 +166,17 @@ public class P2Logistics extends ClientLauncher {
                 removed++;
             } else if (name.startsWith("dp-")) retained.put(t.x + "," + t.y, name);
         }
+        replacePatchRegion(sample, opts);
+        var after = new TreeMap<String, String>();
+        for (var t : world.tiles) if (t.block().name.startsWith("dp-")) after.put(t.x + "," + t.y, t.block().name);
+        check(retained.equals(after), "changed DP tiles");
+        System.out.println("MAP " + sample + " " + world.width() + "x" + world.height()
+            + " removed=" + removed + " retained=" + retained.size());
+    }
+
+    // Preserve the old numeric-ID-to-name table. Writing old tiles with the new
+    // registry after state.data.load() can silently change unrelated buildings.
+    static void replacePatchRegion(String sample, SaveOptions opts) throws Exception {
         int w = world.width(), h = world.height();
         var original = out.child(sample + "-before.msav");
         var upgraded = out.child(sample + "-after.msav");
@@ -188,10 +202,6 @@ public class P2Logistics extends ClientLauncher {
         SaveIO.load(upgraded);
         check(state.data.getMissingAssets().isEmpty() && content.block(junction) != null, "map assets");
         check(w == world.width() && h == world.height(), "dimensions");
-        var after = new TreeMap<String, String>();
-        for (var t : world.tiles) if (t.block().name.startsWith("dp-")) after.put(t.x + "," + t.y, t.block().name);
-        check(retained.equals(after), "changed DP tiles");
-        System.out.println("MAP " + sample + " " + w + "x" + h + " removed=" + removed + " retained=" + retained.size());
     }
 
     static void migrate() throws Exception {
