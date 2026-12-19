@@ -1,0 +1,715 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import arc.util.Time;
+import mindustry.content.Blocks;
+import mindustry.content.Items;
+import mindustry.content.Liquids;
+import mindustry.core.*;
+import mindustry.game.Team;
+import mindustry.gen.Groups;
+import mindustry.io.*;
+import mindustry.logic.LAssembler;
+import mindustry.logic.LExecutor;
+import mindustry.logic.MessageType;
+import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.regex.Pattern;
+import static mindustry.Vars.*;
+
+/**
+ * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--scathe]
+ * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
+ * --scathe checks the embedded interceptor independently of other map scripts.
+ * Other simulation modes are for the 360x360 Radiation Sickness map.
+ * The optional third argument is a directory of source scripts for a strict comparison.
+ */
+public class WpMapCheck implements ApplicationListener {
+    private static final String IMPACT = "as-radiation-impact-v1";
+    private static final String FLAG = "as-radiation-outbreak-v1";
+    private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
+        "doralia-ecology", "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
+        "entangle-logistics-3", "entangle-logistics-5");
+    private static final int[] PLAYERS = {1, 2, 3, 5};
+    private static final Pattern DP = Pattern.compile("@(?:status-)?dp-[a-zA-Z0-9-]+");
+    private final Map<String, LogicBuild> processors = new TreeMap<>();
+    private static String[] argv;
+
+    public static void main(String[] args) {
+        if (args.length < 1 || args.length > 3) throw new IllegalArgumentException("MAP [mode [sourceDir]]");
+        argv = args;
+        platform = new Platform(){};
+        net = new mindustry.net.Net(platform.getNet());
+        new HeadlessApplication(new WpMapCheck(), e -> { e.printStackTrace(); System.exit(1); });
+    }
+
+    public void init() {
+        try {
+            Core.settings.setDataDirectory(Core.files.local("dist/wp-check-" + System.nanoTime()));
+            loadLocales = false;
+            headless = true;
+            loadSettings();
+            mindustry.Vars.init();
+            UI.loadColors();
+            mindustry.ui.Fonts.loadContentIconsHeadless();
+            content.createBaseContent();
+            content.createModContent();
+            content.init();
+            mods.loadModPatches();
+            logic = new Logic();
+            netServer = new NetServer();
+            var map = MapIO.createMap(new Fi(Path.of(argv[0]).toAbsolutePath().toFile()), true);
+            var rules = map.rules();
+            world.loadMap(map, rules);
+            state.rules = rules;
+            System.out.printf("map=%s size=%dx%d pvp=%s canGameOver=%s%n",
+                argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
+            if (argv.length > 1 && argv[1].equals("--scathe")) {
+                checkScathe();
+            } else if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
+                require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
+                if (argv[1].equals("--mcv-mobile")) {
+                    for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
+                        require(l.code.contains("set keep.last 1"), "missing last-core setting");
+                        l.updateCode(l.code.replace("set keep.last 1", "set keep.last 0"), false, null);
+                    }
+                }
+                checkLastCore();
+            } else {
+                inventory();
+                if (argv.length > 1) exercise(argv[1]);
+            }
+            System.exit(0);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static String identify(String code) {
+        if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
+        if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
+        if (code.contains("@scathe-missile") && code.contains("@titanium")) return "scathe-antimissile";
+        if (code.contains("set doralia.team ") && code.contains("@dp-activated-doralia")) return "doralia-ecology";
+        if (code.contains("outbreakSec") && code.contains("@dp-activated-doralia")) return "radiation-sickness";
+        return null;
+    }
+
+    private static String normalize(String code) {
+        return LAssembler.write(LAssembler.read(code, true)).strip();
+    }
+
+    private static String hash(String code) throws Exception {
+        var bytes = MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(bytes).substring(0, 16);
+    }
+
+    private void inventory() throws Exception {
+        int total = 0;
+        var missing = new TreeSet<String>();
+        String logisticsCode = null;
+        var src = Path.of(argv.length > 2 ? argv[2] : "scripts");
+        for (var b : Groups.build) {
+            if (!(b instanceof LogicBuild l) || !b.block.privileged) continue;
+            total++;
+            String name = identify(l.code);
+            if (name == null) continue;
+            var source = Files.readString(src.resolve(name + "-wp.mlog"));
+            var raw = normalize(l.code);
+            if (name.equals("mcv-core") && raw.contains("set manage.gameover 1"))
+                System.out.println("  MCV manages last-core protection");
+            var ref = normalize(source);
+            var tokens = DP.matcher(raw.replaceAll("\"[^\"]*\"", ""));
+            while (tokens.find()) {
+                var value = logicVars.get(tokens.group(), true);
+                if (value == null || value.obj() == null) missing.add(tokens.group());
+            }
+            System.out.printf("%s (%d,%d) team=%d enabled=%s instructions=%d code=%s source=%s %s%n",
+                name, b.tileX(), b.tileY(), b.team.id, b.enabled, l.executor.instructions.length,
+                hash(raw), hash(ref), raw.equals(ref) ? "MATCH" : "DIFF");
+            for (var link : l.links) {
+                var t = world.tile(link.x, link.y);
+                System.out.printf("  %s=(%d,%d) %s%n", link.name, link.x, link.y, t == null ? "OUTSIDE" : t.block());
+            }
+            if (name.equals("entangle-logistics"))
+                raw.lines().filter(s -> s.startsWith("set logScale ") || s.startsWith("set blockReward ")
+                    || s.startsWith("sensor synEff ")).distinct().forEach(s -> System.out.println("  " + s));
+            if (argv.length > 2) require(raw.equals(ref), "script mismatch " + name);
+            if (name.equals("entangle-logistics")) {
+                if (argv.length > 1) require(logisticsCode == null || logisticsCode.equals(raw),
+                    "per-team logistics programs differ");
+                logisticsCode = raw;
+                name += "-" + b.team.id;
+            }
+            if (processors.put(name, l) != null && argv.length > 1)
+                throw new IllegalStateException("duplicate processor " + name);
+        }
+        var absent = new TreeSet<>(SUITE);
+        absent.removeAll(processors.keySet());
+        System.out.printf("privileged=%d missingScripts=%s missingDP=%s%n", total, absent, missing);
+        if (argv.length > 1) {
+            require(missing.isEmpty(), "unresolved DP references " + missing);
+            require(total == SUITE.size(), "unexpected processor count " + total);
+        }
+    }
+
+    private static void require(boolean ok, String why) {
+        if (!ok) throw new IllegalStateException(why);
+    }
+
+    private static void tick() {
+        Time.delta = 1;
+        logic.update();
+    }
+
+    // The Blueprint Lab contains many unrelated helper scripts. Only this
+    // processor must be unique. Never enable it or inject code from disk.
+    private static LogicBuild interceptor() {
+        LogicBuild found = null;
+        for (var b : Groups.build) {
+            if (!(b instanceof LogicBuild l) || b.block != Blocks.worldProcessor
+                || !"scathe-antimissile".equals(identify(l.code))) continue;
+            require(found == null, "duplicate interceptor");
+            found = l;
+        }
+        require(found != null, "missing interceptor");
+        require(found.enabled && found.team == Team.sharded && found.links.isEmpty(), "interceptor wiring");
+        require(!found.executor.stop && found.executor.instructions.length > 0, "inactive interceptor");
+        return found;
+    }
+
+    private static void checkScathe() throws Exception {
+        var wp = interceptor();
+        var code = normalize(wp.code);
+        if (argv.length == 3) {
+            var source = Files.readString(Path.of(argv[2], "scathe-antimissile-wp.mlog"));
+            require(code.equals(normalize(source)), "interceptor source mismatch");
+        }
+        System.out.printf("scathe (%d,%d) team=%d instructions=%d code=%s%n",
+            wp.tileX(), wp.tileY(), wp.team.id, wp.executor.instructions.length, hash(code));
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        for (int i = 0; i < 60; i++) tick();
+        require(interceptor() == wp && wp.ipt == 100, "interceptor did not start");
+        var copy = Core.settings.getDataDirectory().child("scathe.msav");
+        SaveIO.write(copy);
+        SaveIO.load(copy);
+        wp = interceptor();
+        require(normalize(wp.code).equals(code), "interceptor changed after reload");
+
+        // Only modify the disposable, reloaded world. Keep the targets still
+        // and run the real processor scheduler without other targeting logic.
+        for (var unit : Groups.unit.copy()) unit.remove();
+        var tile = world.tile(60, 60);
+        tile.setBlock(Blocks.scathe, Team.sharded);
+        var gun = (TurretBuild)tile.build;
+        gun.liquids.add(Liquids.oil, 90);
+        for (int i = 0; i < 35; i++) gun.handleItem(gun, Items.titanium);
+        gun.updateConsumption();
+        require(gun.hasAmmo(), "missing titanium ammo");
+        for (var type : List.of("scathe-missile", "scathe-missile-phase",
+                "scathe-missile-surge", "dp-meridian-missile-oblivion")) {
+            require(content.unit(type) != null, "missing missile " + type);
+            var missile = content.unit(type).spawn(Team.crux, gun.x + 30 * tilesize, gun.y);
+            awaitShooting(wp, gun, true);
+            require(wp.executor.optionalVar("target").obj() == missile, "wrong target " + type);
+            missile.remove();
+            awaitShooting(wp, gun, false);
+            System.out.println("PASS intercept and release " + type);
+        }
+    }
+
+    private static void awaitShooting(LogicBuild wp, TurretBuild gun, boolean firing) {
+        state.teams.updateTeamStats();
+        for (int i = 0; i < 60 && gun.logicShooting != firing; i++) {
+            Time.delta = 1;
+            state.tick++;
+            logicVars.update();
+            wp.update();
+        }
+        require(gun.logicShooting == firing, "expected logicShooting=" + firing);
+    }
+
+    // Drive Logic.update itself: v160.8 decides whether to check victory BEFORE
+    // world processors run. Testing only the rule value after setblock misses it.
+    private static void shoot(mindustry.gen.Player player, float x, float y) {
+        player.mouseX = x;
+        player.mouseY = y;
+        player.shooting = true;
+        player.unit().aimX = x;
+        player.unit().aimY = y;
+        player.unit().isShooting = true;
+    }
+
+    private static void checkLastCore() {
+        require(state.rules.canGameOver, "fixture must start with normal victory rules");
+        var team = state.rules.defaultTeam;
+        // Keep exactly two sides in PvP, so a single unguarded tick is fatal.
+        if (state.rules.pvp) {
+            Team.get(3).data().destroyToDerelict();
+            Team.get(5).data().destroyToDerelict();
+        }
+        require(team.core() != null, "missing player core");
+        var cores = team.cores().copy();
+        for (int i=1; i<cores.size; i++) cores.get(i).tile.setBlock(Blocks.air);
+        require(team.cores().size == 1, "expected one core after setup");
+        // Blueprint Lab starts with an Erekir core. Use a supported Serpulo
+        // core for the in-memory test only, without editing the map file.
+        if (team.core().block == Blocks.coreAcropolis) {
+            var tile = team.core().tile;
+            tile.setBlock(Blocks.air);
+            tile.setBlock(Blocks.coreShard, team);
+        }
+        var core = team.core();
+        float x = core.x, y = core.y;
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        var player = mindustry.gen.Player.create();
+        player.team(team);
+        player.unit(mindustry.content.UnitTypes.alpha.spawn(team, x, y));
+        player.add();
+        for (int i=0; i<120; i++) tick();
+        require(!state.gameOver && state.rules.canGameOver, "invalid start");
+        if (Groups.build.contains(b -> b instanceof LogicBuild l && l.code.contains("set keep.last 1"))) {
+            for (int i=0; i<240; i++) {
+                shoot(player,x,y);
+                tick();
+                require(team.core()==core && state.rules.canGameOver && !state.gameOver, "sole core lost");
+            }
+            var extra = world.tile(core.tileX()+12, core.tileY());
+            extra.setBlock(Blocks.coreShard,team);
+            for (int i=0; i<300 && team.cores().size==2; i++) {
+                shoot(player,x,y);
+                tick();
+                require(state.rules.canGameOver && !state.gameOver, "victory rule changed");
+            }
+            require(team.cores().size==1 && team.core().tile==extra, "spare core not packed");
+            for (int i=0; i<240; i++) {
+                shoot(player,extra.build.x,extra.build.y);
+                tick();
+                require(team.cores().size==1 && state.rules.canGameOver && !state.gameOver, "remaining core lost");
+            }
+            System.out.println("PASS embedded last-core lock, spare pack and remaining core lock");
+            return;
+        }
+        for (int cycle=0; cycle<2; cycle++) {
+            int armed = -1, packed = -1;
+            for (int i=0; i<300; i++) {
+                shoot(player, x, y);
+                boolean enabled = state.rules.canGameOver;
+                tick();
+                if (!state.rules.canGameOver && armed < 0) armed = i;
+                if (team.core() != null) continue;
+                packed = i;
+                System.out.printf("cycle=%d armed=%d removed=%d ruleAtStart=%s ruleAtEnd=%s gameOver=%s%n",
+                    cycle, armed, packed, enabled, state.rules.canGameOver, state.gameOver);
+                require(!enabled && !state.gameOver && !state.rules.canGameOver, "unprotected final core");
+                break;
+            }
+            require(armed >= 0 && packed > armed, "no advance guard or failed to pack");
+            player.shooting = player.unit().isShooting = false;
+            for (int i=0; i<120; i++) {
+                tick();
+                require(!state.rules.canGameOver && !state.gameOver, "premature guard release");
+            }
+            var car = Groups.unit.find(u -> u.team == team && !u.dead &&
+                (u.type == content.unit("dp-aleph") || u.type == content.unit("dp-bet") || u.type == content.unit("dp-gimel")));
+            require(car != null, "no MCV");
+            if (cycle == 0) {
+                player.unit(car);
+                for (int i=0; i<300 && team.core()==null; i++) {
+                    shoot(player, x, y);
+                    tick();
+                    require(!state.gameOver, "game ended during redeployment");
+                }
+                require(team.core()!=null, "no redeployment");
+                player.shooting = false;
+                player.unit(mindustry.content.UnitTypes.alpha.spawn(team, x, y));
+                for (int i=0; i<120; i++) tick();
+                require(!state.gameOver && state.rules.canGameOver, "no recovery after deployment");
+                System.out.println("PASS last core redeployed and victory rule restored");
+            } else {
+                car.kill();
+                for (int i=0; i<300 && !state.gameOver; i++) tick();
+                require(state.rules.canGameOver && state.gameOver, "last MCV lost but game did not end");
+                System.out.println("PASS final MCV lost and normal game over triggered");
+            }
+        }
+    }
+
+    private static Set<Integer> crystals() {
+        var result = new TreeSet<Integer>();
+        var crystal = content.block("dp-activated-doralia");
+        for (var tile : world.tiles) if (tile.block() == crystal && tile.team().id == 4)
+            result.add(tile.x * 360 + tile.y);
+        return result;
+    }
+
+    // Headless does not render or play audio. Observe the actual instructions
+    // and their timing, then delegate to the engine unchanged.
+    private static final class ImpactProbe {
+        int sounds, alerts;
+        double impactTick;
+        boolean sawSight, sawFall, sawPulse;
+        float firstY, firstSize;
+        final BitSet slag = new BitSet();
+        final BitSet center = new BitSet();
+
+        ImpactProbe() {
+            for (var tile : world.tiles) if (tile.floor() == Blocks.slag) {
+                slag.set(tile.pos());
+                if (tile.x >= 170 && tile.x < 190 && tile.y >= 170 && tile.y < 190)
+                    center.set(tile.pos());
+            }
+            require(center.cardinality() == 288 && slag.cardinality()>288, "unexpected central slag footprint");
+        }
+
+        void observe(LogicBuild event) {
+            var code = event.executor.instructions;
+            for (int i = 0; i < code.length; i++) {
+                var op = code[i];
+                if (op instanceof LExecutor.PlaySoundI sound) {
+                    require(!sound.positional && sound.id.name.equals("@sfx-explosionAfflict"),
+                        "incorrect impact sound " + sound.id.name);
+                    code[i] = exec -> {
+                        sounds++;
+                        impactTick = state.tick;
+                        require(sound.volume.num()>0 && sound.pan.num()==0, "muted or panned impact");
+                        op.run(exec);
+                    };
+                } else if (op instanceof LExecutor.FlushMessageI msg && msg.type == MessageType.announce) {
+                    code[i] = exec -> {
+                        if (exec.textBuffer.indexOf("PvP 保护结束") >= 0) {
+                            require(sounds==1 && state.tick==impactTick, "announcement not on impact");
+                            alerts++;
+                        }
+                        op.run(exec);
+                    };
+                } else if (op instanceof LExecutor.EffectI fx) {
+                    require(fx.type != null, "unknown logic effect");
+                }
+            }
+        }
+
+        void sample() {
+            if (state.tick == 35520) {
+                sawSight = state.markers.has(8200) && state.markers.has(8201) && !state.markers.has(8204);
+            } else if (state.tick == 35700 || state.tick == 35970) {
+                var rock = (mindustry.game.MapObjectives.TextureMarker)state.markers.get(8204);
+                require(rock!=null && "dp-sundial-meteor".equals(rock.texture.value), "missing meteor texture");
+                require(rock.width>0 && rock.width==rock.height && rock.pos.x==179.5f*8, "bad meteor size or path");
+                if (state.tick == 35700) {
+                    firstY = rock.pos.y;
+                    firstSize = rock.width;
+                } else {
+                    sawFall = firstY>rock.pos.y && rock.pos.y>179.5f*8 && firstSize<rock.width;
+                    require(sounds==0 && !state.rules.objectiveFlags.contains(IMPACT), "early impact");
+                    for (int pos=center.nextSetBit(0); pos>=0; pos=center.nextSetBit(pos+1))
+                        require(world.tile(pos).floor()==Blocks.slag, "terrain changed before impact");
+                }
+            } else if (state.tick == 36010) {
+                sawPulse = !state.markers.has(8204) && state.markers.has(8200) &&
+                    world.tile(179,179).floor()==Blocks.charr && world.tile(170,179).floor()==Blocks.slag;
+            }
+        }
+
+        void verify() {
+            require(sawSight && sawFall && sawPulse, "missing sight, descent or shock front");
+            require(sounds==1 && alerts==1 && impactTick>=36000 && impactTick<=36001,
+                "incorrect impact tick/count " + impactTick + "/" + sounds + "/" + alerts);
+            require(state.rules.objectiveFlags.contains(IMPACT), "missing impact flag");
+            for (int id=8200; id<=8204; id++) require(!state.markers.has(id), "stale marker " + id);
+            for (int pos=slag.nextSetBit(0); pos>=0; pos=slag.nextSetBit(pos+1))
+                require(world.tile(pos).floor()==(center.get(pos) ? Blocks.charr : Blocks.slag), "bad floor at " + pos);
+            System.out.printf("PASS meteor tick=%.0f, one global sound + PvP alert, %d char, %d slag retained%n",
+                impactTick, center.cardinality(), slag.cardinality()-center.cardinality());
+        }
+    }
+
+    private void exercise(String mode) {
+        require(Set.of("--full", "--quick", "--blocked", "--sealed").contains(mode), "unknown mode");
+        require(world.width() == 360 && world.height() == 360 && state.rules.pvp, "not Radiation Sickness");
+        require(processors.keySet().equals(SUITE), "missing processors");
+        require(state.rules.canGameOver && !state.rules.objectiveFlags.contains(FLAG), "unexpected launch rules");
+        require(Team.get(4).cores().isEmpty(), "ecology team in use");
+        var mcv = processors.get("mcv-core");
+        var cell = world.tile(mcv.tileX()+1, mcv.tileY());
+        require(cell.block() == Blocks.worldCell && cell.team() == mcv.team && mcv.links.size == 1
+            && mcv.links.first().name.equals("cell1") && mcv.links.first().x == cell.x && mcv.links.first().y == cell.y
+            && world.tile(mcv.tileX()+2, mcv.tileY()).block() == Blocks.air, "bad cell1 or staging tile");
+        for (var entry : processors.entrySet()) {
+            var wp = entry.getValue();
+            require(wp.enabled && (entry.getKey().startsWith("entangle-logistics-") || wp.team.id == 1),
+                "disabled or wrong owner " + wp);
+        }
+        var event = processors.get("radiation-sickness");
+        var blocked = mode.equals("--blocked");
+        var sealed = mode.equals("--sealed");
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        for (int i=0; i<180; i++) tick();
+        for (var entry : processors.entrySet()) {
+            var wp = entry.getValue();
+            System.out.printf("running %s counter=%d ipt=%d%n", entry.getKey(), wp.executor.counter.numi(), wp.ipt);
+            require(wp.enabled && wp.executor.counter.numi()>0 && !wp.executor.stop, "inactive " + entry.getKey());
+        }
+        require(mcv.executor.optionalVar("ready.cell").obj() == cell.build, "MCV cell not initialized");
+        require(mcv.executor.optionalVar("keep.last").numi() == 1 &&
+                mcv.executor.optionalVar("manage.gameover").numi() == 0, "expected last-core lock without rule changes");
+        checkLogisticsCells();
+        require(content.block("dp-entangle-anchor").itemCapacity == 60, "sender capacity mismatch");
+        require(processors.get("doralia-ecology").executor.optionalVar("as.base").numi() > 0, "no ecology scan");
+        if (blocked) world.tile(179,162).setBlock(Blocks.copperWall, Team.sharded);
+        if (sealed) {
+            for (int x=176; x<=183; x++) for (int y=159; y<=166; y++)
+                world.tile(x,y).setBlock(Blocks.copperWall, Team.sharded);
+        }
+        var impact = new ImpactProbe();
+        impact.observe(event);
+        if (!mode.equals("--full")) state.tick = 35160;
+        for (int i=0; i<36200 && !state.rules.objectiveFlags.contains(FLAG); i++) {
+            tick();
+            impact.sample();
+            // Model a server flag arriving one tick before local playback.
+            if (blocked && state.tick == 35999) state.rules.objectiveFlags.add(IMPACT);
+            if (sealed && state.tick == 36010) {
+                // Restart partway through cooling. Repeat only unfinished terrain work.
+                event.updateCode(event.code, false, null);
+                event.executor.counter.numval = 0;
+                impact.observe(event);
+            }
+        }
+        impact.verify();
+        require(state.tick >= 36000 && state.tick < 36150 && state.rules.objectiveFlags.contains(FLAG),
+            "outbreak timing " + state.tick);
+        System.out.println("event counter=" + event.executor.counter.numi() + " candidate=" + event.executor.optionalVar("candidate").numi());
+        var sites = crystals();
+        require(sites.size() == (sealed ? 0 : 16), "unexpected crystal sites " + sites);
+        for (int pos : sites) require(sites.contains((359-pos%360)*360 + pos/360), "asymmetric cluster");
+        if (sealed) {
+            require(event.executor.optionalVar("candidate").numi() == 49, "search not exhausted");
+            for (int x=176; x<=183; x++) for (int y=159; y<=166; y++)
+                require(world.tile(x,y).block() == Blocks.copperWall, "overwritten wall in sealed zone");
+        } else if (blocked) require(world.tile(179,162).block() == Blocks.copperWall, "wall overwritten");
+        else require(sites.contains(179*360+162), "unexpected outbreak site");
+        System.out.printf("PASS %s outbreak tick=%.0f nodes=%d blocked=%s%n", mode, state.tick, sites.size(), blocked);
+        for (int i=0; i<10; i++) tick();
+        require(event.executor.stop && !state.gameOver, "event failed to finish");
+        for (var wp : processors.values()) if (wp != event) require(wp.enabled && !wp.executor.stop, "stopped " + wp);
+        var copy = Core.settings.getDataDirectory().child("after.msav");
+        SaveIO.write(copy);
+        SaveIO.load(copy);
+        require(state.rules.objectiveFlags.contains(FLAG), "event flag not persisted");
+        // Recompile only the event in the reloaded copy. No ecology tick during this assertion.
+        var reloaded = (LogicBuild)world.tile(2,1).build;
+        var before = crystals();
+        reloaded.updateCode(reloaded.code, false, null);
+        impact.observe(reloaded);
+        reloaded.executor.stop = false;
+        reloaded.executor.counter.numval = 0;
+        for (int i=0; i<500 && !reloaded.executor.stop; i++) reloaded.executor.runOnce();
+        require(reloaded.executor.stop && before.equals(crystals()), "duplicated outbreak after reload");
+        impact.verify();
+        System.out.println("PASS save/load and one-shot event");
+        // Resume the saved game before checking live links. A saved instruction
+        // counter alone can be nonzero even while the world is still paused.
+        var oldFrames = new HashMap<Integer, Double>();
+        for (int id : PLAYERS) oldFrames.put(id, liveLogistics(id).executor.optionalVar("frameCnt").num());
+        double savedTick = state.tick;
+        state.set(GameState.State.playing);
+        for (int i=0; i<180; i++) tick();
+        require(state.tick > savedTick, "world did not resume after reload");
+        for (int id : PLAYERS)
+            require(liveLogistics(id).executor.optionalVar("frameCnt").num() > oldFrames.get(id),
+                "logistics did not resume after reload for " + id);
+        for (var wp : processors.values()) {
+            var loaded = (LogicBuild)world.tile(wp.tileX(), wp.tileY()).build;
+            require(loaded.enabled, "disabled after reload " + loaded);
+            if (wp != event) require(!loaded.executor.stop && loaded.executor.counter.numi() > 0,
+                "not active after reload " + loaded);
+        }
+        checkLogisticsCells();
+        System.out.println("PASS all eight enabled after reload, seven continuing");
+        checkReloadedRefill();
+        if (mode.equals("--full")) {
+            SaveIO.load(copy);
+            state.set(GameState.State.playing);
+            for (int i=0; i<180; i++) tick();
+            checkConcurrentRefill();
+        }
+        checkElimination();
+    }
+
+    private LogicBuild liveLogistics(int id) {
+        var original = processors.get("entangle-logistics-" + id);
+        return (LogicBuild)world.tile(original.tileX(), original.tileY()).build;
+    }
+
+    private void checkLogisticsCells() {
+        var mcv = (LogicBuild)world.tile(0,0).build;
+        var used = new HashSet<mindustry.gen.Building>();
+        var ranges = new HashSet<Integer>();
+        require(mcv.optionalLink("cell1") == world.tile(1,0).build, "MCV storage changed");
+        used.add(mcv.optionalLink("cell1"));
+        for (int id : PLAYERS) {
+            var wp = liveLogistics(id);
+            var ex = wp.executor;
+            var scratch = wp.optionalLink("cell1");
+            require(wp.team.id == id && ex.optionalVar("ti").numi() == id
+                && ex.optionalVar("frameCnt").numi() > 0, "wrong logistics owner " + id);
+            require(wp.links.size == 1 && scratch != null && scratch.block == Blocks.worldCell
+                && scratch.team == wp.team && ex.optionalVar("cell1").obj() == scratch
+                && used.add(scratch), "invalid or shared cell for " + id);
+            for (String name : List.of("aBase", "vBase", "lineBase")) {
+                int base = ex.optionalVar(name).numi();
+                int limit = name.equals("lineBase") ? 12 : 64;
+                for (int i=0; i<limit; i++) require(ranges.add(base+i), "marker collision " + base);
+            }
+        }
+        System.out.println("PASS four owners, five private cells including MCV, distinct marker ranges");
+    }
+
+    // Mutate only the in-memory copy after the map, event and save assertions.
+    // Five requests per team in one pass require the linked queue. Advance
+    // one processor at a time to detect writes to an unserved team immediately.
+    private void checkReloadedRefill() {
+        var fuel = content.item("dp-entangle-operator");
+        var copper = mindustry.content.Items.copper;
+        for (int id : PLAYERS) {
+            var team = Team.get(id);
+            require(team.core() != null, "missing player core " + id);
+            var source = team.core().items;
+            source.clear();
+            source.set(copper, 1000+id);
+            source.set(fuel, 1030+id);
+            for (int i=0; i<5; i++) {
+                int x=110+i*5, y=80+id*10;
+                world.tile(x,y).setBlock(content.block("dp-entangle-vault"), team);
+                world.tile(x,y).build.items.set(fuel, 200);
+                world.tile(x,y+2).setBlock(Blocks.unloader, team);
+            }
+        }
+        state.teams.updateTeamStats();
+        var served = new HashSet<Integer>();
+        for (int id : PLAYERS) {
+            var wp = liveLogistics(id);
+            var frame = wp.executor.optionalVar("frameCnt");
+            int start = frame.numi();
+            for (int i=0; i<50 && frame.numi()==start; i++) {
+                Time.delta=1;
+                state.tick++;
+                logicVars.update();
+                wp.updateTile();
+            }
+            require(frame.numi()==start+1 && wp.executor.optionalVar("spool").obj()==wp.optionalLink("cell1"),
+                "reloaded processor did not use its own memory " + id);
+            served.add(id);
+            for (int owner : PLAYERS) {
+                var stock = Team.get(owner).core().items;
+                int count = served.contains(owner) ? 200 : 0;
+                require(stock.get(copper)==1000+owner-5*count && stock.get(fuel)==1030+owner-5*count,
+                    "wrong debit on team " + owner + " while running " + id);
+                for (int i=0; i<5; i++) {
+                    var v = world.tile(110+i*5,80+owner*10).build.items;
+                    require(v.get(copper)==count && v.get(fuel)==200-count,
+                        "wrong receipt on team " + owner + " while running " + id);
+                }
+            }
+        }
+        System.out.println("PASS reloaded logistics delivered 4 x 5 x 200, no foreign debits or receipts");
+    }
+
+    private void checkElimination() {
+        var team = Team.get(3);
+        team.data().destroyToDerelict();
+        require(team.cores().isEmpty(), "elimination fixture still has a core");
+        for (int i=0; i<180; i++) tick();
+        checkLogisticsCells();
+        for (int id : PLAYERS) {
+            if (id!=team.id) require(Team.get(id).core()!=null, "lost another player's core " + id);
+        }
+        System.out.println("PASS eliminated team 3, other player cores and all privileged links retained");
+    }
+
+    // Run the actual saved processors together with all other map logic.
+    // Only demand and upstream supply are injected at tick boundaries.
+    private void checkConcurrentRefill() {
+        final int n=96;
+        var fuel=content.item("dp-entangle-operator");
+        var copper=mindustry.content.Items.copper;
+        var others=new ArrayList<mindustry.type.Item>();
+        for (var item : content.items()) {
+            if (item!=copper && item!=fuel && (logicVars.lookupLogicId(item)>=0 || item.name.startsWith("dp-")))
+                others.add(item);
+        }
+        // Keep test lanes outside the active Doralia outbreak around (180,180).
+        int[] rows={42,95,257,309};
+        var stores=new mindustry.gen.Building[PLAYERS.length][n];
+        var before=new int[PLAYERS.length][n];
+        var first=new int[PLAYERS.length][n];
+        int low=99;
+        for (int t=0; t<PLAYERS.length; t++) {
+            var team=Team.get(PLAYERS[t]);
+            var source=team.core().items;
+            source.clear();
+            for (var item : others) source.set(item,500);
+            for (int j=0; j<n; j++) {
+                int x=50+4*(j%48), y=rows[t]+6*(j/48);
+                for (int dx=-1; dx<=2; dx++) for (int dy=-1; dy<=3; dy++)
+                    require(world.tile(x+dx,y+dy).build==null, "occupied stress site " + x + "," + y);
+                world.tile(x,y).setBlock(content.block("dp-entangle-vault"),team);
+                stores[t][j]=world.tile(x,y).build;
+                var v=stores[t][j].items;
+                v.set(copper,99);
+                for (var item : others) v.set(item,200);
+                world.tile(x,y+2).setBlock(Blocks.unloader,team);
+            }
+        }
+        state.teams.updateTeamStats();
+        for (int step=1; step<=3600; step++) {
+            for (int t=0; t<PLAYERS.length; t++) {
+                var source=Team.get(PLAYERS[t]).core().items;
+                source.set(copper,3000);
+                source.set(fuel,3000);
+                for (int j=0; j<n; j++) {
+                    var vault=stores[t][j];
+                    var owner=Team.get(PLAYERS[t]);
+                    require(vault.isValid() && vault.team==owner && world.tile(vault.tileX(),vault.tileY()+2).team()==owner,
+                        "test warehouse or gate lost to combat at tick " + step);
+                    var v=vault.items;
+                    require(v.get(copper)>0, "starvation at " + step + " team " + PLAYERS[t]);
+                    v.remove(copper,1);
+                    v.set(fuel,200);
+                    before[t][j]=v.get(copper);
+                    low=Math.min(low,before[t][j]);
+                }
+            }
+            tick();
+            for (int t=0; t<PLAYERS.length; t++) {
+                var source=Team.get(PLAYERS[t]).core().items;
+                int total=0;
+                for (int j=0; j<n; j++) {
+                    var v=stores[t][j].items;
+                    int received=v.get(copper)-before[t][j];
+                    require(received==200-v.get(fuel), "vault ledger at " + step + " team " + PLAYERS[t]);
+                    if (received>0 && first[t][j]==0) first[t][j]=step;
+                    total+=received;
+                }
+                require(total==3000-source.get(copper) && total==3000-source.get(fuel),
+                    "core ledger at " + step + " team " + PLAYERS[t]);
+            }
+        }
+        checkLogisticsCells();
+        for (int t=0; t<PLAYERS.length; t++) {
+            var stats=Arrays.stream(first[t]).summaryStatistics();
+            require(stats.getMin()>0, "unserved vault");
+            System.out.println("team " + PLAYERS[t] + " first sweep complete at " + stats.getMax());
+        }
+        System.out.println("PASS full world, 4 x 96 mixed, 3600 ticks, lowest copper=" + low);
+    }
+}
