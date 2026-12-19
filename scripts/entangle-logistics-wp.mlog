@@ -1,26 +1,26 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.6)
-#   - Multi-team support (teams 1..6, strict integer @team isolation)
-#   - Verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.12)
+#   - Optional: link a private, same-team 512-slot world-cell as cell1 for
+#     96 sorted core refills per team (4 without it). Never share MCV storage.
+#   - One processor per participating team. The building owner is the only
+#     managed team. Do not combine with a shared processor or a second copy.
+#   - v0.6 verified on Mindustry v160.7 executor via Mlogent (5-arg fetch + int @team)
 #   - Operator Synthesizer (3x3):
 #       * Adjacent @message / @world-message auto-guide (throttled every ~2s)
 #       * Track A: ONLY directly-adjacent touching processors (12 perimeter tiles),
 #         O(1) deduplicated, auto-disabled (control enabled 0) as visual link,
 #         logarithmic output: eff = floor(ln(1 + rawCompute) * logScale)
 #       * Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell (linear +8)
-#   - Allocation Engine v0.6 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
-#       * Anti-starvation + Locality: BOTH Anchor->Vault & Core->Vault select the
+#   - Allocation Engine v0.12 (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
+#       * Stock priority + locality: BOTH Anchor->Vault & Core->Vault select the
 #         matching Vault with LOWEST current stock `curItem`, tie-breaking by
 #         closest squared distance `dist2`.
-#       * Multi-Item Vault: reads ALL configured adjacent @unloader & @sorter blocks.
-#       * Wildcard Vault ("空分类"): an unconfigured @sorter (@config == null)
-#         touching a Vault mirrors EVERY available non-operator item up to 200,
-#         triggering a full Core refill once stock dips below `corePullThreshold`
-#         (100) — eliminating 199/200 tick-spam and letting Core ops grow past 30!
-#       * Unconfigured @unloader (@config == null) touching a Vault auto-pauses
-#         (re-enables on valid item select) to prevent operator fuel leaks.
-#       * Anchor (1x1, cap 20): needs 0 ops, triggers at >=10 and drains max
-#         possible (with mixed-item fallback if @totalItems >= 10).
+#       * Only enabled Anchors and Vaults participate in transfers. Read enabled
+#         same-team Unloaders on the perimeter without changing their state.
+#         Empty selection mirrors all cargo. Operators are fuel only and
+#         can be extracted locally by normal Unloaders.
+#       * Anchor (1x1, cap 60): needs 0 ops, triggers at >30 and drains max
+#         possible (per item, skipping blocked cargo).
 #       * Multi-Core: Stage 2C & Stage 3 always link to NEAREST Core on team `ti`
 #         while strictly protecting `coreOpReserve = 30`.
 #   - Visuals:
@@ -29,31 +29,35 @@
 # ==============================================================================
 # Stage 0: Global Tuning Knobs
 setrate 1000
+# Missing DP names can otherwise become null filters for fetch/build.
+jump missing_dp strictEqual @dp-entangle-anchor null
+jump missing_dp strictEqual @dp-entangle-vault null
+jump missing_dp strictEqual @dp-operator-synthesizer null
+jump missing_dp strictEqual @dp-entangle-operator null
+jump init_salt always 0 0
+missing_dp:
+stop
+init_salt:
+op rand salt 65521 0
+op floor salt salt 0
 set loopDelay 0.05
 set logScale 40
 set rateDiv 120
 set blockReward 8
-set batchSize 10
-set corePullThreshold 100
+set sendThreshold 30
+set receiveThreshold 100
 set coreOpReserve 30
-set minTeams 1
-set maxTeams 6
-set linkMax 12
 set rng 37
 set frameCnt 0
 set linkHead 0
 set linkTail 0
-# Extra non-operator DP items for Wildcard (@sorter=null) & mixed-item scans
-set dpItem0 @dp-crystal-thorium
-set dpItem1 @dp-doralia
-set dpItem2 @dp-einsteinium
-set dpItem3 @dp-myriad-alloy
+# Extra non-operator DP items for Wildcard (@unloader=null) & mixed-item scans
 set extraItemCnt 4
 set chkI 0
 dedup_dp_loop:
 jump dedup_dp_done greaterThanEq chkI @itemCount
 lookup item chkIt chkI
-jump dedup_dp_found strictEqual chkIt dpItem0
+jump dedup_dp_found strictEqual chkIt @dp-crystal-thorium
 op add chkI chkI 1
 jump dedup_dp_loop always 0 0
 dedup_dp_found:
@@ -64,22 +68,23 @@ op add totalItemCnt @itemCount extraItemCnt
 # Main Frame Loop (returns here each cycle so rng/frameCnt/link ring persist!)
 # ------------------------------------------------------------------------------
 frame_start:
+# Refresh ownership at every pass, including after save/load.
+sensor ti @this @team
+jump frame_wait lessThanEq ti 0
 op mod msgMod frameCnt 40
 op mod sweepIdx frameCnt 64
 op mul rotPos frameCnt 3
 op mod rotPos rotPos 360
 op sub rotNeg 360 rotPos
-op mod rotNeg rotNeg 360
-set ti minTeams
-team_loop:
-jump frame_wait greaterThan ti maxTeams
 fetch buildCount synCount ti 0 @dp-operator-synthesizer
 fetch buildCount vCount ti 0 @dp-entangle-vault
 fetch buildCount aCount ti 0 @dp-entangle-anchor
 # Rotating sweep of stale top-diamond ShapeMarkers for destroyed buildings
-op mul tOff ti 64
-op add aBase 9200 tOff
-op add vBase 9600 tOff
+# Markers are global. Reserve 256 IDs per owner for shapes and lines.
+op mul tOff ti 256
+op add aBase 9100 tOff
+op add vBase 9164 tOff
+op add lineBase 9228 tOff
 jump sweep_a_ok lessThan sweepIdx aCount
 op add clrId aBase sweepIdx
 setmarker remove clrId 0 0 0
@@ -98,7 +103,7 @@ setmarker remove clrId 0 0 0
 sweep_v_exact:
 op add totB synCount vCount
 op add totB totB aCount
-jump team_next lessThanEq totB 0
+jump frame_wait lessThanEq totB 0
 # ------------------------------------------------------------------------------
 # Stage 1: Operator Synthesizer (@dp-operator-synthesizer, 3x3)
 # ------------------------------------------------------------------------------
@@ -107,7 +112,6 @@ syn_loop:
 jump stage2_init greaterThanEq si synCount
 fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
-sensor curOps syn @dp-entangle-operator
 sensor synCap syn @itemCapacity
 sensor synEff syn @efficiency
 sensor sx syn @x
@@ -149,22 +153,14 @@ sensor atype adj @type
 jump p_msg equal atype @message
 jump p_msg equal atype @world-message
 jump p_cell equal atype @memory-cell
-jump p_w_micro equal atype @micro-processor
-jump p_w_logic equal atype @logic-processor
-jump p_w_hyper equal atype @hyper-processor
-jump p_w_quant equal atype @dp-quantum-processor
-jump p_next always 0 0
-p_w_micro:
 set pWeight 2
-jump p_add_proc always 0 0
-p_w_logic:
+jump p_add_proc equal atype @micro-processor
 set pWeight 8
-jump p_add_proc always 0 0
-p_w_hyper:
+jump p_add_proc equal atype @logic-processor
 set pWeight 25
-jump p_add_proc always 0 0
-p_w_quant:
+jump p_add_proc equal atype @hyper-processor
 set pWeight 60
+jump p_next notEqual atype @dp-quantum-processor
 p_add_proc:
 control enabled adj 0 0 0 0
 op add rawCompute rawCompute pWeight
@@ -179,6 +175,7 @@ jump p_next always 0 0
 p_cell:
 jump p_next lessThanEq synEff 0
 jump p_next equal powDone 1
+sensor curOps syn @dp-entangle-operator
 jump p_next greaterThanEq curOps synCap
 read initFlag adj 63
 jump cell_init_tbl lessThanEq initFlag 0
@@ -186,14 +183,39 @@ read target adj 0
 read seed adj 1
 jump cell_new_blk lessThanEq target 0
 jump cell_new_blk lessThanEq seed 0
+jump cell_new_blk greaterThan seed 60
+op floor integral seed 0
+jump cell_new_blk notEqual integral seed
 read k adj 2
 jump p_next lessThanEq k 0
+op floor integral k 0
+jump p_next notEqual integral k
+set issuing 0
+jump cell_expected always 0 0
+cell_submit:
+jump cell_new_blk notEqual target expected
+# Recompute the immutable table rule. Memory is a public display, not proof.
+op mod k k 61
 op add ht k seed
 op mul ht ht k
 op mod ht ht 61
-op add hidx ht 3
-read hv adj hidx
-jump p_next notEqual hv target
+op mul hv ht 37
+op add hv hv 11
+op mod hv hv 61
+op add hv hv 1
+jump p_next notEqual hv expected
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
+sensor removed adj @dead
+jump p_next notEqual removed 0
+sensor ownerTeam adj @team
+jump p_next notEqual ownerTeam ti
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
@@ -216,20 +238,36 @@ cell_new_blk:
 op mul rng rng 73
 op add rng rng 19
 op mod rng rng 997
-op mod newSeed rng 60
-op add newSeed newSeed 1
-op mul rng rng 53
-op add rng rng 29
-op mod rng rng 997
-op mod secretK rng 60
+op mod seed rng 60
+op add seed seed 1
+set issuing 1
+cell_expected:
+# Bind the displayed challenge to this processor session, cell and seed.
+# Stateless verification preserves cells 0..63, not replay protection.
+op mul challenge salt seed
+sensor mx adj @x
+sensor my adj @y
+op mul mix mx 137
+op add challenge challenge mix
+op mul mix my 257
+op add challenge challenge mix
+op mod secretK challenge 997
+op mod secretK secretK 60
 op add secretK secretK 1
-op add bt secretK newSeed
+op add bt secretK seed
 op mul bt bt secretK
 op mod bt bt 61
-op add bidx bt 3
-read newTarget adj bidx
-write newTarget adj 0
-write newSeed adj 1
+op mul expected bt 37
+op add expected expected 11
+op mod expected expected 61
+op add expected expected 1
+jump cell_submit equal issuing 0
+sensor removed adj @dead
+jump p_next notEqual removed 0
+sensor ownerTeam adj @team
+jump p_next notEqual ownerTeam ti
+write expected adj 0
+write seed adj 1
 write 0 adj 2
 set powDone 1
 jump p_next always 0 0
@@ -241,7 +279,6 @@ jump perim_loop always 0 0
 # --- Apply Track A Logarithmic Compute Production ---
 perim_done:
 jump syn_next lessThanEq synEff 0
-jump syn_next greaterThanEq curOps synCap
 jump syn_next lessThanEq rawCompute 0
 op add c1 rawCompute 1
 op log logVal c1 0
@@ -262,6 +299,14 @@ jump p_no_extra greaterThanEq ph rem
 op add grant grant 1
 p_no_extra:
 jump syn_next lessThanEq grant 0
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
 op add curOps curOps grant
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
@@ -270,20 +315,39 @@ syn_next:
 op add si si 1
 jump syn_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 2A: Vault Top Diamond Maintenance & Unconfigured Unloader Guard
+# Stage 2A: Vault Top Diamond Maintenance
 # ------------------------------------------------------------------------------
+vault_off:
+jump v_maint_next greaterThanEq vi 64
+op add vmid vBase vi
+setmarker remove vmid 0 0 0
+jump v_maint_next always 0 0
 stage2_init:
+set demandMask 0
+set anyWild 0
+# Shared gate scanner: 1 = demand index, 2 = anchor delivery, 3 = core refill.
+set scanMode 1
 fetch coreCount cCnt ti 0 0
 fetch core core ti 0 0
+sensor originX core @x
+sensor originY core @y
 jump stage2b_anchors lessThanEq vCount 0
+# Stagger decorative markers on large idle networks. Demand indexing still
+# visits every vault whenever there is an anchor. Core detection stays full.
 set vi 0
+set stride 1
+jump v_maint_loop greaterThan aCount 0
+jump v_maint_loop lessThanEq vCount 16
+set stride 4
+op mod vi frameCnt stride
 v_maint_loop:
 jump stage2b_anchors greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump v_maint_next strictEqual vault null
+sensor active vault @enabled
+jump vault_off notEqual active 1
 sensor vx vault @x
 sensor vy vault @y
-jump vm_draw_skip greaterThanEq vi 64
+jump vm_index greaterThanEq vi 64
 op add vmid vBase vi
 makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
@@ -293,84 +357,47 @@ setmarker stroke vmid 1.05 0 0
 setmarker drawLayer vmid 35 0 0
 setmarker color vmid %b67dffb8 0 0
 setmarker rotation vmid rotPos 0 0
-vm_draw_skip:
-# Pause any unconfigured (@config == null) @unloader touching Vault; enable configured ones
-op floor bx vx 0
-op floor by vy 0
-set side 0
-vm_side_loop:
-jump v_maint_next greaterThanEq side 8
-jump vms0 equal side 0
-jump vms1 equal side 1
-jump vms2 equal side 2
-jump vms3 equal side 3
-jump vms4 equal side 4
-jump vms5 equal side 5
-jump vms6 equal side 6
-set ox -1
-set oy 1
-jump vms_chk always 0 0
-vms0:
-set ox 0
-set oy 2
-jump vms_chk always 0 0
-vms1:
-set ox 1
-set oy 2
-jump vms_chk always 0 0
-vms2:
-set ox 0
-set oy -1
-jump vms_chk always 0 0
-vms3:
-set ox 1
-set oy -1
-jump vms_chk always 0 0
-vms4:
-set ox 2
-set oy 0
-jump vms_chk always 0 0
-vms5:
-set ox 2
-set oy 1
-jump vms_chk always 0 0
-vms6:
-set ox -1
-set oy 0
-vms_chk:
-op add tx bx ox
-op add ty by oy
-getblock building adj tx ty
-jump vms_next strictEqual adj null
-sensor ateam adj @team
-jump vms_next notEqual ateam ti
-sensor atype adj @type
-jump vms_next notEqual atype @unloader
-sensor cfg adj @config
-jump vms_pause strictEqual cfg null
-jump vms_pause strictEqual cfg @dp-entangle-operator
-control enabled adj 1 0 0 0
-jump vms_next always 0 0
-vms_pause:
-control enabled adj 0 0 0 0
-vms_next:
-op add side side 1
-jump vm_side_loop always 0 0
+vm_index:
+jump v_maint_next lessThanEq aCount 0
+jump v_maint_next notEqual anyWild 0
+sensor vOps vault @dp-entangle-operator
+jump v_maint_next lessThan vOps 1
+jump scan_gates always 0 0
+index_request:
+jump index_wild strictEqual cfg null
+sensor requestId cfg @id
+jump index_wild lessThan requestId 0
+jump index_wild strictEqual requestId null
+# A collision merely forces a full scan; always verify the actual config.
+op mod requestId requestId 48
+op shl bit 1 requestId
+op or demandMask demandMask bit
+jump cs_next always 0 0
+index_wild:
+set anyWild 1
 v_maint_next:
-op add vi vi 1
+op add vi vi stride
 jump v_maint_loop always 0 0
 # ------------------------------------------------------------------------------
 # Stage 2B (Priority #1): Anchor Diamond + Anchor -> Lowest-Stock Nearest Vault
-#   - 0 Core ops consumed! Supports multi-item Vaults & Wildcard (@sorter=null).
-#   - Anchor triggers at >=10 and drains max possible `min(avail, vOps, vSpace)`.
+#   - 0 Core ops consumed! Supports multi-item Vaults & Wildcard (@unloader=null).
+#   - Anchor triggers at >30 and drains max possible `min(avail, vOps, vSpace)`.
 # ------------------------------------------------------------------------------
 stage2b_anchors:
+set scanMode 2
+set missCount 0
 jump stage2c_core_pull lessThanEq aCount 0
-set ai 0
+# Rotate the first Anchor so that bounded return work is shared across frames.
+op mod ai frameCnt aCount
+set leftAnchors aCount
+set canReturn 0
+jump a2v_loop strictEqual core null
+sensor coreOps core @dp-entangle-operator
+op greaterThan canReturn coreOps coreOpReserve
 a2v_loop:
-jump stage2c_core_pull greaterThanEq ai aCount
 fetch build anc ti ai @dp-entangle-anchor
-jump a2v_next strictEqual anc null
+sensor active anc @enabled
+jump anchor_off notEqual active 1
 sensor ax anc @x
 sensor ay anc @y
 jump a2v_draw_skip greaterThanEq ai 64
@@ -384,60 +411,58 @@ setmarker drawLayer amid 35 0 0
 setmarker color amid %ff8a47b8 0 0
 setmarker rotation amid rotNeg 0 0
 a2v_draw_skip:
-jump a2v_next lessThanEq vCount 0
-# Fast path: check @firstItem; fallback scan only if mixed-item Anchor has totalItems >= 10
-sensor retItem anc @firstItem
-jump a2v_next strictEqual retItem null
-jump a2v_mix_check strictEqual retItem @dp-entangle-operator
-sensor avail anc retItem
-jump a2v_have_item greaterThanEq avail batchSize
-a2v_mix_check:
-sensor totA anc @totalItems
-jump a2v_next lessThan totA batchSize
-set ii 0
-a2v_mix_loop:
-jump a2v_next greaterThanEq ii totalItemCnt
-jump a2v_mix_dp greaterThanEq ii @itemCount
-lookup item candIt ii
-jump a2v_mix_test always 0 0
-a2v_mix_dp:
-op sub dpIdx ii @itemCount
-set candIt dpItem0
-jump a2v_mix_test equal dpIdx 0
-set candIt dpItem1
-jump a2v_mix_test equal dpIdx 1
-set candIt dpItem2
-jump a2v_mix_test equal dpIdx 2
-set candIt dpItem3
-a2v_mix_test:
-jump a2v_mix_n strictEqual candIt null
-jump a2v_mix_n strictEqual candIt @dp-entangle-operator
-sensor avail anc candIt
-jump a2v_mix_n lessThan avail batchSize
-set retItem candIt
-jump a2v_have_item always 0 0
+# Try the first stack in O(1). Bound fallback by unexamined stock.
+sensor remaining anc @totalItems
+jump a2v_next lessThanEq remaining sendThreshold
+sensor firstStack anc @firstItem
+jump a2v_next strictEqual firstStack null
+sensor avail anc firstStack
+op sub remaining remaining avail
+set ii -1
+set retItem firstStack
+jump a2v_resume strictEqual retItem @dp-entangle-operator
+jump a2v_have_item greaterThan avail sendThreshold
+a2v_resume:
+jump a2v_next lessThanEq remaining sendThreshold
 a2v_mix_n:
 op add ii ii 1
-jump a2v_mix_loop always 0 0
+jump a2v_next greaterThanEq ii totalItemCnt
+op add resumeItem @counter 1
+jump lookup_cargo always 0 0
+a2v_mix_found:
+jump a2v_mix_n strictEqual candIt null
+jump a2v_mix_n strictEqual candIt firstStack
+sensor avail anc candIt
+jump a2v_mix_n lessThanEq avail 0
+op sub remaining remaining avail
+jump a2v_resume strictEqual candIt @dp-entangle-operator
+jump a2v_resume lessThanEq avail sendThreshold
+set retItem candIt
 # Find lowest-stock matching Vault (tie-break by closest squared distance dist2)
 a2v_have_item:
+jump a2v_find notEqual anyWild 0
+sensor requestId retItem @id
+jump a2v_find lessThan requestId 0
+jump a2v_find strictEqual requestId null
+op mod requestId requestId 48
+op shl bit 1 requestId
+op and matches demandMask bit
+jump a2v_miss equal matches 0
+a2v_find:
 set bestV null
-set bestStock 999999
-set bestD2 999999999
-set bestOps 0
-set bestCap 0
-set bestVx 0
-set bestVy 0
+set bestStock receiveThreshold
+set bestD2 10000000000
 set vi 0
 a2v_vloop:
 jump a2v_vdone greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump a2v_vnext strictEqual vault null
+sensor active vault @enabled
+jump a2v_vnext notEqual active 1
 sensor vOps vault @dp-entangle-operator
 jump a2v_vnext lessThan vOps 1
 sensor vCap vault @itemCapacity
 sensor vCur vault retItem
-jump a2v_vnext greaterThanEq vCur vCap
+jump a2v_vnext greaterThanEq vCur receiveThreshold
 # Short-circuit BEFORE scanning 8 neighbors if Vault can't beat current best!
 jump a2v_vnext greaterThan vCur bestStock
 sensor vx vault @x
@@ -447,154 +472,695 @@ op sub ddy vy ay
 op mul d2 ddx ddx
 op mul ddy2 ddy ddy
 op add d2 d2 ddy2
-jump a2v_scan_ok lessThan vCur bestStock
-jump a2v_vnext greaterThanEq d2 bestD2
-a2v_scan_ok:
-op floor bx vx 0
-op floor by vy 0
-set side 0
-a2v_sloop:
-jump a2v_vnext greaterThanEq side 8
-jump as0 equal side 0
-jump as1 equal side 1
-jump as2 equal side 2
-jump as3 equal side 3
-jump as4 equal side 4
-jump as5 equal side 5
-jump as6 equal side 6
-set ox -1
-set oy 1
-jump as_chk always 0 0
-as0:
-set ox 0
-set oy 2
-jump as_chk always 0 0
-as1:
-set ox 1
-set oy 2
-jump as_chk always 0 0
-as2:
-set ox 0
-set oy -1
-jump as_chk always 0 0
-as3:
-set ox 1
-set oy -1
-jump as_chk always 0 0
-as4:
-set ox 2
-set oy 0
-jump as_chk always 0 0
-as5:
-set ox 2
-set oy 1
-jump as_chk always 0 0
-as6:
-set ox -1
-set oy 0
+jump scan_gates lessThan vCur bestStock
+jump scan_gates lessThan d2 bestD2
+jump a2v_vnext always 0 0
 as_chk:
-op add tx bx ox
-op add ty by oy
-getblock building adj tx ty
-jump as_next strictEqual adj null
-sensor ateam adj @team
-jump as_next notEqual ateam ti
-sensor atype adj @type
-jump as_unloader equal atype @unloader
-jump as_sorter equal atype @sorter
-jump as_next always 0 0
-as_unloader:
-sensor cfg adj @config
-jump as_match strictEqual cfg retItem
-jump as_next always 0 0
-as_sorter:
-sensor cfg adj @config
-jump as_match strictEqual cfg retItem
-# Wildcard ("空分类"): unconfigured @sorter matches ANY non-operator item!
 jump as_match strictEqual cfg null
-jump as_next always 0 0
+jump cs_next notEqual cfg retItem
 as_match:
 set bestV vault
+set bestGate adj
 set bestStock vCur
 set bestD2 d2
-set bestOps vOps
 set bestCap vCap
 set bestVx vx
 set bestVy vy
-jump a2v_vnext always 0 0
-as_next:
-op add side side 1
-jump a2v_sloop always 0 0
 a2v_vnext:
 op add vi vi 1
 jump a2v_vloop always 0 0
 a2v_vdone:
-jump a2v_next strictEqual bestV null
+jump a2v_deliver notEqual bestV null
+a2v_miss:
+# Queue only failed (source, item) pairs, never partially delivered stacks.
+# No links needed. Each of the 20 slots below is exactly three instructions.
+jump a2v_resume equal canReturn 0
+jump a2v_resume greaterThanEq missCount 20
+sensor coreStock core retItem
+sensor coreCap core @itemCapacity
+jump a2v_resume greaterThanEq coreStock coreCap
+op mul skip missCount 3
+op add missCount missCount 1
+op add @counter @counter skip
+set origin0 anc
+set cargo0 retItem
+jump a2v_resume always 0 0
+set origin1 anc
+set cargo1 retItem
+jump a2v_resume always 0 0
+set origin2 anc
+set cargo2 retItem
+jump a2v_resume always 0 0
+set origin3 anc
+set cargo3 retItem
+jump a2v_resume always 0 0
+set origin4 anc
+set cargo4 retItem
+jump a2v_resume always 0 0
+set origin5 anc
+set cargo5 retItem
+jump a2v_resume always 0 0
+set origin6 anc
+set cargo6 retItem
+jump a2v_resume always 0 0
+set origin7 anc
+set cargo7 retItem
+jump a2v_resume always 0 0
+set origin8 anc
+set cargo8 retItem
+jump a2v_resume always 0 0
+set origin9 anc
+set cargo9 retItem
+jump a2v_resume always 0 0
+set origin10 anc
+set cargo10 retItem
+jump a2v_resume always 0 0
+set origin11 anc
+set cargo11 retItem
+jump a2v_resume always 0 0
+set origin12 anc
+set cargo12 retItem
+jump a2v_resume always 0 0
+set origin13 anc
+set cargo13 retItem
+jump a2v_resume always 0 0
+set origin14 anc
+set cargo14 retItem
+jump a2v_resume always 0 0
+set origin15 anc
+set cargo15 retItem
+jump a2v_resume always 0 0
+set origin16 anc
+set cargo16 retItem
+jump a2v_resume always 0 0
+set origin17 anc
+set cargo17 retItem
+jump a2v_resume always 0 0
+set origin18 anc
+set cargo18 retItem
+jump a2v_resume always 0 0
+set origin19 anc
+set cargo19 retItem
+jump a2v_resume always 0 0
+a2v_deliver:
+# Use the same live vault/unloader check as core refills.
+set commitTick @tick
+set bestItem retItem
+jump validate_request always 0 0
+a2v_deliver_ok:
+sensor active anc @enabled
+jump a2v_next notEqual active 1
+sensor removed anc @dead
+jump a2v_resume notEqual removed 0
+sensor ownerTeam anc @team
+jump a2v_resume notEqual ownerTeam ti
+sensor avail anc retItem
+jump a2v_resume lessThanEq avail sendThreshold
+sensor bestStock bestV retItem
+jump a2v_resume greaterThanEq bestStock receiveThreshold
+sensor bestOps bestV @dp-entangle-operator
 op sub vSpace bestCap bestStock
 op min xfer avail bestOps
 op min xfer xfer vSpace
-jump a2v_next lessThan xfer 1
+jump a2v_resume lessThan xfer 1
 op sub newAnc avail xfer
 op sub newOps bestOps xfer
 op add newCur bestStock xfer
+jump a2v_deliver notEqual commitTick @tick
 setprop retItem anc newAnc
 setprop @dp-entangle-operator bestV newOps
 setprop retItem bestV newCur
 effect wave ax ay 1.8 %ff8a479c
 effect wave bestVx bestVy 2.4 %b67dff9c
-op add mid 9100 linkHead
-makemarker line mid ax ay true
-setmarker endPos mid bestVx bestVy 0
-setmarker outline mid 0 0 0
-setmarker stroke mid 1.15 0 0
-setmarker drawLayer mid 75 0 0
-setmarker colori mid 0 %ff8a4778 0
-setmarker colori mid 1 %b67dff78 0
-op add linkHead linkHead 1
-op mod linkHead linkHead linkMax
-jump a2v_next notEqual linkHead linkTail
-op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
+op add resumeLink @counter 1
+jump link_effect always 0 0
+jump a2v_resume always 0 0
+anchor_off:
+jump a2v_next greaterThanEq ai 64
+op add amid aBase ai
+setmarker remove amid 0 0 0
 a2v_next:
+op sub leftAnchors leftAnchors 1
+jump stage2c_core_pull lessThanEq leftAnchors 0
 op add ai ai 1
+op mod ai ai aCount
 jump a2v_loop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 2C (Priority #2): Nearest Core -> Globally Neediest (Vault, Item) < 100
-#   - Hysteresis: ONLY pulls when curItem < corePullThreshold (100), then fills
-#     straight to 200! Eliminates 199/200 tick-spam so Core ops grow past 30.
-#   - Supports multi-item Vaults AND Wildcard ("空分类" @sorter) mirroring!
-# ------------------------------------------------------------------------------
+# Stage 2C: best eligible item per vault, up to 96 per team with a private world-cell.
+# Unlinked compatibility path keeps the best 4 requests in registers.
+# Rank by current stock, then nearest squared distance. All map distances
+# fit below 10^10. Scores including the sentinel are exact in a double.
 stage2c_core_pull:
 jump stage3_return lessThanEq vCount 0
-jump stage3_return lessThanEq cCnt 0
 jump stage3_return strictEqual core null
 sensor coreOps core @dp-entangle-operator
-op sub freeCoreOps coreOps coreOpReserve
-jump stage3_return lessThan freeCoreOps 1
-set bestV null
-set bestItem null
-set bestStock corePullThreshold
-set bestD2 999999999
-set bestCore core
-set bestOps 0
-set bestCap 0
-set bestCAvail 0
-set bestVx 0
-set bestVy 0
+jump stage3_return lessThanEq coreOps coreOpReserve
+sensor totalGoods core @totalItems
+jump stage3_return lessThanEq totalGoods coreOps
+# Optional private scratch. Never share this cell with the MCV processor.
+set spool null
+set cacheEnd 480
+jump scratch_done strictEqual cell1 null
+sensor scratchType cell1 @type
+jump scratch_done notEqual scratchType @world-cell
+sensor ownerTeam cell1 @team
+jump scratch_done notEqual ownerTeam ti
+sensor capacity cell1 @memoryCapacity
+jump scratch_done lessThan capacity 512
+sensor removed cell1 @dead
+jump scratch_done notEqual removed 0
+write @this cell1 511
+read checkOwner cell1 511
+jump scratch_done notEqual checkOwner @this
+set spool cell1
+set queued 0
+scratch_done:
+set scanMode 3
+set noBid 1000000000000
+set worst noBid
+set key0 noBid
+set key1 noBid
+set key2 noBid
+set key3 noBid
 set vi 0
 c2v_vloop:
-jump c2v_apply greaterThanEq vi vCount
+jump c2v_ready greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
-jump c2v_vnext strictEqual vault null
+sensor active vault @enabled
+jump c2v_vnext notEqual active 1
 sensor vOps vault @dp-entangle-operator
 jump c2v_vnext lessThan vOps 1
-sensor vCap vault @itemCapacity
 sensor vx vault @x
 sensor vy vault @y
-# Find nearest Core on team ti to this Vault (vx, vy)
+set bestStock receiveThreshold
+# Shared perimeter scanner for the demand mask, anchor matching and refills.
+# The return address skips exactly the conditional jump following each op.
+scan_gates:
+op floor bx vx 0
+op floor by vy 0
+# A matching first gate (including a wildcard) can finish the scan here.
+# Compute offsets for the other seven positions only on continuation.
+op add by2 by 2
+getblock building adj bx by2
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+op add bx1 bx 1
+op add by1 by 1
+op add bx2 bx 2
+op sub bxm bx 1
+op sub bym by 1
+getblock building adj bx1 by2
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bx bym
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bx1 bym
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bx2 by
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bx2 by1
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bxm by
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+getblock building adj bxm by1
+op add resumeGate @counter 1
+jump cs_chk notEqual adj null
+jump a2v_vnext equal scanMode 2
+jump v_maint_next equal scanMode 1
+jump c2v_bid always 0 0
+cs_chk:
+sensor atype adj @type
+jump cs_next notEqual atype @unloader
+sensor ateam adj @team
+jump cs_next notEqual ateam ti
+sensor active adj @enabled
+jump cs_next notEqual active 1
+sensor cfg adj @config
+jump as_chk equal scanMode 2
+jump index_request equal scanMode 1
+jump c2v_wild_check strictEqual cfg null
+jump cs_next strictEqual cfg @dp-entangle-operator
+cs_item:
+sensor vCur vault cfg
+jump cs_next greaterThanEq vCur bestStock
+sensor cAvail core cfg
+jump cs_next lessThan cAvail 1
+set bestGate adj
+set bestItem cfg
+set bestStock vCur
+jump c2v_bid equal vCur 0
+cs_next:
+set @counter resumeGate
+# A wildcard subsumes all remaining gates. Rotate the starting cargo by frame.
+c2v_wild_check:
+jump cache_hit greaterThan cacheEnd 480
+jump c2v_wmixed notEqual spool null
+# Avoid enumerating an entire unlinked core for every single-cargo request.
+sensor cfg core @firstItem
+jump c2v_wmixed strictEqual cfg @dp-entangle-operator
+sensor actual core cfg
+op add actual actual coreOps
+jump cs_item equal actual totalGoods
+c2v_wmixed:
+op mod ii frameCnt totalItemCnt
+set leftItems totalItemCnt
+c2v_wloop:
+op add resumeItem @counter 1
+jump lookup_cargo always 0 0
+jump c2v_wnext strictEqual candIt null
+jump c2v_wnext strictEqual candIt @dp-entangle-operator
+sensor cAvail core candIt
+jump c2v_wnext lessThan cAvail 1
+jump direct_eval strictEqual spool null
+jump direct_eval greaterThan totalItemCnt 31
+write candIt spool cacheEnd
+op add cacheEnd cacheEnd 1
+jump c2v_wnext always 0 0
+direct_eval:
+sensor vCur vault candIt
+jump c2v_wnext greaterThanEq vCur bestStock
+set bestGate adj
+set bestItem candIt
+set bestStock vCur
+jump c2v_bid equal bestStock 0
+c2v_wnext:
+op sub leftItems leftItems 1
+jump cache_hit lessThanEq leftItems 0
+op add ii ii 1
+op mod ii ii totalItemCnt
+jump c2v_wloop always 0 0
+# Mixed cores: enumerate supported goods just once per team, not per vault.
+cache_hit:
+set slot 480
+cache_loop:
+jump c2v_bid greaterThanEq slot cacheEnd
+read candIt spool slot
+op add slot slot 1
+sensor vCur vault candIt
+jump cache_loop greaterThanEq vCur bestStock
+set bestGate adj
+set bestItem candIt
+set bestStock vCur
+jump cache_loop greaterThan vCur 0
+c2v_bid:
+jump c2v_vnext greaterThanEq bestStock receiveThreshold
+op mul score bestStock 10000000000
+jump c2v_vnext greaterThanEq score worst
+op add resumeCore @counter 1
+jump nearest_core always 0 0
+op add score score vCoreD2
+jump c2v_vnext greaterThanEq score worst
+jump heap_insert notEqual spool null
+register_bid:
+# Replace the largest score only. Keep actual building references until
+# commit so a destroyed and rebuilt gate cannot inherit a stale order.
+jump save0 equal key0 worst
+jump save1 equal key1 worst
+jump save2 equal key2 worst
+save3:
+set key3 score
+set gate3 bestGate
+set type3 bestItem
+set vault3 vault
+set core3 vNearCore
+jump c2v_max always 0 0
+save2:
+set key2 score
+set gate2 bestGate
+set type2 bestItem
+set vault2 vault
+set core2 vNearCore
+jump c2v_max always 0 0
+save1:
+set key1 score
+set gate1 bestGate
+set type1 bestItem
+set vault1 vault
+set core1 vNearCore
+jump c2v_max always 0 0
+save0:
+set key0 score
+set gate0 bestGate
+set type0 bestItem
+set vault0 vault
+set core0 vNearCore
+c2v_max:
+op max worst key0 key1
+op max worst worst key2
+op max worst worst key3
+c2v_vnext:
+op add vi vi 1
+jump c2v_vloop always 0 0
+# cell1[0..95]: min-heap of (4 * score) * 128 + slot (integer, below 2^53).
+# Squared distance can be fractional at half-tile centers. Scale by 4 before packing.
+# [96..479]: gate, item, vault, core for each slot. [480..510]: cargo cache.
+# All counts reset per team. Old memory is never used to authorize a transfer.
+heap_insert:
+set pos queued
+set slot queued
+jump heap_room lessThan queued 96
+# Over capacity, evict the worst leaf only if the new request beats it.
+set pos 48
+read high spool pos
+set cursor 49
+heap_leaf:
+read other spool cursor
+jump heap_skip lessThanEq other high
+set pos cursor
+set high other
+heap_skip:
+op add cursor cursor 1
+jump heap_leaf lessThan cursor 96
+op idiv worst high 128
+op div worst worst 4
+jump c2v_vnext greaterThanEq score worst
+op mod slot high 128
+jump heap_up_init always 0 0
+heap_room:
+op add queued queued 1
+heap_up_init:
+op mul rank score 512
+op add rank rank slot
+heap_up:
+jump heap_store equal pos 0
+op sub parent pos 1
+op idiv parent parent 2
+read above spool parent
+jump heap_store lessThanEq above rank
+write above spool pos
+set pos parent
+jump heap_up always 0 0
+heap_store:
+write rank spool pos
+op mul addr slot 4
+op add addr addr 96
+write bestGate spool addr
+op add addr addr 1
+write bestItem spool addr
+op add addr addr 1
+write vault spool addr
+op add addr addr 1
+write vNearCore spool addr
+jump c2v_vnext always 0 0
+c2v_ready:
+set burst 0
+jump heap_pop notEqual spool null
+jump stage3_return equal key0 noBid
+# Yield once per non-empty batch. Start validation and all four absolute
+# writes with a fresh 1000-instruction tick, including the last request.
+wait 0
+c2v_pop:
+jump heap_pop notEqual spool null
+op min winner key0 key1
+op min winner winner key2
+op min winner winner key3
+jump stage3_return equal winner noBid
+jump pop0 equal key0 winner
+jump pop1 equal key1 winner
+jump pop2 equal key2 winner
+pop3:
+set key3 noBid
+set bestGate gate3
+set bestItem type3
+set bestV vault3
+set bestCore core3
+jump c2v_apply always 0 0
+pop2:
+set key2 noBid
+set bestGate gate2
+set bestItem type2
+set bestV vault2
+set bestCore core2
+jump c2v_apply always 0 0
+pop1:
+set key1 noBid
+set bestGate gate1
+set bestItem type1
+set bestV vault1
+set bestCore core1
+jump c2v_apply always 0 0
+pop0:
+set key0 noBid
+set bestGate gate0
+set bestItem type0
+set bestV vault0
+set bestCore core0
+jump c2v_apply always 0 0
+request_invalid:
+jump a2v_resume equal scanMode 2
+jump c2v_pop always 0 0
+heap_pop:
+jump stage3_return lessThanEq queued 0
+sensor removed spool @dead
+jump stage3_return notEqual removed 0
+read winner spool 0
+op sub queued queued 1
+read tail spool queued
+set pos 0
+heap_down:
+op mul left pos 2
+op add left left 1
+jump heap_end greaterThanEq left queued
+read child spool left
+op add right left 1
+jump heap_pick greaterThanEq right queued
+read other spool right
+jump heap_pick lessThanEq child other
+set left right
+set child other
+heap_pick:
+jump heap_end lessThanEq tail child
+write child spool pos
+set pos left
+jump heap_down always 0 0
+heap_end:
+write tail spool pos
+op mod slot winner 128
+op mul addr slot 4
+op add addr addr 96
+read bestGate spool addr
+op add addr addr 1
+read bestItem spool addr
+op add addr addr 1
+read bestV spool addr
+op add addr addr 1
+read bestCore spool addr
+# Fresh tick before every six commits, including the first one.
+jump heap_commit greaterThan burst 0
+wait 0
+set burst 6
+heap_commit:
+op sub burst burst 1
+c2v_apply:
+set commitTick @tick
+validate_request:
+# Both routes may have crossed ticks or queued this request. The original
+# gate must still be enabled, selected for this cargo and on our team.
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
+sensor active bestGate @enabled
+jump request_invalid notEqual active 1
+sensor removed bestGate @dead
+jump request_invalid notEqual removed 0
+sensor ownerTeam bestGate @team
+jump request_invalid notEqual ownerTeam ti
+sensor configNow bestGate @config
+jump validate_vault strictEqual configNow null
+jump request_invalid notEqual configNow bestItem
+validate_vault:
+sensor active bestV @enabled
+jump request_invalid notEqual active 1
+sensor removed bestV @dead
+jump request_invalid notEqual removed 0
+sensor ownerTeam bestV @team
+jump request_invalid notEqual ownerTeam ti
+jump a2v_deliver_ok equal scanMode 2
+sensor removed bestCore @dead
+jump c2v_pop notEqual removed 0
+sensor ownerTeam bestCore @team
+jump c2v_pop notEqual ownerTeam ti
+sensor bestStock bestV bestItem
+jump c2v_pop greaterThanEq bestStock receiveThreshold
+sensor bestOps bestV @dp-entangle-operator
+sensor bestCAvail bestCore bestItem
+sensor coreOps bestCore @dp-entangle-operator
+op sub freeCoreOps coreOps coreOpReserve
+sensor bestCap bestV @itemCapacity
+op sub vSpace bestCap bestStock
+op min xfer vSpace bestOps
+op min xfer xfer freeCoreOps
+op min xfer xfer bestCAvail
+jump c2v_pop lessThan xfer 1
+op sub coreOps coreOps xfer
+op sub newCAvail bestCAvail xfer
+op sub newOps bestOps xfer
+op add newCur bestStock xfer
+jump c2v_apply notEqual commitTick @tick
+setprop @dp-entangle-operator bestCore coreOps
+setprop bestItem bestCore newCAvail
+setprop @dp-entangle-operator bestV newOps
+setprop bestItem bestV newCur
+sensor ax bestCore @x
+sensor ay bestCore @y
+sensor bestVx bestV @x
+sensor bestVy bestV @y
+effect wave ax ay 2.8 %ff8a479c
+effect wave bestVx bestVy 2.4 %b67dff9c
+op add resumeLink @counter 1
+jump link_effect always 0 0
+jump c2v_pop always 0 0
+# ------------------------------------------------------------------------------
+# Stage 3 (Priority #3): Remaining Anchors -> Nearest Core Auto-Return
+#   - Uses leftover Core ops above `coreOpReserve=30`; Anchor needs 0 ops!
+#   - Triggers at >30 and drains max possible `min(avail, freeCoreOps, cSpace)`.
+# ------------------------------------------------------------------------------
+stage3_return:
+jump frame_wait lessThanEq missCount 0
+jump frame_wait strictEqual core null
+sensor coreCap core @itemCapacity
+set readSlot 0
+s3_next:
+jump frame_wait greaterThanEq readSlot missCount
+sensor coreOps core @dp-entangle-operator
+jump frame_wait lessThanEq coreOps coreOpReserve
+# Keep this dispatch aligned with the 20 three-instruction slots at a2v_miss.
+op mul skip readSlot 3
+op add readSlot readSlot 1
+op add @counter @counter skip
+set anc origin0
+set retItem cargo0
+jump s3_have_item always 0 0
+set anc origin1
+set retItem cargo1
+jump s3_have_item always 0 0
+set anc origin2
+set retItem cargo2
+jump s3_have_item always 0 0
+set anc origin3
+set retItem cargo3
+jump s3_have_item always 0 0
+set anc origin4
+set retItem cargo4
+jump s3_have_item always 0 0
+set anc origin5
+set retItem cargo5
+jump s3_have_item always 0 0
+set anc origin6
+set retItem cargo6
+jump s3_have_item always 0 0
+set anc origin7
+set retItem cargo7
+jump s3_have_item always 0 0
+set anc origin8
+set retItem cargo8
+jump s3_have_item always 0 0
+set anc origin9
+set retItem cargo9
+jump s3_have_item always 0 0
+set anc origin10
+set retItem cargo10
+jump s3_have_item always 0 0
+set anc origin11
+set retItem cargo11
+jump s3_have_item always 0 0
+set anc origin12
+set retItem cargo12
+jump s3_have_item always 0 0
+set anc origin13
+set retItem cargo13
+jump s3_have_item always 0 0
+set anc origin14
+set retItem cargo14
+jump s3_have_item always 0 0
+set anc origin15
+set retItem cargo15
+jump s3_have_item always 0 0
+set anc origin16
+set retItem cargo16
+jump s3_have_item always 0 0
+set anc origin17
+set retItem cargo17
+jump s3_have_item always 0 0
+set anc origin18
+set retItem cargo18
+jump s3_have_item always 0 0
+set anc origin19
+set retItem cargo19
+jump s3_have_item always 0 0
+s3_have_item:
+sensor ax anc @x
+sensor ay anc @y
+sensor cCur core retItem
+op sub cSpace coreCap cCur
+jump s3_next lessThan cSpace 1
+set vx ax
+set vy ay
+op add resumeCore @counter 1
+jump nearest_core always 0 0
+s3_core_done:
+set commitTick @tick
+sensor active anc @enabled
+jump s3_next notEqual active 1
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
+sensor removed anc @dead
+jump s3_next notEqual removed 0
+sensor ownerTeam anc @team
+jump s3_next notEqual ownerTeam ti
+sensor removed vNearCore @dead
+jump s3_next notEqual removed 0
+sensor ownerTeam vNearCore @team
+jump s3_next notEqual ownerTeam ti
+sensor avail anc retItem
+jump s3_next lessThanEq avail sendThreshold
+sensor cCur vNearCore retItem
+op sub cSpace coreCap cCur
+sensor coreOps vNearCore @dp-entangle-operator
+op sub freeCoreOps coreOps coreOpReserve
+jump frame_wait lessThan freeCoreOps 1
+op min xfer avail freeCoreOps
+op min xfer xfer cSpace
+jump s3_next lessThan xfer 1
+sensor bestVx vNearCore @x
+sensor bestVy vNearCore @y
+op sub avail avail xfer
+op sub coreOps coreOps xfer
+op add cCur cCur xfer
+jump s3_have_item notEqual commitTick @tick
+setprop retItem anc avail
+setprop @dp-entangle-operator vNearCore coreOps
+setprop retItem vNearCore cCur
+effect wave ax ay 1.8 %ff8a479c
+effect wave bestVx bestVy 2.8 %b67dff9c
+op add resumeLink @counter 1
+jump link_effect always 0 0
+jump s3_next always 0 0
+# Shared cargo lookup for anchor fallback and wildcard scanning.
+lookup_cargo:
+jump a2v_mix_dp greaterThanEq ii @itemCount
+lookup item candIt ii
+jump a2v_mix_test always 0 0
+a2v_mix_dp:
+op sub dpIdx ii @itemCount
+select candIt equal dpIdx 0 @dp-crystal-thorium @dp-doralia
+jump a2v_mix_test lessThan dpIdx 2
+select candIt equal dpIdx 2 @dp-einsteinium @dp-myriad-alloy
+a2v_mix_test:
+set @counter resumeItem
+nearest_core:
 set vNearCore core
-set vCoreD2 999999999
-set ci 0
+op sub cdx originX vx
+op sub cdy originY vy
+op mul vCoreD2 cdx cdx
+op mul cdy2 cdy cdy
+op add vCoreD2 vCoreD2 cdy2
+jump c2v_cdone equal cCnt 1
+set ci 1
 c2v_cloop:
 jump c2v_cdone greaterThanEq ci cCnt
 fetch core cCand ti ci 0
@@ -613,160 +1179,11 @@ c2v_cnext:
 op add ci ci 1
 jump c2v_cloop always 0 0
 c2v_cdone:
-op floor bx vx 0
-op floor by vy 0
-set isWild 0
-set side 0
-c2v_sloop:
-jump c2v_wild_check greaterThanEq side 8
-jump cs0 equal side 0
-jump cs1 equal side 1
-jump cs2 equal side 2
-jump cs3 equal side 3
-jump cs4 equal side 4
-jump cs5 equal side 5
-jump cs6 equal side 6
-set ox -1
-set oy 1
-jump cs_chk always 0 0
-cs0:
-set ox 0
-set oy 2
-jump cs_chk always 0 0
-cs1:
-set ox 1
-set oy 2
-jump cs_chk always 0 0
-cs2:
-set ox 0
-set oy -1
-jump cs_chk always 0 0
-cs3:
-set ox 1
-set oy -1
-jump cs_chk always 0 0
-cs4:
-set ox 2
-set oy 0
-jump cs_chk always 0 0
-cs5:
-set ox 2
-set oy 1
-jump cs_chk always 0 0
-cs6:
-set ox -1
-set oy 0
-cs_chk:
-op add tx bx ox
-op add ty by oy
-getblock building adj tx ty
-jump cs_next strictEqual adj null
-sensor ateam adj @team
-jump cs_next notEqual ateam ti
-sensor atype adj @type
-jump cs_read equal atype @unloader
-jump cs_sorter equal atype @sorter
-jump cs_next always 0 0
-cs_sorter:
-sensor cfg adj @config
-jump cs_mark_wild strictEqual cfg null
-jump cs_eval always 0 0
-cs_mark_wild:
-set isWild 1
-jump cs_next always 0 0
-cs_read:
-sensor cfg adj @config
-jump cs_next strictEqual cfg null
-cs_eval:
-jump cs_next strictEqual cfg @dp-entangle-operator
-sensor vCur vault cfg
-jump cs_next greaterThanEq vCur corePullThreshold
-jump cs_next greaterThan vCur bestStock
-jump cs_take_ok lessThan vCur bestStock
-jump cs_next greaterThanEq vCoreD2 bestD2
-cs_take_ok:
-sensor cAvail core cfg
-jump cs_next lessThan cAvail 1
-set bestV vault
-set bestItem cfg
-set bestStock vCur
-set bestD2 vCoreD2
-set bestCore vNearCore
-set bestOps vOps
-set bestCap vCap
-set bestCAvail cAvail
-set bestVx vx
-set bestVy vy
-cs_next:
-op add side side 1
-jump c2v_sloop always 0 0
-# --- Wildcard ("空分类") Scan: every Core item < 100 in this Vault ---
-c2v_wild_check:
-jump c2v_vnext equal isWild 0
-set ii 0
-c2v_wloop:
-jump c2v_vnext greaterThanEq ii totalItemCnt
-jump c2v_wdp greaterThanEq ii @itemCount
-lookup item candIt ii
-jump c2v_wtest always 0 0
-c2v_wdp:
-op sub dpIdx ii @itemCount
-set candIt dpItem0
-jump c2v_wtest equal dpIdx 0
-set candIt dpItem1
-jump c2v_wtest equal dpIdx 1
-set candIt dpItem2
-jump c2v_wtest equal dpIdx 2
-set candIt dpItem3
-c2v_wtest:
-jump c2v_wnext strictEqual candIt null
-jump c2v_wnext strictEqual candIt @dp-entangle-operator
-sensor cAvail core candIt
-jump c2v_wnext lessThan cAvail 1
-sensor vCur vault candIt
-jump c2v_wnext greaterThanEq vCur corePullThreshold
-jump c2v_wnext greaterThan vCur bestStock
-jump c2v_wtake lessThan vCur bestStock
-jump c2v_wnext greaterThanEq vCoreD2 bestD2
-c2v_wtake:
-set bestV vault
-set bestItem candIt
-set bestStock vCur
-set bestD2 vCoreD2
-set bestCore vNearCore
-set bestOps vOps
-set bestCap vCap
-set bestCAvail cAvail
-set bestVx vx
-set bestVy vy
-c2v_wnext:
-op add ii ii 1
-jump c2v_wloop always 0 0
-c2v_vnext:
-op add vi vi 1
-jump c2v_vloop always 0 0
-# Execute Core -> Vault burst refill straight toward 200!
-c2v_apply:
-jump stage3_return strictEqual bestV null
-op sub vSpace bestCap bestStock
-op min xfer vSpace bestOps
-op min xfer xfer freeCoreOps
-op min xfer xfer bestCAvail
-jump stage3_return lessThan xfer 1
-op sub coreOps coreOps xfer
-op sub newCAvail bestCAvail xfer
-op sub newOps bestOps xfer
-op add newCur bestStock xfer
-setprop @dp-entangle-operator bestCore coreOps
-setprop bestItem bestCore newCAvail
-setprop @dp-entangle-operator bestV newOps
-setprop bestItem bestV newCur
-sensor coreX bestCore @x
-sensor coreY bestCore @y
-effect wave coreX coreY 2.8 %ff8a479c
-effect wave bestVx bestVy 2.4 %b67dff9c
-op add mid 9100 linkHead
-makemarker line mid coreX coreY true
+set @counter resumeCore
+# Link markers use (ax, ay) -> (bestVx, bestVy) in all three directions.
+link_effect:
+op add mid lineBase linkHead
+makemarker line mid ax ay true
 setmarker endPos mid bestVx bestVy 0
 setmarker outline mid 0 0 0
 setmarker stroke mid 1.15 0 0
@@ -774,122 +1191,12 @@ setmarker drawLayer mid 75 0 0
 setmarker colori mid 0 %ff8a4778 0
 setmarker colori mid 1 %b67dff78 0
 op add linkHead linkHead 1
-op mod linkHead linkHead linkMax
-jump stage3_return notEqual linkHead linkTail
+op mod linkHead linkHead 12
+jump link_done notEqual linkHead linkTail
 op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
-# ------------------------------------------------------------------------------
-# Stage 3 (Priority #3): Remaining Anchors -> Nearest Core Auto-Return
-#   - Uses leftover Core ops above `coreOpReserve=30`; Anchor needs 0 ops!
-#   - Triggers at >=10 and drains max possible `min(avail, freeCoreOps, cSpace)`.
-# ------------------------------------------------------------------------------
-stage3_return:
-jump team_next lessThanEq aCount 0
-jump team_next lessThanEq cCnt 0
-jump team_next strictEqual core null
-sensor coreOps core @dp-entangle-operator
-op sub freeCoreOps coreOps coreOpReserve
-jump team_next lessThan freeCoreOps 1
-sensor coreCap core @itemCapacity
-set ai 0
-s3_loop:
-jump team_next greaterThanEq ai aCount
-op sub freeCoreOps coreOps coreOpReserve
-jump team_next lessThan freeCoreOps 1
-fetch build anc ti ai @dp-entangle-anchor
-jump s3_next strictEqual anc null
-sensor retItem anc @firstItem
-jump s3_next strictEqual retItem null
-jump s3_mix_check strictEqual retItem @dp-entangle-operator
-sensor avail anc retItem
-jump s3_have_item greaterThanEq avail batchSize
-s3_mix_check:
-sensor totA anc @totalItems
-jump s3_next lessThan totA batchSize
-set ii 0
-s3_mix_loop:
-jump s3_next greaterThanEq ii totalItemCnt
-jump s3_mix_dp greaterThanEq ii @itemCount
-lookup item candIt ii
-jump s3_mix_test always 0 0
-s3_mix_dp:
-op sub dpIdx ii @itemCount
-set candIt dpItem0
-jump s3_mix_test equal dpIdx 0
-set candIt dpItem1
-jump s3_mix_test equal dpIdx 1
-set candIt dpItem2
-jump s3_mix_test equal dpIdx 2
-set candIt dpItem3
-s3_mix_test:
-jump s3_mix_n strictEqual candIt null
-jump s3_mix_n strictEqual candIt @dp-entangle-operator
-sensor avail anc candIt
-jump s3_mix_n lessThan avail batchSize
-set retItem candIt
-jump s3_have_item always 0 0
-s3_mix_n:
-op add ii ii 1
-jump s3_mix_loop always 0 0
-s3_have_item:
-sensor cCur core retItem
-op sub cSpace coreCap cCur
-jump s3_next lessThan cSpace 1
-op min xfer avail freeCoreOps
-op min xfer xfer cSpace
-jump s3_next lessThan xfer 1
-sensor ax anc @x
-sensor ay anc @y
-set nearCore core
-set nearD2 999999999
-set ci 0
-s3_core_loop:
-jump s3_core_done greaterThanEq ci cCnt
-fetch core cCand ti ci 0
-jump s3_core_next strictEqual cCand null
-sensor ccx cCand @x
-sensor ccy cCand @y
-op sub cdx ccx ax
-op sub cdy ccy ay
-op mul cd2 cdx cdx
-op mul cdy2 cdy cdy
-op add cd2 cd2 cdy2
-jump s3_core_next greaterThanEq cd2 nearD2
-set nearD2 cd2
-set nearCore cCand
-s3_core_next:
-op add ci ci 1
-jump s3_core_loop always 0 0
-s3_core_done:
-sensor coreX nearCore @x
-sensor coreY nearCore @y
-op sub avail avail xfer
-op sub coreOps coreOps xfer
-op add cCur cCur xfer
-setprop retItem anc avail
-setprop @dp-entangle-operator nearCore coreOps
-setprop retItem nearCore cCur
-effect wave ax ay 1.8 %ff8a479c
-effect wave coreX coreY 2.8 %b67dff9c
-op add mid 9100 linkHead
-makemarker line mid ax ay true
-setmarker endPos mid coreX coreY 0
-setmarker outline mid 0 0 0
-setmarker stroke mid 1.15 0 0
-setmarker drawLayer mid 75 0 0
-setmarker colori mid 0 %ff8a4778 0
-setmarker colori mid 1 %b67dff78 0
-op add linkHead linkHead 1
-op mod linkHead linkHead linkMax
-jump s3_next notEqual linkHead linkTail
-op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
-s3_next:
-op add ai ai 1
-jump s3_loop always 0 0
-team_next:
-op add ti ti 1
-jump team_loop always 0 0
+op mod linkTail linkTail 12
+link_done:
+set @counter resumeLink
 # ------------------------------------------------------------------------------
 # Frame Tail: Link Line TTL Sweep + Frame Pacing
 # ------------------------------------------------------------------------------
@@ -897,10 +1204,10 @@ frame_wait:
 op mod linkSweep frameCnt 16
 jump link_ttl_skip notEqual linkSweep 0
 jump link_ttl_skip equal linkTail linkHead
-op add cid 9100 linkTail
+op add cid lineBase linkTail
 setmarker remove cid 0 0 0
 op add linkTail linkTail 1
-op mod linkTail linkTail linkMax
+op mod linkTail linkTail 12
 link_ttl_skip:
 op add frameCnt frameCnt 1
 wait loopDelay

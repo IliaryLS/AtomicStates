@@ -1,1 +1,97 @@
-{"type":"GenericCrafter","drawer":{"type":"DrawMulti","drawers":[{"type":"DrawRegion"},{"type":"DrawParticles","reverse":"true","particleSizeInterp":"pow3InInverse","rotateScl":17.0,"particleRad":16.0,"particleLife":140.0,"color":"697ddaff","particleInterp":"pow3OutInverse","particleSize":3.3},{"type":"DrawLiquidTile","drawLiquid":"water"},{"type":"DrawCircles","color":"ffffff97","amount":2.0,"timeScl":42.0,"strokeMax":1.2,"radius":11.0,"strokeInterp":"slope"},{"type":"DrawRegion","suffix":"-top"}]},"consumes":{"items":{"items":[{"item":"sand","amount":7.0},{"item":"dp-doralia","amount":4.0}]},"power":{"usage":4.61}},"credit":"DP-原子物态","outputLiquid":{"amount":5.17},"hideDetails":"false","shownPlanets":["serpulo"],"databaseTabs":["serpulo"],"itemCapacity":16.0,"size":4.0,"buildVisibility":"shown","databaseTag":"crafting","requirements":[{"item":"graphite","amount":115.0},{"item":"silicon","amount":155.0},{"item":"phase-fabric","amount":85.0},{"item":"dp-crystal-thorium","amount":55.0},{"item":"dp-doralia","amount":125.0}],"liquidCapacity":2100.0,"liquidPressure":5.0,"category":"crafting","canOverdrive":"false"}
+{
+  "type": "GenericCrafter",
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion"
+      },
+      {
+        "type": "DrawParticles",
+        "reverse": true,
+        "particleSizeInterp": "pow3InInverse",
+        "rotateScl": 17.0,
+        "particleRad": 16.0,
+        "particleLife": 140.0,
+        "color": "697ddaff",
+        "particleInterp": "pow3OutInverse",
+        "particleSize": 3.3
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "water"
+      },
+      {
+        "type": "DrawCircles",
+        "color": "ffffff97",
+        "amount": 2.0,
+        "timeScl": 42.0,
+        "strokeMax": 1.2,
+        "radius": 11.0,
+        "strokeInterp": "slope"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-top"
+      }
+    ]
+  },
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "sand",
+          "amount": 7.0
+        },
+        {
+          "item": "dp-doralia",
+          "amount": 4.0
+        }
+      ]
+    },
+    "power": {
+      "usage": 4.61
+    }
+  },
+  "credit": "DP-原子物态",
+  "outputLiquid": {
+    "amount": 5.17
+  },
+  "hideDetails": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "databaseTabs": [
+    "serpulo"
+  ],
+  "itemCapacity": 16.0,
+  "size": 4.0,
+  "buildVisibility": "shown",
+  "databaseTag": "crafting",
+  "requirements": [
+    {
+      "item": "graphite",
+      "amount": 115.0
+    },
+    {
+      "item": "silicon",
+      "amount": 155.0
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 85.0
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 55.0
+    },
+    {
+      "item": "dp-doralia",
+      "amount": 125.0
+    }
+  ],
+  "liquidCapacity": 2100.0,
+  "liquidPressure": 5.0,
+  "category": "crafting",
+  "canOverdrive": false
+}

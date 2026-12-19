@@ -1,0 +1,360 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import arc.util.Time;
+import mindustry.content.Blocks;
+import mindustry.content.Items;
+import mindustry.content.Liquids;
+import mindustry.content.UnitTypes;
+import mindustry.core.*;
+import mindustry.game.Team;
+import mindustry.gen.Groups;
+import mindustry.gen.Player;
+import mindustry.gen.Unit;
+import mindustry.io.SaveIO;
+import mindustry.logic.LAccess;
+import mindustry.logic.LExecutor;
+import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+
+import java.nio.file.*;
+import java.util.*;
+
+import static mindustry.Vars.*;
+
+/**
+ * Mindustry v160.8, JDK 17+. Run from the repository root.
+ * java -Dfile.encoding=UTF-8 -cp <server-release.jar> tools/WpScatheCheck.java
+ * Reads the tracked Radiation Sickness map. Only the in-memory copy is changed.
+ */
+public class WpScatheCheck implements ApplicationListener {
+    private final List<String> code = new ArrayList<>();
+    private final Map<String, Integer> labels = new HashMap<>();
+    private final String source;
+    private final Path map;
+    private LogicBuild processor;
+    private LExecutor ex;
+
+    public static void main(String[] args) throws Exception {
+        var probe = new WpScatheCheck();
+        platform = new Platform(){};
+        net = new mindustry.net.Net(platform.getNet());
+        new HeadlessApplication(probe, error -> {
+            error.printStackTrace();
+            System.exit(1);
+        });
+    }
+
+    WpScatheCheck() throws Exception {
+        source = Files.readString(Path.of("scripts/scathe-antimissile-wp.mlog"));
+        map = Path.of("maps/\u8f90\u5c04\u75c5-\u539f\u5b50\u7269\u60014\u961fPvP.msav").toAbsolutePath();
+        for (String line : source.lines().map(String::strip).toList()) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            if (line.endsWith(":")) labels.put(line.substring(0, line.length()-1), code.size());
+            else code.add(line);
+        }
+    }
+
+    @Override public void init() {
+        Core.settings.setDataDirectory(Core.files.local("dist/scathe-check-" + System.nanoTime()));
+        loadLocales = false;
+        headless = true;
+        loadSettings();
+        mindustry.Vars.init();
+        UI.loadColors();
+        mindustry.ui.Fonts.loadContentIconsHeadless();
+        content.createBaseContent();
+        content.createModContent();
+        content.init();
+        mods.loadModPatches();
+        logic = new Logic();
+        netServer = new NetServer();
+        SaveIO.load(new Fi(map.toFile()));
+        logicVars.update();
+        processor = (LogicBuild)world.tile(0, 1).build;
+        processor.enabled = true;
+        Time.delta = 1;
+        gun = scathe(60, 60);
+        clear();
+        load(source);
+        System.out.println("PASS compiled " + code.size() + " instructions, range " + gun.range()/8);
+        testTraffic();
+        testTargets();
+        testControl();
+        testFirstShot();
+        testCapacity();
+        System.exit(0);
+    }
+
+    final List<String> missiles = List.of("scathe-missile", "scathe-missile-phase",
+            "scathe-missile-surge", "dp-meridian-missile-oblivion");
+    TurretBuild gun;
+    int shots, stops, first, fetched;
+    Unit aimed;
+
+    TurretBuild scathe(int x, int y) {
+        var tile = world.tile(x, y);
+        tile.setBlock(Blocks.scathe, Team.get(6));
+        var result = (TurretBuild)tile.build;
+        result.liquids.add(Liquids.oil, 90);
+        result.efficiency = 1;
+        ammo(result, Items.titanium);
+        check(result.hasAmmo(), "titanium fixture");
+        return result;
+    }
+
+    void ammo(TurretBuild turret, mindustry.type.Item item) {
+        turret.ammo.clear();
+        turret.totalAmmo = 0;
+        for (int i = 0; i < 35; i++) turret.handleItem(turret, item);
+        turret.updateConsumption();
+    }
+
+    void load(String program) {
+        processor.updateCode(program, false, null);
+        ex = processor.executor;
+        ex.stop = false;
+        check(code.size() <= 1000 && ex.instructions.length == code.size(), "instruction count");
+    }
+
+    void clear() {
+        for (var u : Groups.unit.copy()) u.remove();
+    }
+
+    Unit add(int kind, int team, int x) {
+        return content.unit(missiles.get(kind)).spawn(Team.get(team), x*8, gun.y);
+    }
+
+    int round() {
+        return round(null);
+    }
+
+    // One deterministic scan, including initialization, excluding wait and the back-edge.
+    // Keep the world still during a scan except for an optional mid-scan invalidation.
+    int round(Runnable mutate) {
+        state.tick += 4;
+        logicVars.update();
+        state.teams.updateTeamStats();
+        ex.counter.numval = 0;
+        int steps = 0;
+        shots = stops = first = fetched = 0;
+        aimed = null;
+        while (ex.counter.numi() != labels.get("finish")) {
+            check(!ex.stop && ++steps < 100000, "loop stalled");
+            int pc = ex.counter.numi();
+            if (mutate != null && pc == labels.get("check_target")) {
+                mutate.run();
+                mutate = null;
+            }
+            String op = code.get(pc);
+            if (op.startsWith("control shootp ")) {
+                shots++;
+                if (first == 0) first = steps;
+                aimed = (Unit)ex.optionalVar("target").obj();
+            }
+            if (op.startsWith("control shoot ")) stops++;
+            if (op.startsWith("fetch unit ")) fetched++;
+            ex.runOnce();
+        }
+        check(mutate == null, "missed mid-scan mutation");
+        return steps;
+    }
+
+    void testTraffic() {
+        for (boolean missing : new boolean[]{false, true}) {
+            clear();
+            load(missing ? source.replace("@dp-meridian-missile-oblivion", "@dp-missing") : source);
+            int empty = round();
+            for (int i = 0; i < 256; i++) UnitTypes.dagger.spawn(Team.get(2), 640+i%8, 640+i/8);
+            int full = round();
+            check(fetched == 0 && shots == 0 && stops == 0 && empty == full, "unfiltered ordinary units");
+            System.out.printf("PASS missingDP=%s 0/256 daggers: %d/%d steps%n", missing, empty, full);
+            if (missing) {
+                add(3, 2, 74);
+                round();
+                check(shots == 0 && fetched == 0, "missing filter broadened");
+                Unit vanilla = add(0, 3, 84);
+                round();
+                check(aimed == vanilla, "missing DP disabled vanilla missiles");
+                clear();
+                round();
+            }
+        }
+        clear();
+        load(source);
+        Unit missile = add(0, 2, 90);
+        int sparse = round(), at = first;
+        check(aimed == missile, "sparse intercept");
+        clear();
+        round();
+        missile = add(0, 2, 90);
+        for (int i = 0; i < 256; i++) UnitTypes.dagger.spawn(Team.get(2), 640+i%8, 640+i/8);
+        int busy = round();
+        check(aimed == missile && sparse == busy && first == at, "ordinary units delayed intercept");
+        System.out.printf("PASS one missile + 0/256 daggers: %d/%d steps, shootp at %d%n", sparse, busy, first);
+        clear();
+        round();
+    }
+
+    void testTargets() {
+        for (int i = 0; i < missiles.size(); i++) {
+            Unit missile = add(i, 2, 90);
+            int steps = round();
+            check(shots == 1 && aimed == missile && gun.logicShooting, "typed fetch " + missiles.get(i));
+            System.out.printf("PASS %s %d steps, shootp at %d%n", missiles.get(i), steps, first);
+            clear();
+            gun.update();
+            int empty = round();
+            check(stops == 1 && !gun.logicShooting && gun.logicControlTime == 120, "lost target");
+            gun.update();
+            round();
+            check(stops == 0 && gun.logicControlTime == 119, "repeated stop");
+            if (i == 0) System.out.printf("PASS removal in %d steps, stop timer 120 -> 119%n", empty);
+        }
+        add(0, 6, 62);
+        add(1, 2, 196);
+        round();
+        check(shots == 0 && stops == 0, "friendly or out of range");
+        Unit edge = add(0, 3, 195);
+        round();
+        check(aimed == edge, "exact range");
+        add(0, 2, 130);
+        Unit near = add(2, 5, 90);
+        int steps = round();
+        check(aimed == near, "later team nearer");
+        System.out.printf("PASS later team wins, %d steps, shootp at %d%n", steps, first);
+        Unit nearer = add(2, 5, 75);
+        round();
+        check(aimed == nearer, "second same-type candidate");
+        clear();
+        round();
+        for (int i = 0; i < 32; i++) add(i%4, 2, 140-i);
+        steps = round();
+        check(aimed != null && aimed.x == 109*8, "dense missiles");
+        System.out.printf("PASS dense 32 missiles %d steps, shootp at %d%n", steps, first);
+        clear();
+        round();
+        Unit moved = add(1, 2, 80);
+        round(() -> moved.x = 220*8);
+        check(shots == 0 && stops == 0, "moved after selection");
+        moved.x = 80*8;
+        round(() -> moved.team = gun.team);
+        check(shots == 0 && stops == 0, "changed team");
+        clear();
+        System.out.println("PASS range, friendly, movement and team change");
+    }
+
+    void testControl() {
+        add(0, 2, 90);
+        round();
+        check(shots == 1, "ammo fixture");
+        ammo(gun, content.item("dp-einsteinium"));
+        check(gun.getAmmoContent() == content.item("dp-einsteinium"), "non-titanium fixture");
+        round();
+        check(stops == 1 && !gun.logicShooting, "ammo changed");
+        round();
+        check(stops == 0 && shots == 0, "non-titanium");
+        ammo(gun, Items.titanium);
+        round();
+        check(shots == 1, "titanium restored");
+        gun.liquids.clear();
+        gun.updateConsumption();
+        round();
+        check(stops == 1 && !gun.logicShooting, "out of oil");
+        gun.liquids.add(Liquids.oil, 90);
+        gun.updateConsumption();
+        round();
+        check(shots == 1, "oil restored");
+
+        var player = Player.create();
+        player.team(gun.team);
+        player.unit((Unit)gun.unit());
+        check(gun.sense(LAccess.controlled) == 2, "player fixture");
+        round();
+        check(stops == 0 && shots == 0, "player override");
+        clear();
+        round();
+        check(stops == 0, "player stop");
+        player.clearUnit();
+        gun.control(LAccess.shoot, 0, 0, 0, 0);
+        gun.update();
+
+        add(0, 2, 90);
+        round();
+        check(shots == 1, "control fixture");
+        gun.control(LAccess.shoot, 75, 76, 1, 0);
+        round();
+        check(stops == 0 && shots == 0 && gun.targetPos.x == 75*8, "foreign override");
+        clear();
+        round();
+        check(stops == 0 && gun.logicShooting, "foreign release");
+        add(0, 2, 90);
+        round();
+        check(stops == 0 && shots == 0, "unowned foreign aim");
+        gun.update();
+        round();
+        check(stops == 0 && shots == 0 && gun.logicShooting, "unowned firing");
+        gun.control(LAccess.shoot, 73, 74, 0, 0);
+        gun.update();
+        round();
+        check(shots == 0 && stops == 0, "foreign hold");
+        round();
+        check(shots == 0 && stops == 0, "foreign hold renewed");
+        state.tick += 121;
+        round();
+        check(shots == 1, "reclaim");
+        clear();
+        state.tick += 121;
+        round();
+        check(stops == 0, "expired owner");
+        System.out.println("PASS ammo, oil, player, logic override and expiry");
+    }
+
+    void testFirstShot() {
+        // Let LogicBuild itself schedule instructions. Keep missiles stationary.
+        gun.control(LAccess.shoot, 0, 0, 0, 0);
+        gun.update();
+        int coldRate = processor.ipt;
+        for (int n : new int[]{0, 256}) {
+            load(source);
+            processor.ipt = coldRate;
+            processor.accumulator = 0;
+            ex.counter.numval = 0;
+            add(0, 2, 90);
+            for (int i = 0; i < n; i++) UnitTypes.dagger.spawn(Team.get(2), 640+i%8, 640+i/8);
+            state.teams.updateTeamStats();
+            int ticks = 0;
+            while (!gun.logicShooting && ticks < 20) {
+                state.tick++;
+                logicVars.update();
+                processor.update();
+                ticks++;
+            }
+            check(gun.logicShooting && ticks <= 4, "missed scheduled shootp " + ticks);
+            System.out.printf("PASS one missile + %d daggers: first shootp within %d LogicBuild updates (initial ipt %d)%n", n, ticks, coldRate);
+            clear();
+            round();
+            gun.update();
+        }
+    }
+
+    void testCapacity() {
+        gun.control(LAccess.shoot, 0, 0, 0, 0);
+        gun.update();
+        for (int i = 0; i < 16; i++) scathe(72 + i%4*8, 60 + i/4*8);
+        add(0, 2, 120);
+        int steps = round();
+        check(shots == 17, "overflow guns: " + shots);
+        clear();
+        int empty = round();
+        check(stops == 16, "only known owners: " + stops);
+        round();
+        check(stops == 0, "repeated group stop");
+        System.out.printf("PASS 17 shots, 16 managed stops: %d / %d steps%n", steps, empty);
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+}

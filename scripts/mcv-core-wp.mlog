@@ -1,431 +1,694 @@
-# ==============================================================================
-# Atomic States - MCV Mobile Core System (World Processor v2.0)
-#   - Original author: Iliary艾铭 (v1.9); Multi-team PvP upgrade v2.0
-#   - REQUIRED LINK: `cell1` MUST be a `world-cell` (512 slots) or `memory-bank`
-#     (512 slots). Do NOT use a 64-slot `memory-cell` (overflows past 2 teams!).
-#   - PLACEMENT NOTE: Leave tile (`@thisx + 2`, `@thisy`) open as MCV cache tile.
-#   - Multi-team PvP fixes over v1.9:
-#       1. Fixed `i.cell.0` loop jump bug (v1.9 skipped `i.cell.0` recompute,
-#          causing ALL teams to overwrite `cell1[0..itemCount-1]`!).
-#       2. Fixed global `build.ty.rec` race across simultaneous shooting players.
-#       3. Fixed `player.c == 0` skipping MCV scan (prevented premature GameOver
-#          protection when a player briefly disconnects with an active MCV).
-#       4. Fixed 0-based `fetch player` / `fetch unit` off-by-one loops.
-#       5. Added `@dp-myriad-alloy` & `@dp-entangle-operator` + boot auto-dedup.
-#       6. Fixed deploy `getblock building core` to use snapped `(x.effect,y.effect)`,
-#          free-capacity clamp, and `setrate 1000` instant restore.
-# ==============================================================================
+# Atomic States MCV mobile cores v2.5 (Mindustry 160.8)
+# Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
+# staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
+# keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
+# Configure before starting the match, never during a protected move.
 set author "[blue]Ili[#8abcd1]ary[#654321]艾铭[#6335F8]"
-print "MCV逻辑多队PvP版2.0，by - Iliary艾铭"
-# --- Extra DP Items (max 5; auto-deduped at boot if already in @itemCount) ---
-set add.item.count 5
-set add.item1 @dp-crystal-thorium
-set add.item2 @dp-doralia
-set add.item3 @dp-einsteinium
-set add.item4 @dp-myriad-alloy
-set add.item5 @dp-entangle-operator
-# --- Register item variable names in @this symbol table (runs once at boot) ---
-draw triangle copper lead metaglass graphite sand coal
-draw triangle titanium thorium scrap silicon plastanium phase-fabric
-draw triangle surge-alloy spore-pod blast-compound pyratite beryllium tungsten
-draw triangle oxide carbide dp-crystal-thorium dp-doralia dp-einsteinium dp-myriad-alloy
-draw triangle dp-entangle-operator 0 0 0 0 0
-# --- Gameplay Tuning Knobs ---
+set keep.last 1
+op equal manage.gameover keep.last 0
+set min.team 1
+set max.team 6
+set normal.ipt 50
 set fire.enable 0
 set distant.m 3
-set normal.ipt 50
-set ucap.limited 1
 set crush.damage(/tiles*s) 500
 set crush.size.limit 1
 set crushAir? 0
 set crushGround? 1
 set MCV.speed.mul 0.85
-set min.team 1
-set max.team 6
 set shard.unit @dp-aleph
 set foundation.unit @dp-bet
 set nucleus.unit @dp-gimel
-op div shiftofshard-locus 1 1
-op div shiftoffoundation-precept 1 1
-op div shiftofneu-vanquish 1 1
-op add cachey @thisy 0
-op add cachex @thisx 2
-printflush null
-setrate normal.ipt
-op div crush.damage(/tiles*ms) crush.damage(/tiles*s) 1000
+set itemCount 25
+set protected 0
+set frame 0
 set time.marked @time
-set MCV.c.countall 0
+set dual 0
 set CD.effect 0
-# --- Auto-dedup extra DP items if @itemCount already includes them ---
-set chk.i 0
-dedup_loop:
-jump dedup_done greaterThanEq chk.i @itemCount
-lookup item chk.it chk.i
-jump dedup_found strictEqual chk.it add.item1
-op add chk.i chk.i 1
-jump dedup_loop always 0 0
-dedup_found:
-set add.item.count 0
-dedup_done:
-op add itemCount @itemCount add.item.count
-setrule canGameOver 0 0 0 100 100
-# ==============================================================================
-# Main Frame Loop over teams `min.team .. max.team`
-# ==============================================================================
+set refill.ticks 30
+set ready.cell null
+op add cachex @thisx 2
+set cachey @thisy
+op div crush.damage(/tiles*ms) crush.damage(/tiles*s) 1000
+setrate normal.ipt
+
+# cell1 layout: 0..149 shared stock (25/team), 150..209 transient holds,
+# 210..215 next refill tick per team (-1 if empty, 0 for a fresh scan),
+# 250..274 item types, 275..299 transfer scratch, 300 read/write probe.
 frame_start:
+op add frame frame 1
+set has.mobile 0
+set returning.to 0
+jump check_cell always 0 0
+frame_checked:
+jump frame_failed equal cell.ok 0
+jump frame_ready strictEqual ready.cell cell1
+# v160.8 lookup exposes 20 public items. Never silently shift legacy slices.
+jump frame_failed notEqual @itemCount 20
+jump frame_failed strictEqual shard.unit null
+jump frame_failed strictEqual foundation.unit null
+jump frame_failed strictEqual nucleus.unit null
+set idx 0
+registry:
+lookup item it idx
+op add slot idx 250
+write it cell1 slot
+op add idx idx 1
+jump registry lessThan idx 20
+write @dp-crystal-thorium cell1 270
+write @dp-doralia cell1 271
+write @dp-einsteinium cell1 272
+write @dp-myriad-alloy cell1 273
+write @dp-entangle-operator cell1 274
+set slot 250
+registry_check:
+read it cell1 slot
+jump frame_failed strictEqual it null
+op add slot slot 1
+jump registry_check lessThan slot 275
+set slot 150
+clear_pending:
+write null cell1 slot
+op add slot slot 1
+jump clear_pending lessThan slot 210
+# Rediscover old balances once on initialization/relink.
+reset_refills:
+write 0 cell1 slot
+op add slot slot 1
+jump reset_refills lessThan slot 216
+set ready.cell cell1
+frame_ready:
 set i.team min.team
 team_loop:
-# CRITICAL: Per-team memory slice offset MUST be recomputed for every team!
-op sub i.cell.0 i.team min.team
-# ------------------------------------------------------------------------------
-# Stage 1: Core Pack Check (all players on i.team)
-# ------------------------------------------------------------------------------
+op sub team.offset i.team 1
+op mul stock team.offset itemCount
+op mul pack.slot team.offset 10
+op add pack.slot pack.slot 150
+op add deploy.slot pack.slot 4
+# Each team can hold one pack and one deployment independently. A missing
+# sample cancels progress. Only completed holds switch to a high IPT budget.
 fetch playerCount player.c i.team 0 0
-jump mcv_scan_stage lessThanEq player.c 0
 op sub i.player player.c 1
 player_loop:
+jump mcv_scan_stage lessThan i.player 0
 fetch player player i.team i.player 0
 jump next_player strictEqual player null
-set starttime @time
-set MCV.spawned 0
-set MCV null
-set build.ty.rec null
-pack_hold_loop:
-sensor x player @shootX
-sensor y player @shootY
 sensor press player @shooting
-jump pack_abort notEqual press 1
-getblock building build x y
-getblock block build.ty x y
-jump pack_abort strictEqual build null
-sensor team build @team
-jump pack_abort notEqual team i.team
-jump core_type_ok equal build.ty @core-shard
-jump core_type_ok equal build.ty @core-foundation
-jump core_type_ok equal build.ty @core-nucleus
-jump pack_abort always 0 0
-core_type_ok:
-jump pack_rec_check equal MCV.spawned 1
-set build.ty.rec build.ty
-jump pack_core_ready always 0 0
-pack_rec_check:
-jump pack_abort notEqual build.ty build.ty.rec
-pack_core_ready:
-getblock building core x y
-jump pack_abort strictEqual core null
+jump next_player notEqual press 1
+sensor px player @shootX
+sensor py player @shootY
+getblock building core px py
+jump next_player strictEqual core null
+sensor team core @team
+jump next_player notEqual team i.team
+sensor build.ty core @type
+jump pack_type_ok equal build.ty @core-shard
+jump pack_type_ok equal build.ty @core-foundation
+jump next_player notEqual build.ty @core-nucleus
+pack_type_ok:
 sensor x core @x
 sensor y core @y
 sensor size core @size
-jump pack_progress equal MCV.spawned 1
-jump pack_ty_nuc equal build.ty @core-nucleus
-select u.ty equal build.ty @core-shard shard.unit foundation.unit
-select shift.number equal build.ty @core-shard shiftofshard-locus shiftoffoundation-precept
-jump pack_ty_done always 0 0
-pack_ty_nuc:
-set u.ty nucleus.unit
-set shift.number shiftofneu-vanquish
-pack_ty_done:
-sensor rot player @rotation
-op add rot rot 180
-setblock block @air cachex cachey 0 0
-fetch unitCount MCV.c.l i.team 0 u.ty
-spawn u.ty cachex cachey rot i.team MCV true
-set MCV.spawned 1
+fetch coreCount c.core i.team 0 0
+jump pack_available greaterThan c.core keep.last
+effect lightBlock x y size %ff4242bb
+jump next_player always 0 0
+pack_available:
+op add target.slot pack.slot 1
+op add start.slot pack.slot 2
+op add seen.slot pack.slot 3
+read seen cell1 seen.slot
+op sub gap frame seen
+jump pack_begin greaterThan gap 1
+read owner cell1 pack.slot
+jump pack_begin strictEqual owner null
+jump next_player notEqual owner player
+read locked cell1 target.slot
+jump pack_begin notEqual locked core
+read starttime cell1 start.slot
+jump pack_progress always 0 0
+pack_begin:
+write player cell1 pack.slot
+write core cell1 target.slot
+set starttime @time
+write starttime cell1 start.slot
 pack_progress:
+write frame cell1 seen.slot
 op sub progress @time starttime
 op div progress progress 500
-op sub 1-progress 1 progress
-op mul size.display size 1-progress
+jump pack_preflight greaterThanEq progress 1
+op sub size.display 1 progress
+op mul size.display size size.display
 effect placeBlock x y size.display %ffffaa50
-jump pack_hold_loop lessThan progress 1
-# --- Pack complete: verify unit cap & transfer core items into cell1 ---
-fetch unitCount MCV.c i.team 0 u.ty
-jump pack_cap_ok notEqual MCV.c MCV.c.l
-jump pack_force_cap equal ucap.limited 0
-effect lightBlock x y size %ff00008f
-jump pack_abort always 0 0
-pack_force_cap:
-op add ucap.need MCV.c 1
-setrule unitCap ucap.need 0 0 100 100
-spawn u.ty cachex cachey rot i.team MCV true
-setrule unitCap MCV.c 0 0 100 100
-pack_cap_ok:
-fetch coreCount c.core i.team 0 0
-jump pack_keep_over greaterThan c.core 1
-setrule canGameOver 0 0 0 100 100
-pack_keep_over:
-sensor helth.core core @health
+jump next_player always 0 0
+
+pack_preflight:
 setrate 1000
-# Snapshot pre-removal item counts into @this variable cache
-set i.item 0
+wait 0
+set commit.tick @tick
+set returning.to 1
+jump check_cell always 0 0
+pack_checked:
+jump pack_denied equal cell.ok 0
+jump pack_denied notEqual ready.cell cell1
+write null cell1 pack.slot
+sensor gone player @dead
+jump pack_denied equal gone 1
+sensor team player @team
+jump pack_denied notEqual team i.team
+sensor press player @shooting
+jump pack_denied notEqual press 1
+sensor px player @shootX
+sensor py player @shootY
+getblock building locked px py
+jump pack_denied notEqual locked core
+sensor team core @team
+jump pack_denied notEqual team i.team
+sensor ty core @type
+jump pack_denied notEqual ty build.ty
+sensor actual.x core @x
+sensor actual.y core @y
+jump pack_denied notEqual actual.x x
+jump pack_denied notEqual actual.y y
+getblock block pad cachex cachey
+jump pack_denied notEqual pad @air
+# Snapshot the entire pool. v160.7 copies goods into detached storage
+# without debiting other cores. v160.8 splits them. Both engines must
+# see an empty pool at removal. Refuse unregistered cargo before writing.
+fetch coreCount before.cores i.team 0 0
+jump pack_denied lessThanEq before.cores keep.last
+set slot 250
+set counted 0
 pack_snap_loop:
-jump pack_snap_done greaterThanEq i.item itemCount
-jump pack_snap_extra greaterThanEq i.item @itemCount
-lookup item item i.item
-jump pack_snap_read always 0 0
-pack_snap_extra:
-op sub ex.idx i.item @itemCount
-set item add.item1
-jump pack_snap_read equal ex.idx 0
-set item add.item2
-jump pack_snap_read equal ex.idx 1
-set item add.item3
-jump pack_snap_read equal ex.idx 2
-set item add.item4
-jump pack_snap_read equal ex.idx 3
-set item add.item5
-pack_snap_read:
-jump pack_snap_next strictEqual item null
-sensor n.item item @name
-sensor item.num core item
-write item.num @this n.item
-pack_snap_next:
-op add i.item i.item 1
-jump pack_snap_loop always 0 0
-pack_snap_done:
-# Remove core block and save lost item delta into i.team's cell1 slice
-setblock block @air x y i.team 0
-set i.item 0
-op mul i.cell i.cell.0 itemCount
-fetch core core i.team 0 0
+read item cell1 slot
+jump pack_denied strictEqual item null
+sensor amount core item
+op add counted counted amount
+op add tmp slot itemCount
+write amount cell1 tmp
+op add slot slot 1
+jump pack_snap_loop lessThan slot 275
+sensor total core @totalItems
+jump pack_denied notEqual counted total
+fetch coreCount c.core i.team 0 0
+jump pack_denied lessThanEq c.core keep.last
+sensor health.core core @health
+jump pack_denied lessThanEq health.core 0
+# Logic.update samples canGameOver before executing buildings. Arm protection
+# while the last core still exists, then yield via pack_preflight and repeat
+# all checks and the inventory snapshot before spawning or removing anything.
+jump pack_ready greaterThan c.core 1
+jump pack_ready equal manage.gameover 0
+jump pack_ready equal protected 1
+setrule canGameOver 0 0 0 100 100
+set protected 1
+jump pack_preflight always 0 0
+pack_ready:
+select u.ty equal build.ty @core-shard shard.unit foundation.unit
+jump pack_spawn notEqual build.ty @core-nucleus
+set u.ty nucleus.unit
+pack_spawn:
+sensor rot player @rotation
+op add rot rot 180
+set MCV null
+jump pack_denied notEqual commit.tick @tick
+spawn u.ty cachex cachey rot i.team MCV true
+jump pack_denied strictEqual MCV null
+sensor dead MCV @dead
+jump pack_abort equal dead 1
+sensor spawned.team MCV @team
+jump pack_abort notEqual spawned.team i.team
+sensor spawned.type MCV @type
+jump pack_abort notEqual spawned.type u.ty
+getblock building locked x y
+jump pack_abort notEqual locked core
+jump pack_abort notEqual commit.tick @tick
+pack_remove:
+op floor tile.x x 0
+op floor tile.y y 0
+fetch coreCount c.core i.team 0 0
+jump pack_abort lessThanEq c.core keep.last
+jump pack_abort notEqual c.core before.cores
+jump pack_abort notEqual commit.tick @tick
+# Withdraw while the pool is still shared. Read every change back before
+# removing the core. Until removal succeeds the snapshot is the undo log.
+op sub stock.base stock 275
+set tmp 275
+pack_debit:
+read amount cell1 tmp
+jump pack_debit_next lessThanEq amount 0
+op sub slot tmp itemCount
+read item cell1 slot
+setprop item core 0
+sensor actual core item
+jump pack_rollback notEqual actual 0
+pack_debit_next:
+op add tmp tmp 1
+jump pack_debit lessThan tmp 300
+sensor total core @totalItems
+jump pack_rollback notEqual total 0
+jump pack_rollback notEqual commit.tick @tick
+setblock block @air tile.x tile.y i.team 0
+getblock building old tile.x tile.y
+jump pack_rollback notEqual old null
+jump pack_survivor greaterThan c.core 1
+set has.mobile 1
+pack_survivor:
+# Restore to the surviving pool in this commit. If a plugin supplied a
+# nonempty pool, keep the snapshot in reserve for the ordinary additive
+# refill pass. Never overwrite that pool or count a failed write as paid.
+set capacity.now 0
+fetch core target.core i.team 0 0
+jump pack_save strictEqual target.core null
+sensor team target.core @team
+jump pack_save notEqual team i.team
+sensor total target.core @totalItems
+jump pack_save notEqual total 0
+sensor capacity.now target.core @itemCapacity
+pack_save:
+set tmp 275
 pack_save_loop:
-jump pack_save_done greaterThanEq i.item itemCount
-jump pack_save_extra greaterThanEq i.item @itemCount
-lookup item item i.item
-jump pack_save_calc always 0 0
-pack_save_extra:
-op sub ex.idx i.item @itemCount
-set item add.item1
-jump pack_save_calc equal ex.idx 0
-set item add.item2
-jump pack_save_calc equal ex.idx 1
-set item add.item3
-jump pack_save_calc equal ex.idx 2
-set item add.item4
-jump pack_save_calc equal ex.idx 3
-set item add.item5
-pack_save_calc:
-jump pack_save_next strictEqual item null
-set item.num 0
-jump pack_save_nocore strictEqual core null
-sensor item.num core item
-pack_save_nocore:
-sensor n.item item @name
-read item.num.l @this n.item
-op sub delta item.num.l item.num
-op max delta delta 0
-read item.cell cell1 i.cell
-op add item.cell item.cell delta
-write item.cell cell1 i.cell
+read delta cell1 tmp
+jump pack_save_next lessThanEq delta 0
+jump pack_credit lessThanEq capacity.now 0
+op sub slot tmp itemCount
+read item cell1 slot
+op min wanted capacity.now delta
+setprop item target.core wanted
+sensor actual target.core item
+op sub delta delta actual
+jump pack_save_next lessThanEq delta 0
+pack_credit:
+op add i.cell stock.base tmp
+read held cell1 i.cell
+op add held held delta
+write held cell1 i.cell
 pack_save_next:
-op add i.item i.item 1
-op add i.cell i.cell 1
-jump pack_save_loop always 0 0
-pack_save_done:
-setrate normal.ipt
-op mul helth.MCV helth.core shift.number
+op add tmp tmp 1
+jump pack_save_loop lessThan tmp 300
+op add wake.slot i.team 209
+write 0 cell1 wake.slot
 setprop @x MCV x
 setprop @y MCV y
-setprop @health MCV helth.MCV
+setprop @health MCV health.core
 jump pack_skip_disarm equal fire.enable 1
 status false @status-disarmed MCV 100000000000000000
 pack_skip_disarm:
 sensor MCV.speed u.ty @speed
 op mul MCV.speed MCV.speed MCV.speed.mul
 setprop @speed MCV MCV.speed
-jump next_player always 0 0
+jump pack_done always 0 0
+pack_rollback:
+# Roll back a rejected withdrawal or removal. If the server also refuses
+# a refund, preserve only the unrecovered amount for automatic refill.
+set tmp 275
+pack_undo:
+read amount cell1 tmp
+jump pack_undo_next lessThanEq amount 0
+op sub slot tmp itemCount
+read item cell1 slot
+setprop item core amount
+sensor actual core item
+op sub delta amount actual
+jump pack_undo_next lessThanEq delta 0
+op add i.cell stock.base tmp
+read held cell1 i.cell
+op add held held delta
+write held cell1 i.cell
+pack_undo_next:
+op add tmp tmp 1
+jump pack_undo lessThan tmp 300
+op add wake.slot i.team 209
+write 0 cell1 wake.slot
 pack_abort:
-jump next_player strictEqual MCV null
 setprop @health MCV 0
+pack_denied:
+effect lightBlock x y size %ff4242bb
+pack_done:
+setrate normal.ipt
+# Discard leftover commit budget. A second scan in this tick would still
+# see the unit index from before spawn and could release the guard early.
+wait 0
 next_player:
 op sub i.player i.player 1
-jump player_loop greaterThanEq i.player 0
-# ------------------------------------------------------------------------------
-# Stage 2: Active MCV Crush & Core Deploy Check (always runs even if player.c==0)
-# ------------------------------------------------------------------------------
+jump player_loop always 0 0
+
+# Scan even without connected players. A vehicle in a team that still has a
+# core must not block the map's victory condition.
 mcv_scan_stage:
+fetch coreCount c.core i.team 0 0
 set id.MCV 0
 mcv_type_loop:
-jump next_team greaterThan id.MCV 2
+jump refill_team greaterThan id.MCV 2
 set MCV.typ shard.unit
+set deploy.typ @core-shard
 jump mcv_type_ready equal id.MCV 0
 set MCV.typ foundation.unit
+set deploy.typ @core-foundation
 jump mcv_type_ready equal id.MCV 1
 set MCV.typ nucleus.unit
+set deploy.typ @core-nucleus
 mcv_type_ready:
 fetch unitCount MCV.c i.team 0 MCV.typ
-jump next_mcv_type lessThanEq MCV.c 0
-op add MCV.c.countall MCV.c.countall MCV.c
 op sub i.MCV MCV.c 1
 mcv_unit_loop:
+jump next_mcv_type lessThan i.MCV 0
 fetch unit MCV i.team i.MCV MCV.typ
 jump next_mcv_unit strictEqual MCV null
+sensor dead MCV @dead
+jump next_mcv_unit equal dead 1
+jump mcv_control greaterThan c.core 0
+set has.mobile 1
+mcv_control:
 sensor ctrl MCV @controlled
 jump next_mcv_unit equal ctrl 0
+sensor owner MCV @controller
 sensor sx MCV @shootX
-sensor x MCV @x
-op sub dx sx x
 sensor sy MCV @shootY
+sensor x MCV @x
 sensor y MCV @y
+op sub dx sx x
 op sub dy sy y
 op len distant dy dx
 set displaymod 1
 jump deploy_use_self greaterThan distant distant.m
 set displaymod 0
-set y sy
 set x sx
+set y sy
 deploy_use_self:
-jump deploy_ty_nuc equal MCV.typ nucleus.unit
-select deploy.typ equal MCV.typ shard.unit @core-shard @core-foundation
-select shift.number equal MCV.typ shard.unit shiftofshard-locus shiftoffoundation-precept
-jump deploy_ty_ready always 0 0
-deploy_ty_nuc:
-set deploy.typ @core-nucleus
-set shift.number shiftofneu-vanquish
-deploy_ty_ready:
 sensor size deploy.typ @size
-op mod plus size 2
-jump deploy_odd_snap notEqual plus 0
-op div x.effect x 0.5
-op round x.effect x.effect 0
-op mul x.effect x.effect 0.5
-op div y.effect y 0.5
-op round y.effect y.effect 0
-op mul y.effect y.effect 0.5
+# Odd cores anchor on an integer tile. Even cores anchor at floor(center),
+# and their actual center lies half a tile up and right of the anchor.
+op mod odd size 2
+jump deploy_odd equal odd 1
+op floor tile.x x 0
+op floor tile.y y 0
+op add x.effect tile.x 0.5
+op add y.effect tile.y 0.5
 jump deploy_bounds always 0 0
-deploy_odd_snap:
-op round x.effect x 0
-op round y.effect y 0
+deploy_odd:
+op round tile.x x 0
+op round tile.y y 0
+set x.effect tile.x
+set y.effect tile.y
 deploy_bounds:
-op div size/2 size 2
-op sub x0 x.effect size/2
-op round x0 x0 0
-set x.check x0
-op add xm x.effect size/2
-op round xm xm 0
-op sub y0 y.effect size/2
-op round y0 y0 0
-op add ym y.effect size/2
-op round ym ym 0
-jump deploy_check_start notEqual plus 0
-op ceil x.effect x.effect 0
-op sub x.effect x.effect 0.5
-op ceil y.effect y.effect 0
-op sub y.effect y.effect 0.5
-deploy_check_start:
-set y.check y0
-set availble 1
+set available 0
+op div radius size 2
+op sub x0 x.effect radius
+op sub y0 y.effect radius
+op ceil x0 x0 0
+op ceil y0 y0 0
+op add xm x0 size
+op add ym y0 size
+jump next_mcv_unit lessThan x0 0
+jump next_mcv_unit lessThan y0 0
+jump next_mcv_unit greaterThan xm @mapw
+jump next_mcv_unit greaterThan ym @maph
+set committing 0
 op mul Crush.damage dual crush.damage(/tiles*ms)
+deploy_scan:
+set x.check x0
+set y.check y0
+set available 1
 deploy_tile_loop:
 getblock block b x.check y.check
+jump deploy_test_tile equal committing 1
+# Crushing is still damage. Occupied tiles cannot be erased by setblock.
 sensor size.b b @size
-jump deploy_skip_crush greaterThan size.b crush.size.limit
+jump deploy_test_tile greaterThan size.b crush.size.limit
 explosion i.team x.check y.check 1 Crush.damage crushAir? crushGround? false 0
-deploy_skip_crush:
-jump deploy_check_solid equal fire.enable 0
-jump deploy_mark_blocked equal displaymod 1
-deploy_check_solid:
-sensor s b @solid
-jump deploy_tile_ok notEqual s 1
-jump deploy_mark_blocked greaterThan CD.effect @time
-effect lightBlock x.check y.check 1 %ff42421b
-deploy_mark_blocked:
-set availble 0
-jump deploy_tile_next always 0 0
-deploy_tile_ok:
+deploy_test_tile:
+jump deploy_mark_blocked notEqual b @air
+getblock floor ground x.check y.check
+jump deploy_mark_blocked strictEqual ground null
+jump deploy_mark_blocked equal ground @space
+jump deploy_mark_blocked equal ground @empty
+jump deploy_mark_blocked equal ground @deep-water
+jump deploy_mark_blocked equal ground @deep-tainted-water
+jump deploy_mark_blocked equal ground @tar
+jump deploy_mark_blocked equal ground @pooled-cryofluid
+jump deploy_mark_blocked equal ground @molten-slag
+jump deploy_mark_blocked equal ground @arkycite-floor
+jump deploy_tile_next equal committing 1
 jump deploy_tile_next notEqual displaymod 0
 jump deploy_tile_next greaterThan CD.effect @time
 effect lightBlock x.check y.check 1 %54ff241b
+jump deploy_tile_next always 0 0
+deploy_mark_blocked:
+set available 0
+jump deploy_denied equal committing 1
+jump deploy_tile_next greaterThan CD.effect @time
+effect lightBlock x.check y.check 1 %ff42421b
 deploy_tile_next:
 op add x.check x.check 1
 jump deploy_tile_loop lessThan x.check xm
 set x.check x0
 op add y.check y.check 1
 jump deploy_tile_loop lessThan y.check ym
-jump next_mcv_unit notEqual availble 1
-jump deploy_hold_init greaterThan CD.effect @time
+jump deploy_commit equal committing 1
+jump next_mcv_unit equal available 0
+jump deploy_prompt equal fire.enable 0
+jump next_mcv_unit equal displaymod 1
+deploy_prompt:
+jump deploy_hold greaterThan CD.effect @time
 effect placeBlock x.effect y.effect size %ffaaff
 op add CD.effect @time 500
-deploy_hold_init:
-set starttime @time
-deploy_hold_loop:
+deploy_hold:
 sensor deploy MCV @shooting
 jump next_mcv_unit notEqual deploy 1
+op add tx.slot deploy.slot 1
+op add ty.slot deploy.slot 2
+op add start.slot deploy.slot 3
+op add seen.slot deploy.slot 4
+op add owner.slot deploy.slot 5
+read seen cell1 seen.slot
+op sub gap frame seen
+jump deploy_begin greaterThan gap 1
+read locked cell1 deploy.slot
+jump deploy_begin strictEqual locked null
+jump next_mcv_unit notEqual locked MCV
+read tx cell1 tx.slot
+read ty cell1 ty.slot
+read saved.owner cell1 owner.slot
+jump deploy_begin notEqual tx tile.x
+jump deploy_begin notEqual ty tile.y
+jump deploy_begin notEqual saved.owner owner
+read starttime cell1 start.slot
+jump deploy_progress always 0 0
+deploy_begin:
+write MCV cell1 deploy.slot
+write tile.x cell1 tx.slot
+write tile.y cell1 ty.slot
+write owner cell1 owner.slot
+set starttime @time
+write starttime cell1 start.slot
+deploy_progress:
+write frame cell1 seen.slot
 setprop @x MCV x
 setprop @y MCV y
 op sub progress @time starttime
 op div progress progress 1000
+jump deploy_preflight greaterThanEq progress 1
 op mul size.display progress size
 effect placeBlock x.effect y.effect size.display %ffaaff
-jump deploy_hold_loop lessThan progress 1
-# --- Deploy complete: place core & restore i.team's cell1 slice ---
-sensor health.MCV MCV @health
+jump next_mcv_unit always 0 0
+deploy_preflight:
+setrate 1000
+wait 0
+set commit.tick @tick
+set returning.to 2
+jump check_cell always 0 0
+deploy_checked:
+jump deploy_denied equal cell.ok 0
+jump deploy_denied notEqual ready.cell cell1
+read locked cell1 deploy.slot
+write null cell1 deploy.slot
+jump deploy_denied notEqual locked MCV
+set committing 1
+jump deploy_scan always 0 0
+
+deploy_commit:
+sensor hp MCV @health
+jump deploy_denied lessThanEq hp 0
+sensor dead MCV @dead
+jump deploy_denied equal dead 1
+sensor team MCV @team
+jump deploy_denied notEqual team i.team
+sensor ty MCV @type
+jump deploy_denied notEqual ty MCV.typ
+sensor pressed MCV @shooting
+jump deploy_denied notEqual pressed 1
+sensor control.now MCV @controlled
+jump deploy_denied notEqual control.now ctrl
+sensor current.owner MCV @controller
+jump deploy_denied notEqual current.owner owner
+sensor actual.x MCV @x
+sensor actual.y MCV @y
+op sub dx actual.x x.effect
+op sub dy actual.y y.effect
+op len separation dx dy
+jump deploy_denied greaterThan separation 1
+getblock block pad cachex cachey
+jump deploy_denied notEqual pad @air
+jump deploy_denied notEqual commit.tick @tick
+setblock block deploy.typ tile.x tile.y i.team 0
+getblock building core tile.x tile.y
+jump deploy_denied strictEqual core null
+sensor ty core @type
+jump deploy_denied notEqual ty deploy.typ
+sensor team core @team
+jump deploy_denied notEqual team i.team
+sensor actual.x core @x
+sensor actual.y core @y
+jump deploy_denied notEqual actual.x x.effect
+jump deploy_denied notEqual actual.y y.effect
+# Never destroy the carrier or debit its team's cache before placement succeeds.
+setprop @health core hp
 setprop @x MCV cachex
 setprop @y MCV cachey
 setprop @health MCV 0
-jump deploy_place_odd notEqual plus 0
-op floor x.effect x.effect 0
-op floor y.effect y.effect 0
-deploy_place_odd:
-setblock block deploy.typ x.effect y.effect i.team 0
-getblock building core x.effect y.effect
-jump next_mcv_unit strictEqual core null
-op div shift.number 1 shift.number
-op mul health.core health.MCV shift.number
-setprop @health core health.core
-sensor item.c core @itemCapacity
-setrate 1000
-set i.item 0
-op mul i.cell i.cell.0 itemCount
-deploy_restore_loop:
-jump deploy_restore_done greaterThanEq i.item itemCount
-jump deploy_restore_extra greaterThanEq i.item @itemCount
-lookup item item i.item
-jump deploy_restore_apply always 0 0
-deploy_restore_extra:
-op sub ex.idx i.item @itemCount
-set item add.item1
-jump deploy_restore_apply equal ex.idx 0
-set item add.item2
-jump deploy_restore_apply equal ex.idx 1
-set item add.item3
-jump deploy_restore_apply equal ex.idx 2
-set item add.item4
-jump deploy_restore_apply equal ex.idx 3
-set item add.item5
-deploy_restore_apply:
-jump deploy_restore_next strictEqual item null
-sensor item.num core item
-read item.cell cell1 i.cell
-jump deploy_restore_next lessThanEq item.cell 0
-op sub free.cap item.c item.num
-op max free.cap free.cap 0
-op min give.amt item.cell free.cap
-op sub rem.cell item.cell give.amt
-op add item.num item.num give.amt
-setprop item core item.num
-write rem.cell cell1 i.cell
-deploy_restore_next:
-op add i.item i.item 1
-op add i.cell i.cell 1
-jump deploy_restore_loop always 0 0
-deploy_restore_done:
+# Deployment and scheduled recovery share a single credit path. Never
+# tie the reserve to a particular vehicle or its survival.
+set refill.deploy 1
+jump refill_begin always 0 0
+deploy_denied:
+effect lightBlock x.effect y.effect size %ff4242bb
+deploy_done:
 setrate normal.ipt
 next_mcv_unit:
 op sub i.MCV i.MCV 1
-jump mcv_unit_loop greaterThanEq i.MCV 0
+jump mcv_unit_loop always 0 0
 next_mcv_type:
 op add id.MCV id.MCV 1
 jump mcv_type_loop always 0 0
-# ------------------------------------------------------------------------------
-# End of Team & Frame
-# ------------------------------------------------------------------------------
+
+refill_team:
+op add wake.slot i.team 209
+read wake cell1 wake.slot
+jump next_team lessThan wake 0
+jump next_team greaterThan wake @tick
+fetch core target.core i.team 0 0
+jump next_team strictEqual target.core null
+set refill.deploy 0
+refill_begin:
+setrate 1000
+wait 0
+set returning.to 3
+jump check_cell always 0 0
+refill_checked:
+jump refill_done equal cell.ok 0
+jump refill_done notEqual ready.cell cell1
+fetch core target.core i.team 0 0
+jump refill_done strictEqual target.core null
+sensor team target.core @team
+jump refill_done notEqual team i.team
+sensor dead target.core @dead
+jump refill_done equal dead 1
+sensor capacity.now target.core @itemCapacity
+jump refill_done lessThanEq capacity.now 0
+# Debit only the observed increase. A full core or a server that denies
+# a DP item write leaves the balance available for a later attempt.
+set idx 0
+set wake -1
+refill_loop:
+op add i.cell stock idx
+read held cell1 i.cell
+jump refill_next lessThanEq held 0
+op add slot idx 250
+read item cell1 slot
+jump refill_pending strictEqual item null
+sensor amount target.core item
+op sub free.cap capacity.now amount
+jump refill_pending lessThanEq free.cap 0
+op min give.amt held free.cap
+op add wanted amount give.amt
+setprop item target.core wanted
+sensor actual target.core item
+op sub added actual amount
+jump refill_pending lessThanEq added 0
+op sub held held added
+write held cell1 i.cell
+jump refill_next lessThanEq held 0
+refill_pending:
+op add wake @tick refill.ticks
+refill_next:
+op add idx idx 1
+jump refill_loop lessThan idx itemCount
+op add wake.slot i.team 209
+write wake cell1 wake.slot
+refill_done:
+setrate normal.ipt
+wait 0
+jump next_mcv_unit equal refill.deploy 1
 next_team:
 op add i.team i.team 1
 jump team_loop lessThanEq i.team max.team
-select ca greaterThan MCV.c.countall 0 0 1
-setrule canGameOver ca 0 0 100 100
-set MCV.c.countall 0
+jump frame_end equal manage.gameover 0
+jump release_guard equal has.mobile 0
+jump frame_end equal protected 1
+setrule canGameOver 0 0 0 100 100
+set protected 1
+jump frame_end always 0 0
+release_guard:
+jump frame_end equal protected 0
+setrule canGameOver 1 0 0 100 100
+set protected 0
+frame_end:
+# Never roll a long pause or another player's hold into the next crush pulse.
 op sub dual @time time.marked
+op max dual dual 0
+op min dual dual 250
 set time.marked @time
 jump frame_start always 0 0
+
+# Validate the physical link before any destructive step. The probe slot is
+# outside both the v2.0 stock slices and transient operation records.
+check_cell:
+set cell.ok 0
+jump cell_return strictEqual cell1 null
+sensor dead cell1 @dead
+jump cell_return equal dead 1
+sensor cell.team cell1 @team
+sensor self.team @this @team
+jump cell_return notEqual cell.team self.team
+sensor cell.type cell1 @type
+jump cell_size equal cell.type @world-cell
+jump cell_return notEqual cell.type @memory-bank
+cell_size:
+sensor capacity cell1 @memoryCapacity
+jump cell_return lessThan capacity 301
+sensor cell.x cell1 @x
+sensor cell.y cell1 @y
+op floor cell.x cell.x 0
+op floor cell.y cell.y 0
+getblock building current.cell cell.x cell.y
+jump cell_return notEqual current.cell cell1
+write frame cell1 300
+read probe cell1 300
+jump cell_return notEqual probe frame
+set cell.ok 1
+cell_return:
+jump pack_checked equal returning.to 1
+jump deploy_checked equal returning.to 2
+jump refill_checked equal returning.to 3
+jump frame_checked always 0 0
+frame_failed:
+set ready.cell null
+effect lightBlock @thisx @thisy 1 %ff4242bb
+wait 0.5
+# Losing storage must not strand a rule that this processor took ownership of.
+jump frame_start equal protected 0
+set i.team min.team
+guard_loop:
+fetch coreCount c.core i.team 0 0
+jump guard_next greaterThan c.core 0
+fetch unitCount count i.team 0 shard.unit
+jump frame_start greaterThan count 0
+fetch unitCount count i.team 0 foundation.unit
+jump frame_start greaterThan count 0
+fetch unitCount count i.team 0 nucleus.unit
+jump frame_start greaterThan count 0
+guard_next:
+op add i.team i.team 1
+jump guard_loop lessThanEq i.team max.team
+jump release_guard always 0 0

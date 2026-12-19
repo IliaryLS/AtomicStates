@@ -1,0 +1,51 @@
+name: Rebuild develop
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['Develop PR signal']
+    types: [completed]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [sync-develop]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: atomicstates-develop
+  cancel-in-progress: false
+
+jobs:
+  integrate:
+    # workflow_run executes the default branch file. Do not read the signal
+    # workflow's checkout, artifact, cache, or any PR-provided shell input.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Never check out or run a PR or develop tree in this privileged job.
+      - name: Merge Git objects using the current main script
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git clone --quiet --bare --single-branch --branch main --no-tags \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/develop.git"
+          cd "$RUNNER_TEMP/develop.git"
+          git show refs/heads/main:tools/develop_sync.py > "$RUNNER_TEMP/develop_sync.py"
+          python3 -I "$RUNNER_TEMP/develop_sync.py"
