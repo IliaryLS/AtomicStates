@@ -1,48 +1,64 @@
 {
-  "hitSize": 18.0,
+  "hitSize": 18,
   "speed": 1.5,
   "omniMovement": false,
-  "rotateSpeed": 3.0,
+  "rotateSpeed": 3,
   "commands": [
     "move",
     "enterPayload"
   ],
-  "trailLength": 30.0,
-  "trailScl": 2.0,
-  "abilities": [],
-  "parts": [
+  "trailLength": 30,
+  "trailScl": 2,
+  "abilities": [
     {
-      "type": "EffectSpawnerPart",
+      "type": "MoveEffectAbility",
+      "y": -11.7,
+      "rotateEffect": true,
+      "parentizeEffects": false,
+      "minVelocity": 0.53,
+      "interval": 3,
       "effect": {
         "type": "MultiEffect",
-        "lifetime": 250.0,
-        "layer": 50.0,
         "effects": [
           {
             "type": "ParticleEffect",
-            "particles": 1.0,
-            "length": 0.0,
-            "cone": 0.0,
-            "lifetime": 250.0,
-            "colorFrom": "3f3f3f1c",
-            "colorTo": "3f3f3f00",
-            "layer": 10.0,
-            "sizeFrom": 3.0,
-            "widthInterp": "fade",
-            "widthChangeStart": 200.0,
-            "sizeChangeStart": 450.0,
-            "sizeInterp": "fade"
+            "region": "dp-mcv-aleph-track",
+            "particles": 1,
+            "length": 0,
+            "cone": 0,
+            "offset": -90,
+            "sizeFrom": 4.5,
+            "sizeTo": 4.5,
+            "colorFrom": "ffffff42",
+            "colorTo": "ffffff00",
+            "lifetime": 100,
+            "layer": 10,
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "white",
+            "particles": 2,
+            "baseRotation": 180,
+            "offsetY": 0,
+            "cone": 50,
+            "length": 12,
+            "baseLength": 2,
+            "interp": "pow2Out",
+            "sizeFrom": 0.88,
+            "sizeTo": 1.9,
+            "colorFrom": "f3dbb891",
+            "colorTo": "d8c1a400",
+            "lifetime": 27,
+            "layer": 58,
+            "lightOpacity": 0
           }
         ]
-      },
-      "y": -12.0,
-      "useProgress": false,
-      "under": true,
-      "effectChance": 1.0
+      }
     }
   ],
-  "health": 1100.0,
-  "armor": 10.0,
+  "health": 1100,
+  "armor": 10,
   "deathExplosionEffect": "explosion",
   "deathSound": "blockExplode3",
   "type": "tank",
