@@ -1,0 +1,10 @@
+getlink exchanger 0
+set target 160
+op max target target 0
+op min target target 390.625
+op add budget budget target
+op greaterThanEq run budget 390.625
+control enabled exchanger run 0 0 0
+op mul sent run 390.625
+op sub budget budget sent
+jump 4 always 0 0
