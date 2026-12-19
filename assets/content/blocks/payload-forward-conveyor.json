@@ -1,1 +1,27 @@
-{"size":2.0,"type":"PayloadConveyor","moveTime":22.5,"category":"units","credit":"DP-原子物态","databaseCategory":"block","databaseTag":"units","canOverdrive":"false","payloadLimit":2.0,"moveForce":151.0,"requirements":[{"amount":7.0},{"item":"graphite","amount":7.0}],"shownPlanets":["serpulo"],"buildVisibility":"shown","hideDetails":false}
+{
+  "size": 2.0,
+  "type": "PayloadConveyor",
+  "moveTime": 22.5,
+  "category": "units",
+  "credit": "DP-原子物态",
+  "databaseCategory": "block",
+  "databaseTag": "units",
+  "canOverdrive": false,
+  "payloadLimit": 2.0,
+  "moveForce": 151.0,
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 7.0
+    },
+    {
+      "item": "graphite",
+      "amount": 7.0
+    }
+  ],
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "buildVisibility": "shown",
+  "hideDetails": false
+}

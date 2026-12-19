@@ -1,1 +1,22 @@
-{"type":"Wall","health":120.0,"absorbLasers":"true","conductivePower":"true","playerUnmineable":"true","buildVisibility":"shown","category":"defense","databaseTag":"defense","shownPlanets":["serpulo"],"credit":"DP-原子物态","requirements":[{"amount":6.0,"item":"lead"}],"armor":8.0,"hideDetails":false}
+{
+  "type": "Wall",
+  "health": 120.0,
+  "absorbLasers": true,
+  "conductivePower": true,
+  "playerUnmineable": true,
+  "buildVisibility": "shown",
+  "category": "defense",
+  "databaseTag": "defense",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "credit": "DP-原子物态",
+  "requirements": [
+    {
+      "amount": 6.0,
+      "item": "lead"
+    }
+  ],
+  "armor": 8.0,
+  "hideDetails": false
+}
