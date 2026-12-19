@@ -12,6 +12,7 @@ import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.TextureRegion;
 import arc.util.ScreenUtils;
 import arc.util.Time;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
 import mindustry.ClientLauncher;
@@ -140,18 +141,22 @@ public class CrystalItemCheck extends ClientLauncher {
     }
 
     // DataImagePacker antialiases sprites before packing. Check exact colors and masks in its input.
-    static BitSet silhouette(String id, boolean alloy) {
+    private record Sprite(BitSet mask, int[] pixels) {}
+
+    static Sprite sprite(String id, boolean alloy) {
         var asset = state.data.getImages().find(a -> id.equals("dp-" + a.name));
         P1Gameplay.check(asset != null, "source " + id);
         var image = new Pixmap(asset.getCacheFileNoNull());
         var mask = new BitSet(1024);
+        var pixels = new int[1024];
         var colors = new HashSet<Integer>();
         try {
             P1Gameplay.check(image.width == 32 && image.height == 32, id + " source size");
             image.each((x, y) -> {
                 if (image.getA(x, y) == 0) return;
                 mask.set(y * 32 + x);
-                colors.add(image.get(x, y) >>> 8);
+                pixels[y * 32 + x] = image.get(x, y);
+                colors.add(pixels[y * 32 + x] >>> 8);
             });
         } finally {
             image.dispose();
@@ -161,7 +166,24 @@ public class CrystalItemCheck extends ClientLauncher {
             P1Gameplay.check(colors.size() == 3 && colors.contains(0xffb87c) && colors.contains(0xff8a47)
                 && colors.contains(0xb83b2c), id + " palette " + colors);
         }
-        return mask;
+        return new Sprite(mask, pixels);
+    }
+
+    // A wipe only copies endpoint pixels. A morph moves boundaries through intermediate shades.
+    static void checkMorph(Sprite[] frames, int from, int to) {
+        int[] a = frames[from - 1].pixels();
+        int[] b = frames[(to - 1) % frames.length].pixels();
+        int peak = 0;
+        for (int n = from + 1; n < to; n++) {
+            int[] mid = frames[n - 1].pixels();
+            int changed = 0;
+            for (int p = 0; p < mid.length; p++) {
+                if (mid[p] != a[p] && mid[p] != b[p]) changed++;
+            }
+            peak = Math.max(peak, changed);
+        }
+        System.out.printf("MORPH %d..%d peakIntermediate=%d%n", from, to, peak);
+        P1Gameplay.check(peak > 0, "no intermediate shades after frame " + from);
     }
 
     // v160.8's vanilla thorium occupies 27 x 25 pixels inside its untrimmed canvas.
@@ -197,28 +219,28 @@ public class CrystalItemCheck extends ClientLauncher {
         try {
             PixmapIO.writePng(out.child("myriad-frames.png"), sheet);
             transitions(alloy);
-            var masks = new BitSet[alloy.frames];
-            for (int i = 0; i < masks.length; i++) {
+            var frames = new Sprite[alloy.frames];
+            for (int i = 0; i < frames.length; i++) {
                 int left = i % 12 * 40 + 4, top = i / 12 * 40 + 4;
                 boolean visible = false;
                 for (int k = 0; k < 1024 && !visible; k++) {
                     visible = sheet.get(left + k % 32, top + k / 32) != sheet.get(0, 0);
                 }
                 P1Gameplay.check(visible, "blank rendered frame " + (i + 1));
-                masks[i] = silhouette(alloy.name + (i + 1), true);
+                frames[i] = sprite(alloy.name + (i + 1), true);
             }
-            int differences = 0;
             for (int j = 0; j < targets.length; j++) {
-                var reference = silhouette(targets[j], false);
+                var reference = sprite(targets[j], false).mask();
                 if (targets[j].equals("dp-crystal-thorium")) checkThorium(reference);
-                for (int frame = peaks[j] - 1; frame <= peaks[j] + 1; frame++) {
-                    var mismatch = (BitSet)reference.clone();
-                    mismatch.xor(masks[frame - 1]);
-                    System.out.printf("FRAME %d %s silhouetteDiff=%d%n", frame, targets[j], mismatch.cardinality());
-                    differences += mismatch.cardinality();
-                }
+                int peak = peaks[j] - 1;
+                P1Gameplay.check(!frames[peak].mask().equals(reference), "copied item outline " + targets[j]);
+                P1Gameplay.check(Arrays.equals(frames[peak].pixels(), frames[peak-1].pixels()) &&
+                    Arrays.equals(frames[peak].pixels(), frames[peak+1].pixels()), "unstable hold " + peaks[j]);
             }
-            P1Gameplay.check(differences == 0, "crystal silhouette pixels differ: " + differences);
+            checkMorph(frames, 60, peaks[0] - 1);
+            checkMorph(frames, peaks[0] + 1, 83);
+            checkMorph(frames, 97, peaks[1] - 1);
+            checkMorph(frames, peaks[1] + 1, alloy.frames + 1);
         } finally {
             sheet.dispose();
         }
