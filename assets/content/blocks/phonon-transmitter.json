@@ -1,0 +1,39 @@
+{
+  "type": "HeatConductor",
+  "credit": "DP-原子物态",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": false,
+  "size": 1,
+  "health": 220,
+  "rotate": true,
+  "rotateDraw": false,
+  "canOverdrive": false,
+  "splitHeat": false,
+  "visualMaxHeat": 10,
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {
+        "type": "DrawDefault"
+      },
+      {
+        "type": "DrawHeatOutput",
+        "heatColor": "ff7838ff",
+        "heatPulse": 0.12,
+        "drawGlow": false
+      }
+    ]
+  },
+  "fullOverride": "dp-phonon-transmitter-full",
+  "requirements": [
+    {"item": "surge-alloy", "amount": 8},
+    {"item": "dp-myriad-alloy", "amount": 4}
+  ],
+  "hideDetails": false
+}

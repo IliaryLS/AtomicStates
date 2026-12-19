@@ -66,8 +66,10 @@ public class P2Waveguide extends ClientLauncher {
         }
         System.out.printf(Locale.ROOT, "RESULT 600 ticks: steam %.4f water %.4f heat %.1f reached at %d%n",
             consumed, produced, build.heat, peak);
+        // #15 prevents pulse-fed steam from yielding heat during the empty ticks.
+        int expectedPeak = content.block("dp-infinite-heat-exchanger") == null ? 67 : 1;
         P1Gameplay.check(Math.abs(consumed - 307.2) < 0.001 && Math.abs(produced - 307.2) < 0.001
-            && peak == 67 && build.heat == 10, "production");
+            && peak == expectedPeak && build.heat == 10, "production");
 
         for (var full : new Liquid[]{Liquids.water, steam}) {
             build.liquids.set(steam, 2);
