@@ -25,6 +25,12 @@ public class MantleDrillSprites {
 
         // Fill a convex face with horizontal, vertical and 45-degree edges.
         void face(int color, int... xy) {
+            for (int i=0,j=xy.length-2; i<xy.length;j=i,i+=2) {
+                int dx=Math.abs(xy[i]-xy[j]), dy=Math.abs(xy[i+1]-xy[j+1]);
+                if (dx!=0 && dy!=0 && dx!=dy) {
+                    throw new IllegalArgumentException("Face edges must follow a 45-degree increment");
+                }
+            }
             for (int y=0; y<size; y++) {
                 int left=size, right=0;
                 for (int i=0, j=xy.length-2; i<xy.length; j=i, i+=2) {
@@ -59,50 +65,76 @@ public class MantleDrillSprites {
         }
     }
 
+    static void frame(Layer base, Layer liquid) {
+        base.rim(48,0,10,grey,steel,silver);
+        base.solid(48,32,steel);
+        base.rim(40,21,7,grey,steel,silver);
+        // Overlapping steel plates reinforce each corner.
+        for (int q=0; q<4; q++) {
+            base.turn=q;
+            int rail=q==3?steel:q==1?shadow:grey;
+            int face=q==3?silver:q==1?grey:steel;
+            base.face(rail, 0,18, 18,0, 36,18, 18,36);
+            base.face(shadow, 0,20, 20,0, 29,0, 0,29);
+            base.face(face, 0,13, 13,0, 18,0, 0,18);
+            base.face(rail, 0,26, 26,0, 32,0, 0,32);
+            base.face(face, 2,30, 30,2, 34,2, 34,12, 12,34, 2,34);
+            base.face(rail, 9,32, 32,9, 35,9, 35,15, 15,35, 9,35);
+            base.face(face, 14,35, 35,14, 40,19, 19,40);
+        }
+        base.turn=0;
+        base.solid(35,21,shadow);
+        base.solid(32,19,well);
+        liquid.solid(29,18,white);
+
+        // Fixed seats for the four hot shoes, aligned with the arms at rest.
+        for (int q=0; q<4; q++) {
+            base.turn=q;
+            boolean lit=q==0||q==3;
+            int face=lit?silver:grey, rim=lit?steel:shadow;
+            base.face(face, 23,0, 73,0, 73,6, 60,19, 36,19, 23,6);
+            base.face(rim, 27,0, 69,0, 69,5, 58,16, 38,16, 27,5);
+            base.face(lit?gold:fired, 31,0, 65,0, 65,5, 55,15, 41,15, 31,5);
+            base.face(alloy, 39,0, 57,0, 57,3, 51,9, 45,9, 39,3);
+        }
+    }
+
+    static void drill(Layer arms, Layer cap) {
+        for (int q=0; q<4; q++) {
+            arms.turn=q;
+            boolean lit=q==0||q==3;
+            int face=lit?silver:steel, side=lit?steel:grey, recess=lit?grey:shadow;
+            arms.face(shadow, 36,22, 42,16, 54,16, 60,22, 60,31, 53,38, 43,38, 36,31);
+            arms.face(side, 36,21, 42,15, 54,15, 60,21, 60,29, 53,36, 43,36, 36,29);
+            arms.face(face, 36,21, 42,15, 54,15, 60,21, 60,25, 55,30, 41,30, 36,25);
+            arms.face(recess, 42,15, 54,15, 54,25, 42,25);
+            arms.face(lit?gold:alloy, 42,15, 54,15, 54,20, 42,20);
+        }
+        // The fixed sleeve hides the inner ends of the spinning arms.
+        cap.solid(21,12,shadow);
+        cap.rim(19,11,4,fired,alloy,gold);
+        cap.rim(13,8,2,shadow,grey,steel);
+        cap.rim(8,4,2,grey,steel,silver);
+    }
+
     public static void main(String[] args) throws IOException {
         out=new File(args.length>0 ? args[0] : "assets/sprites");
         out.mkdirs();
         var base=new Layer();
         var liquid=new Layer();
-        var teeth=new Layer();
+        var arms=new Layer();
         var cap=new Layer();
-        base.solid(48,0,steel);
-        base.rim(42,16,12,shadow,grey,steel);
-        base.rim(37,14,7,grey,steel,silver);
-        base.solid(33,19,well);
-        liquid.solid(27,17,white);
-        for (int q=0; q<4; q++) {
-            base.turn=teeth.turn=q;
-            int dark=q==3?steel:q==1?shadow:grey;
-            int lit=q==3?silver:q==1?grey:steel;
-            base.face(lit, 0,0, 36,0, 36,15, 15,36, 0,36);
-            base.face(dark, 0,14, 14,0, 32,18, 18,32);
-            base.face(shadow, 6,14, 14,6, 22,14, 14,22);
-            base.face(lit, 3,33, 33,3, 40,10, 40,16, 16,40, 10,40);
-            base.face(q==3?gold:q==1?fired:alloy, 14,30, 30,14, 36,20, 20,36);
-            base.face(q<2?silver:grey, 82,41, 93,30, 96,30, 96,66, 93,66, 82,55);
-            base.face(q<2?steel:shadow, 87,45, 96,36, 96,60, 87,51);
-            base.face(q<2?grey:steel, 91,48, 96,43, 96,53);
-
-            // Four hooked cutters. The cutting edges lead the clockwise turn.
-            teeth.face(grey, 48,44, 60,32, 67,32, 76,41, 76,52, 67,61, 62,61, 48,47);
-            teeth.face(steel, 50,42, 60,32, 67,32, 76,41, 76,46, 65,57);
-            teeth.face(shadow, 53,45, 63,35, 68,40, 58,50);
-            teeth.face(q<2?silver:steel, 59,51, 72,38, 76,42, 76,46, 66,56, 64,56);
-            teeth.face(q<2?0xffd28e:gold, 66,56, 76,46, 76,52, 69,59);
-        }
-        cap.solid(13,7,shadow);
-        cap.rim(10,6,2,fired,alloy,gold);
-        cap.rim(5,2,1,grey,steel,silver);
+        frame(base,liquid);
+        drill(arms,cap);
         base.save("");
         base.save("-icon");
         liquid.save("-liquid");
-        teeth.save("-rotator");
+        arms.save("-rotator");
         cap.save("-top");
         cap.save("-top-icon");
         var icon=new Layer();
         var g=icon.createGraphics();
-        for (var layer : new Layer[]{base,teeth,cap}) g.drawImage(layer,0,0,null);
+        for (var layer : new Layer[]{base,arms,cap}) g.drawImage(layer,0,0,null);
         g.dispose();
         icon.save("-full");
     }
