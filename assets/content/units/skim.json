@@ -16,6 +16,7 @@
   ],
   "stances": [
     "stop",
+    "holdfire",
     "patrol",
     "pursuetarget",
     "holdposition",

@@ -3,6 +3,7 @@ import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
 import arc.struct.Seq;
 import arc.util.Time;
+import mindustry.ai.UnitStance;
 import mindustry.ai.types.*;
 import mindustry.content.*;
 import mindustry.core.*;
@@ -14,6 +15,7 @@ import mindustry.entities.part.DrawPart;
 import mindustry.entities.part.RegionPart;
 import mindustry.game.*;
 import mindustry.gen.*;
+import mindustry.input.InputHandler;
 import mindustry.mod.data.*;
 import mindustry.type.UnitType;
 import mindustry.world.Block;
@@ -180,6 +182,55 @@ public class GlintGameplay extends Logic {
         check(enemy.health < enemy.maxHealth, plane + " did not hit air");
         check(ground.health == ground.maxHealth, plane + " hit ground");
         System.out.println(plane + " damage to air " + (enemy.maxHealth - enemy.health));
+    }
+
+    void holdFire() {
+        arena();
+        var bomber = type("skim").spawn(blue, 295, 640);
+        bomber.rotation = 0;
+        var pilot = Player.create();
+        pilot.team(blue);
+        int[] ids = {bomber.id};
+        var menu = new Seq<UnitStance>();
+        bomber.type.getUnitStances(bomber, menu);
+        check(menu.contains(UnitStance.stop) && menu.contains(UnitStance.holdFire), "missing Skim stance");
+        world.tile(80, 80).setBlock(Blocks.combustionGenerator, red);
+        var target = world.build(80, 80);
+        target.items.add(Items.coal, 5);
+        target.health = target.maxHealth = 2000;
+        var patrol = type("glint").spawn(red, 520, 680);
+        patrol.controller(new NoAI());
+        var echo = type("skim-echo");
+        state.teams.updateTeamStats();
+
+        InputHandler.setUnitStance(pilot, ids, UnitStance.holdFire, true);
+        check(!bomber.command().shouldFire(), "hold fire ignored");
+        bomber.command().commandPosition(new arc.math.geom.Vec2(1000, 640));
+        boolean detected = false;
+        for (int i = 0; i < 230; i++) {
+            tick();
+            check(!bomber.mounts[0].charging && bomber.mounts[0].totalShots == 0, "bomb during hold fire");
+            check(bomber.mounts[1].totalShots == 0 && shadowOpacity(bomber) == 0 && bomber.speedMultiplier == 1,
+                "attack telegraph during hold fire");
+            detected |= Groups.unit.contains(u -> u.type == echo);
+        }
+        check(bomber.x > target.x && target.health == target.maxHealth, "failed to fly past without attacking");
+        check(detected, "hold fire disabled patrol detection");
+
+        InputHandler.setUnitStance(pilot, ids, UnitStance.holdFire, false);
+        check(bomber.command().shouldFire(), "could not resume fire");
+        bomber.command().commandTarget(target);
+        for (int i = 0; i < 400 && !bomber.mounts[0].charging; i++) tick();
+        check(bomber.mounts[0].charging, "no attack after resuming fire");
+        // Native hold fire prevents new runs. A delayed shot is already queued by this point.
+        InputHandler.setUnitStance(pilot, ids, UnitStance.holdFire, true);
+        for (int i = 1; i <= 500; i++) {
+            tick();
+            if (i == 90) check(Groups.bullet.contains(b -> b.type instanceof BombBulletType), "missing queued bomb");
+            if (i > 90) check(!bomber.mounts[0].charging, "started another run during hold fire");
+        }
+        check(bomber.mounts[0].totalShots == 1 && !bomber.mounts[0].charging, "unexpected queued bomb count");
+        System.out.println("Skim held fire, passed the target, remained detectable and released one queued bomb");
     }
 
     void bombing(boolean commanded) {
@@ -510,6 +561,7 @@ public class GlintGameplay extends Logic {
         interceptor(type("equinox"));
         bombing(false);
         bombing(true);
+        holdFire();
         exposure(Blocks.duo, false);
         exposure(Blocks.scatter, false);
         exposure(Blocks.salvo, false);
