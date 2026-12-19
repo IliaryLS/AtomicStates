@@ -1,0 +1,15 @@
+{
+  "name": "原子物态浮光系重构",
+  "block": {
+    "additive-reconstructor": {
+      "upgrades.+": [
+        ["dp-glint", "dp-skim"]
+      ]
+    },
+    "multiplicative-reconstructor": {
+      "upgrades.+": [
+        ["dp-skim", "dp-equinox"]
+      ]
+    }
+  }
+}
