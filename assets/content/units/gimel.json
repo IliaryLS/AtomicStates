@@ -1,1 +1,93 @@
-{"hitSize":31.0,"type":"tank","speed":0.68,"omniMovement":"false","rotateSpeed":1.0,"commands":["move","enterPayload"],"parts":[{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f0c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"useProgress":"false","under":"true","effectChance":1.0,"x":7.0,"y":8.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f0c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"useProgress":"false","under":"true","effectChance":1.0,"x":-7.0,"y":8.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f1c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"y":10.0,"useProgress":"false","under":"true","effectChance":1.0,"x":6.0},{"type":"EffectSpawnerPart","effect":{"type":"MultiEffect","lifetime":250.0,"layer":50.0,"effects":[{"type":"ParticleEffect","particles":1.0,"length":0.0,"cone":0.0,"lifetime":250.0,"colorFrom":"3f3f3f1c","colorTo":"3f3f3f00","layer":10.0,"sizeFrom":3.5,"widthInterp":"fade","widthChangeStart":200.0,"sizeChangeStart":450.0,"sizeInterp":"fade"}]},"y":10.0,"useProgress":"false","under":"true","effectChance":1.0,"x":-6.0}],"health":6000.0,"armor":23.0,"rotateMoveFirst":"true","deathExplosionEffect":"massiveExplosion","deathSound":"explosionCore","shownPlanets":["serpulo"],"databaseTabs":["serpulo"],"stances":["stop","ram"],"hideDetails":false}
+{
+  "hitSize": 31,
+  "type": "tank",
+  "speed": 0.68,
+  "omniMovement": "false",
+  "rotateSpeed": 1,
+  "commands": [
+    "move",
+    "enterPayload"
+  ],
+  "abilities": [
+    {
+      "type": "MoveEffectAbility",
+      "y": -12.4,
+      "rotateEffect": true,
+      "parentizeEffects": false,
+      "minVelocity": 0.24,
+      "interval": 7,
+      "effect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "region": "dp-mcv-gimel-track",
+            "particles": 1,
+            "length": 0,
+            "cone": 0,
+            "offset": -90,
+            "sizeFrom": 13.5,
+            "sizeTo": 13.5,
+            "colorFrom": "ffffff5a",
+            "colorTo": "ffffff00",
+            "lifetime": 150,
+            "layer": 10,
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "white",
+            "particles": 3,
+            "baseRotation": 180,
+            "offsetY": -10,
+            "cone": 40,
+            "length": 14,
+            "baseLength": 2,
+            "interp": "pow2Out",
+            "sizeFrom": 0.88,
+            "sizeTo": 1.9,
+            "colorFrom": "f3dbb891",
+            "colorTo": "d8c1a400",
+            "lifetime": 31,
+            "layer": 58,
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "white",
+            "particles": 3,
+            "baseRotation": 180,
+            "offsetY": 10,
+            "cone": 40,
+            "length": 14,
+            "baseLength": 2,
+            "interp": "pow2Out",
+            "sizeFrom": 0.88,
+            "sizeTo": 1.9,
+            "colorFrom": "f3dbb891",
+            "colorTo": "d8c1a400",
+            "lifetime": 31,
+            "layer": 58,
+            "lightOpacity": 0
+          }
+        ]
+      }
+    }
+  ],
+  "health": 6000,
+  "armor": 23,
+  "rotateMoveFirst": "true",
+  "deathExplosionEffect": "massiveExplosion",
+  "deathSound": "explosionCore",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "databaseTabs": [
+    "serpulo"
+  ],
+  "stances": [
+    "stop",
+    "ram"
+  ],
+  "hideDetails": false
+}
