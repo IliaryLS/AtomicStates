@@ -11,7 +11,7 @@
   "health": 240,
   "coreMerge": false,
   "hasItems": true,
-  "itemCapacity": 20,
+  "itemCapacity": 60,
   "requirements": [
     {
       "item": "titanium",
