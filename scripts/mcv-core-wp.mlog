@@ -1,4 +1,4 @@
-# Atomic States MCV mobile cores v2.4 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.5 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
 # keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
@@ -25,7 +25,7 @@ set frame 0
 set time.marked @time
 set dual 0
 set CD.effect 0
-set CD.storage 0
+set refill.ticks 30
 set ready.cell null
 op add cachex @thisx 2
 set cachey @thisy
@@ -33,6 +33,7 @@ op div crush.damage(/tiles*ms) crush.damage(/tiles*s) 1000
 setrate normal.ipt
 
 # cell1 layout: 0..149 shared stock (25/team), 150..209 transient holds,
+# 210..215 next refill tick per team (-1 if empty, 0 for a fresh scan),
 # 250..274 item types, 275..299 transfer scratch, 300 read/write probe.
 frame_start:
 op add frame frame 1
@@ -70,6 +71,11 @@ clear_pending:
 write null cell1 slot
 op add slot slot 1
 jump clear_pending lessThan slot 210
+# Rediscover old balances once on initialization/relink.
+reset_refills:
+write 0 cell1 slot
+op add slot slot 1
+jump reset_refills lessThan slot 216
 set ready.cell cell1
 frame_ready:
 set i.team min.team
@@ -166,74 +172,22 @@ jump pack_denied notEqual actual.x x
 jump pack_denied notEqual actual.y y
 getblock block pad cachex cachey
 jump pack_denied notEqual pad @air
-# CoreBuild.detachStorage distributes shared items to detached containers.
-# Reject those layouts before spawning or touching stock. Scan the four sides
-# only. Reinforced containers and DP vaults do not merge with cores in v160.8.
-op div radius size 2
-op sub lo.x x radius
-op sub lo.y y radius
-op ceil lo.x lo.x 0
-op ceil lo.y lo.y 0
-op add hi.x lo.x size
-op add hi.y lo.y size
-op sub west lo.x 1
-op sub south lo.y 1
-set cx lo.x
-set cy lo.y
-pack_sides:
-getblock building adj cx south
-jump south_ok strictEqual adj null
-sensor adj.type adj @type
-jump south_team equal adj.type @vault
-jump south_ok notEqual adj.type @container
-south_team:
-sensor adj.team adj @team
-jump pack_storage equal adj.team i.team
-south_ok:
-getblock building adj cx hi.y
-jump north_ok strictEqual adj null
-sensor adj.type adj @type
-jump north_team equal adj.type @vault
-jump north_ok notEqual adj.type @container
-north_team:
-sensor adj.team adj @team
-jump pack_storage equal adj.team i.team
-north_ok:
-getblock building adj west cy
-jump west_ok strictEqual adj null
-sensor adj.type adj @type
-jump west_team equal adj.type @vault
-jump west_ok notEqual adj.type @container
-west_team:
-sensor adj.team adj @team
-jump pack_storage equal adj.team i.team
-west_ok:
-getblock building adj hi.x cy
-jump east_ok strictEqual adj null
-sensor adj.type adj @type
-jump east_team equal adj.type @vault
-jump east_ok notEqual adj.type @container
-east_team:
-sensor adj.team adj @team
-jump pack_storage equal adj.team i.team
-east_ok:
-op add cx cx 1
-op add cy cy 1
-jump pack_sides lessThan cx hi.x
-# Every item in the pool must be representable. Reject hidden or extra cargo
-# instead of losing it. The inventory slice is not modified before removal.
-set idx 0
+# Snapshot the entire pool. v160.7 copies goods into detached storage
+# without debiting other cores. v160.8 splits them. Both engines must
+# see an empty pool at removal. Refuse unregistered cargo before writing.
+fetch coreCount before.cores i.team 0 0
+jump pack_denied lessThanEq before.cores keep.last
+set slot 250
 set counted 0
 pack_snap_loop:
-op add slot idx 250
 read item cell1 slot
 jump pack_denied strictEqual item null
 sensor amount core item
 op add counted counted amount
-op add tmp idx 275
+op add tmp slot itemCount
 write amount cell1 tmp
-op add idx idx 1
-jump pack_snap_loop lessThan idx itemCount
+op add slot slot 1
+jump pack_snap_loop lessThan slot 275
 sensor total core @totalItems
 jump pack_denied notEqual counted total
 fetch coreCount c.core i.team 0 0
@@ -274,33 +228,66 @@ op floor tile.x x 0
 op floor tile.y y 0
 fetch coreCount c.core i.team 0 0
 jump pack_abort lessThanEq c.core keep.last
+jump pack_abort notEqual c.core before.cores
+jump pack_abort notEqual commit.tick @tick
+# Withdraw while the pool is still shared. Read every change back before
+# removing the core. Until removal succeeds the snapshot is the undo log.
+op sub stock.base stock 275
+set tmp 275
+pack_debit:
+read amount cell1 tmp
+jump pack_debit_next lessThanEq amount 0
+op sub slot tmp itemCount
+read item cell1 slot
+setprop item core 0
+sensor actual core item
+jump pack_rollback notEqual actual 0
+pack_debit_next:
+op add tmp tmp 1
+jump pack_debit lessThan tmp 300
+sensor total core @totalItems
+jump pack_rollback notEqual total 0
+jump pack_rollback notEqual commit.tick @tick
 setblock block @air tile.x tile.y i.team 0
 getblock building old tile.x tile.y
-jump pack_abort notEqual old null
-# The new MCV may not be in the per-team unit index until the next tick.
+jump pack_rollback notEqual old null
 jump pack_survivor greaterThan c.core 1
 set has.mobile 1
 pack_survivor:
-fetch core survivor i.team 0 0
-set idx 0
+# Restore to the surviving pool in this commit. If a plugin supplied a
+# nonempty pool, keep the snapshot in reserve for the ordinary additive
+# refill pass. Never overwrite that pool or count a failed write as paid.
+set capacity.now 0
+fetch core target.core i.team 0 0
+jump pack_save strictEqual target.core null
+sensor team target.core @team
+jump pack_save notEqual team i.team
+sensor total target.core @totalItems
+jump pack_save notEqual total 0
+sensor capacity.now target.core @itemCapacity
+pack_save:
+set tmp 275
 pack_save_loop:
-op add tmp idx 275
 read delta cell1 tmp
 jump pack_save_next lessThanEq delta 0
-jump pack_credit strictEqual survivor null
-op add slot idx 250
+jump pack_credit lessThanEq capacity.now 0
+op sub slot tmp itemCount
 read item cell1 slot
-sensor kept survivor item
-op sub delta delta kept
+op min wanted capacity.now delta
+setprop item target.core wanted
+sensor actual target.core item
+op sub delta delta actual
 jump pack_save_next lessThanEq delta 0
 pack_credit:
-op add i.cell stock idx
+op add i.cell stock.base tmp
 read held cell1 i.cell
 op add held held delta
 write held cell1 i.cell
 pack_save_next:
-op add idx idx 1
-jump pack_save_loop lessThan idx itemCount
+op add tmp tmp 1
+jump pack_save_loop lessThan tmp 300
+op add wake.slot i.team 209
+write 0 cell1 wake.slot
 setprop @x MCV x
 setprop @y MCV y
 setprop @health MCV health.core
@@ -311,17 +298,32 @@ sensor MCV.speed u.ty @speed
 op mul MCV.speed MCV.speed MCV.speed.mul
 setprop @speed MCV MCV.speed
 jump pack_done always 0 0
+pack_rollback:
+# Roll back a rejected withdrawal or removal. If the server also refuses
+# a refund, preserve only the unrecovered amount for automatic refill.
+set tmp 275
+pack_undo:
+read amount cell1 tmp
+jump pack_undo_next lessThanEq amount 0
+op sub slot tmp itemCount
+read item cell1 slot
+setprop item core amount
+sensor actual core item
+op sub delta amount actual
+jump pack_undo_next lessThanEq delta 0
+op add i.cell stock.base tmp
+read held cell1 i.cell
+op add held held delta
+write held cell1 i.cell
+pack_undo_next:
+op add tmp tmp 1
+jump pack_undo lessThan tmp 300
+op add wake.slot i.team 209
+write 0 cell1 wake.slot
 pack_abort:
 setprop @health MCV 0
 pack_denied:
 effect lightBlock x y size %ff4242bb
-jump pack_done always 0 0
-pack_storage:
-effect lightBlock x y size %ffb347cc
-jump pack_done greaterThan CD.storage @time
-op add CD.storage @time 5000
-print "MCV - 请先断开相邻仓库或容器 / Disconnect linked storage."
-message notify 0 notice.sent
 pack_done:
 setrate normal.ipt
 # Discard leftover commit budget. A second scan in this tick would still
@@ -337,7 +339,7 @@ mcv_scan_stage:
 fetch coreCount c.core i.team 0 0
 set id.MCV 0
 mcv_type_loop:
-jump next_team greaterThan id.MCV 2
+jump refill_team greaterThan id.MCV 2
 set MCV.typ shard.unit
 set deploy.typ @core-shard
 jump mcv_type_ready equal id.MCV 0
@@ -545,26 +547,10 @@ setprop @health core hp
 setprop @x MCV cachex
 setprop @y MCV cachey
 setprop @health MCV 0
-sensor item.c core @itemCapacity
-set idx 0
-deploy_restore_loop:
-op add i.cell stock idx
-read held cell1 i.cell
-jump deploy_restore_next lessThanEq held 0
-op add slot idx 250
-read item cell1 slot
-sensor amount core item
-op sub free.cap item.c amount
-jump deploy_restore_next lessThanEq free.cap 0
-op min give.amt held free.cap
-op sub held held give.amt
-op add amount amount give.amt
-setprop item core amount
-write held cell1 i.cell
-deploy_restore_next:
-op add idx idx 1
-jump deploy_restore_loop lessThan idx itemCount
-jump deploy_done always 0 0
+# Deployment and scheduled recovery share a single credit path. Never
+# tie the reserve to a particular vehicle or its survival.
+set refill.deploy 1
+jump refill_begin always 0 0
 deploy_denied:
 effect lightBlock x.effect y.effect size %ff4242bb
 deploy_done:
@@ -575,6 +561,65 @@ jump mcv_unit_loop always 0 0
 next_mcv_type:
 op add id.MCV id.MCV 1
 jump mcv_type_loop always 0 0
+
+refill_team:
+op add wake.slot i.team 209
+read wake cell1 wake.slot
+jump next_team lessThan wake 0
+jump next_team greaterThan wake @tick
+fetch core target.core i.team 0 0
+jump next_team strictEqual target.core null
+set refill.deploy 0
+refill_begin:
+setrate 1000
+wait 0
+set returning.to 3
+jump check_cell always 0 0
+refill_checked:
+jump refill_done equal cell.ok 0
+jump refill_done notEqual ready.cell cell1
+fetch core target.core i.team 0 0
+jump refill_done strictEqual target.core null
+sensor team target.core @team
+jump refill_done notEqual team i.team
+sensor dead target.core @dead
+jump refill_done equal dead 1
+sensor capacity.now target.core @itemCapacity
+jump refill_done lessThanEq capacity.now 0
+# Debit only the observed increase. A full core or a server that denies
+# a DP item write leaves the balance available for a later attempt.
+set idx 0
+set wake -1
+refill_loop:
+op add i.cell stock idx
+read held cell1 i.cell
+jump refill_next lessThanEq held 0
+op add slot idx 250
+read item cell1 slot
+jump refill_pending strictEqual item null
+sensor amount target.core item
+op sub free.cap capacity.now amount
+jump refill_pending lessThanEq free.cap 0
+op min give.amt held free.cap
+op add wanted amount give.amt
+setprop item target.core wanted
+sensor actual target.core item
+op sub added actual amount
+jump refill_pending lessThanEq added 0
+op sub held held added
+write held cell1 i.cell
+jump refill_next lessThanEq held 0
+refill_pending:
+op add wake @tick refill.ticks
+refill_next:
+op add idx idx 1
+jump refill_loop lessThan idx itemCount
+op add wake.slot i.team 209
+write wake cell1 wake.slot
+refill_done:
+setrate normal.ipt
+wait 0
+jump next_mcv_unit equal refill.deploy 1
 next_team:
 op add i.team i.team 1
 jump team_loop lessThanEq i.team max.team
@@ -625,6 +670,7 @@ set cell.ok 1
 cell_return:
 jump pack_checked equal returning.to 1
 jump deploy_checked equal returning.to 2
+jump refill_checked equal returning.to 3
 jump frame_checked always 0 0
 frame_failed:
 set ready.cell null
