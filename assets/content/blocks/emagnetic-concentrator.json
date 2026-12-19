@@ -1,1 +1,114 @@
-{"craftEffect":"absorb","requirements":[{"amount":75.0},{"item":"lead","amount":125.0},{"item":"titanium","amount":25.0},{"item":"silicon","amount":20.0}],"warmupSpeed":0.001,"itemCapacity":48.0,"craftTime":4800.0,"consumes":{"remove":["all"],"items":{"items":[{"item":"thorium","amount":24.0}]},"power":{"usage":2.0},"liquid":{"liquid":"water","amount":0.05}},"outputItem":{"item":"dp-crystal-thorium","amount":8.0},"heatOutput":15.0,"quickRotate":"false","rotate":"false","canOverdrive":"true","hideDetails":"false","credit":"DP-原子物态","buildVisibility":"shown","drawer":{"type":"DrawMulti","drawers":[{"type":"DrawRegion","name":"dp-emagnetic-concentrator-bottom"},{"type":"DrawArcSmelt","flameColor":"87596cd3","alpha":0.88,"particleLife":100.0,"flameRadiusScl":5.0,"circleSpace":5.8,"particleStroke":0.8,"circleStroke":2.0,"particleLen":2.0,"midColor":"c069b6a1"},{"type":"DrawLiquidTile","drawLiquid":"water","padding":8.0,"alpha":0.8},{"type":"DrawRegion","name":"dp-emagnetic-concentrator-fans","rotateSpeed":8.0},{"type":"DrawGlowRegion","color":"ffb6c1ff","rotateSpeed":8.0},{"type":"DrawRegion","name":"dp-emagnetic-concentrator-shadow","color":"ffffff43","drawPlan":"false","iconOverride":["null"]},{"type":"DrawRegion","name":"dp-emagnetic-concentrator-top"}]},"size":3.0,"fullOverride":"dp-emagnetic-concentrator-full","category":"crafting","databaseTag":"crafting","warmupRate":0.015,"shownPlanets":["serpulo"],"type":"HeatProducer"}
+{
+  "craftEffect": "absorb",
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 75.0
+    },
+    {
+      "item": "lead",
+      "amount": 125.0
+    },
+    {
+      "item": "titanium",
+      "amount": 25.0
+    },
+    {
+      "item": "silicon",
+      "amount": 20.0
+    }
+  ],
+  "warmupSpeed": 0.001,
+  "itemCapacity": 48.0,
+  "craftTime": 4800.0,
+  "consumes": {
+    "remove": [
+      "all"
+    ],
+    "items": {
+      "items": [
+        {
+          "item": "thorium",
+          "amount": 24.0
+        }
+      ]
+    },
+    "power": {
+      "usage": 2.0
+    },
+    "liquid": {
+      "liquid": "water",
+      "amount": 0.05
+    }
+  },
+  "outputItem": {
+    "item": "dp-crystal-thorium",
+    "amount": 8.0
+  },
+  "heatOutput": 15.0,
+  "quickRotate": false,
+  "rotate": false,
+  "canOverdrive": true,
+  "hideDetails": false,
+  "credit": "DP-原子物态",
+  "buildVisibility": "shown",
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "name": "dp-emagnetic-concentrator-bottom"
+      },
+      {
+        "type": "DrawArcSmelt",
+        "flameColor": "87596cd3",
+        "alpha": 0.88,
+        "particleLife": 100.0,
+        "flameRadiusScl": 5.0,
+        "circleSpace": 5.8,
+        "particleStroke": 0.8,
+        "circleStroke": 2.0,
+        "particleLen": 2.0,
+        "midColor": "c069b6a1"
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "water",
+        "padding": 8.0,
+        "alpha": 0.8
+      },
+      {
+        "type": "DrawRegion",
+        "name": "dp-emagnetic-concentrator-fans",
+        "rotateSpeed": 8.0
+      },
+      {
+        "type": "DrawGlowRegion",
+        "color": "ffb6c1ff",
+        "rotateSpeed": 8.0
+      },
+      {
+        "type": "DrawRegion",
+        "name": "dp-emagnetic-concentrator-shadow",
+        "color": "ffffff43",
+        "drawPlan": false,
+        "iconOverride": [
+          "null"
+        ]
+      },
+      {
+        "type": "DrawRegion",
+        "name": "dp-emagnetic-concentrator-top"
+      }
+    ]
+  },
+  "size": 3.0,
+  "fullOverride": "dp-emagnetic-concentrator-full",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "warmupRate": 0.015,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "type": "HeatProducer"
+}

@@ -1,1 +1,9 @@
-{"healthMultiplier":5.0,"speedMultiplier":0.5,"dragMultiplier":3.0,"opposites":["dp-echoing"],"hideDetails":false}
+{
+  "healthMultiplier": 5.0,
+  "speedMultiplier": 0.5,
+  "dragMultiplier": 3.0,
+  "opposites": [
+    "dp-echoing"
+  ],
+  "hideDetails": false
+}

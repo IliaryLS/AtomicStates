@@ -1,1 +1,59 @@
-{"size":2.0,"type":"GenericCrafter","drawer":{"type":"DrawMulti","drawers":[{"type":"DrawRegion"},{"type":"DrawGlowRegion","suffix":"-top"},{"type":"DrawRegion","suffix":"-cap"},{"type":"DrawLiquidRegion","drawLiquid":"water"},{"type":"DrawLiquidRegion","suffix":"-liquid2","drawLiquid":"dp-steam-water"}]},"outputLiquid":{"liquid":"dp-steam-water","amount":0.3},"consumes":{"itemFlammable":{"minFlammability":0.5,"booster":"true"},"liquid":{"amount":0.3,"liquid":"water"}},"requirements":[{"amount":60.0},{"item":"metaglass","amount":20.0},{"item":"silicon","amount":35.0}],"category":"crafting","hideDetails":false}
+{
+  "size": 2.0,
+  "type": "GenericCrafter",
+  "drawer": {
+    "type": "DrawMulti",
+    "drawers": [
+      {
+        "type": "DrawRegion"
+      },
+      {
+        "type": "DrawGlowRegion",
+        "suffix": "-top"
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-cap"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "drawLiquid": "water"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "suffix": "-liquid2",
+        "drawLiquid": "dp-steam-water"
+      }
+    ]
+  },
+  "outputLiquid": {
+    "liquid": "dp-steam-water",
+    "amount": 0.3
+  },
+  "consumes": {
+    "itemFlammable": {
+      "minFlammability": 0.5,
+      "booster": true
+    },
+    "liquid": {
+      "amount": 0.3,
+      "liquid": "water"
+    }
+  },
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 60.0
+    },
+    {
+      "item": "metaglass",
+      "amount": 20.0
+    },
+    {
+      "item": "silicon",
+      "amount": 35.0
+    }
+  ],
+  "category": "crafting",
+  "hideDetails": false
+}
