@@ -9,99 +9,87 @@ public class CrystalSprites {
 
     // Each row of a facet is a single span. Coordinates are pixel edges, not pixel centers.
     private void face(int color, int... xy) {
+        // Enforce the direction rule on every edge, including the closing edge.
+        for (int i = 0, j = xy.length - 2; i < xy.length; j = i, i += 2) {
+            int dx = Math.abs(xy[i] - xy[j]), dy = Math.abs(xy[i + 1] - xy[j + 1]);
+            if (dx != 0 && dy != 0 && dx != dy) {
+                throw new IllegalArgumentException("Off-grid facet at " + xy[i] + "," + xy[i + 1]);
+            }
+        }
         for (int y = 0; y < icon.getHeight(); y++) {
             int left = icon.getWidth(), right = 0;
             for (int i = 0, j = xy.length - 2; i < xy.length; j = i, i += 2) {
                 int a = xy[j + 1], b = xy[i + 1];
                 if ((a > y) == (b > y)) continue;
-                double x = xy[j] + (xy[i] - xy[j]) * (y + .5 - a) / (b - a);
-                left = Math.min(left, (int)Math.floor(x));
-                right = Math.max(right, (int)Math.ceil(x));
+                int slope = (xy[i] - xy[j]) / (b - a);
+                int x = xy[j] + slope * (y - a);
+                left = Math.min(left, Math.min(x, x + slope));
+                right = Math.max(right, Math.max(x, x + slope));
             }
-            for (int x = left; x < right; x++) icon.setRGB(x, y, 0xff000000 | color);
+            for (int x = left; x < right; x++) icon.setRGB(x, y, color);
         }
     }
 
-    private static final int[] fuel = {0, 0xffa94a73, 0xfff886b1, 0xffffd5e3};
+    private static final int[] fuel = {0, 0xff985173, 0xffff88c1, 0xffffdbec};
     private static final int[] crystal = {0, 0xffb57523, 0xffeac34f, 0xffffeda9};
     private static final int[] alloy = {0, 0xffb83b2c, 0xffff8a47, 0xffffb87c};
 
     private void thorium(int[] colors) {
-        // Two cells in back, one in front. All three have the same hexagonal end face.
-        for (int x : new int[]{10, 24, 17}) {
-            int y = x == 17 ? 19 : 9;
-            for (int depth = 5; depth >= 0; depth--) {
-                int u = x - depth / 2, v = y + depth;
-                face(colors[depth == 0 ? 2 : 1], u,v-6, u+6,v-3, u+6,v+3, u,v+6, u-6,v+3, u-6,v-3);
-            }
-            face(colors[3], x-6,y-3, x,y-6, x+6,y-3, x+6,y+3, x+2,y+1, x+2,y-1);
+        // Draw the partly overlapping fuel blocks from back to front.
+        hexagon(colors, 11, 9);
+        // Contact shadow where the lower block covers the back one.
+        face(colors[1], 10,11, 16,11, 16,13, 10,13);
+        hexagon(colors, 16, 19);
+        hexagon(colors, 23, 9);
+    }
+
+    private void hexagon(int[] colors, int x, int y) {
+        for (int d = 3; d >= 0; d--) {
+            int u = x - d, v = y + d;
+            face(colors[d == 0 ? 2 : 1], u-6,v-6, u,v-6, u+6,v, u+6,v+6, u,v+6, u-6,v);
         }
+        face(colors[3], x-6,y-6, x,y-6, x+6,y, x+6,y+6);
     }
 
     private void doralia(int[] colors) {
         int shade = colors[1], body = colors[2], light = colors[3];
-        // The long crystals grow outwards behind two shorter foreground shards.
-        face(shade, 1,8, 9,12, 16,26, 12,29, 4,21);
-        face(body, 1,8, 9,12, 16,26, 8,19);
-        face(light, 1,8, 9,12, 7,17);
+        // Four parallel shafts with staggered chisel tips, pointing up and left.
+        face(shade, 14,5, 20,5, 30,15, 30,18, 27,21, 24,21, 14,11);
+        face(body, 14,5, 20,5, 30,15, 30,18, 27,18);
+        face(light, 14,5, 21,5, 25,9, 18,9);
 
-        face(shade, 13,1, 20,9, 19,26, 12,30, 9,11);
-        face(body, 13,1, 20,9, 19,26, 14,28);
-        face(light, 13,1, 20,9, 14,15);
+        face(shade, 2,2, 11,2, 28,19, 28,24, 24,28, 19,28, 2,11);
+        face(body, 2,2, 11,2, 28,19, 28,24, 24,24);
+        face(light, 2,2, 12,2, 18,8, 8,8);
 
-        face(shade, 28,5, 28,15, 20,30, 12,30, 18,15);
-        face(body, 28,5, 28,15, 17,29, 13,29);
-        face(light, 28,5, 28,15, 21,18);
+        face(shade, 4,13, 11,13, 21,23, 21,27, 18,30, 14,30, 4,20);
+        face(body, 4,13, 11,13, 21,23, 21,27, 18,27);
+        face(light, 4,13, 12,13, 16,17, 8,17);
 
-        face(shade, 31,18, 27,26, 20,30, 15,30, 23,21);
-        face(body, 31,18, 27,24, 18,29, 23,21);
-        face(light, 31,18, 27,22, 23,21);
-
-        face(shade, 4,17, 12,20, 17,30, 10,29, 6,25);
-        face(body, 4,17, 12,20, 17,30);
-        face(light, 4,17, 12,20, 11,23);
+        face(shade, 16,14, 22,14, 30,22, 30,25, 27,28, 24,28, 16,20);
+        face(body, 16,14, 22,14, 30,22, 30,25, 27,25);
+        face(light, 16,14, 23,14, 27,18, 20,18);
     }
 
-    // Signed distance to the edges of three nested masks: silhouette, midtones and highlights.
-    // Blending distances keeps all frames opaque or clear, using only the original alloy palette.
-    private static double[][] fields(BufferedImage frame) {
-        int[] pixels = frame.getRGB(0, 0, 32, 32, null, 0, 32);
-        int[] value = new int[pixels.length];
-        for (int i = 0; i < pixels.length; i++) {
-            int level = 0;
-            while (level < alloy.length && pixels[i] != alloy[level]) level++;
-            if (level == alloy.length) throw new IllegalArgumentException("Unexpected alloy color");
-            value[i] = level;
-        }
-        var distance = new double[alloy.length][pixels.length];
-        for (int layer = 1; layer < alloy.length; layer++) {
-            for (int i = 0; i < value.length; i++) {
-                boolean inside = value[i] >= layer;
-                int min = 32*32*2;
-                for (int j = 0; j < value.length; j++) {
-                    if ((value[j] >= layer) == inside) continue;
-                    int dx = i%32 - j%32, dy = i/32 - j/32;
-                    min = Math.min(min, dx*dx + dy*dy);
-                }
-                distance[layer][i] = (inside ? 1 : -1) * (Math.sqrt(min) - .5);
-            }
-        }
-        return distance;
-    }
-
-    private static void transition(File dir, int from, double[][] a, int to, double[][] b) throws IOException {
-        for (int n = from + 1; n < to; n++) {
-            double t = (n - from) / (double)(to - from);
-            t = t*t*(3 - 2*t);
+    // Reveal the new facets along a 45-degree front. The offsets are in pixels
+    // and keep the cuts away from small, detached corners of the two silhouettes.
+    private static void transition(File dir, int from, BufferedImage a, int to, BufferedImage b) throws IOException {
+        int span = to - from;
+        for (int i = 1; i < span; i++) {
             var frame = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
-            for (int i = 0; i < 32*32; i++) {
-                int level = 0;
-                for (int k = 1; k < alloy.length; k++) {
-                    if (a[k][i]*(1 - t) + b[k][i]*t >= 0) level = k;
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    boolean change = switch (from) {
+                        case 60 -> x + y >= 53 - (46*i + 10)/span;
+                        case 73 -> x + y <= 5 + (47*i + 6)/span;
+                        case 97 -> y + Math.abs(x - 15) <= 7 + (21*i + 1)/span;
+                        case 109 -> x - y <= -15 + (31*i + 11)/span;
+                        default -> throw new IllegalArgumentException("No transition from frame " + from);
+                    };
+                    frame.setRGB(x, y, (change ? b : a).getRGB(x, y));
                 }
-                frame.setRGB(i%32, i/32, alloy[level]);
             }
-            ImageIO.write(frame, "png", new File(dir, "myriad-alloy" + n + ".png"));
+            ImageIO.write(frame, "png", new File(dir, "myriad-alloy" + (from+i) + ".png"));
         }
     }
 
@@ -109,12 +97,11 @@ public class CrystalSprites {
         var sprites = new File("assets/sprites");
         var a = ImageIO.read(new File(sprites, "myriad-alloy" + start + ".png"));
         var b = ImageIO.read(new File(sprites, "myriad-alloy" + (end == 121 ? 1 : end) + ".png"));
-        var key = fields(shape);
-        transition(dir, start, fields(a), center - 1, key);
+        transition(dir, start, a, center - 1, shape);
         for (int n = center - 1; n <= center + 1; n++) {
             ImageIO.write(shape, "png", new File(dir, "myriad-alloy" + n + ".png"));
         }
-        transition(dir, center + 1, key, end, fields(b));
+        transition(dir, center + 1, shape, end, b);
     }
 
     public static void main(String[] args) throws IOException {

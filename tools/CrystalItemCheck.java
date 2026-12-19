@@ -164,6 +164,18 @@ public class CrystalItemCheck extends ClientLauncher {
         return mask;
     }
 
+    // v160.8's vanilla thorium occupies 27 x 25 pixels inside its untrimmed canvas.
+    static void checkThorium(BitSet mask) {
+        int minX = 32, maxX = -1;
+        for (int p = mask.nextSetBit(0); p >= 0; p = mask.nextSetBit(p + 1)) {
+            minX = Math.min(minX, p % 32);
+            maxX = Math.max(maxX, p % 32);
+        }
+        int width = maxX - minX + 1;
+        int height = (mask.length() - 1) / 32 - mask.nextSetBit(0) / 32 + 1;
+        P1Gameplay.check(width == 27 && height == 25, "thorium bounds " + width + "x" + height);
+    }
+
     static void frameSheet() {
         Item alloy = content.item("dp-myriad-alloy");
         P1Gameplay.check(alloy.frames == 120 && alloy.transitionFrames == 0 && alloy.frameTime == 8, "animation");
@@ -198,6 +210,7 @@ public class CrystalItemCheck extends ClientLauncher {
             int differences = 0;
             for (int j = 0; j < targets.length; j++) {
                 var reference = silhouette(targets[j], false);
+                if (targets[j].equals("dp-crystal-thorium")) checkThorium(reference);
                 for (int frame = peaks[j] - 1; frame <= peaks[j] + 1; frame++) {
                     var mismatch = (BitSet)reference.clone();
                     mismatch.xor(masks[frame - 1]);
