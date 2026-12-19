@@ -1,61 +1,574 @@
-# ==============================================================================
-# Atomic States - Scathe Titanium Anti-Missile Intercept (World Processor v2.0)
-#   - Upgraded from campaign WP[11] for multi-team PvP (no links required)
-#   - Scans all active teams (minTeam..maxTeam, default 1..6; skips @derelict)
-#   - Uses explicit per-team `query circle unit i.team` (verified reliable on
-#     v160.7 even for coreless teams, skipping own `teamid`)
-#   - Fixes v1 bugs:
-#       1. Expanded teams from 0..4 to 1..6 (supports Team 5 @blue & Team 6).
-#       2. Resets `i.team` & `i.target` per Scathe turret (no state leak!).
-#       3. Uses proper `shoot = 1` flag in `control shootp`.
-#   - Intercepts: @scathe-missile, @scathe-missile-phase, @scathe-missile-surge,
-#                 @dp-meridian-missile-oblivion
-# ==============================================================================
+# Atomic States - Scathe Titanium Anti-Missile Intercept (World Processor v2.1)
+# No links. Teams 1..6. One four-bit mask per team in a single integer.
+# Never pass a null UnitType to fetch (it would select ALL units).
+# v160.8 only reports player control. Track up to 16 live claims, identified by
+# building, team, predicted aim and expiry. A changed aim forfeits our claim.
+# Overflow guns still shoot but their commands expire naturally.
+# Stop searching after the highest slot group used. Ignore unclaimed firing guns. Wait out pre-existing nonzero aim before claiming.
+# Another logic writer using exactly the same aim cannot be distinguished.
+# shoot false also starts a 120-tick control timer. Never repeat it on idle guns.
 setrate 100
 set minTeam 1
 set maxTeam 6
 set loopDelay 0.05
+round:
+set mask 0
+set i.team maxTeam
+census:
+op shl mask mask 4
+jump absent_0 strictEqual @scathe-missile null
+fetch unitCount count i.team 0 @scathe-missile
+jump absent_0 lessThanEq count 0
+op or mask mask 1
+absent_0:
+jump absent_1 strictEqual @scathe-missile-phase null
+fetch unitCount count i.team 0 @scathe-missile-phase
+jump absent_1 lessThanEq count 0
+op or mask mask 2
+absent_1:
+jump absent_2 strictEqual @scathe-missile-surge null
+fetch unitCount count i.team 0 @scathe-missile-surge
+jump absent_2 lessThanEq count 0
+op or mask mask 4
+absent_2:
+jump absent_3 strictEqual @dp-meridian-missile-oblivion null
+fetch unitCount count i.team 0 @dp-meridian-missile-oblivion
+jump absent_3 lessThanEq count 0
+op or mask mask 8
+absent_3:
+op sub i.team i.team 1
+jump census greaterThanEq i.team minTeam
+jump visit notEqual mask 0
+jump finish equal active 0
+visit:
+set active 0
 set teamid minTeam
 team_loop:
 set bid 0
 scathe_loop:
 fetch build scathe teamid bid @scathe
 jump next_team strictEqual scathe null
+sensor player scathe @controlled
 sensor ammo scathe @currentAmmoType
+sensor oil scathe @oil
+sensor sx scathe @shootX
+sensor sy scathe @shootY
+jump read_0 strictEqual scathe gun0
+jump read_1 strictEqual scathe gun1
+jump read_2 strictEqual scathe gun2
+jump read_3 strictEqual scathe gun3
+jump unowned lessThan highSlot 4
+jump read_4 strictEqual scathe gun4
+jump read_5 strictEqual scathe gun5
+jump read_6 strictEqual scathe gun6
+jump read_7 strictEqual scathe gun7
+jump unowned lessThan highSlot 8
+jump read_8 strictEqual scathe gun8
+jump read_9 strictEqual scathe gun9
+jump read_10 strictEqual scathe gun10
+jump read_11 strictEqual scathe gun11
+jump unowned lessThan highSlot 12
+jump read_12 strictEqual scathe gun12
+jump read_13 strictEqual scathe gun13
+jump read_14 strictEqual scathe gun14
+jump read_15 strictEqual scathe gun15
+jump unowned always 0 0
+
+# Read the existing claim before considering new targets. A negative owner
+# marks a passive observation of a potentially foreign, idle nonzero aim.
+read_0:
+set slot 0
+set owner team0
+set lastX x0
+set lastY y0
+set expires end0
+jump held always 0 0
+read_1:
+set slot 1
+set owner team1
+set lastX x1
+set lastY y1
+set expires end1
+jump held always 0 0
+read_2:
+set slot 2
+set owner team2
+set lastX x2
+set lastY y2
+set expires end2
+jump held always 0 0
+read_3:
+set slot 3
+set owner team3
+set lastX x3
+set lastY y3
+set expires end3
+jump held always 0 0
+read_4:
+set slot 4
+set owner team4
+set lastX x4
+set lastY y4
+set expires end4
+jump held always 0 0
+read_5:
+set slot 5
+set owner team5
+set lastX x5
+set lastY y5
+set expires end5
+jump held always 0 0
+read_6:
+set slot 6
+set owner team6
+set lastX x6
+set lastY y6
+set expires end6
+jump held always 0 0
+read_7:
+set slot 7
+set owner team7
+set lastX x7
+set lastY y7
+set expires end7
+jump held always 0 0
+read_8:
+set slot 8
+set owner team8
+set lastX x8
+set lastY y8
+set expires end8
+jump held always 0 0
+read_9:
+set slot 9
+set owner team9
+set lastX x9
+set lastY y9
+set expires end9
+jump held always 0 0
+read_10:
+set slot 10
+set owner team10
+set lastX x10
+set lastY y10
+set expires end10
+jump held always 0 0
+read_11:
+set slot 11
+set owner team11
+set lastX x11
+set lastY y11
+set expires end11
+jump held always 0 0
+read_12:
+set slot 12
+set owner team12
+set lastX x12
+set lastY y12
+set expires end12
+jump held always 0 0
+read_13:
+set slot 13
+set owner team13
+set lastX x13
+set lastY y13
+set expires end13
+jump held always 0 0
+read_14:
+set slot 14
+set owner team14
+set lastX x14
+set lastY y14
+set expires end14
+jump held always 0 0
+read_15:
+set slot 15
+set owner team15
+set lastX x15
+set lastY y15
+set expires end15
+jump held always 0 0
+held:
+jump discard notEqual player 0
+jump discard notEqual sx lastX
+jump discard notEqual sy lastY
+jump watching lessThan owner 0
+jump discard notEqual owner teamid
+jump discard greaterThanEq @tick expires
+set owned 1
+jump release notEqual ammo @titanium
+jump release lessThanEq oil 0
+jump release equal mask 0
+jump find_target always 0 0
+watching:
+op add changed owner teamid
+jump discard notEqual changed 0
+jump next_scathe lessThan @tick expires
+jump discard notEqual ammo @titanium
+jump discard lessThanEq oil 0
+sensor firing scathe @shooting
+jump discard notEqual firing 0
+set owned 0
+jump find_target always 0 0
+unowned:
+jump next_scathe equal mask 0
+jump next_scathe notEqual player 0
 jump next_scathe notEqual ammo @titanium
+jump next_scathe lessThanEq oil 0
+sensor firing scathe @shooting
+jump next_scathe notEqual firing 0
+set owned 0
+set slot -1
+set owner 0
+find_target:
+set target null
 sensor x scathe @x
 sensor y scathe @y
 sensor r scathe @range
+op mul best r r
+set threats mask
 set i.team minTeam
 enemy_team_loop:
 jump next_enemy_team equal i.team teamid
-query circle unit i.team x y r 10
-sensor q.size @queries @size
-jump next_enemy_team lessThanEq q.size 0
-set i.target 0
-target_loop:
-read target @queries i.target
-jump next_target strictEqual target null
-sensor tty target @type
-jump do_shoot strictEqual tty @scathe-missile
-jump do_shoot strictEqual tty @scathe-missile-phase
-jump do_shoot strictEqual tty @scathe-missile-surge
-jump do_shoot strictEqual tty @dp-meridian-missile-oblivion
-next_target:
-op add i.target i.target 1
-jump target_loop lessThan i.target q.size
+op and bits threats 15
+type_loop:
+jump next_enemy_team equal bits 0
+op and bit bits 1
+jump type_1 equal bit 0
+set kind @scathe-missile
+jump scan_type always 0 0
+type_1:
+op and bit bits 2
+jump type_2 equal bit 0
+set kind @scathe-missile-phase
+jump scan_type always 0 0
+type_2:
+op and bit bits 4
+jump type_3 equal bit 0
+set kind @scathe-missile-surge
+jump scan_type always 0 0
+type_3:
+op and bit bits 8
+jump type_4 equal bit 0
+set kind @dp-meridian-missile-oblivion
+jump scan_type always 0 0
+type_4:
+jump next_enemy_team always 0 0
+scan_type:
+op sub bits bits bit
+jump type_loop strictEqual kind null
+set idx 0
+missile_loop:
+fetch unit u i.team idx kind
+jump type_loop strictEqual u null
+op add idx idx 1
+sensor tty u @type
+jump missile_loop notEqual tty kind
+sensor ut u @team
+jump missile_loop notEqual ut i.team
+sensor gone u @dead
+jump missile_loop notEqual gone 0
+sensor hp u @health
+jump missile_loop lessThanEq hp 0
+sensor dx u @x
+sensor dy u @y
+op sub dx dx x
+op sub dy dy y
+op mul dx dx dx
+op mul dy dy dy
+op add d2 dx dy
+jump missile_loop greaterThan d2 best
+set best d2
+set target u
+set targetTeam i.team
+set targetType kind
+jump missile_loop always 0 0
 next_enemy_team:
+op shr threats threats 4
 op add i.team i.team 1
-jump enemy_team_loop lessThanEq i.team maxTeam
-jump next_scathe always 0 0
-do_shoot:
+jump enemy_team_loop greaterThan threats 0
+jump validate notEqual target null
+jump release always 0 0
+
+# Reserve a slot before the first command. Never evict a live record.
+reserve:
+jump use_0 greaterThanEq @tick end0
+jump use_1 greaterThanEq @tick end1
+jump use_2 greaterThanEq @tick end2
+jump use_3 greaterThanEq @tick end3
+jump use_4 greaterThanEq @tick end4
+jump use_5 greaterThanEq @tick end5
+jump use_6 greaterThanEq @tick end6
+jump use_7 greaterThanEq @tick end7
+jump use_8 greaterThanEq @tick end8
+jump use_9 greaterThanEq @tick end9
+jump use_10 greaterThanEq @tick end10
+jump use_11 greaterThanEq @tick end11
+jump use_12 greaterThanEq @tick end12
+jump use_13 greaterThanEq @tick end13
+jump use_14 greaterThanEq @tick end14
+jump use_15 greaterThanEq @tick end15
+jump next_scathe notEqual sx 0
+jump next_scathe notEqual sy 0
+jump check_target always 0 0
+use_0:
+set slot 0
+jump validate always 0 0
+use_1:
+set slot 1
+jump validate always 0 0
+use_2:
+set slot 2
+jump validate always 0 0
+use_3:
+set slot 3
+jump validate always 0 0
+use_4:
+set slot 4
+jump validate always 0 0
+use_5:
+set slot 5
+jump validate always 0 0
+use_6:
+set slot 6
+jump validate always 0 0
+use_7:
+set slot 7
+jump validate always 0 0
+use_8:
+set slot 8
+jump validate always 0 0
+use_9:
+set slot 9
+jump validate always 0 0
+use_10:
+set slot 10
+jump validate always 0 0
+use_11:
+set slot 11
+jump validate always 0 0
+use_12:
+set slot 12
+jump validate always 0 0
+use_13:
+set slot 13
+jump validate always 0 0
+use_14:
+set slot 14
+jump validate always 0 0
+use_15:
+set slot 15
+jump validate always 0 0
+validate:
+# Final validity check after the (possibly multi-tick) targeting pass.
+jump reserve lessThan slot 0
+jump check_target notEqual owned 0
+jump check_target notEqual owner 0
+jump observe notEqual sx 0
+jump observe notEqual sy 0
+check_target:
+sensor gone target @dead
+jump release notEqual gone 0
+sensor hp target @health
+jump release lessThanEq hp 0
+sensor ut target @team
+jump release notEqual ut targetTeam
+jump release equal ut teamid
+sensor tty target @type
+jump release notEqual tty targetType
+sensor dx target @x
+sensor dy target @y
+op sub dx dx x
+op sub dy dy y
+op mul dx dx dx
+op mul dy dy dy
+op add d2 dx dy
+sensor r scathe @range
+op mul r2 r r
+jump release greaterThan d2 r2
+sensor ammo scathe @currentAmmoType
+jump release notEqual ammo @titanium
+sensor oil scathe @oil
+jump release lessThanEq oil 0
+set fire 1
+jump check_gun always 0 0
+release:
+jump next_scathe equal owned 0
+set fire 0
+check_gun:
+sensor gone scathe @dead
+jump discard notEqual gone 0
+sensor st scathe @team
+jump discard notEqual st teamid
+sensor player scathe @controlled
+jump discard notEqual player 0
+jump check_expiry notEqual owned 0
+sensor firing scathe @shooting
+jump discard notEqual firing 0
+jump check_aim always 0 0
+check_expiry:
+jump discard greaterThanEq @tick expires
+check_aim:
+sensor ax scathe @shootX
+jump discard notEqual ax sx
+sensor ay scathe @shootY
+jump discard notEqual ay sy
+jump cease equal fire 0
 control shootp scathe target 1 0 0
+sensor sx scathe @shootX
+sensor sy scathe @shootY
+jump next_scathe lessThan slot 0
+set active 1
+set owner teamid
+jump remember always 0 0
+cease:
+control shoot scathe 0 0 0 0
+discard:
+set ref null
+set expires 0
+jump store always 0 0
+observe:
+op sub owner 0 teamid
+remember:
+op add expires @tick 120
+set ref scathe
+store:
+op max highSlot highSlot slot
+jump write_0 equal slot 0
+jump write_1 equal slot 1
+jump write_2 equal slot 2
+jump write_3 equal slot 3
+jump write_4 equal slot 4
+jump write_5 equal slot 5
+jump write_6 equal slot 6
+jump write_7 equal slot 7
+jump write_8 equal slot 8
+jump write_9 equal slot 9
+jump write_10 equal slot 10
+jump write_11 equal slot 11
+jump write_12 equal slot 12
+jump write_13 equal slot 13
+jump write_14 equal slot 14
+jump write_15 equal slot 15
+jump next_scathe always 0 0
+write_0:
+set gun0 ref
+set team0 owner
+set x0 sx
+set y0 sy
+set end0 expires
+jump next_scathe always 0 0
+write_1:
+set gun1 ref
+set team1 owner
+set x1 sx
+set y1 sy
+set end1 expires
+jump next_scathe always 0 0
+write_2:
+set gun2 ref
+set team2 owner
+set x2 sx
+set y2 sy
+set end2 expires
+jump next_scathe always 0 0
+write_3:
+set gun3 ref
+set team3 owner
+set x3 sx
+set y3 sy
+set end3 expires
+jump next_scathe always 0 0
+write_4:
+set gun4 ref
+set team4 owner
+set x4 sx
+set y4 sy
+set end4 expires
+jump next_scathe always 0 0
+write_5:
+set gun5 ref
+set team5 owner
+set x5 sx
+set y5 sy
+set end5 expires
+jump next_scathe always 0 0
+write_6:
+set gun6 ref
+set team6 owner
+set x6 sx
+set y6 sy
+set end6 expires
+jump next_scathe always 0 0
+write_7:
+set gun7 ref
+set team7 owner
+set x7 sx
+set y7 sy
+set end7 expires
+jump next_scathe always 0 0
+write_8:
+set gun8 ref
+set team8 owner
+set x8 sx
+set y8 sy
+set end8 expires
+jump next_scathe always 0 0
+write_9:
+set gun9 ref
+set team9 owner
+set x9 sx
+set y9 sy
+set end9 expires
+jump next_scathe always 0 0
+write_10:
+set gun10 ref
+set team10 owner
+set x10 sx
+set y10 sy
+set end10 expires
+jump next_scathe always 0 0
+write_11:
+set gun11 ref
+set team11 owner
+set x11 sx
+set y11 sy
+set end11 expires
+jump next_scathe always 0 0
+write_12:
+set gun12 ref
+set team12 owner
+set x12 sx
+set y12 sy
+set end12 expires
+jump next_scathe always 0 0
+write_13:
+set gun13 ref
+set team13 owner
+set x13 sx
+set y13 sy
+set end13 expires
+jump next_scathe always 0 0
+write_14:
+set gun14 ref
+set team14 owner
+set x14 sx
+set y14 sy
+set end14 expires
+jump next_scathe always 0 0
+write_15:
+set gun15 ref
+set team15 owner
+set x15 sx
+set y15 sy
+set end15 expires
+jump next_scathe always 0 0
 next_scathe:
 op add bid bid 1
 jump scathe_loop always 0 0
 next_team:
 op add teamid teamid 1
 jump team_loop lessThanEq teamid maxTeam
-set teamid minTeam
+finish:
 wait loopDelay
-jump team_loop always 0 0
+jump round always 0 0
