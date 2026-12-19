@@ -1,1 +1,14 @@
-{"requiresWater":"true","size":"2","unitType":"dp-cyano","solid":"false","buildVisibility":"sandboxOnly","credit":"DP-原子物态","category":"effect","databaseTag":"effect","type":"CoreBlock","customShadow":"true","customShadowRegion":"dp-core-marine-team","hideDetails":false}
+{
+  "requiresWater": true,
+  "size": "2",
+  "unitType": "dp-cyano",
+  "solid": false,
+  "buildVisibility": "sandboxOnly",
+  "credit": "DP-原子物态",
+  "category": "effect",
+  "databaseTag": "effect",
+  "type": "CoreBlock",
+  "customShadow": true,
+  "customShadowRegion": "dp-core-marine-team",
+  "hideDetails": false
+}

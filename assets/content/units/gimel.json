@@ -2,7 +2,7 @@
   "hitSize": 31,
   "type": "tank",
   "speed": 0.68,
-  "omniMovement": "false",
+  "omniMovement": false,
   "rotateSpeed": 1,
   "commands": [
     "move",
@@ -76,7 +76,7 @@
   ],
   "health": 6000,
   "armor": 23,
-  "rotateMoveFirst": "true",
+  "rotateMoveFirst": true,
   "deathExplosionEffect": "massiveExplosion",
   "deathSound": "explosionCore",
   "shownPlanets": [

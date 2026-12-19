@@ -3,7 +3,7 @@
   "type": "tank",
   "tankMoveVolume": 0.3,
   "speed": 0.8,
-  "omniMovement": "false",
+  "omniMovement": false,
   "rotateSpeed": 2,
   "commands": [
     "move",
