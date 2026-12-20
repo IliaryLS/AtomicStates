@@ -92,8 +92,15 @@ public class TutorialStationCheck implements ApplicationListener {
         var panel = (LogicBuild)world.build(254, 160);
         var labs = (LogicBuild)world.build(205, 194);
         var north = (LogicBuild)world.build(260, 238);
-        for (var block : new LogicBuild[]{processor, panel, labs, north}) {
-            String id = block == processor ? "title" : block == panel ? "station" : block == labs ? "labs" : "north";
+        var story = (LogicBuild)world.build(262, 89);
+        check(story != null && story.links.isEmpty(), "local story needs no links");
+        check(processor.code.contains("sage   Gemini4-Neon"), "art credit");
+        for (var name : new String[]{"Yumu", "Yumu-working", "Yumu-gracias", "Yumu-blinking", "Yumu-confused"}) {
+            check(content.block("dp-" + name) != null, "portrait " + name);
+        }
+        for (var block : new LogicBuild[]{processor, panel, labs, north, story}) {
+            String id = block == processor ? "title" : block == panel ? "station" : block == labs ? "labs" :
+                block == north ? "north" : "story";
             String source = new Fi("scripts/tutorial-" + id + "-wp.mlog").readString("UTF-8");
             check(source.replace("\r", "").strip().equals(block.code.replace("\r", "").strip()), "source mismatch " + id);
             check(block.executor.initialized(), "processor not initialized");

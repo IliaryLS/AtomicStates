@@ -2,7 +2,7 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)介绍四座世处。它们按本地控制单位的位置显示信息。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码。
+[地图与检修步骤](../docs/issue-64/README.md)介绍五座世处。它们按本地控制单位的位置显示信息。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
@@ -10,6 +10,7 @@
 | (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 固定坐标的浓缩机、西罐、东罐和北罐 |
 | (205,194) | [双翼实验室读数](tutorial-labs-wp.mlog) | 辐照靶位、增值仪、多诺晶箱、銰箱和钛箱 |
 | (260,238) | [地幔井与淬相车间读数](tutorial-north-wp.mlog) | 送汽缺口、矿渣缓冲、炉料、万象合金与副产物箱 |
+| (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 到达北岸后按旧站、两翼和北区的设备状态讲解。无需链接，移动设备时同步修改坐标 |
 
 ## 《辐射病》四队 PvP
 

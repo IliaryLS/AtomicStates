@@ -1,0 +1,442 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import arc.util.Time;
+import mindustry.content.Blocks;
+import mindustry.content.Items;
+import mindustry.content.Liquids;
+import mindustry.core.*;
+import mindustry.game.MapMarkers;
+import mindustry.game.MapObjectives.LineMarker;
+import mindustry.game.MapObjectives.TextMarker;
+import mindustry.game.MapObjectives.TextureMarker;
+import mindustry.game.Team;
+import mindustry.io.MapIO;
+import mindustry.logic.*;
+import mindustry.world.Tile;
+import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import static mindustry.Vars.*;
+
+/**
+ * Run the story on a disposable copy of the tutorial map with JDK 17 and v160.8.
+ * As in WpAdjutantCheck, real processors see simulated client inputs and isolated
+ * marker lists. This does not exercise rendering, touch devices or networking.
+ */
+public class TutorialStoryCheck implements ApplicationListener {
+    final Fi map, home;
+    final String source;
+    int tick;
+    Client host, a, b;
+
+    public static void main(String[] args) throws IOException {
+        check(args.length == 2, "Expected MAP and tutorial-story-wp.mlog");
+        var test = new TutorialStoryCheck(args);
+        System.setProperty("mindustry.data.dir", test.home.absolutePath());
+        platform = new Platform(){};
+        net = new mindustry.net.Net(null);
+        new HeadlessApplication(test, error -> {
+            error.printStackTrace();
+            System.exit(1);
+        });
+    }
+
+    TutorialStoryCheck(String[] args) throws IOException {
+        map = new Fi(Path.of(args[0]).toAbsolutePath().toFile());
+        source = Files.readString(Path.of(args[1]));
+        Path root = Files.createDirectories(Path.of("dist", "storycheck70"));
+        home = new Fi(Files.createTempDirectory(root, "run-").toAbsolutePath().toFile());
+    }
+
+    static void check(boolean valid, String description) {
+        if (!valid) throw new AssertionError(description);
+    }
+
+    static Tile empty() {
+        for (var tile : world.tiles) if (tile.block() == Blocks.air) return tile;
+        throw new AssertionError("no free test tile");
+    }
+
+    class Client implements Senseable {
+        final MapMarkers markers = new MapMarkers();
+        final LogicBuild wp;
+        final String locale;
+        boolean spawned, dead, pressed;
+        double cx, cy, width, height, mx, my, px, py;
+
+        Client(String locale, double width, double height) {
+            this.locale = locale;
+            this.width = width;
+            this.height = height;
+            // No links or shared scratch data. The original file is never saved.
+            var tile = empty();
+            tile.setBlock(Blocks.worldProcessor, Team.sharded);
+            wp = (LogicBuild)tile.build;
+            wp.updateCode(source, false, null);
+            check(wp.executor.initialized(), "failed to assemble");
+            int i = 0;
+            for (var instruction : wp.executor.instructions) {
+                check(!(instruction instanceof LExecutor.NoopI), "unrecognized instruction " + i++);
+            }
+        }
+
+        @Override public double sense(LAccess what) {
+            return switch (what) {
+                case cameraX -> cx;
+                case cameraY -> cy;
+                case x -> px;
+                case y -> py;
+                case cameraWidth -> width;
+                case cameraHeight -> height;
+                case shootX -> cx + width * (mx - .5);
+                case shootY -> cy + height * (my - .5);
+                case dead -> dead ? 1 : 0;
+                case shooting -> pressed ? 1 : 0;
+                default -> throw new AssertionError("unexpected sensor " + what);
+            };
+        }
+
+        void frame() {
+            state.markers = markers;
+            logicVars.get("@clientUnit", true).setconst(spawned ? this : null);
+            logicVars.get("@clientLocale", true).setconst(locale);
+            logicVars.set("@client", this == host ? 0 : 1);
+            wp.update();
+        }
+
+        double number(String name) {
+            var value = wp.executor.optionalVar(name);
+            check(value != null, "unknown variable " + name);
+            return value.num();
+        }
+
+        boolean shown(String id) {
+            var marker = markers.get((int)number(id));
+            return marker != null && markers.worldMarkers.contains(marker, true);
+        }
+
+        boolean visible() {
+            return number("visible") == 1 && shown("id.Textbox");
+        }
+
+        void hidden() {
+            check(number("visible") == 0 && !shown("id.Textbox") && !shown("id.TextboxBackground"),
+                locale + " expected a closed dialog at " + px + "," + py);
+        }
+
+        String text() {
+            return ((TextMarker)markers.get((int)number("id.Textbox"))).text;
+        }
+
+        boolean complete() {
+            return visible() && number("finished") == 1 && text().equals(wp.executor.optionalVar("line").obj());
+        }
+
+        void checkAvatar() {
+            check(shown("id"), locale + " missing portrait");
+            var avatar = (TextureMarker)markers.get((int)number("id"));
+            check(avatar.texture.value instanceof mindustry.world.Block face && face.name.startsWith("dp-Yumu"), "invalid portrait");
+            check(avatar.pos.epsilonEquals((float)((cx + (number("x.UI.set") - .5) * width) * tilesize),
+                (float)((cy + (number("y.UI.set") - .5) * height) * tilesize), .01f), "camera tracking");
+        }
+
+        void enter(double x, double y) {
+            spawned = true;
+            cx = px = x;
+            cy = py = y;
+        }
+
+        void expect(int expected) {
+            check(visible() && number("scene") == expected,
+                locale + " expected scene " + expected + ", got " + number("scene") + " visible=" + visible());
+        }
+
+        void point(double x, double y, boolean down) {
+            mx = x;
+            my = y;
+            pressed = down;
+            advance(3);
+        }
+
+        void clickText() {
+            check(visible(), "no text to tap");
+            var pos = ((TextMarker)markers.get((int)number("id.Textbox"))).pos;
+            point(.5 + (pos.x / tilesize - cx) / width, .5 + (pos.y / tilesize - cy) / height, true);
+            point(mx, my, false);
+        }
+
+        String readEnding() {
+            for (int i = 0; i < 12 && visible(); i++) {
+                if (complete() && number("last") == 1) return text();
+                clickText();
+            }
+            throw new AssertionError("final line missing");
+        }
+
+        void clickAvatar() {
+            point(number("x.UI.set"), number("y.UI.set"), true);
+            point(mx, my, false);
+        }
+    }
+
+    void advance(int frames) {
+        for (int i = 0; i < frames; i++) {
+            state.tick = ++tick;
+            logicVars.set("@tick", tick);
+            logicVars.set("@time", tick * 1000.0 / 60);
+            host.frame();
+            a.frame();
+            b.frame();
+            check(host.markers.size() == 0, "dedicated host created story markers");
+        }
+    }
+
+    void run() {
+        advance(60);
+        check(a.markers.size() == 0 && b.markers.size() == 0, "started without players");
+        a.enter(248, 92);
+        advance(90);
+        a.enter(248, 125);
+        b.enter(252, 146);
+        advance(90);
+        check(a.markers.size() == 0 && b.markers.size() == 0, "interrupted credits or sea bypass");
+
+        a.enter(248, 170);
+        advance(42);
+        check(a.visible() && a.number("scene") == 1 && a.number("beat") == 0 &&
+            a.number("english") == 0 && !a.text().isEmpty() && !a.complete(), "first line typing");
+        check(b.markers.size() == 0, "started for distant player");
+        a.checkAvatar();
+        String prefix = a.text();
+        a.clickText();
+        check(a.complete() && a.text().startsWith(prefix) && a.text().length() > prefix.length() &&
+            a.text().codePoints().anyMatch(Character::isIdeographic), "Chinese skip");
+        b.enter(248, 170);
+        advance(36);
+        check(b.visible() && b.number("english") == 1 && !b.complete(), "late English arrival");
+        b.clickText();
+        check(b.complete() && b.text().codePoints().noneMatch(Character::isIdeographic), "English skip");
+        a.clickText();
+        check(a.visible() && a.number("beat") == 1 && b.complete() && b.number("beat") == 0, "manual advance");
+        a.clickAvatar();
+        a.hidden();
+        System.out.println("PASS bridge, sea bypass, local arrival, bilingual typing, skip, advance and collapse");
+
+        double otherX = b.number("x.UI.set");
+        a.point(a.number("x.UI.set"), a.number("y.UI.set"), true);
+        a.point(.37, .55, true);
+        a.point(.37, .55, false);
+        check(Math.abs(a.number("x.UI.set") - .37) < .01 && b.number("x.UI.set") == otherX, "local drag");
+        a.hidden();
+        a.cx += 10;
+        a.width *= .5;
+        a.height *= .5;
+        advance(5);
+        a.checkAvatar();
+        for (int i = 0; i < 900 && b.number("beat") == 0; i++) advance(1);
+        check(b.visible() && b.number("beat") == 1, "automatic advance");
+        a.hidden();
+        a.enter(220, 220);
+        advance(60);
+        a.hidden();
+        a.checkAvatar();
+        a.clickAvatar();
+        a.expect(0);
+        a.clickAvatar();
+        a.hidden();
+        a.enter(248, 170);
+        advance(60);
+        a.hidden();
+        a.clickAvatar();
+        check(a.visible() && a.number("scene") == 1, "reopen by tapping the portrait");
+        for (int i = 0; i < 12 && a.visible(); i++) a.clickText();
+        a.hidden();
+        advance(120);
+        a.hidden();
+        System.out.println("PASS camera scale, drag, auto advance, quiet re-entry, replay and final close");
+
+        checkStation();
+        checkLabs();
+        checkSamples();
+        checkRepair();
+    }
+
+    // Feed observations into the map in memory. TutorialStationCheck runs the actual production chains.
+    void checkLabs() {
+        a.enter(196, 201);
+        b.enter(300, 201);
+        advance(60);
+        check(a.visible() && a.number("scene") == 10 && b.visible() && b.number("scene") == 20, "simultaneous labs");
+        b.dead = true;
+        advance(8);
+        check(b.markers.size() == 0 && b.number("ready") == 0 && a.visible(), "local death");
+        b.spawned = false;
+        advance(10);
+        b.dead = false;
+        b.enter(300, 201);
+        advance(60);
+        b.checkAvatar();
+        if (!b.visible()) b.clickAvatar();
+        check(b.visible() && b.number("scene") == 20, "respawn and replay");
+        var target = world.tile(195, 201);
+        target.setBlock(Blocks.surgeWall, Team.sharded);
+        world.build(306, 204).items.add(content.item("dp-einsteinium"), 1);
+        advance(30);
+        a.expect(11);
+        b.expect(20);
+        world.build(191, 204).items.add(content.item("dp-doralia"), 1);
+        world.build(306, 196).items.add(Items.titanium, 3);
+        advance(30);
+        a.expect(12);
+        b.expect(21);
+        target.remove();
+        advance(30);
+        a.hidden();
+        a.clickAvatar();
+        a.expect(10);
+        a.enter(248, 135);
+        advance(12);
+        check(a.markers.size() == 0 && b.visible(), "return bridge clearance");
+        System.out.println("PASS two independent lab scenes, death, respawn and bridge clearance");
+    }
+
+    void checkStation() {
+        ((HeatProducerBuild)world.build(248, 174)).heat = 15;
+        advance(30);
+        a.expect(2);
+        b = new Client("zh_CN", 36, 27);
+        b.enter(248, 170);
+        advance(30);
+        b.expect(2);
+        a.clickText();
+        b.clickText();
+        check(a.complete() && b.complete() && !a.text().equals(b.text()), "late arrival at a running station");
+        world.build(243, 177).liquids.add(content.liquid("dp-steam-water"), 1);
+        advance(30);
+        a.expect(3);
+        world.build(254, 173).liquids.add(content.liquid("dp-liquid-doralian"), 1);
+        advance(30);
+        a.expect(4);
+        System.out.println("PASS station start, steam and melt");
+    }
+
+    void checkSamples() {
+        a.enter(190, 244);
+        b.enter(248, 244);
+        advance(30);
+        a.expect(30);
+        b.expect(40);
+        world.build(202, 244).liquids.add(Liquids.slag, 2f);
+        var furnace = world.build(240, 244);
+        furnace.liquids.add(content.liquid("dp-liquid-doralian"), 2f);
+        furnace.items.add(Items.surgeAlloy, 1);
+        var alloy = content.item("dp-myriad-alloy");
+        world.build(257, 238).items.add(alloy, 4);
+        advance(30);
+        a.expect(31);
+        b.expect(43);
+        furnace.efficiency = 1;
+        advance(30);
+        b.expect(41);
+        world.build(240, 252).items.add(alloy, 1);
+        advance(30);
+        b.expect(42);
+        b.clickAvatar();
+        b.enter(220, 220);
+        advance(30);
+        b.enter(248, 244);
+        advance(30);
+        b.hidden();
+        a.enter(248, 244);
+        advance(30);
+        a.expect(42);
+        b.hidden();
+        System.out.println("PASS well, empty feed, spare isolation, first alloy and independent high scene flags");
+    }
+
+    void checkRepair() {
+        var socket = world.tile(248, 176);
+        check(socket.block() == Blocks.air, "north repair slot");
+        a.enter(248, 170);
+        advance(30);
+        a.expect(8);
+        var heater = (HeatProducerBuild)world.build(248, 174);
+        heater.heat = 0;
+        socket.setBlock(content.block("dp-phonon-transmitter"), Team.sharded, 1);
+        advance(30);
+        a.expect(9);
+        heater.heat = 15;
+        advance(30);
+        a.expect(14);
+        socket.build.rotation = 0;
+        advance(30);
+        a.expect(5);
+        socket.build.rotation = 3;
+        advance(60);
+        a.expect(6);
+        var guide = (LineMarker)a.markers.get((int)a.number("id.Line.Pinglocation"));
+        check(a.shown("id.Line.Pinglocation") && guide.endPos.epsilonEquals(248 * tilesize, 176 * tilesize, .01f), "repair pin");
+        check(socket.build.rotation == 3, "story changed a player building");
+        a.clickAvatar();
+        advance(60);
+        a.hidden();
+        var steam = content.liquid("dp-steam-water");
+        world.build(251, 177).liquids.add(steam, 1);
+        advance(30);
+        a.hidden();
+        socket.build.rotation = 1;
+        advance(30);
+        a.expect(7);
+        String ending = a.readEnding();
+        check(a.number("beat") == 2, "opening callback");
+        b = new Client("zh_CN", 48, 27);
+        b.enter(248, 170);
+        advance(30);
+        b.expect(7);
+        check(b.number("beat") == 0 && a.number("beat") == 2, "local rejoin");
+        check(!b.readEnding().equals(ending), "late arrival ending");
+        advance(60 * 30);
+        a.hidden();
+        b.hidden();
+        System.out.println("PASS reversed transmitter, residual steam, final scene, rejoin and automatic close");
+    }
+
+    @Override public void init() {
+        try {
+            Core.settings.setDataDirectory(home);
+            headless = true;
+            loadLocales = false;
+            loadSettings();
+            mindustry.Vars.init();
+            UI.loadColors();
+            mindustry.ui.Fonts.loadContentIconsHeadless();
+            content.createBaseContent();
+            content.createModContent();
+            content.init();
+            mods.loadModPatches();
+            logic = new Logic();
+            netServer = new NetServer();
+            logic.reset();
+            var level = MapIO.createMap(map, true);
+            world.loadMap(level, level.rules());
+            state.rules = level.rules();
+            check(!world.isInvalidMap() && world.width() == 512 && world.height() == 384, "expected the tutorial map");
+            check(state.data.getMissingAssets().isEmpty(), "missing assets");
+            Time.delta = 1;
+            logicVars.update();
+            host = new Client("zh_CN", 0, 0);
+            a = new Client("zh_CN", 48, 27);
+            b = new Client("en_US", 36, 27);
+            run();
+            System.exit(0);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            System.exit(1);
+        }
+    }
+}

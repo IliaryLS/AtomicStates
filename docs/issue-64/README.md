@@ -1,6 +1,6 @@
-# 退潮以后 · 长桥、旧热力站、双翼与北区
+# 退潮以后 · 喻晓暮与旧热力站
 
-[下载可编辑地图](../../maps/退潮以后.msav) · [任务 #64](https://github.com/IliaryLS/AtomicStates/issues/64) · [双翼 #66](https://github.com/IliaryLS/AtomicStates/issues/66) · [北区 #69](https://github.com/IliaryLS/AtomicStates/issues/69) · [环海地形 #63](https://github.com/IliaryLS/AtomicStates/pull/63) · [教学顺序 #57](https://github.com/IliaryLS/AtomicStates/issues/57)
+[下载可编辑地图](../../maps/退潮以后.msav) · [任务 #64](https://github.com/IliaryLS/AtomicStates/issues/64) · [双翼 #66](https://github.com/IliaryLS/AtomicStates/issues/66) · [北区 #69](https://github.com/IliaryLS/AtomicStates/issues/69) · [副官剧情 #70](https://github.com/IliaryLS/AtomicStates/issues/70) · [环海地形 #63](https://github.com/IliaryLS/AtomicStates/pull/63) · [教学顺序 #57](https://github.com/IliaryLS/AtomicStates/issues/57)
 
 用 Mindustry v160.8 编辑器导入 `退潮以后.msav`，或创建沙盒对局。地图内嵌原子物态，初始无波次，开启无限资源。南堤、旧站、辐照台、嬗变室、地幔井与淬相车间已经能操作。其余研究区仍是地形和墙体。
 
@@ -14,9 +14,24 @@
 
 **跳过片头**可以从出发点向左或向右偏几格，沿海面直接飞到旧站。超过南端入口后再回桥上，名单不会半途开始。已经上桥也可以中途飞离。回到南堤再沿桥北行即可重看。
 
-[主要作者](credits-a.png) · [贴图绘制](credits-b.png) · [本地图制作](credits-c.png) · [社区支持](credits-d.png)
+[主要作者](credits-a.png) · [贴图绘制　sage　Gemini4-Neon](credits-b.png) · [本地图制作](credits-c.png) · [社区支持](credits-d.png)
 
 ![北岸桥头标题](title.png)
+
+## 间章 · 礁石
+
+《碎月群岛》之后，前往《蚀月沙洲》之前。喻晓暮已经做了一段时间的副官。说好由她带路，这一次却是指挥官先在海面上标出了一块礁石。
+
+![进站时晓暮认出了屋顶](reef.png)
+
+沿桥走或从海上绕行，都可以在北岸遇见她。进圆厅时稍停几秒，让她说完。她会标出南侧的供料口。队友已经开炉时，她会根据现场接着讲。北罐进汽后，听听她想在启动记录里留下什么。
+
+- 轻点正在打出的对白，立即看完这一句。再点可往下读，最后一句读完可收起。
+- 点头像可以收起或重看当前现场的对白。按住头像拖动可以挪位置。在研究区外的北岸空地上点头像可以查看操作提示。
+- 交互借用单位的射击输入，点按时也可能开火。各人独立阅读，机器和库存仍由全队共用。已经听过的情景不会因为原地折返而反复弹出，重新连接后会重新判断。
+- 试着把旧站的声子传输机转向南，再转回来。晓暮会看箭头和罐里的蒸汽。西翼则可以先等一颗晶体进箱，接着拆掉靶墙，观察她如何判断现场。
+
+[标记供料口](guide.png) · [送热箭头接反](backwards.png)
 
 ## 圆厅内的一次检修
 
@@ -89,6 +104,8 @@
 
 ## 地图维护与复验
 
+- [喻晓暮世处](../../scripts/tutorial-story-wp.mlog) 在 (262,89)，无链接。沿用 [#55 的副官界面](https://github.com/IliaryLS/AtomicStates/pull/55)，用本图坐标替换单一目的地。只读玩家位置、镜头、输入、房间设备和库存。标记从 5400000 加八倍地块序号起算。南堤和长桥上不显示头像或引导线。
+- 剧情分支按地点和状态选取，保存本机已读记录。`scene` 是当前片段，`beat` 是该段的句序，`seen` 是已读位图。`en`、`en_US`、`en_GB` 使用英文，其他语言使用中文。设备移动后需一同修改条件、指引坐标和对应房间的读数世处。
 - [长桥世处](../../scripts/tutorial-title-wp.mlog) 在 (263,89)，第一条链接指向 (253,95) 的 `dp-AtomicStates`。主机在 |x−248|<2.5、102≤y<108 的入口识别北行玩家。用 `setprop @speed` 指定每秒 4 格，离开桥面、到达 y=156、南返或换机后解除。跳过已有加速或永久动态属性的单位。
 - `@status-dynamic` 到时不自动撤销。世处把 86400 到 86438 秒之间的剩余时长作为本图的识别范围，主动清理，分批检查换机和掉线后归还 AI 的单位。其他程序请避开同样的动态状态时长，并在拆除长桥世处之前让玩家离桥。
 - 各客户端按本地位置在 y=115、125、135、145 依次换页，y≥156.5 清理，回到 y<102 重置。文字、描边、徽标和底板一起渐变。标记从 8000000 加四倍世处地块序号起算。
@@ -107,7 +124,7 @@ javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
 ```
 
-[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、四座世处与源码的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。v160.8 无头端已通过。桌面端另做了编辑器读入、另存、重新载入和实际渲染，721 项嵌入资源与比对包一致。相较双翼版，北区新增 234 格方块，沿用原地板与矿层。只有徽标原图和完整图标缓存换成了 B1，另 719 项资源保持不变。双翼版相对旧站版新增 138 格方块，调整了辐照台射线与靶位下方的 4 格地板。未改动岸线、矿层和原有墙体。
+[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、五座世处与源码的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。v160.8 无头端已通过。桌面端另做了编辑器读入、另存、重新载入和实际渲染，721 项嵌入资源与比对包一致。相较双翼版，北区新增 234 格方块，沿用原地板与矿层。只有徽标原图和完整图标缓存换成了 B1，另 719 项资源保持不变。双翼版相对旧站版新增 138 格方块，调整了辐照台射线与靶位下方的 4 格地板。未改动岸线、矿层和原有墙体。
 
 长桥复验用七名模拟玩家和一台 AI 同场。两名北行玩家同时限速，另测左右海路、重新汇入、南返、换机、保留加速与已有自定义移速。桌面端沿桥持续北飞的五屏分别显示 144、150、150、150、169 tick。另测两侧绕行、中途离开、原地超时与重新上桥。
 
@@ -115,4 +132,11 @@ java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮�
 
 双翼联测覆盖补墙、撤墙、增速、分料和蒸汽回收。从补墙、双源供料开始，第 505 tick 收齐第一组銰和钛，第 1359 tick 收到首颗多诺晶。分拣 12 批后两箱分别为 12 銰与 36 钛。
 
-桌面端加载时仍有既有的 `Sound not found: dp-sonar` 警告。此次未修改声音资源。副官对话、双翼向旧站的物品运输和主线判定尚未接入。多客户端同时观察、移动端字号和舰船实航待验收。
+[副官交互测试](../../tools/TutorialStoryCheck.java) 在两个独立的模拟客户端中运行原生逻辑执行器。使用上面的 JDK 和服务端环境执行以下命令。
+
+```powershell
+javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStoryCheck.java
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStoryCheck "maps/退潮以后.msav" scripts/tutorial-story-wp.mlog
+```
+
+桌面端加载时仍有既有的 `Sound not found: dp-sonar` 警告。此次未修改声音资源。双翼向旧站的物品运输和主线判定尚未接入。多客户端同时观察、移动端字号和舰船实航待验收。

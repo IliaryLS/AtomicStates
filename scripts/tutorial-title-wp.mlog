@@ -188,7 +188,7 @@ op add hi hi highOffset
 op add lo lo lowOffset
 jump finale equal arrival 1
 select creditA equal stage 1 "]主 要 作 者" "]贴 图 绘 制"
-select valueA equal stage 1 "]Iliary艾铭   GPT6.3Astra" "]sage   Gemini   Neon"
+select valueA equal stage 1 "]Iliary艾铭   GPT6.3Astra" "]sage   Gemini4-Neon"
 jump credit lessThan stage 3
 select creditA equal stage 3 "]本 地 图 制 作" "]社 区 支 持"
 select valueA equal stage 3 "]GPT6.3Astra" "]群聊  1103525264"
