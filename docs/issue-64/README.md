@@ -18,7 +18,11 @@
 
 地图内嵌 776 项资源，整合了 [B1 徽标](https://github.com/IliaryLS/AtomicStates/pull/68)、[MCV 修复](https://github.com/IliaryLS/AtomicStates/pull/75)、[车前草系和采掘](https://github.com/IliaryLS/AtomicStates/pull/77)与[热量调整](https://github.com/IliaryLS/AtomicStates/pull/80)。换热器在 10 热时每帧产出 0.5 临界蒸汽，400 热时达到上限。释热器的造价为 75 钢化玻璃、60 钛、35 相织布和 13 万象合金。教程仍从收核、过桥和手投 24 钍开始。
 
-原有 38 座世处保留，另加三座无链接世处。按坐标从 (261,90) 到 (263,90) 依次放置[车前草系提交中的脚本](https://github.com/IliaryLS/AtomicStates/tree/bceb47495bc1727b291e469942964f16843b012a/scripts) `doralia-ecology-wp.mlog`、`doralia-mining-wp.mlog`、`plantago-logistics-wp.mlog`。后两份直接使用原文。重装第一份时，在 `sensor seed.type seed.u @type` 前插入以下判断，避免生态程序抢走 F1、F2 十秒实验中由教学世处管理的样本。
+本版还包含[地幔钻机调整](https://github.com/IliaryLS/AtomicStates/pull/83)和[多诺晶、浓缩钍新贴图](https://github.com/IliaryLS/AtomicStates/pull/85)。旧站井口仍产 18 矿渣/秒。将钻机完全铺在热岩或岩浆岩上，产量分别为 42 和 54 矿渣/秒。
+
+全图共 40 座世处。彼岸花现在每 30 秒自行释放一架珠芽，旧的 (263,90) 位置留空。更新旧图时移除该处的 `plantago-logistics-wp.mlog`，避免重复放机或扣除纠缠算子。
+
+两座无链接世处使用[车前草系 #77 的脚本](https://github.com/IliaryLS/AtomicStates/tree/2698280ff55ac51104e8d75f262bcf70ae2d5c76/scripts)。(262,90) 直接装入 `doralia-mining-wp.mlog`。(261,90) 装入 `doralia-ecology-wp.mlog` 时，在 `sensor seed.type seed.u @type` 前插入以下判断，让双舱的十秒实验独立管理四个样本。
 
 ```mlog
 jump F_lab_check notEqual seed.y 108

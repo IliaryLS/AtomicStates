@@ -227,7 +227,13 @@ public class TutorialStationCheck implements ApplicationListener {
         var cost = java.util.Map.of(Items.metaglass, 75, Items.titanium, 60, Items.phaseFabric, 35,
             content.item("dp-myriad-alloy"), 13);
         for (var stack : release.requirements) check(cost.getOrDefault(stack.item, -1) == stack.amount, "releaser cost");
-        String[] markers = {"L_seed_next_u equal seed.x 373", "@status-dp-lilium-dwell", "@dp-bulbil"};
+        var bulbil = content.unit("dp-bulbil");
+        var lycoris = content.unit("dp-lycoris");
+        check(bulbil != null && lycoris != null && lycoris.abilities.count(a ->
+            a instanceof mindustry.entities.abilities.UnitSpawnAbility spawn
+                && spawn.unit == bulbil && spawn.spawnTime == 1800) == 1, "native Bulbil deployment");
+        check(world.tile(263, 90).block() == Blocks.air, "obsolete Plantago logistics processor");
+        String[] markers = {"L_seed_next_u equal seed.x 373", "@status-dp-lilium-dwell"};
         for (int i=0; i<markers.length; i++) {
             var proc = (LogicBuild)world.build(261 + i, 90);
             check(proc != null && proc.enabled && proc.links.isEmpty() && proc.code.contains(markers[i])
@@ -236,7 +242,7 @@ public class TutorialStationCheck implements ApplicationListener {
                 check(!(op instanceof mindustry.logic.LExecutor.NoopI), "invalid miner instruction " + i);
             }
         }
-        System.out.println("PASS embedded heat rating, releaser cost and three miner programs");
+        System.out.println("PASS heat rating, releaser cost, two miner programs and native Bulbil deployment");
     }
 
     static void test() {

@@ -2,11 +2,11 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)介绍 41 座世处，其中 14 座负责教学与补给，12 座维护台各有一对世处，另有 3 座负责生态、采掘与矿机回运。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
+[地图与检修步骤](../docs/issue-64/README.md)介绍 40 座世处，其中 14 座负责教学与补给，12 座维护台各有一对世处，另有 2 座负责生态与采掘。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
-| (261–263,90) | [多诺莉安生态、采掘和车前草回运](../docs/issue-64/README.md#全量联调版) | 无链接。生态世处跳过 F1、F2 的四个样本位 |
+| (261–262,90) | [多诺莉安生态与采掘](../docs/issue-64/README.md#全量联调版) | 无链接。生态世处跳过 F1、F2 的四个样本位。彼岸花自行释放珠芽，(263,90) 留空 |
 | (263,89) | [长桥移速、署名与标题](tutorial-title-wp.mlog) | 第一条链接指向 (253,95) 的原子物态徽标。主机设置和恢复桥上移速，客户端各自播放。海路可跳过 |
 | (261,89) | [物资补给](tutorial-supply-wp.mlog) | 两座北岸仓库、首批 24 钍的装卸条件、[选修区补给箱](../tools/tutorial/ElectiveSupply.java)。由 StoryExport 写入选修区供料段 |
 | (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 取钍、投钍、自动续料及热量，西罐、东罐和北罐 |
