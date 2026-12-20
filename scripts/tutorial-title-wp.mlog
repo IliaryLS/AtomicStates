@@ -1,5 +1,5 @@
 # 南堤长桥。首条链接指向实体徽标，标记和计时仅用于本地玩家。
-setrate 240
+setrate 320
 op mul emblem @thisy @mapw
 op add emblem emblem @thisx
 op mul emblem emblem 4
@@ -14,69 +14,111 @@ set localMode @client
 set stage 0
 set visible 1
 jump clear always 0 0
-# 减速由主机执行。只枚举玩家单位，朝北进入桥带时刷新 12 tick 的缓速。
-# 让状态自然到期，不清除其他来源的状态，也不改单位基础属性。
+# 主机直接设定格/秒。只在南口的五格桥面开始，绕海后在桥头汇合不会补播。
+# dynamic 是永久状态。用有界的剩余时间辨认本机发出的效果，退出时显式撤销。
+# 其他世处的永久动态属性读作 0，尝试附加时也不会变成本机的有限时长。
 pace:
 jump observe equal @client 1
 jump observe lessThan @tick scanAt
 op add scanAt @tick 3
 getlink plaque 0
-jump observe equal plaque null
 sensor plaqueType plaque @type
-jump observe notEqual plaqueType @dp-AtomicStates
 fetch playerCount count @sharded 0 0
 set idx 0
 scan:
-jump observe greaterThanEq idx count
+jump cleanup greaterThanEq idx count
 fetch player rider @sharded idx 0
 op add idx idx 1
 jump scan strictEqual rider null
+sensor ttl rider @status-dynamic
+jump scan greaterThan ttl 86438
+jump release notEqual plaqueType @dp-AtomicStates
 sensor ry rider @y
-jump scan lessThan ry 98
-jump scan greaterThanEq ry 154.5
+jump release lessThan ry 102
+jump release greaterThanEq ry 156
 sensor rx rider @x
-jump scan lessThan rx 243
-jump scan greaterThan rx 253
-sensor northSpeed rider @velocityY
-jump scan lessThanEq northSpeed 0.1
+op sub off rx 248
+op abs off off 0
+jump release greaterThanEq off 2.5
+sensor vy rider @velocityY
+jump release lessThan vy -0.1
 sensor boosted rider @status-fast
-jump scan greaterThan boosted 0
-status false @status-slow rider 0.2
+jump release greaterThan boosted 0
+jump renew greaterThan ttl 86400
+jump scan greaterThan ttl 0
+jump scan greaterThanEq ry 108
+jump scan lessThanEq vy 0.1
+renew:
+status false @status-dynamic rider 86438
+sensor ttl rider @status-dynamic
+jump scan lessThanEq ttl 86400
+jump scan greaterThan ttl 86438
+setprop @speed rider 4
 jump scan always 0 0
+release:
+jump scan lessThanEq ttl 86400
+status true @status-dynamic rider 0
+jump scan always 0 0
+# 轮询旧机，换机、掉线后也能复原。每轮最多额外查看八个单位。
+cleanup:
+fetch unitCount total @sharded 0 0
+op min budget total 8
+sweep:
+jump observe lessThanEq budget 0
+op sub budget budget 1
+jump fetchOld lessThan cursor total
+set cursor 0
+fetchOld:
+fetch unit previous @sharded cursor 0
+op add cursor cursor 1
+jump sweep strictEqual previous null
+sensor stamp previous @status-dynamic
+jump sweep lessThanEq stamp 86400
+jump sweep greaterThan stamp 86438
+sensor controlKind previous @controlled
+jump sweep equal controlKind @ctrlPlayer
+status true @status-dynamic previous 0
+jump sweep always 0 0
 
-# 每台客户端独立播放，离桥或失去控制单位时立即撤掉标记。
+# 标记只跟随本地控制单位。两侧海上通道无片头，过了入口也不会半途开播。
 observe:
-jump absent equal @clientUnit null
+jump missing equal @clientUnit null
 sensor dead @clientUnit @dead
-jump absent equal dead 1
+jump missing equal dead 1
 sensor py @clientUnit @y
-jump south lessThan py 98
-jump absent lessThan py 100
-jump north greaterThanEq py 156
-jump absent equal stage 4
 sensor px @clientUnit @x
 op sub dx px 248
 op abs dx dx 0
-jump absent greaterThan dx 5
+jump south lessThan py 102
+jump leave greaterThanEq py 156.5
+jump leave greaterThanEq dx 2.5
+jump leave equal stage 6
+sensor motion @clientUnit @velocityY
+jump leave lessThan motion -0.1
+jump ready greaterThan stage 0
+jump leave greaterThanEq py 108
+jump absent lessThanEq motion 0.1
+ready:
 getlink logo 0
-jump absent equal logo null
+jump leave equal logo null
 sensor kind logo @type
-jump absent notEqual kind @dp-AtomicStates
+jump leave notEqual kind @dp-AtomicStates
 sensor sw @clientUnit @cameraWidth
 sensor sh @clientUnit @cameraHeight
 op min side sw sh
 jump absent lessThanEq side 0
 sensor cx @clientUnit @cameraX
 sensor cy @clientUnit @cameraY
-# 优先向北播放，回到南端重新开始。原地停留四秒后自动让出视野。
-set page 1
-set edge 119
-jump pageEnd lessThan py edge
-set page 2
-set edge 138
-jump pageEnd lessThan py edge
-set page 3
-set edge 156
+# 首段多留三格给核心机减速，此后每十格换一组署名。
+op sub step py 105
+op max step step 0
+op idiv step step 10
+op add page step 1
+op min page page 5
+op mul edge page 10
+op add edge edge 105
+jump pageEnd lessThan page 5
+set edge 156.5
 pageEnd:
 jump advance greaterThan page stage
 jump absent lessThan page stage
@@ -86,7 +128,7 @@ jump create always 0 0
 advance:
 set stage page
 set start @tick
-op add until start 240
+op add until start 300
 jump publish equal visible 1
 create:
 set visible 1
@@ -107,19 +149,18 @@ setmarker drawLayer title 137 0 0
 setmarker minimap title 0 0 0
 setmarker labelFlags title 0 1 0
 publish:
-op equal arrival stage 3
+op equal arrival stage 5
 setmarker world emblem arrival 0 0
-select size equal arrival 1 0.118 0.061
+select size equal arrival 1 0.118 0.077
 set lastByte -1
-# 18 tick 淡入，距下一段 3 格或距超时 20 tick 时淡出。
-# 使用 smoothstep 曲线。标题、徽标、描边和底板共用同一透明度。
+# 0.45 秒淡入。每页最后两格或超时前半秒淡出，字幕缓慢上移。
 shade:
-op sub rise @tick start
-op div rise rise 18
+op sub elapsed @tick start
+op div rise elapsed 27
 op sub fall until @tick
-op div fall fall 20
+op div fall fall 30
 op sub travel edge py
-op div travel travel 3
+op div travel travel 2
 op min phase rise fall
 op min phase phase travel
 op min phase phase 1
@@ -146,27 +187,23 @@ select lowOffset greaterThan lo 9 87 48
 op add hi hi highOffset
 op add lo lo lowOffset
 jump finale equal arrival 1
-select creditA equal stage 1 "]主要作者　" "]本地图制作　"
-select valueA equal stage 1 "]Iliary艾铭  GPT6.3Astra" "]GPT6.3Astra"
-select creditB equal stage 1 "]贴图绘制　" "]社区支持　"
-select valueB equal stage 1 "]sage  Gemini  Neon" "]群聊1103525264"
-print "[#8abcd1"
+select creditA equal stage 1 "]主 要 作 者" "]贴 图 绘 制"
+select valueA equal stage 1 "]Iliary艾铭   GPT6.3Astra" "]sage   Gemini   Neon"
+jump credit lessThan stage 3
+select creditA equal stage 3 "]本 地 图 制 作" "]社 区 支 持"
+select valueA equal stage 3 "]GPT6.3Astra" "]群聊  1103525264"
+credit:
+op mod alt stage 2
+select accent equal alt 1 "[#8abcd1" "[#ffb6c1"
+print accent
 printchar hi
 printchar lo
 print creditA
+setmarker flushText label 0 0 0
 print "[#ffffff"
 printchar hi
 printchar lo
 print valueA
-setmarker flushText label 0 0 0
-print "[#ffb6c1"
-printchar hi
-printchar lo
-print creditB
-print "[#ffffff"
-printchar hi
-printchar lo
-print valueB
 jump flush always 0 0
 finale:
 print "[#8abcd1"
@@ -188,9 +225,12 @@ flush:
 setmarker flushText title 0 0 0
 # 按镜头短边计算排版，避免放大镜头时遮住整座长桥。
 layout:
-op mul offset side 0.255
+op min lift elapsed 175
+op mul lift lift 0.00025
+op add lift lift 0.236
+op mul offset side lift
 op add y cy offset
-select span equal arrival 1 0.318 0.363
+select span equal arrival 1 0.318 0.377
 op mul half side span
 op sub x0 cx half
 op add x1 cx half
@@ -211,13 +251,13 @@ setmarker pos emblem iconX y 0
 op mul offset side 0.093
 op add x cx offset
 captions:
-select gap equal arrival 1 0.045 0.037
+select gap equal arrival 1 0.045 0.041
 op mul offset side gap
 op add labelY y offset
-select gap equal arrival 1 0.023 0.037
+select gap equal arrival 1 0.023 0.029
 op mul offset side gap
 op sub titleY y offset
-select scale equal arrival 1 0.041 0.061
+select scale equal arrival 1 0.041 0.047
 op mul small side scale
 op mul large side size
 setmarker fontSize label small 0 0
@@ -228,9 +268,28 @@ wait 0
 jump frame always 0 0
 south:
 set stage 0
+jump absent lessThan py 87
+jump absent greaterThanEq py 100
+jump absent greaterThan dx 9
+jump idle equal visible 2
+jump clear equal visible 1
+getlink logo 0
+sensor kind logo @type
+jump absent notEqual kind @dp-AtomicStates
+set visible 2
+makemarker text title 248 99.5 true
+setmarker minimap title 0 0 0
+setmarker drawLayer title 120 0 0
+setmarker labelFlags title 1 1 0
+setmarker fontSize title 1.05 0 0
+print "[#8abcd1]沿桥看名单[]    ·    两侧海面可绕行"
+setmarker flushText title 0 0 0
+jump idle always 0 0
+missing:
+set stage 0
 jump absent always 0 0
-north:
-set stage 4
+leave:
+set stage 6
 absent:
 jump idle equal visible 0
 clear:

@@ -91,8 +91,9 @@ public class TutorialStationCheck implements ApplicationListener {
         check(processor.links.size == 1 && processor.validLink(world.build(253, 95)), "logo link");
         var panel = (LogicBuild)world.build(254, 160);
         var labs = (LogicBuild)world.build(205, 194);
-        for (var block : new LogicBuild[]{processor, panel, labs}) {
-            String id = block == processor ? "title" : block == panel ? "station" : "labs";
+        var north = (LogicBuild)world.build(260, 238);
+        for (var block : new LogicBuild[]{processor, panel, labs, north}) {
+            String id = block == processor ? "title" : block == panel ? "station" : block == labs ? "labs" : "north";
             String source = new Fi("scripts/tutorial-" + id + "-wp.mlog").readString("UTF-8");
             check(source.replace("\r", "").strip().equals(block.code.replace("\r", "").strip()), "source mismatch " + id);
             check(block.executor.initialized(), "processor not initialized");
@@ -179,6 +180,75 @@ public class TutorialStationCheck implements ApplicationListener {
         System.out.printf("boosted crystals=%d separated outputs=%d/%d%n", box.total(), north.total(), south.total());
     }
 
+    static void testNorth() {
+        var drill = world.build(190, 244);
+        var furnace = world.build(240, 244);
+        var steam = content.liquid("dp-steam-water");
+        var melt = content.liquid("dp-liquid-doralian");
+        var alloy = content.item("dp-myriad-alloy");
+        var wellBuffer = world.build(202, 244);
+        var intake = world.build(232, 245);
+        var main = world.build(240, 252).items;
+        var side = world.build(257, 249).items;
+        var spares = world.build(257, 238).items;
+        var standby = (mindustry.world.blocks.sandbox.LiquidSource.LiquidSourceBuild)world.build(232, 241);
+        var right = (mindustry.world.blocks.sandbox.LiquidSource.LiquidSourceBuild)world.build(249, 244);
+        check(world.tile(190, 241).block() == Blocks.air, "missing steam pipe");
+        check(drill.block == content.block("dp-mantle-drill") && drill.power.status > 0.99f, "well power");
+        check(furnace.block == content.block("dp-phase-quench-smelter") && furnace.power.status > 0.99f, "furnace power");
+        check(world.build(189, 238).liquids.get(steam) > 0, "well inlet");
+        check(standby.source == null && right.source == null, "independent inlets");
+        check(world.build(253, 238).config() == null && spares.total() == 0, "spares idle");
+        check(world.build(240, 250).config() == alloy, "sorter");
+        check(drill.efficiency == 0 && main.total() + side.total() == 0, "north idle");
+        right.source = melt;
+        supply(240, 236, "surge-alloy");
+        ticks(300);
+        check(furnace.liquids.get(melt) > 0 && furnace.items.get(Items.surgeAlloy) > 0, "two supplies");
+        check(furnace.liquids.get(Liquids.slag) == 0 && furnace.efficiency == 0, "waiting for slag");
+        repair(190, 241, "pulse-conduit", 1);
+        int arrival = 0, sample = 0;
+        for (int i = 1; i <= 1800; i++) {
+            ticks(1);
+            if (arrival == 0 && furnace.liquids.get(Liquids.slag) > 0) arrival = i;
+            if (sample == 0 && main.total() + side.total() > 0) sample = i;
+        }
+        check(drill.efficiency > 0.99f && drill.liquids.get(steam) > 0, "steam-powered drilling");
+        check(wellBuffer.liquids.get(Liquids.slag) > 0 && intake.liquids.get(Liquids.slag) > 0, "slag route");
+        check(arrival > 0 && sample > arrival && sample < 600 && main.total() + side.total() > 45, "quench batch");
+        // Any of the thirteen outcomes is valid, including consecutive by-products.
+        check(main.total() == main.get(alloy) && side.get(alloy) == 0 && spares.total() == 0, "sample isolation");
+        System.out.printf("north slag=%d first sample=%d at 1800 ticks alloy=%d side=%d%n",
+            arrival, sample, main.total(), side.total());
+        world.tile(190, 241).remove();
+        ticks(1400);
+        check(drill.efficiency == 0 && furnace.efficiency == 0, "drained after disconnection");
+        int before = main.total() + side.total();
+        standby.source = Liquids.slag;
+        supply(253, 238, "dp-myriad-alloy");
+        ticks(600);
+        check(drill.efficiency == 0 && furnace.efficiency > 0, "independent furnace");
+        check(main.total() + side.total() > before && spares.get(alloy) > 0, "separate spare delivery");
+        check(main.total() == main.get(alloy) && side.get(alloy) == 0, "no foreign samples");
+        System.out.printf("standalone furnace delivered %d samples, spare box %d%n",
+            main.total() + side.total() - before, spares.get(alloy));
+
+        int capacity = world.build(257, 249).block.itemCapacity;
+        for (var result : ((mindustry.world.blocks.production.Separator)furnace.block).results) {
+            if (result.item != alloy) side.set(result.item, capacity);
+        }
+        int full = side.total();
+        boolean spilled = false;
+        for (int i = 0; i < 900; i++) {
+            ticks(1);
+            if (world.build(254, 251).items.total() > 0) spilled = true;
+        }
+        check(spilled && side.total() == full && furnace.efficiency > 0, "overflow at full capacity");
+        side.clear();
+        ticks(400);
+        check(side.total() > 0 && side.get(alloy) == 0, "recover after emptying by-product box");
+    }
+
     static mindustry.gen.Player pilot(float x, float y) {
         var p = mindustry.gen.Player.create();
         p.team(Team.sharded);
@@ -188,51 +258,68 @@ public class TutorialStationCheck implements ApplicationListener {
         return p;
     }
 
+    static void movePilot(mindustry.gen.Player p, float x, float y) {
+        p.unit().set(x * 8, y * 8);
+        p.set(p.unit());
+        p.unit().snapInterpolation();
+    }
+
     static void testBridge() {
-        var first = pilot(248, 108);
-        var second = pilot(249, 131);
-        var returning = pilot(248, 125);
-        var outside = pilot(256, 110);
-        var ai = UnitTypes.alpha.spawn(Team.sharded, 246 * 8, 134 * 8);
+        var first = pilot(248, 103);
+        var second = pilot(249, 104);
+        var returning = pilot(247, 104);
+        var west = pilot(245, 103);
+        var east = pilot(251, 103);
+        var boosted = pilot(248, 103);
+        var custom = pilot(249, 104);
+        boosted.unit().apply(StatusEffects.fast, 180f);
+        custom.unit().statusSpeed(19f);
+        var ai = UnitTypes.alpha.spawn(Team.sharded, 246 * 8, 104 * 8);
         var previous = second.unit();
         for (int i = 0; i < 24; i++) {
-            first.unit().vel.set(0, 0.75f);
-            second.unit().vel.set(0, 0.75f);
+            for (var p : new mindustry.gen.Player[]{first, second, west, east, boosted, custom}) p.unit().vel.set(0, 0.75f);
             returning.unit().vel.set(0, -0.75f);
-            outside.unit().vel.set(0, 0.75f);
             ai.vel.set(0, 0.75f);
             ticks(1);
         }
-        check(first.unit().speedMultiplier == 0.4f && previous.speedMultiplier == 0.4f, "two northbound pilots");
-        check(returning.unit().speedMultiplier == 1f && outside.unit().speedMultiplier == 1f, "return and outside");
+        float capped = 4f / (UnitTypes.alpha.speed * 60 / 8);
+        check(Math.abs(first.unit().speedMultiplier - capped) < 0.001f &&
+              Math.abs(previous.speedMultiplier - capped) < 0.001f, "4 tiles per second");
+        check(!first.unit().hasEffect(StatusEffects.slow), "no slow effect");
+        check(returning.unit().speedMultiplier == 1f && west.unit().speedMultiplier == 1f &&
+              east.unit().speedMultiplier == 1f, "south and sea bypass");
+        check(boosted.unit().hasEffect(StatusEffects.fast) && !boosted.unit().hasEffect(StatusEffects.dynamic), "preserve boost");
+        check(Math.abs(custom.unit().speedMultiplier - 19f / (UnitTypes.alpha.speed * 60 / 8)) < 0.001f, "preserve custom speed");
         check(ai.speedMultiplier == 1f && state.markers.size() == 0, "no AI slowdown or host markers");
-        first.unit().set(248 * 8, 158 * 8);
-        first.set(first.unit());
-        first.unit().snapInterpolation();
-        second.unit(UnitTypes.alpha.spawn(Team.sharded, 255 * 8, 131 * 8));
-        ticks(14);
-        check(first.unit().speedMultiplier == 1f && previous.speedMultiplier == 1f, "restore after exit or handover");
-        check(second.unit().speedMultiplier == 1f, "replacement outside");
-        first.unit().set(248 * 8, 114 * 8);
-        first.set(first.unit());
-        first.unit().snapInterpolation();
-        for (int i = 0; i < 12; i++) {
-            first.unit().vel.set(0, 0.75f);
-            ticks(1);
-        }
-        check(first.unit().speedMultiplier == 0.4f, "northbound again");
+        movePilot(first, 248, 158);
+        movePilot(west, 248, 144);
+        movePilot(east, 248, 126);
+        second.unit(ai);
+        movePilot(second, 255, 131);
         for (int i = 0; i < 14; i++) {
-            first.unit().vel.set(0, -0.75f);
+            west.unit().vel.set(0, 0.75f);
+            east.unit().vel.set(0, 0.75f);
             ticks(1);
         }
-        check(first.unit().speedMultiplier == 1f, "restore on reversal");
-        first.unit().apply(StatusEffects.fast, 60f);
-        for (int i = 0; i < 16; i++) {
-            first.unit().vel.set(0, 0.75f);
-            ticks(1);
+        check(!first.unit().hasEffect(StatusEffects.dynamic) && !previous.hasEffect(StatusEffects.dynamic), "exit and transfer");
+        check(first.unit().speedMultiplier == 1f && previous.speedMultiplier == 1f, "restore original speed");
+        check(second.unit().speedMultiplier == 1f, "replacement outside");
+        check(west.unit().speedMultiplier == 1f && east.unit().speedMultiplier == 1f, "no mid-bridge start");
+        for (int direction : new int[]{-1, 0, 1}) {
+            movePilot(first, 248, 103);
+            for (int i = 0; i < 12; i++) {
+                first.unit().vel.set(0, 0.75f);
+                ticks(1);
+            }
+            check(Math.abs(first.unit().speedMultiplier - capped) < 0.001f, "northbound again");
+            movePilot(first, 248 + direction * 4, 126);
+            for (int i = 0; i < 14; i++) {
+                first.unit().vel.set(0, direction == 0 ? -0.75f : 0.75f);
+                ticks(1);
+            }
+            check(first.unit().speedMultiplier == 1f, "reverse or leave by sea");
         }
-        check(first.unit().hasEffect(StatusEffects.fast) && !first.unit().hasEffect(StatusEffects.slow), "preserve speed boost");
-        System.out.println("Bridge PASS: 4 simulated players and 1 AI, exit, reversal, control transfer");
+        System.out.println("Bridge PASS: 7 simulated players, 1 AI, both sea lanes, reversal, transfer, pre-existing modifiers");
     }
 
     public void init() {
@@ -264,6 +351,7 @@ public class TutorialStationCheck implements ApplicationListener {
             checkTerrain();
             test();
             testLabs();
+            testNorth();
             testBridge();
             System.out.println("PASS");
             System.exit(0);
