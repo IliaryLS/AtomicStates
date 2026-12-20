@@ -49,6 +49,9 @@ public class CrystalSprites {
             face(fuel[d == 0 ? 2 : 1], u-6,v-6, u,v-6, u+6,v, u+6,v+6, u,v+6, u-6,v);
         }
         face(fuel[3], x-6,y-6, x,y-6, x+6,y, x+6,y+6);
+        // A recessed stamp on the bevel and a small reflection on the front.
+        face(fuel[2], x-3,y-5, x-1,y-5, x+2,y-2, x,y-2);
+        face(fuel[3], x-4,y, x-2,y, x,y+2, x-2,y+2);
     }
 
     private void doralia() {
@@ -57,18 +60,24 @@ public class CrystalSprites {
         face(shade, 14,5, 20,5, 30,15, 30,18, 27,21, 24,21, 14,11);
         face(body, 14,5, 20,5, 30,15, 30,18, 27,18);
         face(light, 14,5, 21,5, 25,9, 18,9);
+        // Separate the two rear tips, then catch the light on the parallel ridges.
+        face(body, 15,5, 17,5, 21,9, 19,9);
 
         face(shade, 2,2, 11,2, 28,19, 28,24, 24,28, 19,28, 2,11);
         face(body, 2,2, 11,2, 28,19, 28,24, 24,24);
         face(light, 2,2, 12,2, 18,8, 8,8);
+        face(light, 12,10, 15,10, 18,13, 15,13);
+        face(body, 5,4, 8,4, 10,6, 7,6);
 
         face(shade, 4,13, 11,13, 21,23, 21,27, 18,30, 14,30, 4,20);
         face(body, 4,13, 11,13, 21,23, 21,27, 18,27);
         face(light, 4,13, 12,13, 16,17, 8,17);
+        face(light, 10,18, 13,18, 16,21, 13,21);
 
         face(shade, 16,14, 22,14, 30,22, 30,25, 27,28, 24,28, 16,20);
         face(body, 16,14, 22,14, 30,22, 30,25, 27,25);
         face(light, 16,14, 23,14, 27,18, 20,18);
+        face(light, 22,19, 24,19, 26,21, 24,21);
     }
 
     // Alloy suggests each crystal arrangement with rectangles. The source icons
