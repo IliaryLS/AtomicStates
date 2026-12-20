@@ -1,0 +1,132 @@
+# D 试射岬。开关申请一次东向标定。用弹仓实际扣量确认发射，不把请求计作命中。
+setrate 180
+set mode -1
+set title 12100000
+op add meter title 1
+op add target title 2
+op add strip title 3
+op add endId title 4
+set active 0
+set shots 0
+set publish 0
+set lastUpdate 0
+loop:
+jump reset notEqual mode @client
+getblock building gun 350 276
+getblock building button 344 273
+sensor kind gun @type
+sensor knob button @type
+sensor ammo gun @ammo
+sensor liquid gun @dp-liquid-doralian
+sensor pressed button @enabled
+jump display equal @client 1
+jump checkGun equal shots 0
+jump checkGun lessThan @tick publish
+sync shots
+op add publish @tick 180
+checkGun:
+jump halt notEqual kind @dp-canticle
+jump stop notEqual knob @switch
+jump stop equal pressed 0
+jump poll equal active 1
+op add deadline @tick 540
+set previous ammo
+set active 1
+poll:
+op sub spent previous ammo
+set previous ammo
+jump fired greaterThanEq spent 5
+jump halt greaterThanEq @tick deadline
+control shoot gun 402 276 1 0
+jump display always 0 0
+fired:
+op add shots shots 1
+set publish 0
+halt:
+jump stop notEqual knob @switch
+control enabled button 0 0 0 0
+stop:
+set active 0
+jump display notEqual kind @dp-canticle
+control shoot gun 402 276 0 0
+display:
+jump tick lessThan @tick lastUpdate
+op add lastUpdate @tick 6
+jump clear equal @clientUnit null
+sensor dead @clientUnit @dead
+jump clear equal dead 1
+sensor px @clientUnit @x
+sensor py @clientUnit @y
+jump clear lessThan px 327
+jump clear greaterThan px 414
+jump clear lessThan py 263
+jump clear greaterThan py 290
+jump refresh equal visible 1
+set visible 1
+makemarker text title 350 283 true
+makemarker text meter 350 269 true
+makemarker text target 402 281 true
+makemarker line strip 354 276 true
+setmarker posi strip 1 402 276
+setmarker stroke strip 0.6 0 0
+setmarker outline strip 0 0 0
+makemarker shape endId 402 276 true
+setmarker radius endId 19 0 0
+setmarker shape endId 8 0 1
+setmarker stroke endId 1.4 0 0
+setmarker color endId %8abcd1 0 0
+set id title
+style:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 118 0 0
+jump shape greaterThan id target
+setmarker labelFlags id 1 1 0
+setmarker fontSize id 1.0 0 0
+shape:
+op add id id 1
+jump style lessThanEq id endId
+setmarker fontSize title 1.3 0 0
+print "[#83dbca]D[]   试射岬   /   神曲"
+setmarker flushText title 0 0 0
+print "[#8abcd1]东靶[]   52 格"
+setmarker flushText target 0 0 0
+refresh:
+select tint equal pressed 1 %ffb870bb %8abcd14d
+setmarker color strip tint 0 0
+jump broken notEqual kind @dp-canticle
+jump broken notEqual knob @switch
+print "[#8abcd1]銰弹[]  "
+print ammo
+print "    [#4fb648]多诺莉安[]  "
+op floor n liquid 0
+print n
+print "    "
+jump live equal pressed 1
+print "试射  "
+print shots
+print "  轮"
+jump flush always 0 0
+live:
+print "[#ffb870]标定中 · 再按停止"
+jump flush always 0 0
+broken:
+print "检查神曲与西南侧开关"
+flush:
+setmarker flushText meter 0 0 0
+tick:
+select pause equal active 1 0 0.05
+wait pause
+jump loop always 0 0
+reset:
+set mode @client
+set lastUpdate 0
+set visible 1
+clear:
+jump tick equal visible 0
+set id title
+remove:
+setmarker remove id 0 0 0
+op add id id 1
+jump remove lessThanEq id endId
+set visible 0
+jump tick always 0 0

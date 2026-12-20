@@ -37,8 +37,10 @@ jump absent equal dead 1
 sensor py @clientUnit @y
 sensor px @clientUnit @x
 jump camera greaterThanEq py 157
-jump bridge greaterThanEq py 102
 jump absent lessThan py 79
+jump camera lessThan px 170
+jump camera greaterThanEq px 280
+jump bridge greaterThanEq py 102
 jump absent lessThan px 226
 jump absent greaterThan px 270
 camera:
@@ -250,6 +252,60 @@ set angle 0
 set span 1
 fetch core pool @sharded 0 0
 sensor available pool @dp-myriad-alloy
+# 选修区按玩家所在的房间分流。东西翼之间仍走原有主线。
+jump westLab lessThan px 170
+jump eastLab greaterThanEq px 280
+jump mainRoute always 0 0
+westLab:
+jump stable lessThan px 98
+jump stable greaterThan py 287
+jump yard greaterThanEq py 239
+jump stable greaterThan py 203
+jump heatLab greaterThanEq py 165
+jump stable greaterThan py 152
+jump stable lessThan py 110
+set found 36
+jump stable always 0 0
+yard:
+set found 39
+jump stable always 0 0
+heatLab:
+jump stable greaterThan px 154
+set found 32
+jump stable always 0 0
+eastLab:
+jump lowBay lessThan py 148
+jump mainRoute lessThan px 330
+jump stable greaterThan py 290
+jump eastRange greaterThanEq py 263
+jump stable greaterThan py 221
+jump stable lessThan py 185
+jump stable greaterThan px 380
+set found 34
+jump stable always 0 0
+eastRange:
+jump stable greaterThan px 414
+set found 35
+jump stable always 0 0
+lowBay:
+jump samples greaterThanEq px 366
+jump stable lessThan px 283
+jump stable greaterThan px 337
+jump stable lessThan py 110
+set found 33
+jump stable always 0 0
+samples:
+jump stable greaterThan py 120
+jump stable lessThan py 96
+jump stable greaterThan px 425
+jump rightRoom greaterThanEq px 402
+jump stable greaterThan px 389
+set found 37
+jump stable always 0 0
+rightRoom:
+set found 38
+jump stable always 0 0
+mainRoute:
 jump landing lessThan py 102
 jump outsideDock lessThan px 233
 jump outsideDock greaterThan px 264
@@ -536,6 +592,56 @@ jump s40 equal scene 40
 jump s41 equal scene 41
 jump s42 equal scene 42
 jump s43 equal scene 43
+jump s0 lessThan scene 32
+set face @dp-Yumu-working
+set pin 1
+jump s32 equal scene 32
+jump s33 equal scene 33
+jump s34 equal scene 34
+jump s35 equal scene 35
+jump s36 equal scene 36
+jump s37 equal scene 37
+jump s38 equal scene 38
+s39:
+set x.Ping 138
+set y.Ping 263
+select line equal english 1 "The yard is clear.\nBuild something of yours." "堆场空出来了。\n想试什么，自己搭吧。"
+jump refresh always 0 0
+s38:
+set x.Ping 414
+set y.Ping 115
+select line equal english 1 "A short blight pulse.\nWatch the right sample." "凋零只给一小下。\n看右边那株还剩多少血。"
+jump refresh always 0 0
+s37:
+set x.Ping 378
+set y.Ping 115
+select line equal english 1 "Left is the control.\nFlip it back to stop." "左边那株留着作对照。\n再按一次就能停，别慌。"
+jump refresh always 0 0
+s36:
+set x.Ping 121
+set y.Ping 135
+select line equal english 1 "Titanium on lane two.\nWatch for Glint at the wall." "第二条线选钛。\n等浮光滑到挡墙前。"
+jump refresh always 0 0
+s35:
+set x.Ping 344
+set y.Ping 273
+select line equal english 1 "See that red paint?\nOne switch, one volley." "东边那圈红漆还在。\n开一次，神曲只打一轮。"
+jump refresh always 0 0
+s34:
+set x.Ping 342
+set y.Ping 207
+select line equal english 1 "Sand above, Doralia below.\nWatch the water tank." "上面放沙，下面放多诺晶。\n留意水箱，水还能收回来。"
+jump refresh always 0 0
+s33:
+set x.Ping 295
+set y.Ping 123
+select line equal english 1 "Copper and lead here.\nClear the east filter." "西边分别选铜和铅。\n再清空东边的装卸器筛选。"
+jump refresh always 0 0
+s32:
+set x.Ping 108
+set y.Ping 189
+select line equal english 1 "Feed thorium to both.\nOne line, then three." "两个料口都选钍。\n上面直送，下面分三路。"
+jump refresh always 0 0
 
 s0:
 jump s0p1 equal beat 1

@@ -296,6 +296,38 @@ public class TutorialStoryCheck implements ApplicationListener {
         checkLabs();
         checkSamples();
         checkRepair();
+        checkElectives();
+    }
+
+    void checkElectives() {
+        // Two independent routes, visiting different rooms at the same time.
+        int[][] rooms = {
+            {126,184,108,189}, {310,127,295,123}, {356,203,342,207}, {350,276,344,273},
+            {132,128,121,135}, {378,108,378,115}, {414,108,414,115}, {138,263,138,263}
+        };
+        b = new Client("en_US", 36, 27);
+        for (int i = 0; i < rooms.length; i++) {
+            int j = rooms.length - 1 - i;
+            a.enter(rooms[i][0], rooms[i][1]);
+            b.enter(rooms[j][0], rooms[j][1]);
+            advance(i == 0 ? 330 : 90);
+            a.expect(32 + i);
+            b.expect(32 + j);
+            check(a.number("x.Ping") == rooms[i][2] && a.number("y.Ping") == rooms[i][3], "wrong A waypoint");
+            check(b.number("x.Ping") == rooms[j][2] && b.number("y.Ping") == rooms[j][3], "wrong B waypoint");
+        }
+        a.enter(248, 128);
+        b.enter(396, 108);
+        advance(36);
+        a.hidden();
+        b.hidden();
+        a.enter(126, 184);
+        advance(60);
+        a.hidden();
+        a.clickAvatar();
+        advance(30);
+        a.expect(32);
+        System.out.println("PASS 6 electives, 2 isolation rooms, free yard, bridge silence, local replay");
     }
 
     void checkLanding() {

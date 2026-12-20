@@ -2,7 +2,7 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)介绍六座世处。收放核心与桥面移速由主机处理，其余展示由各客户端独立完成。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互。
+[地图与检修步骤](../docs/issue-64/README.md)介绍十三座世处。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
@@ -12,6 +12,12 @@
 | (260,238) | [地幔井与淬相车间读数](tutorial-north-wp.mlog) | 送汽缺口、矿渣缓冲、炉料、万象合金与副产物箱 |
 | (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 从南堤接通通讯，教收核和入库，按现场显示五处施工虚影。无需链接，移动设备时同步修改坐标 |
 | (262,87) | [移动核心](mcv-core-wp.mlog) 和 [教程救援](tutorial-mcv-recovery.mlog) | cell1 连 (263,87)，(264,87) 留空。[组装规则](../tools/TutorialStationCheck.java) 限 1 队，保留西核和最后一核，长按须瞄准近处才能展开。用 [双人测试](../tools/TutorialMcvCheck.java) 检查收放、耗料与救援 |
+| (219,171) | [岔路方向牌](tutorial-signs-wp.mlog) | 五处路口按距离显示，离开清除。使用 12500000 |
+| (143,185) | [A 热能工程与 C 材料防御](tutorial-heat-materials.mlog) | 读取热量、存汽、回水、晶塔、雷达与屏障。(141,185) 控制释热。使用 12200000…03 |
+| (303,118) | [B 纠缠物流](entangle-logistics-wp.mlog) | 复用通用物流程序。只连 (304,118) 独立世界内存元。冷机时全局保留发送节点、接收仓两枚标记 |
+| (344,272) | [D 试射岬](tutorial-range-wp.mlog) | (344,273) 开关控制 (350,276) 神曲单轮试射。以扣弹量确认发射。使用 12100000…04 |
+| (128,119) | [B 库存与 E 试航](tutorial-harbor-wp.mlog) | 读取铜、铅、算子库存，试航船在装配区以南生成。使用 12300000…02 |
+| (387,100)、(423,100) | [F 隔离岛双舱](tutorial-isolation-wp.mlog) | 同一程序按所在位置选择同化或凋零。保留本次生成对象的引用和专属标识。使用 12400000…05 和 12400020…25 |
 
 ## 《辐射病》四队 PvP
 

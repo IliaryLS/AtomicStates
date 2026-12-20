@@ -74,9 +74,15 @@ public class TutorialStationCheck implements ApplicationListener {
                 check(t.floor() == Blocks.deepwater && t.block() == Blocks.air, "ship lane " + t);
             }
         }
+        check(world.tile(120, 119).block() == content.block("dp-unlimited-assembler")
+            && world.build(120, 119).rotation == 3, "southbound shipyard");
+        for (int x : new int[]{378, 414}) {
+            check(world.tile(x, 115).block() == Blocks.switchBlock && !world.build(x, 115).enabled,
+                "isolation chamber must be idle");
+        }
         int[][] areas = {
-            {102, 239, 72, 48}, {116, 115, 10, 10}, {323, 112, 12, 12},
-            {366, 96, 24, 24}, {402, 96, 24, 24}, {245, 173, 2, 2}, {248, 176, 1, 1},
+            {102, 239, 72, 48}, {323, 112, 12, 12},
+            {245, 173, 2, 2}, {248, 176, 1, 1},
             {247, 161, 3, 3}, {247, 94, 3, 67}
         };
         for (var r : areas) {
@@ -101,7 +107,49 @@ public class TutorialStationCheck implements ApplicationListener {
                 new Fi("scripts/tutorial-mcv-recovery.mlog").readString("UTF-8").replace("\r", "") + "\n");
     }
 
+    static boolean onlyLogisticsMarkers() {
+        int offset = Team.sharded.id * 256;
+        return state.markers.size() == 2 && state.markers.has(9100 + offset) && state.markers.has(9164 + offset);
+    }
+
+    static void checkScript(int x, int y, String path) {
+        var processor = (LogicBuild)world.build(x, y);
+        var script = new Fi("scripts/" + path + ".mlog").readString("UTF-8");
+        check(processor.code.replace("\r", "").strip().equals(script.replace("\r", "").strip()), "embedded " + path);
+        check(processor.executor.initialized(), "not initialized " + path);
+        for (var op : processor.executor.instructions) {
+            check(!(op instanceof mindustry.logic.LExecutor.NoopI), "unrecognized instruction in " + path);
+        }
+    }
+
+    static void testSigns() {
+        var unit = UnitTypes.alpha.create(Team.sharded);
+        var client = logicVars.get("@clientUnit", true);
+        var signs = world.build(219, 171);
+        int[][] junctions = {{219,174}, {277,174}, {126,158}, {352,132}, {325,201}, {248,128}};
+        String[] text = {"辐照台", "纠缠物流", "机库船坞", "隔离岛", "试射岬"};
+        unit.add();
+        client.setconst(unit);
+        for (int i = 0; i < junctions.length; i++) {
+            unit.set(junctions[i][0] * tilesize, junctions[i][1] * tilesize);
+            for (int tick = 0; tick < 20; tick++) signs.updateTile();
+            var marker = (mindustry.game.MapObjectives.TextMarker)state.markers.get(12500000);
+            if (i == text.length) check(marker == null, "direction sign leaked to bridge");
+            else check(marker != null && marker.text.contains(text[i]), "direction sign " + i);
+        }
+        client.setconst(null);
+        unit.remove();
+        System.out.println("PASS five junctions and bridge clearance");
+    }
+
     static void test() {
+        checkScript(143, 185, "tutorial-heat-materials");
+        checkScript(303, 118, "entangle-logistics-wp");
+        checkScript(128, 119, "tutorial-harbor-wp");
+        checkScript(344, 272, "tutorial-range-wp");
+        checkScript(387, 100, "tutorial-isolation-wp");
+        checkScript(423, 100, "tutorial-isolation-wp");
+        checkScript(219, 171, "tutorial-signs-wp");
         ticks(3); // resolve named links after loading the map
         var mcv = (LogicBuild)world.build(262, 87);
         check(mcv.links.size == 1 && mcv.optionalLink("cell1") == world.build(263, 87)
@@ -134,7 +182,7 @@ public class TutorialStationCheck implements ApplicationListener {
         check(world.tile(248, 176).block() == Blocks.air, "north gap");
         ticks(600);
         System.out.printf("cold heat %.2f water %.2f power %.2f markers %d%n", c.heat, c.liquids.get(Liquids.water), c.power.status, state.markers.size());
-        check(c.heat == 0 && n.heat == 0 && e.heat == 0 && state.markers.size() == 0, "cold");
+        check(c.heat == 0 && n.heat == 0 && e.heat == 0 && onlyLogisticsMarkers(), "cold");
         supply(248, 170, "thorium");
         ticks(1350);
         System.out.printf("heat %.2f east %.2f thorium %d water %.2f power %.2f%n", c.heat, e.heat, c.items.get(Items.thorium), c.liquids.get(Liquids.water), c.power.status);
@@ -317,7 +365,7 @@ public class TutorialStationCheck implements ApplicationListener {
               east.unit().speedMultiplier == 1f, "south and sea bypass");
         check(boosted.unit().hasEffect(StatusEffects.fast) && !boosted.unit().hasEffect(StatusEffects.dynamic), "preserve boost");
         check(Math.abs(custom.unit().speedMultiplier - 19f / (UnitTypes.alpha.speed * 60 / 8)) < 0.001f, "preserve custom speed");
-        check(ai.speedMultiplier == 1f && state.markers.size() == 0, "no AI slowdown or host markers");
+        check(ai.speedMultiplier == 1f && onlyLogisticsMarkers(), "no AI slowdown or extra host markers");
         movePilot(first, 248, 158);
         movePilot(west, 248, 144);
         movePilot(east, 248, 126);
@@ -381,6 +429,7 @@ public class TutorialStationCheck implements ApplicationListener {
             testLabs();
             testNorth();
             testBridge();
+            testSigns();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable t) {

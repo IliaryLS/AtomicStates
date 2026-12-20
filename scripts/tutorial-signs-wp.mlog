@@ -1,0 +1,85 @@
+# 旧站岔路的方向牌。读本机单位，只保留最近一块的文字。
+setrate 60
+set note 12500000
+set shown -1
+loop:
+set route 0
+jump display equal @clientUnit null
+sensor dead @clientUnit @dead
+jump display equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+op sub dx x 219
+op sub dy y 174
+op len distance dx dy
+jump west lessThan distance 13
+op sub dx x 277
+op len distance dx dy
+jump east lessThan distance 13
+op sub dx x 126
+op sub dy y 158
+op len distance dx dy
+jump coast lessThan distance 11
+op sub dx x 352
+op sub dy y 132
+op len distance dx dy
+jump island lessThan distance 16
+op sub dx x 325
+op sub dy y 201
+op len distance dx dy
+jump display greaterThan distance 10
+set route 5
+set tx 325
+set ty 205
+jump display always 0 0
+west:
+set route 1
+set tx 219
+set ty 178
+jump display always 0 0
+east:
+set route 2
+set tx 277
+set ty 178
+jump display always 0 0
+coast:
+set route 3
+set tx 126
+set ty 161
+jump display always 0 0
+island:
+set route 4
+set tx 352
+set ty 135
+display:
+jump delay equal shown route
+set shown route
+setmarker remove note 0 0 0
+jump delay equal route 0
+makemarker text note tx ty true
+setmarker drawLayer note 116 0 0
+setmarker minimap note 0 0 0
+setmarker labelFlags note 1 1 0
+setmarker fontSize note 1 0 0
+jump w equal route 1
+jump e equal route 2
+jump c equal route 3
+jump f equal route 4
+print "[#83dbca]西[]  嬗变室     [#ffd37f]东[]  C 材料防御 · D 试射岬"
+jump show always 0 0
+w:
+print "[#83dbca]西北[]  辐照台     [#ffd37f]西[]  A 热能工程 · E 船坞"
+jump show always 0 0
+e:
+print "[#83dbca]东北[]  嬗变室     [#ffd37f]东南[]  B 纠缠物流 · F 隔离岛"
+jump show always 0 0
+c:
+print "[#ffd37f]北[]  A 热能工程 · 堆场     [#83dbca]南[]  E 机库船坞"
+jump show always 0 0
+f:
+print "[#83dbca]西[]  B 纠缠物流     [#ffd37f]东[]  F 隔离岛"
+show:
+setmarker flushText note 0 0 0
+delay:
+wait 0.12
+jump loop always 0 0

@@ -2,7 +2,7 @@
 
 [下载可编辑地图](../../maps/退潮以后.msav) · [任务 #64](https://github.com/IliaryLS/AtomicStates/issues/64) · [双翼 #66](https://github.com/IliaryLS/AtomicStates/issues/66) · [北区 #69](https://github.com/IliaryLS/AtomicStates/issues/69) · [副官剧情 #70](https://github.com/IliaryLS/AtomicStates/issues/70) · [MCV 第一课 #71](https://github.com/IliaryLS/AtomicStates/issues/71) · [环海地形 #63](https://github.com/IliaryLS/AtomicStates/pull/63) · [教学顺序 #57](https://github.com/IliaryLS/AtomicStates/issues/57)
 
-用 Mindustry v160.8 编辑器导入 `退潮以后.msav`，或创建沙盒对局。地图内嵌原子物态，初始无波次，建造需要实际扣料。南堤、旧站、辐照台、嬗变室、地幔井与淬相车间已经能操作。其余研究区仍是地形和墙体。
+用 Mindustry v160.8 编辑器导入 [退潮以后.msav](../../maps/退潮以后.msav)，或创建沙盒对局。地图内嵌原子物态，初始无波次，建造需要实际扣料。第一次来可以从南堤开始修旧站。想分头试设备，沿圆厅两侧的岔路去 [六个选修区](#六个选修区) 即可。
 
 ## 00 把核心开到北岸
 
@@ -106,16 +106,20 @@
 
 每次产出随机，先看能否持续排料。东南角 (253,238) 是独立的备件物品源。可以从这里给旧站 07 的送热检修备料，右侧备件箱不计入淬相读数。
 
-## 其余房间怎么做
+## 六个选修区
 
-先让人从门口看出原先在做什么，再留下一处能动手修的故障。检修牌靠入口，读数靠出口。侧面的观察点避开建造格，给第二名玩家留一条独立的操作路线。
+从圆厅往西走到 (219,174)，往东走到 (277,174)，靠近[路牌](wayfinding.png)就能看到方向。设备和开关全队共用，读数跟着各自的单位走。晓暮在每个房间首次到访时给出提示，点头像可重听。堆场和隔离岛两舱各有独立提示。
 
-| 区域 | 从门口看到的场景 | 留给玩家的事 |
+| 区域和实景 | 从哪里开始 | 看什么 |
 | --- | --- | --- |
-| 热能工程与堆场 | 两排相同热源并排，近端直接接触，远端隔开几格。北面保留 72 × 48 格空场。 | 用同一负载比较传热方式，拆回堆场试自己的方案。 |
-| 物流与核心收放 | 两端仓库隔着一道水面，岸边各有清点台。核心收放区留 12 × 12 格。 | 在两岸分别装卸，对照库存变化，出问题时能从两端看到原因。 |
-| 机库、船坞与试射岬 | 机库靠干地，吊装区朝海开口。靶场留一条净空射界。 | 亲自把船开出港，再到观察席确认武器作用范围。 |
-| 隔离岛 | 观察廊夹在两间独立试验舱之间。破损集中在内壁，外门和泄压区保持完整。 | 由玩家在舱内主动启动试验。路过栈桥的人不会触发危险。 |
+| [A 热能工程](heat.png) | 西厅 (108,189) 和 (108,179) 两个物品源都选钍，等离心机升温 | 上排直送 15 热，下排北、东、南各 5 热。东厅用无穷换热器把热存入临界蒸汽。拨动 (141,185) 释热，关闭后再蓄汽 |
+| [B 纠缠物流](logistics.png) | (295,123) 选铜，(301,123) 选铅。先保留东侧装卸器的铜筛选，再清空 (319,131) 的筛选 | 每种货独立攒到 31 才能发。空选后观察铅也能入库。每收一件花一个算子，本地用相织布制取。单种库存低于 100 才请求补货 |
+| [C 材料防御](materials.png) | (342,207) 选沙，(342,204) 选多诺晶。看右侧水箱。再给 (341,197) 接临界蒸汽 | 谐振转化室回收水，共振晶塔生成晶体。东架 (360,207) 选钍启动雷达，(364,195) 选銰让复合墙展开屏障。换错液可改回，排液口会清管，罐中可能留有旧液 |
+| [D 试射岬](range.png) | (344,273) 开关启动神曲，预热时再按可取消。缩小视野看东侧 52 格的红靶 | 观察激光和后续弹道。每次只打一轮，扣弹后停火。靶心是地面标定点，计数记发射轮数，不统计命中和伤害 |
+| [E 机库](hangar.png)与[船坞](launch.png) | 北排六个机位选钛。第二条是星辉改浮光。东南的 (140,126) 选硅，观察浮光逐级升为掠影、天衡 | 成品停在挡墙前。船厂展示潮界配方。按 (128,120) 单独放下一艘潮痕，去 (120,89) 接管后向南出海。全队共用一艘，损失后可再申请 |
+| F 隔离岛 [西舱](isolation.png)与[东舱](blight.png) | 从物流区沿海上栈桥向东。按 (378,115) 看同化，按 (414,115) 看凋零 | 左槽对照，右槽处理。首秒记录结束后显示结果，10 秒自动复位。随时再按可中止，两舱互不干扰。只处理本舱生成的晶种 |
+
+**两处练习空地**　从热能工程向北，(102,239) 起有 72 × 48 格堆场，南沿 (135,237) 有万象合金备料。物流区东南 (323,112) 起的 12 × 12 格留给核心收放。船厂以南 x=109…132 的 24 格深水航道直通地图边缘。
 
 ## 地图维护与复验
 
@@ -130,7 +134,7 @@
 - [读数世处](../../scripts/tutorial-station-wp.mlog) 在 (254,160)，按地图坐标读取热源和三只指定容器。搬动设备后要一起修改读取点、距离中心与文字位置。标记编号从 9000000 加四倍地块序号起算。四组编号与 [#54 副官](https://github.com/IliaryLS/AtomicStates/issues/54) 的预留范围分开。
 - 在编辑器里把修改后的脚本导入对应世处，另存时包含资源。单独修改仓库的 `.mlog` 文件不会改变地图里的程序。
 
-使用 JDK 17 和 v160.8 的 `server-release.jar`。从仓库根目录运行，最后一个参数是新建的独立数据目录。测试只在内存里补设备和配置物料。
+使用 JDK 17 和 v160.8 的 `server-release.jar`。从仓库根目录运行。测试只在内存里补设备和配置物料。
 
 ```powershell
 $jar = 'server-release.jar'
@@ -138,6 +142,23 @@ $out = 'dist/tutorial-check'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/TutorialMcvCheck.java
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
+$labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object Name -ne 'TutorialDistricts.java'
+javac -encoding UTF-8 -cp $jar -d $out $labs.FullName
+foreach ($room in 'HeatMaterials','LogisticsDock','Range','Isolation') {
+    java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "maps/退潮以后.msav" $room
+    if ($LASTEXITCODE) { throw $room }
+}
+```
+
+[六区生成器](../../tools/tutorial/TutorialDistricts.java) 只接受尚未摆放六区设备的旧底图。复现本次布局可从 `d802ac2` 单独取出该图。在独立空目录里保存输出，不要覆盖正在编辑的版本。下例另需 v160.8 桌面版。预览只在另存和回读后才开启设备。
+
+```powershell
+$client = 'Mindustry.jar'
+git archive --format=zip --output="$out/base.zip" d802ac2 -- "maps/退潮以后.msav"
+Expand-Archive -LiteralPath "$out/base.zip" -DestinationPath "$out/base"
+javac -encoding UTF-8 -cp "$client;$jar;$out" -d $out tools/tutorial/TutorialDistricts.java
+java "-Dfile.encoding=UTF-8" -cp "$client;$out;$jar" TutorialDistricts "$out/base/maps/退潮以后.msav" "$out/export" --preview
+python tools/tutorial_rules.py "$out/export/interior.msav" "$out/ready.msav"
 ```
 
 [双人收核测试](../../tools/TutorialMcvCheck.java) 通过游戏的 `aim` 和 `controlWeapons` 输入，覆盖从空地持续射击移入、提前松开、争抢车辆、桥面行驶、实心障碍、贴车展开、材料不足、实际施工扣料、补仓和救援。三代车的单位定义均设 `aimDst: 0`。手动更新旧图时，需同时更新单位定义与本图专用的 MCV 程序。
@@ -148,7 +169,9 @@ java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialMcvCheck "maps/退潮以后
 
 v160.8 编辑器另存时会省略默认关闭的无限资源和波次。沙盒预设会重开两项。发布前用 [tutorial_rules.py](../../tools/tutorial_rules.py) 生成新副本并对该副本运行检查。例如 `python tools/tutorial_rules.py "另存的退潮以后.msav" "验收副本.msav"`。仅接受本图的 v13 格式，输出路径必须尚不存在。
 
-[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、六座世处与源码的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。v160.8 无头端已通过。桌面端另做了编辑器读入、另存、重新载入和实际渲染，721 项嵌入资源与比对包一致。相较双翼版，北区新增 234 格方块，沿用原地板与矿层。只有徽标原图和完整图标缓存换成了 B1，另 719 项资源保持不变。双翼版相对旧站版新增 138 格方块，调整了辐照台射线与靶位下方的 4 格地板。未改动岸线、矿层和原有墙体。
+[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、[十三座世处与源码](../../scripts/README.md)的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。v160.8 无头端已通过。桌面端另做了编辑器读入、另存、重新载入和实际渲染。相较接料台修复版 `d802ac2`，六区新增 1051 格方块，沿用原有地板、矿层、墙体和 721 项内嵌资源。原有世处仅更新晓暮的分区对白。
+
+成图复测中，热台稳定后测得 15 与 5/5/5。物流先送 31 铜，清空筛选后再送 31 铅，两批共扣 62 个算子。神曲连续两轮均向东发射，预热取消未计数。六个专精机位和天衡进阶线均有成品，重复申请只放下一艘潮痕。两舱同开时对照样本都是 100，首秒同化约 98.3、凋零 44，同格旁观晶种保持 100。
 
 长桥复验用七名模拟玩家和一台 AI 同场。两名北行玩家同时限速，另测左右海路、重新汇入、南返、换机、保留加速与已有自定义移速。桌面端沿桥持续北飞的五屏分别显示 144、150、150、150、169 tick。另测两侧绕行、中途离开、原地超时与重新上桥。
 
@@ -163,4 +186,6 @@ javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStoryCheck.java
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStoryCheck "maps/退潮以后.msav" scripts/tutorial-story-wp.mlog
 ```
 
-桌面端加载时仍有既有的 `Sound not found: dp-sonar` 警告。此次未修改声音资源。双翼向旧站的物品运输和主线判定尚未接入。多客户端同时观察、移动端字号和舰船实航待验收。
+另用模拟玩家接管试航船，沿深水航道从下水点驶到距南边界约 5 格处。五个路口的方向牌与离场清除均已复验。真实多客户端同时操作、移动端字号和手动驾驶待验收。
+
+桌面端加载时仍有既有的 `Sound not found: dp-sonar` 警告。此次未修改声音资源。双翼向旧站的物品运输和主线判定尚未接入。
