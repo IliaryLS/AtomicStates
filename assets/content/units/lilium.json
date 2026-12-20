@@ -36,18 +36,20 @@
     }
   ],
   "healColor": "ffed9eff",
-  "outlineColor": "646477ff",
+  "outlineColor": "565666ff",
   "outlineRadius": 4,
   "engineSize": 0,
   "engines": [
     {
       "x": -4,
-      "y": -8,
+      "y": -9.5,
+      "rotation": -90,
       "radius": 2.9
     },
     {
       "x": 4,
-      "y": -8,
+      "y": -9.5,
+      "rotation": -90,
       "radius": 2.9
     }
   ]

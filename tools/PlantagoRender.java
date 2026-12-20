@@ -3,6 +3,7 @@ import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
 import arc.graphics.Color;
+import arc.graphics.Pixmap;
 import arc.graphics.Texture;
 import arc.graphics.g2d.Draw;
 import arc.struct.Seq;
@@ -21,15 +22,16 @@ import mindustry.mod.data.*;
 import mindustry.type.UnitType;
 import static mindustry.Vars.*;
 
-/** v160.8 desktop sprite check. Run in an isolated directory with the path to assets/ as argument. */
+/** v160.8 desktop check. Run in an isolated directory with assets/ and optionally vanilla assets-raw/sprites/units/. */
 public class PlantagoRender extends ClientLauncher {
     static final int width = 1440, height = 640;
-    static Fi source;
+    static Fi source, vanilla;
     static final String[] ids = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil"};
 
     public static void main(String[] args) {
-        if (args.length != 1) throw new IllegalArgumentException("Provide the path to assets/");
+        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Expected assets/ [vanilla-units/]");
         source = new Fi(args[0]);
+        if (args.length == 2) vanilla = new Fi(args[1]);
         System.setProperty("mindustry.data.dir", new Fi("plantago-test-home").absolutePath());
         var cfg = new SdlConfig();
         cfg.width = width;
@@ -99,12 +101,19 @@ public class PlantagoRender extends ClientLauncher {
         float margin = 14f, length = margin;
         for (var id : ids) {
             var t = content.unit("dp-" + id);
-            if (t == null || !t.region.found() || !t.cellRegion.found() || !t.fullIcon.found()) throw new AssertionError(id);
-            if (t.region.width != t.cellRegion.width || t.region.height != t.cellRegion.height)
+            if (t == null) throw new AssertionError("Missing unit " + id);
+            var body = Core.atlas.find(t.name);
+            var cell = Core.atlas.find(t.name + "-cell");
+            if (!body.found() || body != t.region || !cell.found() || cell != t.cellRegion ||
+                cell == Core.atlas.find("power-cell")) throw new AssertionError("Unexpected atlas binding for " + id);
+            // This series has no separate -full or -ui overrides. Both icons use the outlined body.
+            if (t.fullIcon != body || t.uiIcon != body) throw new AssertionError("Wrong unit icon for " + id);
+            if (body.width != cell.width || body.height != cell.height)
                 throw new AssertionError("Misaligned team layer on " + id);
             if (team == Team.sharded) {
-                System.out.println(t.name + " body=" + t.region.width + "x" + t.region.height +
-                    " cell=" + t.cellRegion.width + "x" + t.cellRegion.height + " engines=" + t.engines.size);
+                System.out.println(t.name + " body=" + body.width + "x" + body.height +
+                    " cell=" + cell.width + "x" + cell.height + " full/ui=body engines=" + t.engines.size);
+                for (var e : t.engines) System.out.println("  engine (" + e.x + ", " + e.y + ") radius=" + e.radius);
             }
             t.region.texture.setFilter(Texture.TextureFilter.nearest);
             t.cellRegion.texture.setFilter(Texture.TextureFilter.nearest);
@@ -112,18 +121,67 @@ public class PlantagoRender extends ClientLauncher {
             types.add(t);
         }
         frame(length, Color.valueOf("383c4b"));
-        float x = margin;
+        // Include the vertical shadow offset of the largest flyer in the crop.
+        float x = margin, y = (length * height / width - UnitType.shadowTY) / 2f;
         for (var t : types) {
             float half = Math.max(t.region.width, t.region.height) * t.region.scl()/2;
-            var u = t.spawn(team, x + half, length * height / (width*2f));
+            var u = t.spawn(team, x + half, y);
             u.rotation = rotation;
             u.elevation = 1;
             u.shadowAlpha = 0;
             u.draw();
             x += margin + half*2;
         }
-        save(image, width, 496);
+        save(image, width, 544);
         Groups.clear();
+    }
+
+    // Measure source alpha before the client generates the outline, weapons, team cells or shadows.
+    static String visibleSize(Fi path) {
+        var p = new Pixmap(path);
+        try {
+            int x0 = p.width, y0 = p.height, x1 = -1, y1 = -1;
+            for (int y = 0; y < p.height; y++) for (int x = 0; x < p.width; x++) {
+                if (p.getA(x, y) == 0) continue;
+                x0 = Math.min(x0, x);
+                x1 = Math.max(x1, x);
+                y0 = Math.min(y0, y);
+                y1 = Math.max(y1, y);
+            }
+            if (x1 < 0) throw new AssertionError("Empty body " + path);
+            return (x1 - x0 + 1) + "x" + (y1 - y0 + 1);
+        } finally {
+            p.dispose();
+        }
+    }
+
+    // Local-only side-by-side captures. Both units share one projection, team and heading.
+    static void compare() {
+        String[] peers = {"mono", "poly", "mega", "quad", "oct"};
+        // Non-transparent bounds of v160.8 core/assets-raw/sprites/units/<name>.png (19a0f40).
+        // The distributed client atlas already includes outlines. Supply raw sources to remeasure.
+        String[] bounds = {"32x32", "44x49", "84x79", "202x194", "330x358"};
+        for (int i = 0; i < peers.length; i++) {
+            var miner = content.unit("dp-" + ids[i]);
+            var peer = content.unit(peers[i]);
+            String ours = visibleSize(source.child("sprites").child(ids[i] + ".png"));
+            String theirs = vanilla == null ? bounds[i] : visibleSize(vanilla.child(peers[i] + ".png"));
+            System.out.println("VISIBLE T" + (i+1) + " " + miner.name + "=" + ours + " " + peer.name + "=" + theirs);
+
+            peer.region.texture.setFilter(Texture.TextureFilter.nearest);
+            peer.cellRegion.texture.setFilter(Texture.TextureFilter.nearest);
+            float span = Math.max(Math.max(miner.region.width, miner.region.height) * miner.region.scl(),
+                Math.max(peer.region.width, peer.region.height) * peer.region.scl());
+            float h = span * 1.3f - UnitType.shadowTY, w = h * width / height;
+            float dx = -UnitType.shadowTX / 2f, y = (h - UnitType.shadowTY) / 2f;
+            frame(w, Color.valueOf("383c4b"));
+            ally(miner.name, w * 0.25f + dx, y, 90).draw();
+            var reference = ally(peer.name, w * 0.75f + dx, y, 90);
+            reference.shield = 0; // An active Oct force field would obscure the other aircraft.
+            reference.draw();
+            save("compare-" + ids[i] + "-" + peers[i], width, height);
+            Groups.clear();
+        }
     }
 
     static void ores() {
@@ -301,6 +359,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.sharded, 90, "flight");
             flight(Team.crux, 180, "left");
             flight(Team.green, 0, "right");
+            compare();
             support();
             suppression();
             System.out.println("PASS");

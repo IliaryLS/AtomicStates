@@ -17,6 +17,26 @@
 
 全系没有攻击武器。车前草沿用 `dp-plantago`，旧产线升级后要补上数增级才能继续采钛。矢车菊在地图可采的钛、钍之间优先补核心库存较少的一种。它关闭按硬度减速，采两种矿装满一舱各约 10 秒。表内距离是最大采掘范围，自动寻路可能更靠近矿点。野百合及以上继承恒速采掘，自动找多诺晶，也能手选钛和钍。只采地面矿层，避免己方晶体复合墙成为无限矿源。
 
+## 机体贴图
+
+车前草的四片短翼、矢车菊的前叉和野百合的三瓣机首，分别参考 Mono、Poly、Mega 的体量。金芙蓉展开扇形翼，彼岸花用两侧维修舱和中央压制器区分职责。上图均为同倍率客户端实拍。五阶机身去掉透明边距和外描边后依次为 36×36、48×48、84×80、196×188、328×336 像素，珠芽为 28×29 像素。
+
+- 机体和队色层按 45° 增量切面，用水平、垂直与对角直线围成大色块。机身的三档灰色为 `#b0bac0`、`#989aa4`、`#6e7080`，装饰用 `#ffb6c1`，背光面用 `#b27f87`。
+- 队色单独放在 `-cell.png`，随所属队伍着色。图中的黄标是队色，彼岸花中央的红色光球来自修复压制。换队时粉色装甲保持原色。
+- 机身四周留出 4 像素透明边距，外描边由游戏生成。双引擎沿机尾方向喷射。调整仅涉及显示，碰撞体积、移动和能力数值保持不变。
+
+用 JDK 17 在仓库根目录重绘到临时目录并检查贴图。
+
+```powershell
+javac -encoding UTF-8 -d dist/sprite-classes tools/PlantagoSprites.java tools/HighMinerSprites.java
+java -cp dist/sprite-classes PlantagoSprites dist/redraw/sprites
+java -cp dist/sprite-classes HighMinerSprites dist/redraw/sprites
+java tools/PlantagoSpriteCheck.java dist/redraw
+java tools/PlantagoSpriteCheck.java assets
+```
+
+生成器逐边校验角度。检查器读取六组 PNG，核对色板、透明度、队色覆盖和描边留白。更新源图后需用 PatchEditor 重建对应单位的轮廓缓存，再检查客户端实际加载的图层。
+
 ## 编队支援
 
 ![左侧金芙蓉为友军提供芙蓉超速，右侧彼岸花为满血编队补盾](support.png)

@@ -8,7 +8,7 @@
   "mineSpeed": 3.25,
   "health": 175.0,
   "defaultCommand": "mine",
-  "outlineColor": "646477ff",
+  "outlineColor": "565666ff",
   "speed": 2.1,
   "abilities": [
     {
@@ -26,7 +26,7 @@
   },
   "hitSize": 9.5,
   "credit": "DP-原子物态",
-  "engineOffset": 7.5,
+  "engineOffset": 5.25,
   "engineSize": 2.8,
   "healColor": "ffb6c1ff",
   "controller": "MinerAI",
