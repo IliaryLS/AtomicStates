@@ -80,7 +80,15 @@ public class WpMapCheck implements ApplicationListener {
                 checkSharedStock();
             } else if (argv.length > 1 && Set.of("--mcv", "--mcv-mobile").contains(argv[1])) {
                 require(argv.length == 2, "--mcv runs the embedded script, omit sourceDir");
-                if (argv[1].equals("--mcv-mobile")) {
+                if ("原子物态打机械推进".equals(map.plainName())) {
+                    // Check the shipped setting before any in-memory override can mask a regression.
+                    require(world.build(25, 8) instanceof LogicBuild mcv && mcv.enabled
+                        && "mcv-core".equals(identify(mcv.code))
+                        && mcv.code.lines().map(String::strip).filter(s -> s.startsWith("set keep.last "))
+                            .toList().equals(List.of("set keep.last 0")),
+                        "Mechanical Advance requires keep.last 0 at (25,8)");
+                    System.out.println("PASS Mechanical Advance embedded keep.last 0");
+                } else if (argv[1].equals("--mcv-mobile")) {
                     for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
                         require(l.code.contains("set keep.last 1"), "missing last-core setting");
                         l.updateCode(l.code.replace("set keep.last 1", "set keep.last 0"), false, null);
