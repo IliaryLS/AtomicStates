@@ -10,7 +10,7 @@
 | (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 固定坐标的浓缩机、西罐、东罐和北罐 |
 | (205,194) | [双翼实验室读数](tutorial-labs-wp.mlog) | 辐照靶位、增值仪、多诺晶箱、銰箱和钛箱 |
 | (260,238) | [地幔井与淬相车间读数](tutorial-north-wp.mlog) | 送汽缺口、矿渣缓冲、炉料、万象合金与副产物箱 |
-| (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 从南堤接通通讯，教收核和入库，按现场显示五处施工虚影。无需链接，移动设备时同步修改坐标 |
+| (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 南堤通讯、收核、五处施工虚影、分区对话和海图尾声。无需链接。改词请编辑[中英对白表](../tools/tutorial/dialogue.json)后运行 `python tools/tutorial_dialogue.py`，再[写回地图](../docs/issue-64/README.md#更新礁石对白) |
 | (262,87) | [移动核心](mcv-core-wp.mlog) 和 [教程救援](tutorial-mcv-recovery.mlog) | cell1 连 (263,87)，(264,87) 留空。[组装规则](../tools/TutorialStationCheck.java) 限 1 队，保留西核和最后一核，长按须瞄准近处才能展开。用 [双人测试](../tools/TutorialMcvCheck.java) 检查收放、耗料与救援 |
 | (219,171) | [岔路方向牌](tutorial-signs-wp.mlog) | 五处路口按距离显示，离开清除。使用 12500000 |
 | (143,185) | [A 热能工程与 C 材料防御](tutorial-heat-materials.mlog) | 读取热量、存汽、回水、晶塔、雷达与屏障。(141,185) 控制释热。使用 12200000…03 |

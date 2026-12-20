@@ -27,6 +27,10 @@ set y.UI.set 0.26
 set ready 0
 set visible 0
 set seen 0
+set knewReef 0
+set logged 0
+set caution 0
+set penStory 0
 set connected 0
 set scene 0
 jump clear always 0 0
@@ -292,7 +296,18 @@ jump samples greaterThanEq px 366
 jump stable lessThan px 283
 jump stable greaterThan px 337
 jump stable lessThan py 110
-set found 33
+# 先看东仓实收，再提示修改筛选。迟到时不要求队友重跑。
+getblock building vault 317 131
+sensor copper vault @copper
+sensor lead vault @lead
+op min pair copper lead
+set found 45
+jump stable greaterThan pair 0
+getblock building filter 319 131
+sensor selected filter @config
+set found 46
+jump stable strictEqual selected null
+select found greaterThan copper 0 44 33
 jump stable always 0 0
 samples:
 jump stable greaterThan py 120
@@ -315,6 +330,8 @@ jump landing equal pilot @dp-aleph
 jump outsideDock greaterThanEq py 167
 getblock block dock 248 162
 jump landing notEqual dock @core-shard
+set found 13
+jump stable equal logged 1
 sensor cargo @clientUnit @firstItem
 set found 26
 jump stable equal cargo @dp-myriad-alloy
@@ -326,6 +343,17 @@ jump stable always 0 0
 
 # 00 两座初代核心中，西侧留作重生点。直接读车与核心，队友先动也能接上。
 landing:
+# 回程对白只给亲眼看过北线运行、走回南堤的玩家。收放中的 MCV 优先。
+jump landingCheck equal logged 0
+jump landingCheck greaterThanEq py 102
+getblock block dock 248 162
+jump returnPier equal dock @core-shard
+getblock block home 248 92
+jump landingCheck notEqual home @core-shard
+returnPier:
+select found equal caution 1 29 28
+jump stable always 0 0
+landingCheck:
 getblock block dock 248 162
 set found 25
 jump stable equal dock @core-shard
@@ -397,9 +425,15 @@ getblock building tank 202 244
 sensor slag tank @slag
 getblock block inlet 190 241
 jump missingInlet notEqual inlet @pulse-conduit
+getblock building pipe 190 241
+sensor rotation pipe @rotation
+set found 47
+jump stable notEqual rotation 1
 set found 31
 jump stable greaterThan running 0
 jump stable greaterThan slag 0
+set found 48
+jump stable always 0 0
 missingInlet:
 set found 30
 set ghost @pulse-conduit
@@ -454,6 +488,9 @@ set found 9
 jump stable lessThanEq heat 0
 set found 14
 jump stable lessThanEq steam 0
+getblock building exchanger 248 177
+sensor northHeat exchanger @heat
+jump stable lessThanEq northHeat 0
 set found 7
 jump stable always 0 0
 cold:
@@ -532,6 +569,9 @@ remember:
 op shl mask 1 place
 op and readAlready seen mask
 jump interact notEqual readAlready 0
+# 被引导切走时允许重听尚未打完的关键句。
+jump begin equal place 1
+jump begin equal place 7
 op or seen seen mask
 jump begin always 0 0
 interact:
@@ -540,6 +580,13 @@ jump close equal visible 1
 begin:
 set scene place
 op max scene scene 0
+# 只在空闲时主动点头像才说起第一张海图。未读过开场时保留操作帮助。
+jump ordinary notEqual scene 0
+jump ordinary equal knewReef 0
+jump ordinary lessThan py 192
+jump ordinary greaterThan py 231
+set scene 49
+ordinary:
 set beat 0
 jump choose always 0 0
 playback:
@@ -556,475 +603,381 @@ set skip 0
 set finished 0
 set letters 0
 set nextLetter @time
-set pin 0
-set last 1
-op and heardOpening seen 2
-# 下列每一段可以独立复读。中文和英文各两行以内，坐标只标在提到操作的台词上。
-jump s1 equal scene 1
-jump s2 equal scene 2
-jump s3 equal scene 3
-jump s4 equal scene 4
-jump s5 equal scene 5
-jump s6 equal scene 6
-jump s7 equal scene 7
-jump s8 equal scene 8
-jump s9 equal scene 9
-jump s10 equal scene 10
-jump s11 equal scene 11
-jump s12 equal scene 12
-jump s14 equal scene 14
-jump s15 equal scene 15
-jump s16 equal scene 16
-jump s17 equal scene 17
-jump s18 equal scene 18
-jump s19 equal scene 19
-jump s22 equal scene 22
-jump s23 equal scene 23
-jump s24 equal scene 24
-jump s25 equal scene 25
-jump s26 equal scene 26
-jump s27 equal scene 27
-jump s20 equal scene 20
-jump s21 equal scene 21
-jump s30 equal scene 30
-jump s31 equal scene 31
-jump s40 equal scene 40
-jump s41 equal scene 41
-jump s42 equal scene 42
-jump s43 equal scene 43
-jump s0 lessThan scene 32
-set face @dp-Yumu-working
-set pin 1
-jump s32 equal scene 32
-jump s33 equal scene 33
-jump s34 equal scene 34
-jump s35 equal scene 35
-jump s36 equal scene 36
-jump s37 equal scene 37
-jump s38 equal scene 38
-s39:
-set x.Ping 138
-set y.Ping 263
-select line equal english 1 "The yard is clear.\nBuild something of yours." "堆场空出来了。\n想试什么，自己搭吧。"
-jump refresh always 0 0
-s38:
-set x.Ping 414
-set y.Ping 115
-select line equal english 1 "A short blight pulse.\nWatch the right sample." "凋零只给一小下。\n看右边那株还剩多少血。"
-jump refresh always 0 0
-s37:
-set x.Ping 378
-set y.Ping 115
-select line equal english 1 "Left is the control.\nFlip it back to stop." "左边那株留着作对照。\n再按一次就能停，别慌。"
-jump refresh always 0 0
-s36:
-set x.Ping 121
-set y.Ping 135
-select line equal english 1 "Titanium on lane two.\nWatch for Glint at the wall." "第二条线选钛。\n等浮光滑到挡墙前。"
-jump refresh always 0 0
-s35:
-set x.Ping 344
-set y.Ping 273
-select line equal english 1 "See that red paint?\nOne switch, one volley." "东边那圈红漆还在。\n开一次，神曲只打一轮。"
-jump refresh always 0 0
-s34:
-set x.Ping 342
-set y.Ping 207
-select line equal english 1 "Sand above, Doralia below.\nWatch the water tank." "上面放沙，下面放多诺晶。\n留意水箱，水还能收回来。"
-jump refresh always 0 0
-s33:
-set x.Ping 295
-set y.Ping 123
-select line equal english 1 "Copper and lead here.\nClear the east filter." "西边分别选铜和铅。\n再清空东边的装卸器筛选。"
-jump refresh always 0 0
-s32:
-set x.Ping 108
-set y.Ping 189
-select line equal english 1 "Feed thorium to both.\nOne line, then three." "两个料口都选钍。\n上面直送，下面分三路。"
-jump refresh always 0 0
-
-s0:
-jump s0p1 equal beat 1
-set last 0
-set face @dp-Yumu-gracias
+# 台词表由 tools/tutorial_dialogue.py 从 tools/tutorial/dialogue.json 生成。
+# BEGIN dialogue
+# 场景号索引两串十进制数字。read 取字符码，按 '0' = 48 还原首句行号。
+read tens "00001111112222223333334444444455555666677777778888" scene
+read units "02570235890236781234570123456924579135802346780123" scene
+op sub tens tens 48
+op sub units units 48
+op mul row tens 10
+op add row row units
+op add row row beat
+jump platformLine equal knewReef 0
+select row equal row 5 87 row
+select row equal row 16 88 row
+select row equal row 17 89 row
+jump platformLine equal penStory 0
+select row equal row 47 91 row
+select row equal row 49 92 row
+platformLine:
+jump emit equal @clientMobile 0
+select row equal scene 16 90 row
+emit:
+op mul offset row 3
+op add @counter @counter offset
+# 0
+set cue 1
 select line equal english 1 "Need me?\nI'm here." "找我？\n我在。"
-jump refresh always 0 0
-s0p1:
-set face @dp-Yumu-working
-select line equal english 1 "Tap text to skip ahead.\nDrag me out of the way." "点对白能快进。\n挡住了就把我挪一挪。"
-jump refresh always 0 0
-
-s1:
-jump s1p1 equal beat 1
-jump s1p2 equal beat 2
-set last 0
-set face @dp-Yumu-confused
+jump speak always 0 0
+set cue 7
+select line equal english 1 "Tap the text to skip ahead.\nDrag me out of the way." "点对白能快进。\n挡住了就把我挪一挪。"
+jump speak always 0 0
+# 1
+set cue 2
 select line equal english 1 "That reef you marked?\nIt's a roof, Commander." "指挥官、你标的那块礁石……\n是屋顶。"
-jump refresh always 0 0
-s1p1:
-set last 0
-set face @dp-Yumu-gracias
-select line equal english 1 "I was meant to guide you.\nYou found it first." "说好我给你带路的。\n这回倒让你先找着了。"
-jump refresh always 0 0
-s1p2:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 170
-select line equal english 1 "An old heat station.\nTry thorium down south." "旧热力站。南边的料口还在。\n给它一点钍试试。"
-jump refresh always 0 0
-
-s2:
-jump s2p1 equal beat 1
-jump lit equal heardOpening 2
-set last 0
-set face @dp-Yumu-working
-select line equal english 1 "Someone lit the furnace.\nWe can take it from here." "有人先把炉子点着了。\n来，咱们接着干。"
-jump refresh always 0 0
-lit:
-set last 0
-set face @dp-Yumu-gracias
-select line equal english 1 "It lit up. You really\nwrote 'reef' in the log?" "点着了。指挥官、\n你写的第一行真是「礁石」？"
-jump refresh always 0 0
-s2p1:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 245.5
-set y.Ping 173.5
-select line equal english 1 "Fit an exchanger west.\nLine up both tiles." "西边缺一台热交换器。\n贴着浓缩机放，留两格接触。"
-jump refresh always 0 0
-
-s3:
-jump s3p1 equal beat 1
-jump s3p2 equal beat 2
-set last 0
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 195
-set y.Ping 201
-select line equal english 1 "Steam in the west tank.\nMind the beam out west." "西罐有汽了。听我一句，\n去西翼，别站在射线里。"
-jump refresh always 0 0
-s3p1:
-set last 0
-set face @dp-Yumu
-select line equal english 1 "Back home, this place\ncomes with one warning." "我们那儿，提起这地方，\n总有人要添一句……"
-jump refresh always 0 0
-s3p2:
-set face @dp-Yumu-gracias
-select line equal english 1 "Stay away, they said.\nWell, here we are." "「离远点。」\n……嗯，咱们已经在屋顶上了。"
-jump refresh always 0 0
-
-s4:
-jump s4p1 equal beat 1
-set last 0
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 254
-set y.Ping 173
-select line equal english 1 "Doralian in the east tank.\nTrace the pipe first." "东罐里是多诺莉安。\n看过液路，再往北走。"
-jump refresh always 0 0
-s4p1:
-set face @dp-Yumu
-set pin 1
-set x.Ping 248
-set y.Ping 176
-select line equal english 1 "Quench Myriad up north.\nPut four in the core." "去北边淬出万象合金。\n送四份回核心，再补这段。"
-jump refresh always 0 0
-
-s5:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 176
+jump speak always 0 0
+set cue 1
+select line equal english 1 "I was meant to be your guide.\nYou beat me to it." "在碎月群岛说好我给你带路。\n这回倒让你先找着了。"
+jump speak always 0 0
+set cue 4963407
+select line equal english 1 "An old heat station.\nTry thorium down south." "旧热力站。南边料口还在。\n给它一点钍试试。"
+jump speak always 0 0
+# 2
+set cue 3
+select line equal english 1 "Someone lit the furnace.\nLet's take the next shift." "炉子已经点着了。\n咱们接下一段。"
+jump speak always 0 0
+set cue 4913477
+select line equal english 1 "Fit an exchanger west.\nTwo tiles must touch." "西边缺一台热交换器。\n贴着浓缩机放，留两格接触。"
+jump speak always 0 0
+# 3
+set cue 3904023
+select line equal english 1 "Steam in the west tank.\nStay clear of the beam." "西罐进汽了。去西翼的时候，\n别从射线前头穿。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "They taught us one thing\nabout this spot as kids." "这地方，小时候就有人教我认。\n只教了一句。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "Even at low tide,\nleave the shells alone." "「退了潮，也别去捡贝壳。」"
+jump speak always 0 0
+# 4
+set cue 5083463
+select line equal english 1 "Doralian in the east tank.\nCheck the pipes for leaks." "东罐里是多诺莉安。\n先沿着管子查一圈。"
+jump speak always 0 0
+set cue 4804887
+select line equal english 1 "Quench Myriad up north.\nBring four back to the core." "北边能淬出万象合金。\n送四份回核心，再接北线。"
+jump speak always 0 0
+# 5
+set cue 4963527
 select line equal english 1 "Heat follows the arrow.\nPoint it north." "白箭头指哪儿，热往哪儿走。\n要送的是北边那台。"
-jump refresh always 0 0
-
-s6:
-jump s6p1 equal beat 1
-set last 0
-set face @dp-Yumu-confused
-set pin 1
-set x.Ping 248
-set y.Ping 176
+jump speak always 0 0
+# 6
+set cue 4963522
 select line equal english 1 "Backwards, Commander.\nThe sea is warm enough." "接反了、指挥官。\n海里不用供暖。"
-jump refresh always 0 0
-s6p1:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 176
+jump speak always 0 0
+set cue 4963527
 select line equal english 1 "Turn the arrow north.\nWatch the north tank." "把白箭头转向北。\n咱们看北罐的读数。"
-jump refresh always 0 0
-
-s7:
-jump s7p1 equal beat 1
-jump s7p2 equal beat 2
-set last 0
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 251
-set y.Ping 177
-select line equal english 1 "Steam in the north tank.\nThe line is back." "北罐进汽了。\n这条送热线，通了。"
-jump refresh always 0 0
-s7p1:
-set last 0
-set face @dp-Yumu
-select line equal english 1 "Commander, save me\na copy of the log." "指挥官、刚才那份启动记录，\n也给我留一份。"
-jump refresh always 0 0
-s7p2:
-jump keepsake equal heardOpening 2
-set face @dp-Yumu-gracias
-select line equal english 1 "Start at the first entry.\nI want to see how it began." "从第一行开始。\n我想看看，他们怎么点着的。"
-jump refresh always 0 0
-keepsake:
-set face @dp-Yumu-gracias
-select line equal english 1 "All of it. Keep 'reef'\non the first line." "嗯，从头留。\n第一行那个「礁石」别改。"
-jump refresh always 0 0
-
-s8:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 176
-select line equal english 1 "Fit a transmitter\non the dot. Face north." "旧站北面有个红点。\n补台声子传输机，朝北。"
-jump refresh always 0 0
-
-s9:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 170
+jump speak always 0 0
+# 7
+set cue 5023543
+select line equal english 1 "Heat and steam up north.\nThe old station is running." "北罐有汽，北线有热。\n这座旧站，通了。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "I missed the start.\nI'll ask who lit the fire." "开头那一段我没看见。\n谁先点的火，我去问。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "Log what you saw. Meet me\nat the south pier later." "先记你看见的。\n回南堤时，帮我核一行字。"
+jump speak always 0 0
+# 8
+set cue 4963527
+select line equal english 1 "Fit a transmitter on the dot.\nFace it north." "旧站北面有个红点。\n补台声子传输机，朝北。"
+jump speak always 0 0
+# 9
+set cue 4963407
 select line equal english 1 "Right direction.\nThorium down south?" "箭头对了。先别拆。\n南边有钍吗？"
-jump refresh always 0 0
-
-s10:
-jump s10p1 equal beat 1
-set last 0
-set face @dp-Yumu
-select line equal english 1 "People here know this site.\nAnd to keep their distance." "这里的人都知道这座站。\n也知道该离它多远。"
-jump refresh always 0 0
-s10p1:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 195
-set y.Ping 201
-select line equal english 1 "A target is missing.\nSurge Wall on the dot." "射线前头缺一块靶。\n红点上，巨浪合金墙。"
-jump refresh always 0 0
-
-s11:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 191
-set y.Ping 204
-select line equal english 1 "Watch the wall. Then\nlook at the north bin." "看住那面墙。\n再看它北边的箱子。"
-jump refresh always 0 0
-
-s12:
-jump s12p1 equal beat 1
-set last 0
-set face @dp-Yumu-confused
-set pin 1
-set x.Ping 191
-set y.Ping 204
-select line equal english 1 "The wall is still there.\nNow look in the bin." "墙还好好的。\n箱子里却多了多诺晶。"
-jump refresh always 0 0
-s12p1:
-set face @dp-Yumu
-select line equal english 1 "We can do it again.\nWhat it is can wait." "怎么做，咱们能再演一遍。\n它究竟是什么……先别急着写。"
-jump refresh always 0 0
-
-s14:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 251
-set y.Ping 177
-select line equal english 1 "Right way round.\nWatch the north tank." "箭头朝北，没错。\n等一下，看北罐进不进汽。"
-jump refresh always 0 0
-
-s15:
-set pin 1
-set x.Ping 248
-set y.Ping 92
-jump packHow equal beat 2
-jump packStart equal beat 1
-set face @dp-Yumu-gracias
-set last 0
-set pin 0
+jump speak always 0 0
+# 10
+set cue 0
+select line equal english 1 "That gap in the gold walls?\nRight in the beam's path." "两块金墙中间留了道缝。\n别站那儿，正对着射线。"
+jump speak always 0 0
+set cue 3904027
+select line equal english 1 "It needs a target.\nSurge Wall on the dot." "给它补块靶。\n红点上，巨浪合金墙。"
+jump speak always 0 0
+# 11
+set cue 3824087
+select line equal english 1 "Watch the wall. I'll take\nthe bin. Give it 20 seconds." "你盯着墙。我看北箱。\n等二十来秒。"
+jump speak always 0 0
+# 12
+set cue 3824082
+select line equal english 1 "The wall is intact.\nThere's Doralia in the bin." "墙还好好的。\n箱子里却多了多诺晶。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "Grew out of the wall?\nI'll cross that out." "「从墙里长出来的」……\n这句我划了。咱们没看见。"
+jump speak always 0 0
+set cue 5884027
+select line equal english 1 "Log where we found it.\nWe need Es from the east." "先记下在哪儿收的。\n东翼还得取一份銰。"
+jump speak always 0 0
+# 13
+set cue 5
+select line equal english 1 "I've got the log. When you\nhead south, check one line." "记录我收好了。回南堤的时候，\n帮我核一行字。"
+jump speak always 0 0
+# 14
+set cue 5023547
+select line equal english 1 "Facing north. Wait for heat,\nthen check the tank." "箭头朝北，没错。\n等北线有热，再看北罐。"
+jump speak always 0 0
+# 15
+set cue 1
 select line equal english 1 "Commander, hear me?\nTake the middle core." "指挥官、听得见吗？\n桥口这座核心，咱们得带走。"
-jump refresh always 0 0
-packStart:
-set last 0
-set y.Ping 95
-set face @dp-Yumu-working
+jump speak always 0 0
+set cue 4961903
 select line equal english 1 "Tapping opens storage.\nHold fire on open ground." "直接点核心会打开物品菜单。\n先在空地按住射击，别松手。"
-jump refresh always 0 0
-packHow:
-set face @dp-Yumu-working
+jump speak always 0 0
+set cue 4961847
 select line equal english 1 "Keep firing. Drag onto\nthe core and hold 0.5 s." "按住射击，从空地移到核心上。\n停半秒，等它收成 MCV。"
-jump refresh always 0 0
-
-s16:
-set pin 1
-set x.Ping tx
-set y.Ping ty
-set face @dp-Yumu-working
-jump touchMCV equal @clientMobile 1
+jump speak always 0 0
+# 16
+set cue 17
 select line equal english 1 "Ctrl-click the MCV.\nDrive north over the bridge." "按住 Ctrl 点车，接管 MCV。\n沿桥往北开，我在那头接你。"
-jump refresh always 0 0
-touchMCV:
-select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身，接管 MCV。\n沿桥往北开，我在那头接你。"
-jump refresh always 0 0
-
-s17:
-set face @dp-Yumu-gracias
-set pin 1
-set x.Ping 248
-set y.Ping 162
+jump speak always 0 0
+# 17
+set cue 4963245
 select line equal english 1 "Straight north. Stop\nbetween the belts." "一直往北。看到两排传送带，\n就在中间停下来。"
-jump refresh always 0 0
-
-s18:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 162
+jump speak always 0 0
+# 18
+set cue 4963247
 select line equal english 1 "Stop on the core outline.\nAim at its centre. Fire 1s." "停进虚影，瞄准中心。\n按住射击一秒，展开核心。"
-jump refresh always 0 0
-
-s19:
-set face @dp-Yumu-working
+jump speak always 0 0
+# 19
+set cue 7
 select line equal english 1 "See the belts moving?\nOnly core stock can build." "看，带子动了。\n材料进了核心，才能拿来建造。"
-jump refresh always 0 0
-
-s22:
-set face @dp-Yumu
-set pin 1
-set x.Ping 248
-set y.Ping 162
+jump speak always 0 0
+# 20
+set cue 0
+select line equal english 1 "The old builders left this.\nCrux rebuilt it before us." "这间屋子是前文明留下的。\nCrux 比咱们先复原了这套设备。"
+jump speak always 0 0
+set cue 5883927
+select line equal english 1 "Crystal thorium left.\nLead right. I'll watch south." "左边浓缩钍，右边铅。\n你盯北箱，我看南边。"
+jump speak always 0 0
+# 21
+set cue 6124081
+select line equal english 1 "One Es north. Three Ti south.\nCount batches, not belt speed." "北箱一份銰，南箱三份钛。\n两条带子有快慢，按批算。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "Crux rebuilt it first.\nWho designed it? Still blank." "复原这栏，Crux 排在咱们前头。\n原作者那栏……还得空着。"
+jump speak always 0 0
+set cue 5003467
+select line equal english 1 "One Es. Three Doralia.\nTry the east melter." "一份銰配三颗多诺晶。\n回旧站，试东边那座炉。"
+jump speak always 0 0
+# 22
+set cue 4963244
 select line equal english 1 "We have a driver.\nMeet them at the north dock." "有人开车了。\n咱们先去北岸接应。"
-jump refresh always 0 0
-
-s23:
-set pin 1
+jump speak always 0 0
+# 23
+set cue 16
+select line equal english 1 "Off centre. Hold fire over\nopen ground. Drag here." "没对上料口。空地按住射击，\n别松手，移到这座核心停半秒。"
+jump speak always 0 0
+# 24
+set cue 4
+select line equal english 1 "Clear the south pad.\nA spare will arrive there." "南堤桥口，腾出三格见方。\n我给你们补一座。"
+jump speak always 0 0
+# 25
+set cue 4963405
+select line equal english 1 "The crew can build now.\nLet's go see that reef." "材料回核了，全队都能用。\n走，去北边看看那块礁石。"
+jump speak always 0 0
+# 26
+set cue 4963247
+select line equal english 1 "Drop the Myriad here.\nWe need four in the core." "带回来了？放进这座核心。\n凑齐四份，咱们就能修北线。"
+jump speak always 0 0
+# 27
+set cue 4963525
+select line equal english 1 "Four Myriad in stock.\nAdd eight Surge for the line." "四份万象合金，收到了。\n再备八份巨浪合金，修北线。"
+jump speak always 0 0
+# 28
+set cue 3
+select line equal english 1 "Old station underwater.\nShort enough for the chart?" "海图上我写了「水下有旧站」。\n够短吧？"
+jump speak always 0 0
+set cue 2
+select line equal english 1 "Wait. I left something out.\nDo not anchor." "……不够。再添四个字。\n「此处禁锚。」"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "My turn to lead, Commander.\nNext stop, Eclipse Shoals." "下回我带路、指挥官。\n说好了，去蚀月沙洲。"
+jump speak always 0 0
+# 29
+set cue 3
+select line equal english 1 "For the next crew. Old station\nbelow. Do not anchor." "给后来的人留一句吧。\n「水下有旧站，此处禁锚。」"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "Leave it all on the shore.\nEven the shells." "还有，哪怕只捡了个贝壳，\n也别带上船。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "I know the way to Eclipse Shoals.\nMy turn to lead." "往蚀月沙洲的路我认得。\n这趟，换我带你走。"
+jump speak always 0 0
+# 30
+set cue 3804823
+select line equal english 1 "Bridge the gap in gold.\nPulse Conduit facing north." "井口在这儿。两块金墙之间，\n补一格朝北的脉冲导管。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "That tide mark is above me.\nGood timing." "管子上这道水印，比我还高。\n咱们挑对时候了。"
+jump speak always 0 0
+# 31
+set cue 4644905
+select line equal english 1 "Slag. Follow the pipe east.\nI know this stretch." "有矿渣了。顺着管子往东走。\n这段我认得，跟我来。"
+jump speak always 0 0
+# 32
+set cue 2163783
+select line equal english 1 "Feed thorium to both.\nOne line, then three." "两个料口都选钍。\n上面直送，下面分三路。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "Fifteen up top. Three fives\nbelow. That one adds up." "上面十五，下面三个五。\n这笔账倒是好对。"
+jump speak always 0 0
+# 33
+set cue 5902463
+select line equal english 1 "Copper left. Lead right.\nKeep the copper filter." "左铜右铅。东边先留着铜筛选。\n等接收仓里有铜再动。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "It travels a long way.\nWatch what gets through." "东西送得这么远。\n收货那头放什么进来，得看紧。"
+jump speak always 0 0
+# 34
+set cue 6844143
+select line equal english 1 "Sand above, Doralia below.\nWatch the water tank." "上面放沙，下面放多诺晶。\n留意水箱，水还能收回来。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "Log how much comes back.\nI'm not drinking it." "能收回多少，记多少。\n这水我可不敢喝。"
+jump speak always 0 0
+# 35
+set cue 6885463
+select line equal english 1 "See the red paint out east?\nOne switch, one volley." "东边那圈红漆还在。\n开一次，神曲只打一轮。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "I count volleys.\nYou're watching the target." "我只记发射次数。\n打没打中，得你自己看。"
+jump speak always 0 0
+# 36
+set cue 2422703
+select line equal english 1 "Titanium on lane two.\nWatch for Glint at the wall." "第二条线选钛。\n等浮光滑到挡墙前。"
+jump speak always 0 0
+set cue 2802525
+select line equal english 1 "Look closely. Feed silicon\nsoutheast. Recognise it now?" "记下它的样子。东南边选硅，\n看它改成掠影后还认得出吗？"
+jump speak always 0 0
+# 37
+set cue 7562303
+select line equal english 1 "Control left. Assimilation right.\nTap again to stop." "左边留作对照，右边试同化。\n再按一次就能停。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "Test how far it spreads?\nI won't sign off on that." "想试试它能传多远？\n这项我不同意。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "Nothing leaves this chamber.\nNot even a speck." "隔离舱里的东西，一样都别带走。\n哪怕只是一点碎屑。"
+jump speak always 0 0
+# 38
+set cue 8282303
+select line equal english 1 "Blight the right sample.\nRead at 1 s. Tap to stop." "右边那株只碰一下凋零。\n记第一秒。再按一次能停。"
+jump speak always 0 0
+set cue 4
+select line equal english 1 "One second gives us a number.\nToo soon to call it safe." "一秒够我们抄个数。\n可不够说它安全。"
+jump speak always 0 0
+# 39
+set cue 2765261
+select line equal english 1 "Room to build. No refunds\nwhen you take it apart." "这片地空着。想试什么自己搭。\n拆了可不退料。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "You draw. I'll find the flaws.\nLike old times." "你画图。我帮你挑错。\n跟以前一样。"
+jump speak always 0 0
+# 40
+set cue 4804727
+select line equal english 1 "Doralian from the east.\nSurge from the south." "东边送多诺莉安，南边送料。\n巨浪合金，别拿错了。"
+jump speak always 0 0
+# 41
+set cue 5144984
+select line equal english 1 "Waiting for Myriad?\nLeave room for the byproducts." "盯着北箱等万象合金？\n往右看，副产物也得有去处。"
+jump speak always 0 0
+# 42
+set cue 4805041
+select line equal english 1 "Take four Myriad from\nthe north bin to the core." "北箱里攒够四份万象合金，\n送回接料台的核心。"
+jump speak always 0 0
+set cue 4963247
+select line equal english 1 "Don't count the spares.\nLog what we made here." "东南箱里的备件别算进去。\n这回得记咱们自己炼的。"
+jump speak always 0 0
+# 43
+set cue 4644827
+select line equal english 1 "Still needs slag. Use\nthis spare feed to test." "还差矿渣。西边的井能送来。\n单独试炉就用这个备用口。"
+jump speak always 0 0
+# 44
+set cue 6382627
+select line equal english 1 "Copper in. Clear the filter.\nWatch for lead." "铜到了。现在清空装卸器筛选。\n看铅能不能跟过来。"
+jump speak always 0 0
+# 45
+set cue 6342620
+select line equal english 1 "Both arrived. An empty filter\naccepts every item." "两种都到了。记着，空选的意思\n是「什么都收」。"
+jump speak always 0 0
+set cue 7
+select line equal english 1 "Connect the quarantine lab?\nNo. Keep those lines apart." "把隔离舱的货也接到这儿？\n不行、指挥官。这条线得分开。"
+jump speak always 0 0
+# 46
+set cue 6342627
+select line equal english 1 "Copper left. Lead right.\nWait for 31 of each." "筛选空了。西边左铜右铅。\n各攒到三十一件，等它送。"
+jump speak always 0 0
+# 47
+set cue 3804826
+select line equal english 1 "The pipe is in. Turn it north,\nthen check the well." "导管接上了，箭头还没朝北。\n转过来，再看井口。"
+jump speak always 0 0
+# 48
+set cue 3804887
+select line equal english 1 "The pipe faces north.\nGive the well a moment." "管子朝北，接对了。\n井里出矿渣得等一会儿。"
+jump speak always 0 0
+# 49
+set cue 0
+select line equal english 1 "Remember our first chart,\nback on the islands?" "指挥官、你还记得\n碎月群岛那张海图吗？"
+jump speak always 0 0
+set cue 1
+select line equal english 1 "You used to double-check\nevery route I gave you." "刚认识那会儿，我指一条路，\n你得自己再核一遍。"
+jump speak always 0 0
+set cue 0
+select line equal english 1 "One day you handed me a pen\nas I read out coordinates." "有一回我照旧报坐标。\n你把笔递给我了。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "“You draw it, Adjutant.”\nI still use that pen." "「副官，你来画。」\n……那支笔，我还在用。"
+jump speak always 0 0
+# lit
+set cue 1
+select line equal english 1 "It lit up. Did you really\nwrite 'reef' in the log?" "点着了。指挥官、\n你在记录上真写了「礁石」？"
+jump speak always 0 0
+# keepsake
+set cue 0
+select line equal english 1 "Save me a copy of the log.\nMeet me at the south pier." "指挥官、启动记录给我留一份。\n回南堤时，帮我核一行字。"
+jump speak always 0 0
+set cue 5
+select line equal english 1 "All of it. Keep 'reef'\non the first line." "从头留。第一行那个「礁石」，\n别改。"
+jump speak always 0 0
+# touch
+set cue 17
+select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身，接管 MCV。\n沿桥往北开，我在那头接你。"
+jump speak always 0 0
+# pen
+set cue 1
+select line equal english 1 "Same pen. One more note.\nDo not anchor." "嗯，还是那支笔。添了四个字。\n「此处禁锚。」"
+jump speak always 0 0
+set cue 3
+select line equal english 1 "Same pen. One new line.\nOld station below. No anchoring." "我用那支笔，在海图上添了一行。\n「水下有旧站，此处禁锚。」"
+jump speak always 0 0
+# END dialogue
+speak:
+op mod faceId cue 10
+op greaterThanEq last faceId 4
+op mod faceId faceId 4
+set face @dp-Yumu
+select face equal faceId 1 @dp-Yumu-gracias face
+select face equal faceId 2 @dp-Yumu-confused face
+select face equal faceId 3 @dp-Yumu-working face
+op idiv point cue 10
+op greaterThan pin point 0
+jump refresh equal pin 0
 set x.Ping tx
 set y.Ping ty
-set face @dp-Yumu-confused
-select line equal english 1 "Off centre. Hold fire on\nopen ground. Drag here." "没对上料口。空地按住射击，\n别松手，移到这座核心停半秒。"
-jump refresh always 0 0
-
-s24:
-set face @dp-Yumu
-select line equal english 1 "Clear the south pad.\nA spare will arrive there." "南堤桥口，腾出三格见方。\n我给你们补一座。"
-jump refresh always 0 0
-
-s25:
-set face @dp-Yumu-gracias
-set pin 1
-set x.Ping 248
-set y.Ping 170
-select line equal english 1 "Supplies in the core.\nThe whole team can build." "材料回核了，全队都能用。\n走，去北边看看那块礁石。"
-jump refresh always 0 0
-
-s26:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 162
-select line equal english 1 "Drop the Myriad here.\nWe need four in the core." "带回来了？放进这座核心。\n凑齐四份，咱们就能修北线。"
-jump refresh always 0 0
-
-s27:
-set face @dp-Yumu-gracias
-set pin 1
-set x.Ping 248
-set y.Ping 176
-select line equal english 1 "Four Myriad in stock.\nBack to the north line." "四份万象合金，收到了。\n回圆厅接上北线吧。"
-jump refresh always 0 0
-
-s20:
-jump s20p1 equal beat 1
-set last 0
-set face @dp-Yumu-working
-select line equal english 1 "Crux got a head start\non these machines." "Crux 也在复原这些设备。\n他们比咱们早了一步。"
-jump refresh always 0 0
-s20p1:
-set face @dp-Yumu
-set pin 1
-set x.Ping 294
-set y.Ping 196
-select line equal english 1 "Crystal thorium. Lead.\nI'll watch the south bin." "左边浓缩钍，右边铅。\n你盯北箱，我看南边。"
-jump refresh always 0 0
-
-s21:
-jump s21p1 equal beat 1
-set last 0
-set face @dp-Yumu-gracias
-set pin 1
-set x.Ping 306
-set y.Ping 204
-select line equal english 1 "Einsteinium up north.\nTitanium down south." "北边是銰，南边是钛。\n两边的数对上了吗？"
-jump refresh always 0 0
-s21p1:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 250
-set y.Ping 173
-select line equal english 1 "One Es. Three Doralia.\nTry the east melter." "一份銰配三颗多诺晶。\n回旧站，试东边那座炉。"
-jump refresh always 0 0
-
-s30:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 190
-set y.Ping 241
-select line equal english 1 "A well under flat ground.\nPipe steam north." "井口在这儿。两块金墙之间，\n把临界蒸汽往北送。"
-jump refresh always 0 0
-
-s31:
-set face @dp-Yumu-gracias
-set pin 1
-set x.Ping 232
-set y.Ping 245
-select line equal english 1 "Slag. Follow that pipe.\nTry not to get lost." "有矿渣了。\n顺着这条管子走，别走丢了。"
-jump refresh always 0 0
-
-s40:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 240
-set y.Ping 236
-select line equal english 1 "Doralian from the east.\nSurge from the south." "东边送多诺莉安，南边送料。\n巨浪合金，别拿错了。"
-jump refresh always 0 0
-
-s41:
-set face @dp-Yumu
-set pin 1
-set x.Ping 257
-set y.Ping 249
-select line equal english 1 "Waiting for Myriad?\nCheck the other bin." "盯着北箱等万象合金？\n往右看，别的也得有去处。"
-jump refresh always 0 0
-
-s42:
-jump s42p1 equal beat 1
-set last 0
-set face @dp-Yumu-gracias
-select line equal english 1 "Take four Myriad from\nthe north bin to the core." "北箱里攒够四份万象合金，\n送回接料台的核心。"
-jump refresh always 0 0
-s42p1:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 248
-set y.Ping 162
-select line equal english 1 "Eight Surge in the core?\nThen repair the north line." "再核对一下八份巨浪合金。\n齐了就回圆厅修北线。"
-jump refresh always 0 0
-
-s43:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 232
-set y.Ping 241
-select line equal english 1 "Still needs slag. Use\nthis spare feed to test." "还差矿渣。西边的井能送来。\n单独试炉就用这个备用口。"
-jump refresh always 0 0
+jump refresh equal point 1
+op idiv x.Ping point 1000
+op div x.Ping x.Ping 2
+op mod y.Ping point 1000
+op div y.Ping y.Ping 2
 
 # 打字机只重绘有变化的帧。使用纯文本和手工换行，不解析颜色标签。
 refresh:
@@ -1049,6 +1002,25 @@ jump complete greaterThanEq i 80
 jump flush always 0 0
 complete:
 set finished 1
+# 在这一句真正显示完整后才启用回扣。支持点按快进。
+jump holdLine equal connected 0
+jump readClosing notEqual scene 1
+set knewReef 1
+op or seen seen 2
+readClosing:
+jump readWarning notEqual scene 7
+set logged 1
+op or seen seen 128
+readWarning:
+jump holdLine equal last 0
+jump labWarning notEqual scene 49
+set penStory 1
+labWarning:
+jump warning equal scene 37
+jump holdLine notEqual scene 38
+warning:
+set caution 1
+holdLine:
 select hold equal last 1 5700 2850
 op add expires @time hold
 flush:

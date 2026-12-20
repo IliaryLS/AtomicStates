@@ -16,6 +16,8 @@ import mindustry.io.MapIO;
 import mindustry.logic.*;
 import mindustry.world.Tile;
 import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
+import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
+import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 
 import java.io.IOException;
@@ -278,7 +280,9 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.hidden();
         a.checkAvatar();
         a.clickAvatar();
-        a.expect(0);
+        a.expect(49);
+        check(a.readEnding().contains("那支笔") && a.number("penStory")==1 && b.number("penStory")==0,
+            "chart recollection must stay with the listener");
         a.clickAvatar();
         a.hidden();
         a.enter(248, 170);
@@ -297,6 +301,8 @@ public class TutorialStoryCheck implements ApplicationListener {
         checkSamples();
         checkRepair();
         checkElectives();
+        checkCargoAndPier();
+        checkInterrupted();
     }
 
     void checkElectives() {
@@ -449,6 +455,15 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.ghost("pulse-conduit", 190, 241, 1, 90);
         world.tile(190, 241).setBlock(Blocks.pulseConduit, Team.sharded, 1);
         b.expect(40);
+        var pipe = world.build(190,241);
+        pipe.rotation=3;
+        advance(30);
+        a.expect(47);
+        a.clearSite();
+        pipe.rotation=1;
+        advance(30);
+        a.expect(48);
+        a.clearSite();
         world.build(202, 244).liquids.add(Liquids.slag, 2f);
         var furnace = world.build(240, 244);
         furnace.liquids.add(content.liquid("dp-liquid-doralian"), 2f);
@@ -514,6 +529,9 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.hidden();
         socket.build.rotation = 1;
         advance(30);
+        check(a.number("place")==14 && a.number("logged")==0, "residual steam ended the story");
+        ((HeatCrafterBuild)world.build(248,177)).heat=5;
+        advance(30);
         a.expect(7);
         String ending = a.readEnding();
         check(a.number("beat") == 2, "opening callback");
@@ -526,7 +544,113 @@ public class TutorialStoryCheck implements ApplicationListener {
         advance(60 * 30);
         a.hidden();
         b.hidden();
+        a.enter(248,162);
+        b.enter(248,92);
+        advance(40);
+        a.expect(13);
+        b.expect(28);
+        check(b.readEnding().contains("蚀月沙洲"),"ordinary return");
+        a.enter(248,92);
+        advance(40);
+        a.expect(28);
+        check(a.readEnding().contains("蚀月沙洲"),"pen return");
         System.out.println("PASS reversed transmitter, residual steam, final scene, rejoin and automatic close");
+    }
+
+    void checkCargoAndPier() {
+        a = new Client("zh_CN", 48, 27);
+        b = new Client("en_US", 36, 27);
+        a.enter(310,127);
+        b.enter(220,220);
+        advance(340);
+        a.expect(33);
+        b.clickAvatar();
+        b.expect(0);
+        check(b.readEnding().contains("Drag"), "help before the reef");
+        var bin=world.build(317,131).items;
+        var filter=(UnloaderBuild)world.build(319,131);
+        bin.set(Items.copper,31);
+        advance(30);
+        a.expect(44);
+        check(a.readEnding().contains("清空") && filter.sortItem==Items.copper,"only prompt the player");
+        filter.sortItem=null;
+        advance(30);
+        a.expect(46);
+        bin.set(Items.lead,31);
+        b.enter(310,127);
+        advance(30);
+        a.expect(45);
+        b.expect(45);
+        check(a.readEnding().contains("隔离舱") && b.readEnding().contains("quarantine"),"cargo callback");
+        a.enter(378,108);
+        b.enter(414,108);
+        advance(45);
+        a.expect(37);
+        b.expect(38);
+        check(a.readEnding().contains("碎屑"), "quarantine precautions");
+        b.clickAvatar();
+        check(a.number("caution")==1 && b.number("caution")==0, "only finished warnings count");
+        a.enter(248,170);
+        b.enter(248,170);
+        advance(50);
+        a.expect(7);
+        b.expect(7);
+        a.readEnding();
+        b.readEnding();
+        a.enter(248,92);
+        b.enter(248,92);
+        advance(30);
+        a.expect(29);
+        b.expect(28);
+        check(a.readEnding().contains("带你走") && b.readEnding().contains("Shoals"), "separate return lines");
+        System.out.println("PASS staged cargo prompts, quarantine, different bilingual endings on one map");
+    }
+
+    void checkInterrupted() {
+        a=new Client("zh_CN",48,27);
+        b=new Client("en_US",36,27);
+        a.enter(220,220);
+        b.enter(220,220);
+        advance(340);
+        var socket=world.tile(248,176);
+        socket.remove();
+        ((HeatProducerBuild)world.build(248,174)).heat=0;
+        a.enter(248,170);
+        b.enter(248,170);
+        advance(28);
+        a.expect(1);
+        b.expect(1);
+        b.clickText();
+        a.enter(220,220);
+        b.enter(220,220);
+        advance(35);
+        check(a.number("knewReef")==0 && b.number("knewReef")==1,"interrupted reveal");
+        a.enter(248,170);
+        advance(32);
+        a.expect(1);
+        a.readEnding();
+        a.enter(220,220);
+        advance(25);
+        a.clickAvatar();
+        a.expect(49);
+        check(a.readEnding().contains("那支笔"), "optional recollection");
+        a.enter(414,108);
+        advance(40);
+        a.expect(38);
+        check(a.readEnding().contains("安全") && a.number("caution")==1,"blight warning");
+        socket.setBlock(content.block("dp-phonon-transmitter"), Team.sharded, 1);
+        ((HeatProducerBuild)world.build(248,174)).heat=15;
+        a.enter(248,170);
+        advance(30);
+        a.expect(7);
+        a.readEnding();
+        a.enter(248,92);
+        advance(40);
+        a.expect(29);
+        a.clickText();
+        check(a.text().contains("那支笔"),"chart callback");
+        check(a.readEnding().contains("蚀月沙洲"),"end after personal callback");
+        System.out.println("PASS interrupted opening, local pen memory, blight route and chart callback");
     }
 
     @Override public void init() {

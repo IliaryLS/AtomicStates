@@ -52,10 +52,18 @@
 
 ![进站时晓暮认出了屋顶](reef.png)
 
-晓暮先在南堤发来通讯。进入长桥时界面暂时收起，到北岸后再接着讲。进圆厅时稍停几秒，让她说完。她会标出南侧的供料口。队友已经开炉时，她会根据现场接着讲。北罐进汽后，听听她想在启动记录里留下什么。
+晓暮先在南堤发来通讯。进入长桥时界面暂时收起，到北岸后再接着讲。进圆厅时稍停几秒，让她说完。她会标出南侧的供料口。队友已经开炉时，她会根据现场接着讲。
+
+**三处值得停留的地方**
+
+1. 在旧站听完她认出屋顶的第一句。沿圆厅北面的路走到两翼之间，例如 (248,211)，这时不会自动弹出对白。主动轻点头像，听她讲[碎月群岛的第一张海图](chart.png)。中途离开也可以回来重听。
+2. 留心西罐进汽后她提到的本地习惯。想知道她为什么这么谨慎，可以去东南的[隔离岛](precautions.png)听完任意一舱的提醒。两间都能直接参观，不要求启动实验。
+3. 北线朝向正确、北侧换热器收到热且北罐有汽时，回旧站听她核对[启动记录](logbook.png)。随后回南堤桥口 (248,92)，听她在海图上添了什么。开头、隔离舱和老海图的阅读记录各自生效，迟到的玩家也能听到完整的返程对白。
+
+两条支线都可以跳过。返程没有胜负判定，也不会替大家切换地图。多人共享实验结果，每个人听到的细节取决于自己的行程。首次通关后想看另一种返程，可以重新进入地图。
 
 - 轻点正在打出的对白，立即看完这一句。再点可往下读，最后一句读完可收起。
-- 点头像可以收起或重看当前现场的对白。按住头像拖动可以挪位置。在研究区外的北岸空地上点头像可以查看操作提示。
+- 点头像可以收起或重看当前现场的对白。按住头像拖动可以挪位置。两翼之间的旧事需要主动点开。在其他没有实验提示的空地上点头像可以查看操作提示。
 - 交互借用单位的射击输入，点按时也可能开火。各人独立阅读，机器和库存仍由全队共用。已经听过的情景不会因为原地折返而反复弹出，重新连接后会重新判断。
 - 试着把旧站的声子传输机转向南，再转回来。晓暮会看箭头和罐里的蒸汽。西翼则可以先等一颗晶体进箱，接着拆掉靶墙，观察她如何判断现场。
 
@@ -142,7 +150,7 @@
 
 - (262,87) 的 [MCV 世处](../../scripts/mcv-core-wp.mlog) 链接 (263,87) 世界内存元，(264,87) 留空。教程专用程序由 `TutorialStationCheck.tutorialMcv()` 拼合。仅扫描 1 队，保留末核保护，锁定 (238,94) 的重生核心，桥上速度交给长桥世处。驾驶时须瞄准三格内才能展开，避免在界面上长按时意外展开。[救援逻辑](../../scripts/tutorial-mcv-recovery.mlog) 在主循环末尾执行，检查核心数、车辆和空位后决定是否恢复。
 - [喻晓暮世处](../../scripts/tutorial-story-wp.mlog) 在 (262,89)，无链接。沿用 [#55 的副官界面](https://github.com/IliaryLS/AtomicStates/pull/55)，用本图坐标替换单一目的地。只读玩家位置、镜头、输入、房间设备和库存。标记从 5400000 加十倍地块序号起算。末两项为建筑纹理与边框。通讯约五秒，使用原图提示音、框体淡入和头像纵向展开。长桥上不显示头像或引导线。
-- 剧情分支按地点和状态选取，保存本机已读记录。`scene` 是当前片段，`beat` 是该段的句序，`seen` 是已读位图。`en`、`en_US`、`en_GB` 使用英文，其他语言使用中文。设备移动后需一同修改条件、指引坐标和对应房间的读数世处。
+- 剧情分支按地点和状态选取，保存本机已读记录。`scene` 是当前片段，`beat` 是该段的句序，`seen` 负责避免重复弹窗。`knewReef`、`logged`、`penStory` 与 `caution` 分别记录屋顶、北线、海图和隔离舱的关键句是否完整显示。点按快进同样有效。地点经过时对白还没打完，不会提前解锁对应的回忆。`en`、`en_US`、`en_GB` 使用英文，其他语言使用中文。设备移动后需一同修改条件、指引坐标和对应房间的读数世处。
 - [长桥世处](../../scripts/tutorial-title-wp.mlog) 在 (263,89)，第一条链接指向 (253,95) 的 `dp-AtomicStates`。主机在 |x−248|<2.5、102≤y<108 的入口识别北行玩家。用 `setprop @speed` 指定每秒 4 格，离开桥面、到达 y=156、南返或换机后解除。跳过已有加速或永久动态属性的单位。
 - `@status-dynamic` 到时不自动撤销。世处把 86400 到 86438 秒之间的剩余时长作为本图的识别范围，主动清理，分批检查换机和掉线后归还 AI 的单位。其他程序请避开同样的动态状态时长，并在拆除长桥世处之前让玩家离桥。
 - 各客户端按本地位置在 y=115、125、135、145 依次换页，y≥156.5 清理，回到 y<102 重置。文字、描边、徽标和底板一起渐变。标记从 8000000 加四倍世处地块序号起算。
@@ -159,7 +167,7 @@ $out = 'dist/tutorial-check'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/TutorialMcvCheck.java
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
-$labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object { $_.Name -notin 'TutorialDistricts.java','MaintenanceExport.java' }
+$labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object { $_.Name -notin 'TutorialDistricts.java','MaintenanceExport.java','StoryExport.java' }
 javac -encoding UTF-8 -cp $jar -d $out $labs.FullName
 foreach ($room in 'HeatMaterials','LogisticsDock','Range','Isolation','ResetCheck','MaintenanceCheck') {
     java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "maps/退潮以后.msav" $room
@@ -212,7 +220,22 @@ v160.8 编辑器另存时会省略默认关闭的无限资源和波次。沙盒�
 
 双翼联测覆盖补墙、撤墙、增速、分料和蒸汽回收。从补墙、双源供料开始，第 505 tick 收齐第一组銰和钛，第 1359 tick 收到首颗多诺晶。分拣 12 批后两箱分别为 12 銰与 36 钛。
 
-[副官交互测试](../../tools/TutorialStoryCheck.java) 在两个独立的模拟客户端中运行原生逻辑执行器。使用上面的 JDK 和服务端环境执行以下命令。
+### 更新《礁石》对白
+
+[对白表](../../tools/tutorial/dialogue.json)的每句依次填写头像、引导点、中文和英文。头像用常、笑、疑、工表示。引导点填坐标、跟随载具的「车」或无指引的 `null`。数字键是场景号，其他键用于开场回扣、海图、触屏接管等替换句。运行 [tutorial_dialogue.py](../../tools/tutorial_dialogue.py) 只改写副官脚本的生成段。整个程序受 1000 条指令限制，替换句也计入总数。
+
+[StoryExport](../../tools/tutorial/StoryExport.java) 从维护版出图，只更新 (262,89) 的副官程序。可从 `9bfb656` 复现本次修改，后续改词用最新维护版地图即可。使用前文的 `$client`、`$jar`、`$out` 和已编译的无头测试类，输出到新目录。预览模式只在一次性编辑器副本里点火和接通北线。
+
+```powershell
+python tools/tutorial_dialogue.py
+python tools/tutorial_dialogue.py --check
+javac -encoding UTF-8 -cp "$client;$jar;$out" -d $out tools/tutorial/TutorialDistricts.java tools/tutorial/MaintenanceExport.java tools/tutorial/StoryExport.java
+java "-Dfile.encoding=UTF-8" -cp "$client;$out;$jar" StoryExport "maps/退潮以后.msav" "$out/story" --preview
+python tools/tutorial_rules.py "$out/story/interior.msav" "$out/story/ready.msav"
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "$out/story/ready.msav" "$out/story/game"
+```
+
+[副官交互测试](../../tools/TutorialStoryCheck.java) 在两个独立的模拟客户端中运行原生逻辑执行器。它覆盖错过开头、两人不同返程、支线重听、混合语言、铜筛选转为全物品、井口接反和余汽判定。使用上面的 JDK 和服务端环境执行以下命令。
 
 ```powershell
 javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStoryCheck.java
