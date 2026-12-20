@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.12)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.13)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
 #   - One processor per participating team. The building owner is the only
@@ -34,12 +34,10 @@ jump missing_dp strictEqual @dp-entangle-anchor null
 jump missing_dp strictEqual @dp-entangle-vault null
 jump missing_dp strictEqual @dp-operator-synthesizer null
 jump missing_dp strictEqual @dp-entangle-operator null
-jump init_salt always 0 0
+jump init always 0 0
 missing_dp:
 stop
-init_salt:
-op rand salt 65521 0
-op floor salt salt 0
+init:
 set loopDelay 0.05
 set logScale 40
 set rateDiv 120
@@ -47,7 +45,6 @@ set blockReward 8
 set sendThreshold 30
 set receiveThreshold 100
 set coreOpReserve 30
-set rng 37
 set frameCnt 0
 set linkHead 0
 set linkTail 0
@@ -65,7 +62,7 @@ set extraItemCnt 0
 dedup_dp_done:
 op add totalItemCnt @itemCount extraItemCnt
 # ------------------------------------------------------------------------------
-# Main Frame Loop (returns here each cycle so rng/frameCnt/link ring persist!)
+# Main Frame Loop (returns here each cycle so frameCnt/link ring persist!)
 # ------------------------------------------------------------------------------
 frame_start:
 # Refresh ownership at every pass, including after save/load.
@@ -107,6 +104,8 @@ jump frame_wait lessThanEq totB 0
 # ------------------------------------------------------------------------------
 # Stage 1: Operator Synthesizer (@dp-operator-synthesizer, 3x3)
 # ------------------------------------------------------------------------------
+# Stable perimeter order, even if a synthesizer is full, unpowered or already paid.
+set miner -1
 set si 0
 syn_loop:
 jump stage2_init greaterThanEq si synCount
@@ -173,37 +172,118 @@ printflush adj
 jump p_next always 0 0
 # --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
 p_cell:
+# A shared cell has exactly one owner. Check any earlier sides (S,W,N,E)
+# in that order so two synthesizers cannot keep restoring different jobs.
+op idiv side pi 3
+set dir 0
+cell_owner:
+jump cell_owned greaterThanEq dir side
+op mul angle dir 90
+op sin nx angle 0
+op cos ny angle 0
+op sub nx tx nx
+op sub ny ty ny
+getblock building neighbor nx ny
+op add dir dir 1
+sensor nearType neighbor @type
+jump cell_owner notEqual nearType @dp-operator-synthesizer
+sensor nearTeam neighbor @team
+jump p_next equal nearTeam ti
+jump cell_owner always 0 0
+cell_owned:
+op add miner miner 1
+jump p_next greaterThanEq miner 128
 jump p_next lessThanEq synEff 0
 jump p_next equal powDone 1
 sensor curOps syn @dp-entangle-operator
 jump p_next greaterThanEq curOps synCap
+# @this stores only the public (seed,target) pairs in scan order, four 12-bit
+# slots per word. Two words per dispatch row. The always operands declare
+# the named registers in LAssembler. No dependence on player-writable memory.
+op mod lane miner 4
+op pow scale 4096 lane
+op idiv row miner 8
+op mod half miner 8
+op mul skip row 2
+op add @counter @counter skip
+select bankName lessThan half 4 "jobs0" "jobs1"
+jump cell_load always jobs0 jobs1
+select bankName lessThan half 4 "jobs2" "jobs3"
+jump cell_load always jobs2 jobs3
+select bankName lessThan half 4 "jobs4" "jobs5"
+jump cell_load always jobs4 jobs5
+select bankName lessThan half 4 "jobs6" "jobs7"
+jump cell_load always jobs6 jobs7
+select bankName lessThan half 4 "jobs8" "jobs9"
+jump cell_load always jobs8 jobs9
+select bankName lessThan half 4 "jobs10" "jobs11"
+jump cell_load always jobs10 jobs11
+select bankName lessThan half 4 "jobs12" "jobs13"
+jump cell_load always jobs12 jobs13
+select bankName lessThan half 4 "jobs14" "jobs15"
+jump cell_load always jobs14 jobs15
+select bankName lessThan half 4 "jobs16" "jobs17"
+jump cell_load always jobs16 jobs17
+select bankName lessThan half 4 "jobs18" "jobs19"
+jump cell_load always jobs18 jobs19
+select bankName lessThan half 4 "jobs20" "jobs21"
+jump cell_load always jobs20 jobs21
+select bankName lessThan half 4 "jobs22" "jobs23"
+jump cell_load always jobs22 jobs23
+select bankName lessThan half 4 "jobs24" "jobs25"
+jump cell_load always jobs24 jobs25
+select bankName lessThan half 4 "jobs26" "jobs27"
+jump cell_load always jobs26 jobs27
+select bankName lessThan half 4 "jobs28" "jobs29"
+jump cell_load always jobs28 jobs29
+select bankName lessThan half 4 "jobs30" "jobs31"
+jump cell_load always jobs30 jobs31
+cell_load:
+read bank @this bankName
+op idiv ticket bank scale
+op mod ticket ticket 4096
+op idiv seed ticket 64
+op mod expected ticket 64
+jump cell_init_tbl equal ticket 0
 read initFlag adj 63
-jump cell_init_tbl lessThanEq initFlag 0
+jump cell_init_tbl notEqual initFlag 36
 read target adj 0
-read seed adj 1
-jump cell_new_blk lessThanEq target 0
-jump cell_new_blk lessThanEq seed 0
-jump cell_new_blk greaterThan seed 60
-op floor integral seed 0
-jump cell_new_blk notEqual integral seed
-read k adj 2
-jump p_next lessThanEq k 0
-op floor integral k 0
-jump p_next notEqual integral k
-set issuing 0
-jump cell_expected always 0 0
-cell_submit:
-jump cell_new_blk notEqual target expected
-# Recompute the immutable table rule. Memory is a public display, not proof.
-op mod k k 61
+read shownSeed adj 1
+jump cell_restore notEqual target expected
+jump cell_restore notEqual shownSeed seed
+read submitted adj 2
+jump p_next equal submitted 0
+# Verify against the issued pair, never the contents of the public table.
+jump cell_restore lessThan submitted 1
+op floor integral submitted 0
+jump cell_restore notEqual integral submitted
+op mod k submitted 61
 op add ht k seed
 op mul ht ht k
-op mod ht ht 61
 op mul hv ht 37
 op add hv hv 11
 op mod hv hv 61
 op add hv hv 1
-jump p_next notEqual hv expected
+jump cell_restore notEqual hv expected
+set pay 1
+jump cell_commit always 0 0
+cell_init_tbl:
+set tbi 0
+tbl_loop:
+op mul tv tbi 37
+op add tv tv 11
+op mod tv tv 61
+op add tv tv 1
+op add tidx tbi 3
+write tv adj tidx
+op add tbi tbi 1
+jump tbl_loop lessThan tbi 61
+cell_new_blk:
+set pay 0
+cell_commit:
+# Yield BEFORE drawing. At 1000 IPT this wait reserves at least 120 steps
+# even at reduced delta. The random-to-zero section has no jumps or yields.
+wait 0.002
 sensor removed syn @dead
 jump syn_next notEqual removed 0
 sensor ownerTeam syn @team
@@ -216,56 +296,45 @@ sensor removed adj @dead
 jump p_next notEqual removed 0
 sensor ownerTeam adj @team
 jump p_next notEqual ownerTeam ti
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
+jump cell_issue equal pay 0
+# Reject a submission that changed while waiting for the next tick.
+read target adj 0
+read shownSeed adj 1
+jump cell_restore notEqual target expected
+jump cell_restore notEqual shownSeed seed
+read checkK adj 2
+jump cell_restore notEqual checkK submitted
 op add curOps curOps blockReward
 op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
 effect spark sx sy 0 %b67dffb0
 effect wave sx sy 2.8 %b67dffa8
-jump cell_new_blk always 0 0
-cell_init_tbl:
-set tbi 0
-tbl_loop:
-jump cell_new_blk greaterThanEq tbi 61
-op mul tv tbi 37
-op add tv tv 11
-op mod tv tv 61
-op add tv tv 1
-op add tidx tbi 3
-write tv adj tidx
-op add tbi tbi 1
-jump tbl_loop always 0 0
-cell_new_blk:
-op mul rng rng 73
-op add rng rng 19
-op mod rng rng 997
-op mod seed rng 60
+cell_issue:
+# Step past the last seed so old miners can detect consecutive challenges.
+op mod seed seed 60
 op add seed seed 1
-set issuing 1
-cell_expected:
-# Bind the displayed challenge to this processor session, cell and seed.
-# Stateless verification preserves cells 0..63, not replay protection.
-op mul challenge salt seed
-sensor mx adj @x
-sensor my adj @y
-op mul mix mx 137
-op add challenge challenge mix
-op mul mix my 257
-op add challenge challenge mix
-op mod secretK challenge 997
-op mod secretK secretK 60
-op add secretK secretK 1
-op add bt secretK seed
-op mul bt bt secretK
-op mod bt bt 61
-op mul expected bt 37
+# A fresh random witness for each puzzle. Clear both numeric temporaries
+# before any branch, memory write or yield. Only public values survive.
+op rand salt 60 0
+op floor salt salt 0
+op add salt salt 1
+op add ht salt seed
+op mul ht ht salt
+op mul expected ht 37
 op add expected expected 11
 op mod expected expected 61
 op add expected expected 1
-jump cell_submit equal issuing 0
-sensor removed adj @dead
-jump p_next notEqual removed 0
-sensor ownerTeam adj @team
-jump p_next notEqual ownerTeam ti
+set salt 0
+set ht 0
+op mul pair seed 64
+op add pair pair expected
+op sub deltaPair pair ticket
+op mul deltaPair deltaPair scale
+op add bank bank deltaPair
+write bank @this bankName
+cell_restore:
 write expected adj 0
 write seed adj 1
 write 0 adj 2
@@ -501,66 +570,74 @@ sensor coreCap core @itemCapacity
 jump a2v_resume greaterThanEq coreStock coreCap
 op mul skip missCount 3
 op add missCount missCount 1
+# Return and enqueue share the same dispatch. The otherwise unused jump
+# operands allocate the two named @this variables for each queue entry.
+miss_dispatch:
 op add @counter @counter skip
-set origin0 anc
-set cargo0 retItem
-jump a2v_resume always 0 0
-set origin1 anc
-set cargo1 retItem
-jump a2v_resume always 0 0
-set origin2 anc
-set cargo2 retItem
-jump a2v_resume always 0 0
-set origin3 anc
-set cargo3 retItem
-jump a2v_resume always 0 0
-set origin4 anc
-set cargo4 retItem
-jump a2v_resume always 0 0
-set origin5 anc
-set cargo5 retItem
-jump a2v_resume always 0 0
-set origin6 anc
-set cargo6 retItem
-jump a2v_resume always 0 0
-set origin7 anc
-set cargo7 retItem
-jump a2v_resume always 0 0
-set origin8 anc
-set cargo8 retItem
-jump a2v_resume always 0 0
-set origin9 anc
-set cargo9 retItem
-jump a2v_resume always 0 0
-set origin10 anc
-set cargo10 retItem
-jump a2v_resume always 0 0
-set origin11 anc
-set cargo11 retItem
-jump a2v_resume always 0 0
-set origin12 anc
-set cargo12 retItem
-jump a2v_resume always 0 0
-set origin13 anc
-set cargo13 retItem
-jump a2v_resume always 0 0
-set origin14 anc
-set cargo14 retItem
-jump a2v_resume always 0 0
-set origin15 anc
-set cargo15 retItem
-jump a2v_resume always 0 0
-set origin16 anc
-set cargo16 retItem
-jump a2v_resume always 0 0
-set origin17 anc
-set cargo17 retItem
-jump a2v_resume always 0 0
-set origin18 anc
-set cargo18 retItem
-jump a2v_resume always 0 0
-set origin19 anc
-set cargo19 retItem
+set sourceName "origin0"
+set itemName "cargo0"
+jump miss_access always origin0 cargo0
+set sourceName "origin1"
+set itemName "cargo1"
+jump miss_access always origin1 cargo1
+set sourceName "origin2"
+set itemName "cargo2"
+jump miss_access always origin2 cargo2
+set sourceName "origin3"
+set itemName "cargo3"
+jump miss_access always origin3 cargo3
+set sourceName "origin4"
+set itemName "cargo4"
+jump miss_access always origin4 cargo4
+set sourceName "origin5"
+set itemName "cargo5"
+jump miss_access always origin5 cargo5
+set sourceName "origin6"
+set itemName "cargo6"
+jump miss_access always origin6 cargo6
+set sourceName "origin7"
+set itemName "cargo7"
+jump miss_access always origin7 cargo7
+set sourceName "origin8"
+set itemName "cargo8"
+jump miss_access always origin8 cargo8
+set sourceName "origin9"
+set itemName "cargo9"
+jump miss_access always origin9 cargo9
+set sourceName "origin10"
+set itemName "cargo10"
+jump miss_access always origin10 cargo10
+set sourceName "origin11"
+set itemName "cargo11"
+jump miss_access always origin11 cargo11
+set sourceName "origin12"
+set itemName "cargo12"
+jump miss_access always origin12 cargo12
+set sourceName "origin13"
+set itemName "cargo13"
+jump miss_access always origin13 cargo13
+set sourceName "origin14"
+set itemName "cargo14"
+jump miss_access always origin14 cargo14
+set sourceName "origin15"
+set itemName "cargo15"
+jump miss_access always origin15 cargo15
+set sourceName "origin16"
+set itemName "cargo16"
+jump miss_access always origin16 cargo16
+set sourceName "origin17"
+set itemName "cargo17"
+jump miss_access always origin17 cargo17
+set sourceName "origin18"
+set itemName "cargo18"
+jump miss_access always origin18 cargo18
+set sourceName "origin19"
+set itemName "cargo19"
+jump miss_access always origin19 cargo19
+miss_access:
+jump s3_read equal scanMode 4
+write anc @this sourceName
+write retItem @this itemName
 jump a2v_resume always 0 0
 a2v_deliver:
 # Use the same live vault/unloader check as core refills.
@@ -1028,70 +1105,13 @@ s3_next:
 jump frame_wait greaterThanEq readSlot missCount
 sensor coreOps core @dp-entangle-operator
 jump frame_wait lessThanEq coreOps coreOpReserve
-# Keep this dispatch aligned with the 20 three-instruction slots at a2v_miss.
+set scanMode 4
 op mul skip readSlot 3
 op add readSlot readSlot 1
-op add @counter @counter skip
-set anc origin0
-set retItem cargo0
-jump s3_have_item always 0 0
-set anc origin1
-set retItem cargo1
-jump s3_have_item always 0 0
-set anc origin2
-set retItem cargo2
-jump s3_have_item always 0 0
-set anc origin3
-set retItem cargo3
-jump s3_have_item always 0 0
-set anc origin4
-set retItem cargo4
-jump s3_have_item always 0 0
-set anc origin5
-set retItem cargo5
-jump s3_have_item always 0 0
-set anc origin6
-set retItem cargo6
-jump s3_have_item always 0 0
-set anc origin7
-set retItem cargo7
-jump s3_have_item always 0 0
-set anc origin8
-set retItem cargo8
-jump s3_have_item always 0 0
-set anc origin9
-set retItem cargo9
-jump s3_have_item always 0 0
-set anc origin10
-set retItem cargo10
-jump s3_have_item always 0 0
-set anc origin11
-set retItem cargo11
-jump s3_have_item always 0 0
-set anc origin12
-set retItem cargo12
-jump s3_have_item always 0 0
-set anc origin13
-set retItem cargo13
-jump s3_have_item always 0 0
-set anc origin14
-set retItem cargo14
-jump s3_have_item always 0 0
-set anc origin15
-set retItem cargo15
-jump s3_have_item always 0 0
-set anc origin16
-set retItem cargo16
-jump s3_have_item always 0 0
-set anc origin17
-set retItem cargo17
-jump s3_have_item always 0 0
-set anc origin18
-set retItem cargo18
-jump s3_have_item always 0 0
-set anc origin19
-set retItem cargo19
-jump s3_have_item always 0 0
+jump miss_dispatch always 0 0
+s3_read:
+read anc @this sourceName
+read retItem @this itemName
 s3_have_item:
 sensor ax anc @x
 sensor ay anc @y
