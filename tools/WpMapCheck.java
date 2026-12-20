@@ -24,7 +24,7 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--scathe]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
@@ -72,6 +72,9 @@ public class WpMapCheck implements ApplicationListener {
                 argv[0], world.width(), world.height(), rules.pvp, rules.canGameOver);
             if (argv.length > 1 && argv[1].equals("--scathe")) {
                 checkScathe();
+            } else if (argv.length > 1 && argv[1].equals("--mcv-deploy")) {
+                require(argv.length == 2, "--mcv-deploy runs the embedded script, omit sourceDir");
+                checkNearDeployment();
             } else if (argv.length > 1 && argv[1].equals("--mcv-stock")) {
                 require(argv.length == 2, "--mcv-stock runs the embedded script, omit sourceDir");
                 checkSharedStock();
@@ -352,6 +355,60 @@ public class WpMapCheck implements ApplicationListener {
             require(stockCell(209+id).numi()==-1, "expected empty reserve for team " + id);
         }
         System.out.println("PASS four teams x 25 items, vault detach, MCV death, save/reload, partial and complete refill");
+    }
+
+    // Exercise the embedded program under normal scheduling. Reapply only
+    // player input each tick, never the vehicle's position or raw aim fields.
+    private static void checkNearDeployment() {
+        require(world.width()==360 && world.height()==360 && state.rules.pvp, "requires Radiation Sickness");
+        logic.play();
+        Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+        for (int i=0; i<120; i++) tick();
+        for (String id : List.of("dp-aleph", "dp-bet", "dp-gimel")) {
+            var type = content.unit(id);
+            require(type.aimDst == 0f, id + " minimum aim distance " + type.aimDst);
+        }
+        deployAt(80, 120, 0.125f, false);
+        deployAt(100, 120, 0.875f, false);
+        deployAt(120, 120, 2f, true);
+    }
+
+    private static void deployAt(int x, int y, float offset, boolean belt) {
+        var team = Team.sharded;
+        for (int i=x-4; i<=x+4; i++) for (int j=y-4; j<=y+4; j++) {
+            world.tile(i,j).setBlock(Blocks.air);
+            world.tile(i,j).setFloor(Blocks.stone.asFloor());
+        }
+        var target = world.tile(x+Math.round(offset), y);
+        if (belt) target.setBlock(Blocks.conveyor, team);
+        var car = content.unit("dp-aleph").spawn(team, x*tilesize, y*tilesize);
+        var driver = mindustry.gen.Player.create();
+        driver.team(team);
+        driver.unit(car);
+        driver.set(car);
+        driver.add();
+        int elapsed = 0;
+        while (elapsed < 300) {
+            require(driver.unit()==car && !car.dead, "lost carrier before deployment");
+            driver.mouseX = (x+offset)*tilesize;
+            driver.mouseY = y*tilesize;
+            driver.shooting = true;
+            // Exercise the same minimum-distance handling as player input.
+            car.aim(driver.mouseX, driver.mouseY);
+            require(car.aimX==driver.mouseX && car.aimY==driver.mouseY, "aim moved off cursor");
+            car.controlWeapons(true);
+            tick();
+            elapsed++;
+            require(!state.gameOver && state.rules.canGameOver, "unexpected victory rule change");
+            if (target.block() == Blocks.coreShard) break;
+            require(car.within(x*tilesize, y*tilesize, 0.001f),
+                "MCV drift after " + elapsed + " ticks to " + car.x/tilesize + "," + car.y/tilesize);
+            if (belt) require(target.block()==Blocks.conveyor, "conveyor removed before deployment");
+        }
+        require(elapsed>=60 && target.block()==Blocks.coreShard && target.build.tile==target
+            && target.team()==team && !car.isValid(), "failed deploy at offset " + offset + " after " + elapsed + " ticks");
+        driver.remove();
+        System.out.printf("PASS stationary hold at %.3f tiles, conveyor=%s, deployed in %d ticks%n", offset, belt, elapsed);
     }
 
     private static void checkLastCore() {

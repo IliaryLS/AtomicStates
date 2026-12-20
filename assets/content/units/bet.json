@@ -1,5 +1,6 @@
 {
   "hitSize": 26,
+  "aimDst": 0,
   "type": "tank",
   "tankMoveVolume": 0.3,
   "speed": 0.8,

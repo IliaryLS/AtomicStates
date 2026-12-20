@@ -6,7 +6,7 @@
 
 | 位置 | 内嵌脚本和源码 | 版本 | 指令数 | 开局与运行条件 |
 | --- | --- | --- | ---: | --- |
-| (0,0) | [移动核心](mcv-core-wp.mlog) | 2.5 | 573 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。默认保留末核，允许贴仓收核，按队自动补仓 |
+| (0,0) | [移动核心](mcv-core-wp.mlog) | 2.6 | 574 | `cell1` 连到 (1,0) 同队世界内存元，(2,0) 留空。默认保留末核，允许贴仓收核，按队自动补仓 |
 | (0,1) | [巡弋反导](https://github.com/IliaryLS/AtomicStates/blob/0fcc7e8/scripts/scathe-antimissile-wp.mlog) | 2.1 | 474 | 钛弹、有油、有射程内敌方导弹。手控优先，最多为 16 座炮记录可主动清除的射击指令 |
 | 见下表 | [纠缠物流](https://github.com/IliaryLS/AtomicStates/blob/9516973/scripts/entangle-logistics-wp.mlog) | 0.12 | 每座 998 | 每队 1 座，独立链接同队 512 格世界内存元。每轮最多补 96 仓。只读已启用的同队贴边装卸器，空选镜像非算子货物 |
 | (2,1) | [辐射病事件](radiation-sickness-wp.mlog) | 2.2 | 328 | 588 秒开始锁定，600 秒撞击，完成后 `stop`。另外七座继续运行 |
@@ -38,6 +38,14 @@ v0.12 支持玩家处理器通过 `control enabled` 管理纠缠运输。禁用�
 - 以 (179.5, 179.5) 为中心向外扫过横纵坐标 170–189 的区域。仅将无覆盖层的 `@molten-slag` 换成 `@char`，当前地图共 288 格。外围 1,832 格矿渣不变。动画不生成伤害弹、不擦除建筑。
 - 冲击波约 0.58 秒后抵达原有四组 2×2 落点。占位时按 90° 旋转对称在四片 8×8 区域寻找空位。49 组候选全被占用时取消活化晶生成，仍执行撞击、地面冷却和通知。
 - 撞击和活化分别使用 `as-radiation-impact-v1`、`as-radiation-outbreak-v1` 持久标记。读档或重置程序时避免重复播放及重复生成。制作新图请使用未触发的开局地图。
+
+### 近距离展开
+
+接管 MCV 后，瞄准车身三格内的落点，按住射击一秒。三代车的 `aimDst` 均为 0，可以贴着车身瞄准。读条期间车辆不会被拖向准星。瞄准超过三格时，通用脚本默认在车下展开。换到另一落点会重新计时，提交前还会复查驾驶者、射击状态、位置和整片占地。
+
+**展开会直接覆盖占地内的传送带等非实心建筑，包括友方和敌方建筑，不会返还材料。** 预览和提交按方块的 `@solid` 逐格判断。实心方块、越界、深水等禁用地面仍会阻止展开。世处右侧两格的缓存位置必须留空。
+
+从 v2.5 升级时，同步更新地图内的 MCV 程序与 `aleph.json`、`bet.json`、`gimel.json` 三份单位定义，保留 `cell1` 链接和原有库存。旧存档仍保留原程序和单位定义。
 
 ### 末核保护
 
@@ -83,6 +91,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --blocked
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-mobile
 java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-stock
+java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-deploy
 ```
 
 第一条命令只盘点，打印坐标、队伍、开关、内存链接、编译长度、内嵌代码与源文件的规范化摘要以及缺失的 DP 常量。其他地图也可单独盘点。机械推进保留专用算力与奖励参数，蓝图实验室还有大量辅助处理器。出现 `DIFF` 时先比对用途和参数。
@@ -93,13 +102,15 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-stock
 
 `--mcv-stock` 在《辐射病》内存副本中让四队同时长按收核，逐队核对 25 种物品。摧毁所有载具并移除测试玩家，存读档后分别消耗物品，复查自动补仓和重建核心后的库存。分别用 v160.7 和 v160.8 的服务端 JAR 运行，确保两个版本脱离的仓库都为空。另用 [WpMcvCheck](../tools/WpMcvCheck.java) 和蓝图实验室地图测试贴仓循环、写入被拒绝、回滚、末核与其他异常路径。
 
+`--mcv-deploy` 在《辐射病》里检查三代车的最小瞄准距离，通过游戏的 `aim` 和 `controlWeapons` 逐 tick 输入。固定瞄准距初代车 0.125、0.875 和 2 格的位置，验证车身不漂移，最后一项还检查传送带只在展开成功时被覆盖。
+
 ## 脚本配置对照
 
 以下四份通用脚本各自独立运行，物流按队伍分别部署。单个处理器最多 1,000 条指令，逐个检查程序长度、每轮实际执行量和每 tick 预算。
 
 | 脚本 | 版本 | 指令数 | 链接要求 | 默认生效队伍 | 职责 |
 | --- | --- | --- | --- | --- | --- |
-| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.5 | 573 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心收起、展开、碾压。每队共享缓存并自动补仓，含万象合金和纠缠算子 |
+| [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.6 | 574 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心收起、展开、碾压。每队共享缓存并自动补仓，含万象合金和纠缠算子 |
 | [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.3 | 993 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化、日晷种子落地 |
 | [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.1 | 474 | 无 | `1..6` | 「巡弋」装填钛弹自动拦截敌方核弹/经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.12 | 998 | 每队独占同队 `world-cell`，链接名 `cell1` | 仅处理器所属队伍 | 量子纠缠物流：贴边信息板说明、相织布 `@efficiency` 断供停产、贴边逻辑自动禁用+对数产出(支持 `@timescale` 超速) / 61格PoW、优先级(节点→仓＞核心→仓＞回核)、最低库存优先+同库存就近分配、只读同队且启用的贴边装卸器配置，空选镜像全部非算子物品（单项低于 100 时最多补至 200，核心保留 30 算子），支持多核心就近分配 |

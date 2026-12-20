@@ -172,18 +172,20 @@ public class WpMcvCheck implements ApplicationListener {
 
     void preview(Unit car, mindustry.world.Block type, int x, int y) {
         float shift = type.size == 4 ? 0.5f : 0;
-        car.set((x+shift)*8,(y+shift)*8);
-        aim(car,x+shift,y+shift);
+        preview(car,type,x+shift,y+shift,x+shift,y+shift);
+    }
+
+    void preview(Unit car, mindustry.world.Block type, float x, float y, float aimX, float aimY) {
+        car.set(x*8,y*8);
+        car.aim(aimX*8,aimY*8,true);
+        car.isShooting = true;
         v("MCV").setobj(car);
         v("MCV.typ").setobj(car.type);
         v("deploy.typ").setobj(type);
-        v("x").setnum(x+shift);
-        v("y").setnum(y+shift);
-        v("displaymod").setnum(0);
         v("ctrl").setnum(car.sense(LAccess.controlled));
         v("owner").setobj(car.senseObject(LAccess.controller));
         v("frame").setnum(v("frame").num()+3);
-        go("deploy_use_self");
+        go("deploy_aim");
         runTo("next_mcv_unit");
     }
 
@@ -498,7 +500,10 @@ public class WpMcvCheck implements ApplicationListener {
             Tile edge=world.tile(goal.x+right,goal.y+right);
             edge.setBlock(conveyor,Team.get(2));
             preview(car,type,goal.x,goal.y);
-            check(v("available").num()==0 && !car.dead && edge.block()==conveyor,"enemy conveyor blocked "+type);
+            check(v("available").num()==1 && !car.dead && edge.block()==conveyor,"non-solid conveyor allowed "+type);
+            edge.setBlock(copperWall,ti);
+            preview(car,type,goal.x,goal.y);
+            check(v("available").num()==0 && !car.dead && edge.block()==copperWall,"solid wall blocked "+type);
             edge.setBlock(air);
             edge.setFloor(deepwater.asFloor());
             preview(car,type,goal.x,goal.y);
@@ -509,9 +514,31 @@ public class WpMcvCheck implements ApplicationListener {
             deploy();
             check(edge.block()==copperWall && !car.dead && read(50)==11, "late obstruction "+type);
             edge.setBlock(air);
-            preview(car,type,goal.x,goal.y);
+            float cx=goal.x+type.offset/8, cy=goal.y+type.offset/8;
+            preview(car,type,cx-2,cy,cx,cy);
+            car.isShooting=false;
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "late release "+type);
+            preview(car,type,cx-2,cy,cx,cy);
+            car.aim((cx-2)*8,(cy+2)*8,true);
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "late aim change "+type);
+            preview(car,type,cx-2,cy,cx,cy);
+            car.set((cx-4)*8,cy*8);
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "left deployment range "+type);
+            preview(car,type,cx,cy,cx+4,cy);
+            check(v("displaymod").num()==1 && v("tile.x").num()==goal.x && v("tile.y").num()==goal.y,
+                "far aim previews under carrier "+type);
+            goal.setBlock(titaniumConveyor,ti);
+            // At the three-tile limit the rounded center can be farther away.
+            preview(car,type,cx-3.25f,cy,cx-0.25f,cy);
+            check(v("tile.x").num()==goal.x && car.x==(cx-3.25f)*8 && car.y==cy*8,
+                "near aim stays put at range limit "+type);
+            edge.setBlock(conveyor,Team.get(2));
             int steps=deploy();
-            check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0, "valid "+type+" steps="+steps);
+            check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0,
+                "replace own and late enemy conveyors "+type+" steps="+steps);
             check(world.tile(goal.x-left,goal.y-left).build==goal.build && edge.build==goal.build && world.tile(goal.x+right+1,goal.y).block()==air, "footprint "+type);
             goal.setBlock(air);
         }
