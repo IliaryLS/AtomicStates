@@ -11,19 +11,19 @@ public final class HighMinerSprites {
     private static void nelumbo(Path out) throws IOException {
         var p = new PlantagoSprites.Hull(98,188);
         // Faceted fan. The three pairs of leaves share a solid root, with
-        // clear notches between the leading edges and behind the engines.
+        // clear notches between the leading edges and around the central nozzle.
         p.face(base, 0,0, 9,0, 30,21, 30,33, 39,42, 65,16, 73,16, 78,21,
             78,53, 68,63, 83,63, 98,78, 98,113, 82,129, 74,129, 68,123,
             60,131, 73,144, 73,156, 41,188, 32,188, 18,174, 18,159,
-            26,151, 15,140, 0,155);
-        // Large aft vanes. The two nozzles sit 40 px off centre, 88 px aft.
+            26,151, 0,151);
+        // A straight exhaust lip keeps the flame clear of the aft vanes.
         p.face(mid, 19,119, 35,103, 51,119, 51,130, 68,147, 68,155,
             44,179, 30,179, 22,171, 22,165, 38,149, 19,130);
         p.face(top, 40,128, 52,128, 66,142, 66,148, 59,155, 40,136);
         p.bar(base, 37,169, 6,-13);
         p.bar(rose, 26,137, 7,11);
         p.bar(pink, 26,132, 7,11);
-        p.face(mid, 0,100, 24,124, 24,130, 0,154);
+        p.face(mid, 0,100, 24,124, 24,130, 8,146, 0,146);
 
         // Outer sweep, with one long inset on each wing.
         p.face(mid, 29,77, 43,63, 83,63, 98,78, 98,105, 81,122, 74,122);

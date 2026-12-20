@@ -10,6 +10,8 @@ import arc.struct.Seq;
 import arc.util.ScreenUtils;
 import arc.util.Time;
 import mindustry.ClientLauncher;
+import mindustry.ai.types.AssemblerAI;
+import mindustry.world.blocks.units.UnitAssembler;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.core.GameState;
@@ -222,6 +224,56 @@ public class PlantagoRender extends ClientLauncher {
         Groups.unit.update();
     }
 
+    static void assembly() {
+        Groups.clear();
+        var block = (UnitAssembler)content.block("dp-unlimited-assembler");
+        var drone = content.unit("dp-unlimited-drone");
+        if (drone == null || block.droneType != drone || !drone.region.found() || !drone.cellRegion.found()
+                || drone.region != Core.atlas.find(drone.name) || drone.cellRegion != Core.atlas.find(drone.name + "-cell")
+                || drone.fullIcon != drone.region || drone.uiIcon != drone.region)
+            throw new AssertionError("Missing assembler-specific drone sprite");
+        drone.region.texture.setFilter(Texture.TextureFilter.nearest);
+        drone.cellRegion.texture.setFilter(Texture.TextureFilter.nearest);
+        frame(72, Color.valueOf("383c4b"));
+        Team[] teams = {Team.sharded, Team.crux, Team.green};
+        for (int i = 0; i < teams.length; i++) {
+            var preview = drone.create(teams[i]);
+            preview.set(12 + 24*i, 17.5f);
+            preview.rotation = 90 - 45*i;
+            preview.elevation = 1;
+            preview.shadowAlpha = 0;
+            preview.draw();
+        }
+        save("unlimited-drone", width, 440);
+
+        // Use the factory's normal spawn, tether and positioning path. Simulate full supply for this render.
+        Time.setDeltaProvider(() -> 1f);
+        Time.delta = 1f;
+        state.rules.unitCap = 100;
+        world.tile(18, 12).setBlock(block, Team.sharded, 0);
+        var factory = (UnitAssembler.UnitAssemblerBuild)world.tile(18, 12).build;
+        for (int i = 0; i < 1600; i++) {
+            factory.power.status = factory.efficiency = 1f;
+            factory.updateTile();
+            tickScene();
+        }
+        if (factory.units.size != 4 || factory.progress <= 0 || factory.warmup < 0.9f)
+            throw new AssertionError("Assembler stalled " + factory.units.size + " " + factory.progress);
+        frame(450, Color.valueOf("343743"));
+        Draw.z(Layer.block);
+        factory.draw();
+        factory.drawTeam();
+        for (var u : factory.units) {
+            if (u.type != drone || !((AssemblerAI)u.controller()).inPosition())
+                throw new AssertionError("Missing drone at corner " + u);
+            u.draw();
+        }
+        save("assembly", 976, height);
+        System.out.println("PASS assembly drones=" + factory.units.size + " progress=" + factory.progress);
+        factory.tile.remove();
+        Groups.clear();
+    }
+
     static void support() {
         float w = 570f, y = w*height/(2*width), left = 139, right = 422;
         var bg = Color.valueOf("343743");
@@ -361,6 +413,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.green, 0, "right");
             compare();
             support();
+            assembly();
             suppression();
             System.out.println("PASS");
             System.exit(0);

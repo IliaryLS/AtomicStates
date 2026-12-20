@@ -23,7 +23,7 @@
 
 - 机体和队色层按 45° 增量切面，用水平、垂直与对角直线围成大色块。机身的三档灰色为 `#b0bac0`、`#989aa4`、`#6e7080`，装饰用 `#ffb6c1`，背光面用 `#b27f87`。
 - 队色单独放在 `-cell.png`，随所属队伍着色。图中的黄标是队色，彼岸花中央的红色光球来自修复压制。换队时粉色装甲保持原色。
-- 机身四周留出 4 像素透明边距，外描边由游戏生成。双引擎沿机尾方向喷射。调整仅涉及显示，碰撞体积、移动和能力数值保持不变。
+- 机身四周留出 4 像素透明边距，外描边由游戏生成。野百合、金芙蓉各用一台中置引擎，左右尾甲围出单个喷口，彼岸花保留双引擎。调整仅涉及显示，碰撞体积、移动和能力数值保持不变。
 
 用 JDK 17 在仓库根目录重绘到临时目录并检查贴图。
 
@@ -35,7 +35,19 @@ java tools/PlantagoSpriteCheck.java dist/redraw
 java tools/PlantagoSpriteCheck.java assets
 ```
 
-生成器逐边校验角度。检查器读取六组 PNG，核对色板、透明度、队色覆盖和描边留白。更新源图后需用 PatchEditor 重建对应单位的轮廓缓存，再检查客户端实际加载的图层。
+生成器逐边校验角度。检查器读取五阶主机、珠芽和未央装配无人机共七组 PNG，核对色板、透明度、队色覆盖和描边留白。更新源图后需用 PatchEditor 重建对应单位的轮廓缓存，再检查客户端实际加载的图层。
+
+## 未央装配无人机
+
+![未央装配无人机的三种队色与朝向](unlimited-drone.png)
+
+未央单位组装厂专用的装配无人机 `dp-unlimited-drone` 使用同一套灰色与粉色装甲。前端两片夹臂向内合拢，中央八角面板显示队色，尾部是一台中置引擎。机身可见范围为 40×44 像素。它在装配区四角定位，和彼岸花释放的维修无人机珠芽各有分工。
+
+![未央组装厂的四架装配无人机向潮界投出装配光束](assembly.png)
+
+未央通过 `droneType` 绑定专用机体。四架无人机沿用原版建筑绑定与装配 AI，按原有速度飞向四角。三座原版组装厂仍使用原版装配无人机。潮界配方、无人机数量和装配用时均保持原值，单独更新未央无需世处。
+
+已有机组在读档时按实体 ID 重新关联，原有无人机会继续工作，损失后才补充新机。测试在同一版本内模拟一座使用原版机的未央，与一座使用新机的未央同时保存、读档。两座厂均保留机组和装配进度，旧机组损失一架后成为三旧一新。尚未用历史实战存档验证跨版本迁移。
 
 ## 编队支援
 
@@ -96,8 +108,8 @@ java tools/PlantagoSpriteCheck.java assets
 
 ```powershell
 $jar = "server-release.jar"
-javac -encoding UTF-8 -cp $jar -d dist/tests tools/GlintGameplay.java tools/PlantagoGameplay.java tools/PlantagoEcologyCheck.java tools/PlantagoLogisticsCheck.java tools/WpEcologyCheck.java tools/WpMapCheck.java
-foreach ($test in "PlantagoGameplay","PlantagoEcologyCheck","PlantagoLogisticsCheck","GlintGameplay","WpEcologyCheck") {
+javac -encoding UTF-8 -cp $jar -d dist/tests tools/GlintGameplay.java tools/AssemblyDroneCheck.java tools/PlantagoGameplay.java tools/PlantagoEcologyCheck.java tools/PlantagoLogisticsCheck.java tools/WpEcologyCheck.java tools/WpMapCheck.java
+foreach ($test in "AssemblyDroneCheck","PlantagoGameplay","PlantagoEcologyCheck","PlantagoLogisticsCheck","GlintGameplay","WpEcologyCheck") {
     java "-Dfile.encoding=UTF-8" -cp "dist/tests;$jar" $test
     if ($LASTEXITCODE) { throw $test }
 }
@@ -106,13 +118,14 @@ java "-Dfile.encoding=UTF-8" -cp "dist/tests;$jar" WpMapCheck "maps/辐射病-�
 
 | 层面 | 本轮检查 |
 | --- | --- |
-| 静态 | 资源包结构、JSON、十一项内容及双语名称、图层引用、地图差异和程序指令数 |
+| 静态 | 资源包结构、JSON、十三项内容及双语名称、图层引用、地图差异和程序指令数 |
 | 游戏无头 | 同一独影载荷经过五座实际重构厂，实供物品和液体、模拟满供电。验证采运、无矿、满仓、恒速、免疫和浮光系回归 |
 | 矿床 | 5 格边界、飞越、最近单株、多人队伍、多机竞争、占位保护、四档耗竭与恢复、自动换矿交货、两种低血量转队和存读档 |
 | 编队支援 | 芙蓉超速的逐刻回血、出圈失效、同名状态刷新、原版超频共存，待命和采矿时的修复、同型机倍率、友军护盾上限、远处友军与敌军对照 |
 | 修复压制 | 同队和敌队修理器对照、18 与 19 格边界、母机撤离后恢复维修、圈外修复圈内普通墙 |
 | 高阶物流 | 同队整舱回运、无算子回航、满仓和竞争、模拟拒收与扣费失败、珠芽维修建筑、数量上限、母机死亡与存读档 |
 | 地图 | `--miners scripts` 单独检查三座世处、五段配方和运行进度。`--full scripts` 另检查《辐射病》全套程序、爆发事件、读档和四队各 96 仓的 3600 tick 物流回归 |
-| 桌面与编辑器 | `PlantagoRender.java` 在桌面客户端绘制机体、矿床和压制效果。PatchEditor v1.19 导入、导出、再次导入后十一项均存在。仍有既有的 `dp-sonar` 声音缺失警告 |
+| 未央装配 | `AssemblyDroneCheck.java` 验证三个原版厂、四架专属无人机就位、按原配方实际投入载荷和物料、潮界出厂、读档补机与拆厂清退 |
+| 桌面与编辑器 | `PlantagoRender.java` 在桌面客户端绘制机体、矿床、压制效果和四架无人机的装配光束。装配截图模拟满供，完整生产在无头端单独检验。PatchEditor v1.19 导入、导出、再次导入后十三项均存在。仍有既有的 `dp-sonar` 声音缺失警告 |
 
 尚未验证多人联机同步、完整 PvP 对局平衡或大规模矿机群负载。上面的物流压力测试针对原有纠缠仓。

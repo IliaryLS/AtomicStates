@@ -8,7 +8,7 @@ import javax.imageio.ImageIO;
 
 /** JDK 17+, from the repository root: java tools/PlantagoSpriteCheck.java [assets] */
 public class PlantagoSpriteCheck {
-    static final String[] ids = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil"};
+    static final String[] ids = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil", "unlimited-drone"};
     static final Set<Integer> palette = Set.of(0xffb0bac0, 0xff989aa4, 0xff6e7080, 0xffffb6c1, 0xffb27f87);
 
     static BufferedImage read(Path path) throws IOException {

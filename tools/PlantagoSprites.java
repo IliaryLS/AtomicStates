@@ -141,11 +141,10 @@ public final class PlantagoSprites {
 
     private static void lilium(Path out) throws IOException {
         var p = new Hull(42,80);
-        // Three lobes at the leading edge. The central break between the
-        // paired motors remains visible from the rear.
+        // Three leading lobes. The short aft vanes frame a single central nozzle.
         p.face(base, 0,0, 4,0, 14,10, 14,18, 19,18, 31,6, 35,6,
             35,19, 27,27, 27,32, 42,47, 42,55, 34,63, 29,63,
-            25,59, 25,71, 16,80, 12,80, 0,68);
+            25,59, 25,71, 16,80, 13,80, 13,74, 7,68, 0,68);
         p.face(mid, 12,25, 31,6, 35,6, 35,16, 17,34, 12,34);
         p.face(top, 12,25, 31,6, 35,6, 35,9, 18,26, 12,26);
         p.bar(rose, 16,26, 5,-10);
@@ -153,7 +152,7 @@ public final class PlantagoSprites {
         p.face(mid, 9,34, 17,26, 21,26, 42,47, 42,51, 34,59, 28,59, 9,40);
         p.face(top, 9,34, 17,26, 21,26, 42,47, 37,52, 28,52, 23,47, 22,47);
         p.bar(base, 23,35, 4,9);
-        p.face(mid, 0,41, 10,41, 25,56, 25,65, 16,74, 12,74, 0,62);
+        p.face(mid, 0,41, 10,41, 25,56, 25,65, 16,74, 15,74, 5,64, 0,64);
         p.face(top, 4,45, 12,45, 23,56, 23,61, 17,67, 4,54);
         p.bar(rose, 12,55, 5,6);
         p.bar(pink, 12,52, 5,6);
@@ -181,6 +180,28 @@ public final class PlantagoSprites {
         p.panel(shade, 0,14, 4,18, 4,20, 0,24);
         p.panel(team, 0,14, 4,18, 0,22);
         p.save(out, "bulbil");
+    }
+
+    private static void assemblyDrone(Path out) throws IOException {
+        var p = new Hull(20,44);
+        // Two inward-facing jaws straddle the assembly beam. The wider
+        // shoulders carry pink plates, leaving a single nozzle aft.
+        p.face(base, 0,14, 5,14, 10,19, 10,10, 6,6, 6,0, 12,0, 18,6, 18,18,
+            20,20, 20,30, 13,37, 9,37, 9,40, 5,44, 0,44);
+        p.face(mid, 6,0, 12,0, 18,6, 18,19, 14,23, 10,19, 10,10, 6,6);
+        p.face(top, 6,0, 12,0, 18,6, 18,11, 15,11, 6,2);
+        p.face(rose, 10,12, 13,9, 18,14, 18,23, 13,28, 10,25);
+        p.face(pink, 10,12, 13,9, 18,14, 18,19, 13,24, 10,21);
+        p.face(mid, 10,28, 20,18, 20,26, 13,33, 10,33);
+        p.face(top, 10,28, 20,18, 20,22, 13,29, 10,29);
+        // Recessed octagonal head with a centred team-coloured locator.
+        p.face(base, 0,14, 5,14, 12,21, 12,31, 5,38, 0,38);
+        p.face(mid, 0,14, 5,14, 10,19, 10,30, 5,35, 0,35);
+        p.face(top, 0,14, 5,14, 10,19, 10,23, 7,23, 3,19, 0,19);
+        p.face(mid, 0,36, 5,36, 5,38, 3,40, 0,40);
+        p.panel(shade, 0,20, 3,20, 6,23, 6,29, 3,32, 0,32);
+        p.panel(team, 0,20, 3,20, 6,23, 6,25, 3,28, 0,28);
+        p.save(out, "unlimited-drone");
     }
 
     // Small lily and crystal insignia used for the dwell status.
@@ -251,6 +272,7 @@ public final class PlantagoSprites {
         centaurea(dir);
         lilium(dir);
         bulbil(dir);
+        assemblyDrone(dir);
         dwell(dir);
         ores(Files.createDirectories(dir.resolve("blocks/environment")));
     }
