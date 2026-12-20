@@ -67,6 +67,8 @@ public class TutorialStoryCheck implements ApplicationListener {
         final LogicBuild wp;
         final String locale;
         boolean spawned, dead, pressed;
+        Object craft = mindustry.content.UnitTypes.alpha;
+        Object cargo;
         double cx, cy, width, height, mx, my, px, py;
 
         Client(String locale, double width, double height) {
@@ -83,6 +85,10 @@ public class TutorialStoryCheck implements ApplicationListener {
             for (var instruction : wp.executor.instructions) {
                 check(!(instruction instanceof LExecutor.NoopI), "unrecognized instruction " + i++);
             }
+        }
+
+        @Override public Object senseObject(LAccess what) {
+            return what == LAccess.type ? craft : what == LAccess.firstItem ? cargo : Senseable.noSensed;
         }
 
         @Override public double sense(LAccess what) {
@@ -135,6 +141,17 @@ public class TutorialStoryCheck implements ApplicationListener {
 
         boolean complete() {
             return visible() && number("finished") == 1 && text().equals(wp.executor.optionalVar("line").obj());
+        }
+
+        void ghost(String block, double x, double y, float size, float degrees) {
+            var ghost = (TextureMarker)markers.get((int)number("id.Ghost"));
+            check(shown("id.Ghost") && shown("id.Border") && ghost.texture.value == content.block(block)
+                && ghost.pos.epsilonEquals((float)x * tilesize, (float)y * tilesize, 0.01f)
+                && number("span") == size && number("angle") == degrees, "missing or misaligned ghost " + block);
+        }
+
+        void clearSite() {
+            check(!shown("id.Ghost") && !shown("id.Border"), "stale ghost in scene " + number("scene"));
         }
 
         void checkAvatar() {
@@ -201,6 +218,21 @@ public class TutorialStoryCheck implements ApplicationListener {
         check(a.markers.size() == 0 && b.markers.size() == 0, "started without players");
         a.enter(248, 92);
         advance(90);
+        check(a.shown("id.Frame") && !a.shown("id") && a.text().contains("通讯请求"), "incoming call");
+        advance(158);
+        check(a.number("reveal") > 0 && a.number("reveal") < 1, "portrait reveal");
+        advance(100);
+        a.expect(15);
+        a.checkAvatar();
+        for (int i = 0; i < 2 && a.number("beat") == 0; i++) a.clickText();
+        if (!a.complete()) a.clickText();
+        check(a.text().contains("物品菜单") && a.text().contains("空地按住射击") && a.text().contains("别松手")
+            && a.number("y.Ping") == 95 && world.tile(248, 95).block() == Blocks.air, "first aim at open ground");
+        String steps = a.readEnding();
+        check(steps.contains("从空地移到核心") && steps.contains("半秒") && a.number("y.Ping") == 92,
+            "drag onto the core without releasing");
+        b.enter(238, 94);
+        checkLanding();
         a.enter(248, 125);
         b.enter(252, 146);
         advance(90);
@@ -266,12 +298,57 @@ public class TutorialStoryCheck implements ApplicationListener {
         checkRepair();
     }
 
+    void checkLanding() {
+        var team = Team.sharded;
+        var shard = world.tile(248, 92);
+        var dock = world.tile(248, 162);
+        shard.remove();
+        var truck = content.unit("dp-aleph").spawn(team, 248 * tilesize, 92 * tilesize);
+        state.teams.updateTeamStats();
+        advance(30);
+        a.expect(16);
+        a.craft = truck.type;
+        advance(30);
+        a.expect(17);
+        a.enter(248, 162);
+        advance(30);
+        a.expect(18);
+        a.ghost("core-shard", 248, 162, 3, 0);
+        a.clickAvatar();
+        a.ghost("core-shard", 248, 162, 3, 0);
+        world.tile(247, 161).setBlock(Blocks.copperWall, team);
+        advance(15);
+        a.clearSite();
+        world.tile(247, 161).remove();
+        truck.remove();
+        a.craft = mindustry.content.UnitTypes.alpha;
+        dock.setBlock(Blocks.coreShard, team);
+        state.teams.updateTeamStats();
+        advance(30);
+        a.expect(19);
+        a.clearSite();
+        dock.build.items.set(Items.metaglass, 50);
+        advance(30);
+        a.expect(25);
+        a.cargo = content.item("dp-myriad-alloy");
+        advance(30);
+        a.expect(26);
+        a.cargo = null;
+        dock.build.items.set(content.item("dp-myriad-alloy"), 4);
+        advance(30);
+        a.expect(27);
+        dock.build.items.set(content.item("dp-myriad-alloy"), 0);
+        System.out.println("PASS incoming call, MCV steps, dock ghost, collision, shared delivery");
+    }
+
     // Feed observations into the map in memory. TutorialStationCheck runs the actual production chains.
     void checkLabs() {
         a.enter(196, 201);
         b.enter(300, 201);
         advance(60);
         check(a.visible() && a.number("scene") == 10 && b.visible() && b.number("scene") == 20, "simultaneous labs");
+        a.ghost("surge-wall", 195, 201, 1, 0);
+        b.clearSite();
         b.dead = true;
         advance(8);
         check(b.markers.size() == 0 && b.number("ready") == 0 && a.visible(), "local death");
@@ -288,6 +365,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         world.build(306, 204).items.add(content.item("dp-einsteinium"), 1);
         advance(30);
         a.expect(11);
+        a.clearSite();
         b.expect(20);
         world.build(191, 204).items.add(content.item("dp-doralia"), 1);
         world.build(306, 196).items.add(Items.titanium, 3);
@@ -306,13 +384,19 @@ public class TutorialStoryCheck implements ApplicationListener {
     }
 
     void checkStation() {
+        b = new Client("zh_CN", 36, 27);
+        b.enter(220, 220);
+        advance(330);
         ((HeatProducerBuild)world.build(248, 174)).heat = 15;
         advance(30);
         a.expect(2);
-        b = new Client("zh_CN", 36, 27);
         b.enter(248, 170);
         advance(30);
         b.expect(2);
+        a.ghost("dp-heat-exchanger", 245.5, 173.5, 2, 0);
+        world.tile(245, 173).setBlock(content.block("dp-heat-exchanger"), Team.sharded);
+        advance(15);
+        a.clearSite();
         a.clickText();
         b.clickText();
         check(a.complete() && b.complete() && !a.text().equals(b.text()), "late arrival at a running station");
@@ -330,6 +414,8 @@ public class TutorialStoryCheck implements ApplicationListener {
         b.enter(248, 244);
         advance(30);
         a.expect(30);
+        a.ghost("pulse-conduit", 190, 241, 1, 90);
+        world.tile(190, 241).setBlock(Blocks.pulseConduit, Team.sharded, 1);
         b.expect(40);
         world.build(202, 244).liquids.add(Liquids.slag, 2f);
         var furnace = world.build(240, 244);
@@ -364,12 +450,17 @@ public class TutorialStoryCheck implements ApplicationListener {
         check(socket.block() == Blocks.air, "north repair slot");
         a.enter(248, 170);
         advance(30);
+        a.clearSite();
+        Team.sharded.core().items.set(content.item("dp-myriad-alloy"), 4);
+        advance(30);
         a.expect(8);
+        a.ghost("dp-phonon-transmitter", 248, 176, 1, 90);
         var heater = (HeatProducerBuild)world.build(248, 174);
         heater.heat = 0;
         socket.setBlock(content.block("dp-phonon-transmitter"), Team.sharded, 1);
         advance(30);
         a.expect(9);
+        a.clearSite();
         heater.heat = 15;
         advance(30);
         a.expect(14);
@@ -396,7 +487,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         check(a.number("beat") == 2, "opening callback");
         b = new Client("zh_CN", 48, 27);
         b.enter(248, 170);
-        advance(30);
+        advance(330);
         b.expect(7);
         check(b.number("beat") == 0 && a.number("beat") == 2, "local rejoin");
         check(!b.readEnding().equals(ending), "late arrival ending");

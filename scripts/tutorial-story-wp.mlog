@@ -1,10 +1,10 @@
 # 《退潮以后》间章 · 礁石。沿用 #55 的《蚀月沙洲》副官主接口 (46,497)。
 # 专用世处。读取现场设备和本机玩家，不需要链接。
 # 消息、标记、按键都在本机处理。不要把这些变量 sync 到服务器。
-setrate 640
+setrate 850
 op mul id @thisy @mapw
 op add id id @thisx
-op mul id id 8
+op mul id id 10
 op add id id 5400000
 op add id.Frame.button id 1
 op add id.Frame id 2
@@ -13,6 +13,8 @@ op add id.Textbox id 4
 op add id.TextboxBackground id 5
 op add id.Pinglocation id 6
 op add id.Line.Pinglocation id 7
+op add id.Ghost id 8
+op add id.Border id 9
 set ready 0
 set localMode -1
 
@@ -25,6 +27,7 @@ set y.UI.set 0.26
 set ready 0
 set visible 0
 set seen 0
+set connected 0
 set scene 0
 jump clear always 0 0
 sameMode:
@@ -32,8 +35,13 @@ jump absent equal @clientUnit null
 sensor dead @clientUnit @dead
 jump absent equal dead 1
 sensor py @clientUnit @y
-jump absent lessThan py 157
 sensor px @clientUnit @x
+jump camera greaterThanEq py 157
+jump bridge greaterThanEq py 102
+jump absent lessThan py 79
+jump absent lessThan px 226
+jump absent greaterThan px 270
+camera:
 sensor w.camera @clientUnit @cameraWidth
 sensor h.camera @clientUnit @cameraHeight
 jump absent lessThanEq w.camera 0
@@ -76,6 +84,21 @@ makemarker line id.Line.Pinglocation 0 0 true
 setmarker drawLayer id.Line.Pinglocation 153 0 0
 setmarker color id.Line.Pinglocation %8abcd1ad 0 0
 setmarker outline id.Line.Pinglocation 0 0 0
+# 施工投影单独挂在世界坐标。收起对话不影响对位。
+makemarker texture id.Ghost 0 0 true
+setmarker drawLayer id.Ghost 112 0 0
+setmarker color id.Ghost %ddfaffb8 0 0
+setmarker minimap id.Ghost 0 0 0
+setmarker world id.Ghost 0 0 0
+makemarker shape id.Border 0 0 true
+setmarker rotation id.Border 45 0 0
+setmarker shape id.Border 4 0 1
+setmarker drawLayer id.Border 113 0 0
+setmarker stroke id.Border 0.65 0 0
+setmarker color id.Border %8ee9ffdc 0 0
+setmarker outline id.Border 0 0 0
+setmarker minimap id.Border 0 0 0
+setmarker world id.Border 0 0 0
 set place -1
 set candidate -1
 set pollAt 0
@@ -102,9 +125,40 @@ enName:
 print "[#8abcd1]Yu Xiaomu[]"
 flushName:
 setmarker flushText id.Name 0 0 0
+jump input equal connected 1
+set linkAt @time
+set ringing 0
+set pin 0
+set face @dp-Yumu-gracias
 
 # 相机和鼠标用格坐标。以屏幕短边为尺度，点击区域与绘制共用几何参数。
 input:
+jump live equal connected 1
+# 《蚀月沙洲》的连线时序。只在本机首次有效出生播放，过桥时让出画面。
+op sub age @time linkAt
+jump online greaterThanEq age 5000
+set wasDown pressing
+set overAvatar 0
+set overBox 0
+set visible 0
+jump draw lessThan age 800
+set visible 1
+jump draw equal ringing 1
+set ringing 1
+playsound false @sfx-uiChat 0.8 1 0 @thisx @thisy 0
+jump ringEn equal english 1
+print "[accent]〈 收到通讯请求 〉[]\n正在连线…   [lightgray]协议 v1.0[]"
+jump ringFlush always 0 0
+ringEn:
+print "[accent]INCOMING CALL[]\nConnecting...   [lightgray]v1.0[]"
+ringFlush:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+online:
+set connected 1
+set visible 0
+setmarker color id.Frame %8abcd1 0 0
+live:
 sensor pointerX @clientUnit @shootX
 sensor pointerY @clientUnit @shootY
 op sub pointerX pointerX x.camera
@@ -191,6 +245,69 @@ set wasDown pressing
 jump interact lessThan @tick pollAt
 op add pollAt @tick 6
 set found 0
+set ghost null
+set angle 0
+set span 1
+fetch core pool @sharded 0 0
+sensor available pool @dp-myriad-alloy
+jump landing lessThan py 102
+jump outsideDock lessThan px 233
+jump outsideDock greaterThan px 264
+jump outsideDock greaterThan py 180
+sensor pilot @clientUnit @type
+jump landing equal pilot @dp-aleph
+jump outsideDock greaterThanEq py 167
+getblock block dock 248 162
+jump landing notEqual dock @core-shard
+sensor cargo @clientUnit @firstItem
+set found 26
+jump stable equal cargo @dp-myriad-alloy
+set found 27
+jump stable greaterThanEq available 4
+sensor stock pool @metaglass
+select found lessThan stock 50 19 25
+jump stable always 0 0
+
+# 00 两座初代核心中，西侧留作重生点。直接读车与核心，队友先动也能接上。
+landing:
+getblock block dock 248 162
+set found 25
+jump stable equal dock @core-shard
+getblock block home 248 92
+set found 15
+jump stable equal home @core-shard
+fetch unit truck @sharded 0 @dp-aleph
+jump misplaced strictEqual truck null
+sensor tx truck @x
+sensor ty truck @y
+sensor controlled truck @controlled
+sensor pilot @clientUnit @type
+jump driving equal pilot @dp-aleph
+select found equal controlled @ctrlPlayer 22 16
+jump stable always 0 0
+driving:
+set found 17
+jump stable lessThan py 102
+set found 18
+set gx 248
+set gy 162
+set span 3
+set ghost @core-shard
+jump stable always 0 0
+misplaced:
+fetch core moved @sharded 0 0
+getblock building anchor 238 94
+jump locate notEqual moved anchor
+fetch core moved @sharded 1 0
+locate:
+set found 24
+jump stable strictEqual moved null
+sensor tx moved @x
+sensor ty moved @y
+set found 23
+jump stable always 0 0
+
+outsideDock:
 jump station lessThan py 192
 jump wing lessThanEq py 213
 jump stable lessThan py 232
@@ -222,10 +339,17 @@ getblock building drill 190 244
 sensor running drill @efficiency
 getblock building tank 202 244
 sensor slag tank @slag
+getblock block inlet 190 241
+jump missingInlet notEqual inlet @pulse-conduit
 set found 31
 jump stable greaterThan running 0
 jump stable greaterThan slag 0
+missingInlet:
 set found 30
+set ghost @pulse-conduit
+set gx 190
+set gy 241
+set angle 90
 jump stable always 0 0
 wing:
 jump stable lessThan px 180
@@ -244,7 +368,12 @@ jump stable always 0 0
 west:
 getblock block wall 195 201
 set found 10
-jump stable notEqual wall @surge-wall
+jump haveWall equal wall @surge-wall
+set ghost @surge-wall
+set gx 195
+set gy 201
+jump stable always 0 0
+haveWall:
 getblock building box 191 204
 sensor crystals box @dp-doralia
 select found greaterThan crystals 0 12 11
@@ -274,10 +403,22 @@ jump stable always 0 0
 cold:
 set found 1
 jump stable lessThanEq heat 0
-op shr gotAlloy seen 42
-op and gotAlloy gotAlloy 1
+set gx 245.5
+set gy 173.5
+set span 2
+set ghost @dp-heat-exchanger
+getblock block fitted 245 173
+jump steamCheck notEqual fitted @dp-heat-exchanger
+set ghost null
+jump steamCheck lessThan available 4
 set found 8
-jump stable notEqual gotAlloy 0
+set gx 248
+set gy 176
+set span 1
+set ghost @dp-phonon-transmitter
+set angle 90
+jump stable always 0 0
+steamCheck:
 getblock building eastTank 254 173
 sensor liquid eastTank @dp-liquid-doralian
 set found 4
@@ -285,7 +426,38 @@ jump stable greaterThan liquid 0
 getblock building westTank 243 177
 sensor vapour westTank @dp-steam-water
 select found greaterThan vapour 0 3 2
+# 只在整个占地都空闲时亮起，施工框、异物或已完工的建筑都不能被遮住。
 stable:
+set projection 0
+jump project strictEqual ghost null
+op div halfSpan span 2
+op sub left gx halfSpan
+op sub bottom gy halfSpan
+op ceil left left 0
+op ceil bottom bottom 0
+op add right left span
+op add top bottom span
+set iy bottom
+row:
+set ix left
+column:
+getblock block tile ix iy
+jump project notEqual tile @air
+op add ix ix 1
+jump column lessThan ix right
+op add iy iy 1
+jump row lessThan iy top
+set projection 1
+setmarker texture id.Ghost 0 ghost 0
+setmarker textureSize id.Ghost span span 0
+setmarker rotation id.Ghost angle 0 0
+setmarker pos id.Ghost gx gy 0
+setmarker pos id.Border gx gy 0
+op mul radius span 5.657
+setmarker radius id.Border radius 0 0
+project:
+setmarker world id.Ghost projection 0 0
+setmarker world id.Border projection 0 0
 jump matching equal found candidate
 set candidate found
 jump interact always 0 0
@@ -294,6 +466,13 @@ jump interact equal place candidate
 set place candidate
 set visible 0
 jump interact equal place 0
+# 重新收车、换手和救援都需要再提示操作。剧情仍按个人已读记录去重。
+jump remember lessThan place 15
+jump begin lessThanEq place 18
+jump begin equal place 23
+jump begin equal place 24
+jump begin equal place 26
+remember:
 op shl mask 1 place
 op and readAlready seen mask
 jump interact notEqual readAlready 0
@@ -338,6 +517,17 @@ jump s10 equal scene 10
 jump s11 equal scene 11
 jump s12 equal scene 12
 jump s14 equal scene 14
+jump s15 equal scene 15
+jump s16 equal scene 16
+jump s17 equal scene 17
+jump s18 equal scene 18
+jump s19 equal scene 19
+jump s22 equal scene 22
+jump s23 equal scene 23
+jump s24 equal scene 24
+jump s25 equal scene 25
+jump s26 equal scene 26
+jump s27 equal scene 27
 jump s20 equal scene 20
 jump s21 equal scene 21
 jump s30 equal scene 30
@@ -432,7 +622,7 @@ set face @dp-Yumu
 set pin 1
 set x.Ping 248
 set y.Ping 176
-select line equal english 1 "Bring Myriad and Surge.\nThe north line is cut." "带上万象合金和巨浪合金。\n北边断了段送热线。"
+select line equal english 1 "Quench Myriad up north.\nPut four in the core." "去北边淬出万象合金。\n送四份回核心，再补这段。"
 jump refresh always 0 0
 
 s5:
@@ -545,6 +735,106 @@ set y.Ping 177
 select line equal english 1 "Right way round.\nWatch the north tank." "箭头朝北，没错。\n等一下，看北罐进不进汽。"
 jump refresh always 0 0
 
+s15:
+set pin 1
+set x.Ping 248
+set y.Ping 92
+jump packHow equal beat 2
+jump packStart equal beat 1
+set face @dp-Yumu-gracias
+set last 0
+set pin 0
+select line equal english 1 "Commander, hear me?\nTake the middle core." "指挥官、听得见吗？\n桥口这座核心，咱们得带走。"
+jump refresh always 0 0
+packStart:
+set last 0
+set y.Ping 95
+set face @dp-Yumu-working
+select line equal english 1 "Tapping opens storage.\nHold fire on open ground." "直接点核心会打开物品菜单。\n先在空地按住射击，别松手。"
+jump refresh always 0 0
+packHow:
+set face @dp-Yumu-working
+select line equal english 1 "Keep firing. Drag onto\nthe core and hold 0.5 s." "按住射击，从空地移到核心上。\n停半秒，等它收成 MCV。"
+jump refresh always 0 0
+
+s16:
+set pin 1
+set x.Ping tx
+set y.Ping ty
+set face @dp-Yumu-working
+jump touchMCV equal @clientMobile 1
+select line equal english 1 "Ctrl-click the MCV.\nDrive north over the bridge." "按住 Ctrl 点车，接管 MCV。\n沿桥往北开，我在那头接你。"
+jump refresh always 0 0
+touchMCV:
+select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身，接管 MCV。\n沿桥往北开，我在那头接你。"
+jump refresh always 0 0
+
+s17:
+set face @dp-Yumu-gracias
+set pin 1
+set x.Ping 248
+set y.Ping 162
+select line equal english 1 "Straight north. Stop\nbetween the belts." "一直往北。看到两排传送带，\n就在中间停下来。"
+jump refresh always 0 0
+
+s18:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 248
+set y.Ping 162
+select line equal english 1 "Stop on the core outline.\nAim at its centre. Fire 1s." "停进虚影，瞄准中心。\n按住射击一秒，展开核心。"
+jump refresh always 0 0
+
+s19:
+set face @dp-Yumu-working
+select line equal english 1 "See the belts moving?\nOnly core stock can build." "看，带子动了。\n材料进了核心，才能拿来建造。"
+jump refresh always 0 0
+
+s22:
+set face @dp-Yumu
+set pin 1
+set x.Ping 248
+set y.Ping 162
+select line equal english 1 "We have a driver.\nMeet them at the north dock." "有人开车了。\n咱们先去北岸接应。"
+jump refresh always 0 0
+
+s23:
+set pin 1
+set x.Ping tx
+set y.Ping ty
+set face @dp-Yumu-confused
+select line equal english 1 "Off centre. Hold fire on\nopen ground. Drag here." "没对上料口。空地按住射击，\n别松手，移到这座核心停半秒。"
+jump refresh always 0 0
+
+s24:
+set face @dp-Yumu
+select line equal english 1 "Clear the south pad.\nA spare will arrive there." "南堤桥口，腾出三格见方。\n我给你们补一座。"
+jump refresh always 0 0
+
+s25:
+set face @dp-Yumu-gracias
+set pin 1
+set x.Ping 248
+set y.Ping 170
+select line equal english 1 "Supplies in the core.\nThe whole team can build." "材料回核了，全队都能用。\n走，去北边看看那块礁石。"
+jump refresh always 0 0
+
+s26:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 248
+set y.Ping 162
+select line equal english 1 "Drop the Myriad here.\nWe need four in the core." "带回来了？放进这座核心。\n凑齐四份，咱们就能修北线。"
+jump refresh always 0 0
+
+s27:
+set face @dp-Yumu-gracias
+set pin 1
+set x.Ping 248
+set y.Ping 176
+select line equal english 1 "Four Myriad in stock.\nBack to the north line." "四份万象合金，收到了。\n回圆厅接上北线吧。"
+jump refresh always 0 0
+
 s20:
 jump s20p1 equal beat 1
 set last 0
@@ -612,14 +902,14 @@ s42:
 jump s42p1 equal beat 1
 set last 0
 set face @dp-Yumu-gracias
-select line equal english 1 "For the repair, take\nfour Myriad, eight Surge." "万象合金，留四份。\n再带八份巨浪合金回去。"
+select line equal english 1 "Take four Myriad from\nthe north bin to the core." "北箱里攒够四份万象合金，\n送回接料台的核心。"
 jump refresh always 0 0
 s42p1:
 set face @dp-Yumu-working
 set pin 1
 set x.Ping 248
-set y.Ping 176
-select line equal english 1 "Back to the red dot.\nFace the unit north." "回圆厅，找北边的红点。\n声子传输机，箭头朝北。"
+set y.Ping 162
+select line equal english 1 "Eight Surge in the core?\nThen repair the north line." "再核对一下八份巨浪合金。\n齐了就回圆厅修北线。"
 jump refresh always 0 0
 
 s43:
@@ -675,13 +965,34 @@ setmarker pos id.Frame x y 0
 op mul size side 0.098
 op mul radius side 0.563
 op mul thickness side 0.015
-setmarker textureSize id size size 0
+set avatarH size
+set reveal 1
+jump scaled equal connected 1
+op sub reveal age 4050
+op div reveal reveal 150
+op max reveal reveal 0
+op min reveal reveal 1
+op mul avatarH size reveal
+scaled:
+op greaterThan showFace reveal 0
+setmarker world id showFace 0 0
+setmarker textureSize id size avatarH 0
 setmarker radius id.Frame.button radius 0 0
 setmarker radius id.Frame radius 0 0
 setmarker stroke id.Frame thickness 0 0
 select bg equal overAvatar 1 %415963ff %1a2636ed
+jump baseTint equal connected 1
+op div fade age 800
+op min fade fade 1
+op mul opacity fade 0.8
+packcolor frameTint 0.54 0.63 0.91 opacity
+setmarker color id.Frame frameTint 0 0
+op mul opacity fade 0.4
+packcolor bg 0.10 0.15 0.21 opacity
+baseTint:
 setmarker color id.Frame.button bg 0 0
 select portrait equal visible 1 face @dp-Yumu
+jump show equal connected 0
 jump blink equal overAvatar 0
 jump blink equal visible 1
 set portrait @dp-Yumu-confused
@@ -697,20 +1008,33 @@ set portrait @dp-Yumu-blinking
 show:
 setmarker texture id 0 portrait 0
 op or showName visible overAvatar
+op land showName showName connected
 setmarker world id.Name showName 0 0
 op mul titleY side 0.058
 op add titleY y titleY
 op mul font side 0.043
 setmarker fontSize id.Name font 0 0
 setmarker pos id.Name x titleY 0
-setmarker world id.Textbox visible 0 0
+set panelScale 1
+jump panelReady equal connected 1
+op sub panelScale age 800
+op div panelScale panelScale 120
+op min panelScale panelScale 1
+panelReady:
+op greaterThanEq textReady panelScale 1
+op land textReady textReady visible
+setmarker world id.Textbox textReady 0 0
 setmarker world id.TextboxBackground visible 0 0
 op land guide pin visible
-setmarker world id.Pinglocation guide 0 0
+# 虚影已有精确描边，旧菱形会盖住一格建筑的箭头。
+op equal noGhost projection 0
+op land diamond guide noGhost
+setmarker world id.Pinglocation diamond 0 0
 setmarker minimap id.Pinglocation guide 0 0
 setmarker world id.Line.Pinglocation guide 0 0
 jump next equal visible 0
 op mul width side 0.233
+op mul width width panelScale
 op sub x0 x width
 op add x1 x width
 op mul height side 0.068
@@ -740,6 +1064,9 @@ next:
 wait 0
 jump frame always 0 0
 
+bridge:
+jump absent equal ready 0
+set connected 1
 absent:
 jump waitIdle equal ready 0
 clear:
@@ -749,7 +1076,7 @@ set i id
 cleanup:
 setmarker remove i 0 0 0
 op add i i 1
-jump cleanup lessThanEq i id.Line.Pinglocation
+jump cleanup lessThanEq i id.Border
 waitIdle:
 wait 0.066
 jump frame always 0 0

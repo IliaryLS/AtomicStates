@@ -65,7 +65,9 @@ public class TutorialStationCheck implements ApplicationListener {
     static void checkTerrain() {
         check(world.width() == 512 && world.height() == 384, "dimensions");
         check(world.build(253, 95).block == content.block("dp-AtomicStates"), "emblem");
-        check(world.build(248, 92) == Team.sharded.core(), "landing");
+        for (int[] pos : new int[][]{{248, 92}, {238, 94}}) {
+            check(Team.sharded.cores().contains(c -> c == world.build(pos[0], pos[1]) && c.block == Blocks.coreShard), "landing core");
+        }
         for (int x = 109; x <= 132; x++) {
             for (int y = 0; y < 115; y++) {
                 var t = world.tile(x, y);
@@ -74,7 +76,8 @@ public class TutorialStationCheck implements ApplicationListener {
         }
         int[][] areas = {
             {102, 239, 72, 48}, {116, 115, 10, 10}, {323, 112, 12, 12},
-            {366, 96, 24, 24}, {402, 96, 24, 24}, {245, 173, 2, 2}, {248, 176, 1, 1}
+            {366, 96, 24, 24}, {402, 96, 24, 24}, {245, 173, 2, 2}, {248, 176, 1, 1},
+            {247, 161, 3, 3}, {247, 94, 3, 67}
         };
         for (var r : areas) {
             for (int x = r[0]; x < r[0] + r[2]; x++) {
@@ -86,7 +89,24 @@ public class TutorialStationCheck implements ApplicationListener {
         }
     }
 
+    // Only the tutorial reserves the western spawn. Allow the bridge to own
+    // the temporary speed modifier instead of installing a permanent one.
+    static String tutorialMcv() {
+        return new Fi("scripts/mcv-core-wp.mlog").readString("UTF-8").replace("\r", "")
+            .replace("set max.team 6", "set max.team 1")
+            .replace("pack_type_ok:\n", "pack_type_ok:\ngetblock building home 238 94\njump next_player equal core home\n")
+            .replace("setprop @speed MCV MCV.speed", "# The tutorial bridge handles speed.")
+            .replace("jump deploy_prompt equal fire.enable 0", "# Long presses on the HUD must not deploy here.")
+            .replace("frame_end:\n", "frame_end:\n" +
+                new Fi("scripts/tutorial-mcv-recovery.mlog").readString("UTF-8").replace("\r", "") + "\n");
+    }
+
     static void test() {
+        ticks(3); // resolve named links after loading the map
+        var mcv = (LogicBuild)world.build(262, 87);
+        check(mcv.links.size == 1 && mcv.optionalLink("cell1") == world.build(263, 87)
+            && world.tile(263, 87).block() == Blocks.worldCell && world.tile(264, 87).block() == Blocks.air,
+            "MCV storage or staging tile");
         var processor = (LogicBuild)world.build(263, 89);
         check(processor.links.size == 1 && processor.validLink(world.build(253, 95)), "logo link");
         var panel = (LogicBuild)world.build(254, 160);
@@ -98,10 +118,10 @@ public class TutorialStationCheck implements ApplicationListener {
         for (var name : new String[]{"Yumu", "Yumu-working", "Yumu-gracias", "Yumu-blinking", "Yumu-confused"}) {
             check(content.block("dp-" + name) != null, "portrait " + name);
         }
-        for (var block : new LogicBuild[]{processor, panel, labs, north, story}) {
+        for (var block : new LogicBuild[]{processor, panel, labs, north, story, mcv}) {
             String id = block == processor ? "title" : block == panel ? "station" : block == labs ? "labs" :
-                block == north ? "north" : "story";
-            String source = new Fi("scripts/tutorial-" + id + "-wp.mlog").readString("UTF-8");
+                block == north ? "north" : block == mcv ? "mcv" : "story";
+            String source = block == mcv ? tutorialMcv() : new Fi("scripts/tutorial-" + id + "-wp.mlog").readString("UTF-8");
             check(source.replace("\r", "").strip().equals(block.code.replace("\r", "").strip()), "source mismatch " + id);
             check(block.executor.initialized(), "processor not initialized");
             for (var instruction : block.executor.instructions) {
@@ -348,13 +368,14 @@ public class TutorialStationCheck implements ApplicationListener {
             var map = MapIO.createMap(file, true);
             world.loadMap(map, map.rules());
             state.rules = map.rules();
-            check(!world.isInvalidMap() && Team.sharded.cores().size == 1, "invalid world");
+            check(!world.isInvalidMap() && Team.sharded.cores().size == 2, "invalid world");
             check(state.data.getMissingAssets().isEmpty(), "missing assets");
             System.out.println(map.name() + " " + world.width() + "x" + world.height() + " assets=" + state.data.getAllAssets().size + " sandbox=" + state.rules.infiniteResources);
             state.set(GameState.State.playing);
             Time.setDeltaProvider(() -> 1f);
             Time.delta = 1;
-            check(state.rules.infiniteResources && !state.rules.waves && !state.rules.canGameOver, "sandbox rules");
+            check(!state.rules.isInfiniteResources(Team.sharded) && !state.rules.waves && !state.rules.canGameOver, "tutorial rules");
+            check(!map.applyRules(mindustry.game.Gamemode.sandbox).isInfiniteResources(Team.sharded), "sandbox override");
             checkTerrain();
             test();
             testLabs();
