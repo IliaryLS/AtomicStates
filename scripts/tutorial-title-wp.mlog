@@ -1,62 +1,153 @@
-setrate 96
+# 南堤长桥。首条链接指向实体徽标，标记和计时仅用于本地玩家。
+setrate 192
 op mul emblem @thisy @mapw
 op add emblem emblem @thisx
-op mul emblem emblem 2
+op mul emblem emblem 4
 op add emblem emblem 8000000
-op add title emblem 1
+op add label emblem 1
+op add title emblem 2
+op add panel emblem 3
 set localMode -1
 frame:
-jump poll equal localMode @client
+jump observe equal localMode @client
 set localMode @client
+set stage 0
+set visible 1
 jump clear always 0 0
-poll:
+observe:
 jump absent equal @clientUnit null
 sensor dead @clientUnit @dead
 jump absent equal dead 1
+sensor py @clientUnit @y
+jump south lessThan py 101
+jump absent lessThan py 103
+jump north greaterThanEq py 156
+jump absent equal stage 4
+sensor px @clientUnit @x
+op sub dx px 248
+op abs dx dx 0
+jump absent greaterThan dx 5
 getlink logo 0
 jump absent equal logo null
 sensor kind logo @type
-jump inspect strictEqual kind @dp-AtomicStates
-jump absent always 0 0
-inspect:
-sensor x logo @x
-sensor y logo @y
-sensor dx @clientUnit @x
-sensor dy @clientUnit @y
-op sub dx dx x
-op sub dy dy y
-op len d dx dy
-jump absent greaterThan d 8
-jump pulse strictEqual logo active
-set active logo
-op add ty y 1.5
-op sub tx x 1.15
-makemarker texture emblem x y true
-setmarker texture emblem 0 kind 0
-setmarker drawLayer emblem 50 0 0
+jump absent notEqual kind @dp-AtomicStates
+sensor sw @clientUnit @cameraWidth
+sensor sh @clientUnit @cameraHeight
+op min side sw sh
+jump absent lessThanEq side 0
+sensor cx @clientUnit @cameraX
+sensor cy @clientUnit @cameraY
+# 优先向北播放，回到南端重新开始。原地停留四秒后自动让出视野。
+set page 1
+jump pageEnd lessThan py 121
+set page 2
+jump pageEnd lessThan py 140
+set page 3
+pageEnd:
+jump advance greaterThan page stage
+jump absent lessThan page stage
+jump absent greaterThanEq @tick until
+jump layout equal visible 1
+jump create always 0 0
+advance:
+set stage page
+op add until @tick 240
+jump publish equal visible 1
+create:
+set visible 1
+makemarker quad panel 0 0 true
+setmarker drawLayer panel 135 0 0
+setmarker minimap panel 0 0 0
+setmarker outline panel 0 0 0
+setmarker color panel %101c2ace 0 0
+makemarker texture emblem 0 0 true
+setmarker drawLayer emblem 136 0 0
 setmarker minimap emblem 0 0 0
-setmarker color emblem %ffffff55 0 0
-makemarker text title tx ty true
-setmarker textAlign title @right 0 0
-setmarker drawLayer title 120 0 0
+setmarker texture emblem 0 kind 0
+makemarker text label 0 0 true
+setmarker drawLayer label 137 0 0
+setmarker minimap label 0 0 0
+setmarker labelFlags label 0 1 0
+makemarker text title 0 0 true
+setmarker drawLayer title 137 0 0
 setmarker minimap title 0 0 0
-setmarker fontSize title 1.1 0 0
-setmarker labelFlags title 1 1 0
-print "[#8abcd1]原子物态[] · [#ffb6c1]退潮以后[]"
+setmarker labelFlags title 0 1 0
+publish:
+op equal arrival stage 3
+setmarker world emblem arrival 0 0
+jump pack equal stage 2
+jump finale equal stage 3
+print "[#8abcd1]主要作者[]　Iliary艾铭  GPT6.3Astra"
+setmarker flushText label 0 0 0
+print "[#ffb6c1]贴图绘制[]　sage  Gemini  Neon"
+set size 0.061
+jump flush always 0 0
+pack:
+print "[#8abcd1]本地图制作[]　GPT6.3Astra"
+setmarker flushText label 0 0 0
+print "[#ffb6c1]社区支持[]　群聊1103525264"
+set size 0.061
+jump flush always 0 0
+finale:
+print "[#8abcd1]原子物态[]  [#ffb6c1]·[]  [#8abcd1]Atomic States[]"
+setmarker flushText label 0 0 0
+print "退 潮 以 后"
+set size 0.118
+flush:
 setmarker flushText title 0 0 0
-pulse:
-op mul a @tick 2
-op sin a a 0
-op mul side a 0.08
-op add side side 2.08
-setmarker textureSize emblem side side 0
-jump next always 0 0
+# 按镜头短边计算排版，避免放大镜头时遮住整座长桥。
+layout:
+op mul offset side 0.255
+op add y cy offset
+select span equal arrival 1 0.318 0.363
+op mul half side span
+op sub x0 cx half
+op add x1 cx half
+op mul half side 0.100
+op sub y0 y half
+op add y1 y half
+setmarker posi panel 0 x0 y0
+setmarker posi panel 1 x0 y1
+setmarker posi panel 2 x1 y1
+setmarker posi panel 3 x1 y0
+set x cx
+jump captions equal arrival 0
+op mul offset side 0.209
+op sub iconX cx offset
+op mul iconSize side 0.150
+setmarker textureSize emblem iconSize iconSize 0
+setmarker pos emblem iconX y 0
+op mul offset side 0.093
+op add x cx offset
+captions:
+select gap equal arrival 1 0.045 0.037
+op mul offset side gap
+op add labelY y offset
+select gap equal arrival 1 0.023 0.037
+op mul offset side gap
+op sub titleY y offset
+select scale equal arrival 1 0.041 0.061
+op mul small side scale
+op mul large side size
+setmarker fontSize label small 0 0
+setmarker fontSize title large 0 0
+setmarker pos label x labelY 0
+setmarker pos title x titleY 0
+wait 0
+jump frame always 0 0
+south:
+set stage 0
+jump absent always 0 0
+north:
+set stage 4
 absent:
-jump next equal active null
+jump idle equal visible 0
 clear:
-set active null
+set visible 0
 setmarker remove emblem 0 0 0
+setmarker remove label 0 0 0
 setmarker remove title 0 0 0
-next:
+setmarker remove panel 0 0 0
+idle:
 wait 0.05
 jump frame always 0 0

@@ -2,12 +2,13 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)包含两座独立世处，按本地控制单位的位置显示信息。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码。
+[地图与检修步骤](../docs/issue-64/README.md)介绍三座世处。它们按本地控制单位的位置显示信息。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
-| (263,89) | [南堤标题](tutorial-title-wp.mlog) | 第一条链接指向 (253,95) 的原子物态徽标 |
+| (263,89) | [长桥名单与北岸标题](tutorial-title-wp.mlog) | 第一条链接指向 (253,95) 的原子物态徽标 |
 | (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 固定坐标的浓缩机、西罐、东罐和北罐 |
+| (205,194) | [双翼实验室读数](tutorial-labs-wp.mlog) | 辐照靶位、增值仪、多诺晶箱、銰箱和钛箱 |
 
 ## 《辐射病》四队 PvP
 

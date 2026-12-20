@@ -86,8 +86,9 @@ public class TutorialStationCheck implements ApplicationListener {
         var processor = (LogicBuild)world.build(263, 89);
         check(processor.links.size == 1 && processor.validLink(world.build(253, 95)), "logo link");
         var panel = (LogicBuild)world.build(254, 160);
-        for (var block : new LogicBuild[]{processor, panel}) {
-            String id = block == processor ? "title" : "station";
+        var labs = (LogicBuild)world.build(205, 194);
+        for (var block : new LogicBuild[]{processor, panel, labs}) {
+            String id = block == processor ? "title" : block == panel ? "station" : "labs";
             String source = new Fi("scripts/tutorial-" + id + "-wp.mlog").readString("UTF-8");
             check(source.replace("\r", "").strip().equals(block.code.replace("\r", "").strip()), "source mismatch " + id);
             check(block.executor.initialized(), "processor not initialized");
@@ -133,6 +134,47 @@ public class TutorialStationCheck implements ApplicationListener {
         check(n.heat > 4.9f && steam(251) > stopped && recovered == 8 && output.total() == recovered, "recovery");
     }
 
+    static void testLabs() {
+        var crystals = content.item("dp-doralia");
+        var es = content.item("dp-einsteinium");
+        var steam = content.liquid("dp-steam-water");
+        var beam = world.build(191, 201);
+        var target = world.tile(195, 201);
+        var box = world.build(191, 204).items;
+        var north = world.build(306, 204).items;
+        var south = world.build(306, 196).items;
+        check(beam.rotation == 0 && beam.liquids.get(steam) > 0, "steam supply");
+        for (int x = 192; x <= 195; x++) check(world.tile(x, 201).block() == Blocks.air, "beam path");
+        check(box.total() == 0 && north.total() == 0 && south.total() == 0, "inactive labs");
+        check(world.build(188, 197).config() == null, "optional booster");
+        repair(195, 201, "surge-wall", 0);
+        supply(293, 196, "dp-crystal-thorium");
+        supply(295, 196, "lead");
+        int firstCrystal = 0, firstBatch = 0;
+        for (int tick = 1; tick <= 1700; tick++) {
+            ticks(1);
+            if (firstCrystal == 0 && box.get(crystals) > 0) firstCrystal = tick;
+            if (firstBatch == 0 && north.get(es) == 1 && south.get(Items.titanium) == 3) firstBatch = tick;
+        }
+        System.out.printf("labs first batch=%d first crystal=%d, inventory %d/%d/%d%n",
+            firstBatch, firstCrystal, box.get(crystals), north.get(es), south.get(Items.titanium));
+        check(firstBatch > 300 && firstBatch < 600 && firstCrystal > 1300 && firstCrystal < 1450, "first deliveries");
+        check(target.block() == Blocks.surgeWall && target.build.health == target.build.maxHealth, "target integrity");
+        check(world.build(293, 205).liquids.get(steam) > 0, "steam recovery");
+        target.remove();
+        ticks(1500);
+        check(box.get(crystals) == 1, "beam stops after removing target");
+        repair(195, 201, "surge-wall", 0);
+        ((mindustry.world.blocks.sandbox.LiquidSource.LiquidSourceBuild)world.build(188, 197)).source =
+            content.liquid("dp-liquid-doralian");
+        ticks(670);
+        check(box.get(crystals) > 2, "booster");
+        check(north.get(es) >= 10 && north.get(es) == north.total(), "north output");
+        check(south.get(Items.titanium) >= 30 && south.get(Items.titanium) == south.total(), "south output");
+        check(south.total() == 3 * north.total(), "batch ratio at conveyor idle");
+        System.out.printf("boosted crystals=%d separated outputs=%d/%d%n", box.total(), north.total(), south.total());
+    }
+
     public void init() {
         try {
             Core.settings.setDataDirectory(home);
@@ -161,6 +203,7 @@ public class TutorialStationCheck implements ApplicationListener {
             check(state.rules.infiniteResources && !state.rules.waves && !state.rules.canGameOver, "sandbox rules");
             checkTerrain();
             test();
+            testLabs();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable t) {
