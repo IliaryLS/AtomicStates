@@ -8,6 +8,7 @@ import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.core.*;
 import mindustry.entities.abilities.RepairFieldAbility;
+import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.entities.abilities.StatusFieldAbility;
 import mindustry.entities.abilities.SuppressionFieldAbility;
@@ -33,7 +34,7 @@ import static mindustry.Vars.*;
  * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--scathe|--miners]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
- * --miners [scripts] compares the three miner-related programs on P, C or A
+ * --miners [scripts] compares the two miner-related programs on P, C or A
  * and runs the actual map without replacing any code or adding test devices.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
@@ -42,11 +43,11 @@ public class WpMapCheck implements ApplicationListener {
     private static final String IMPACT = "as-radiation-impact-v1";
     private static final String FLAG = "as-radiation-outbreak-v1";
     private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
-        "doralia-ecology", "doralia-mining", "plantago-logistics",
+        "doralia-ecology", "doralia-mining",
         "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
         "entangle-logistics-3", "entangle-logistics-5");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
-        "doralia-ecology", "as.base", "doralia-mining", "last.sample", "plantago-logistics", "round");
+        "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
     private static final Pattern DP = Pattern.compile("@(?:status-)?dp-[a-zA-Z0-9-]+");
     private final Map<String, LogicBuild> processors = new TreeMap<>();
@@ -140,6 +141,11 @@ public class WpMapCheck implements ApplicationListener {
             if (!(b instanceof LogicBuild l) || !b.block.privileged) continue;
             total++;
             String name = identify(l.code);
+            if ("plantago-logistics".equals(name)) {
+                require(argv.length == 1, "obsolete drone processor at " + b.tileX() + "," + b.tileY());
+                System.out.println("Obsolete drone processor at " + b.tileX() + "," + b.tileY());
+                continue;
+            }
             if (name == null || (minersOnly && !MINER_PROGRESS.containsKey(name))) continue;
             var source = Files.readString(src.resolve(name + "-wp.mlog"));
             var raw = normalize(l.code);
@@ -204,7 +210,7 @@ public class WpMapCheck implements ApplicationListener {
             require(overdrive != null && overdrive.damage == -0.75f && overdrive.speedMultiplier == 1.15f &&
                 overdrive.reloadMultiplier == 1.25f && overdrive.buildSpeedMultiplier == 1.3f &&
                 nelumbo.abilities.contains(a -> a instanceof StatusFieldAbility f && f.effect == overdrive &&
-                    f.range == 112 && f.reload == 30 && f.duration == 36) &&
+                    f.range == 112 && f.reload == 90 && f.duration == 105 && overdrive.effectChance == 0.02f) &&
                 !nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility) &&
                 lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
                 lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
@@ -212,6 +218,11 @@ public class WpMapCheck implements ApplicationListener {
             require(lycoris.abilities.count(a -> a instanceof SuppressionFieldAbility f && f.active &&
                 f.range == 144 && f.reload == 120 && f.maxDelay == 120 && f.layer == 116) == 1,
                 "missing Lycoris repair suppression");
+            require(nelumbo.mineTier < 0 && lycoris.mineTier < 0 &&
+                !nelumbo.commands.contains(mindustry.ai.UnitCommand.mineCommand) &&
+                !lycoris.commands.contains(mindustry.ai.UnitCommand.mineCommand), "mining support unit");
+            require(lycoris.abilities.count(a -> a instanceof UnitSpawnAbility f &&
+                f.unit == bulbil && f.spawnTime == 1800) == 1, "missing native Bulbil deployment");
             require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
                 bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
             System.out.println("PASS embedded Plantago upgrades, support fields, suppression and maintenance drones");

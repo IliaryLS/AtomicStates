@@ -9,7 +9,10 @@
   "health": 175.0,
   "defaultCommand": "mine",
   "outlineColor": "565666ff",
-  "speed": 2.1,
+  "speed": 1.95,
+  "accel": 0.12,
+  "drag": 0.06,
+  "rotateSpeed": 8,
   "abilities": [
     {
       "type": "RegenAbility",
@@ -31,7 +34,6 @@
   "healColor": "ffb6c1ff",
   "controller": "MinerAI",
   "mineRange": 75.0,
-  "drag": 0.05,
   "controlSelectGlobal": false,
   "canAttack": false
 }

@@ -16,12 +16,14 @@ import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.core.GameState;
 import mindustry.entities.abilities.SuppressionFieldAbility;
+import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.graphics.Layer;
 import mindustry.mod.data.*;
 import mindustry.type.UnitType;
+import mindustry.type.weapons.RepairBeamWeapon.HealBeamMount;
 import static mindustry.Vars.*;
 
 /** v160.8 desktop check. Run in an isolated directory with assets/ and optionally vanilla assets-raw/sprites/units/. */
@@ -290,7 +292,7 @@ public class PlantagoRender extends ClientLauncher {
         ally("dp-lilium", left-61, y+24, 70).health = 300;
         Unit escort = ally("dp-lilium", right+90, y+43, 110);
         ally("dp-lilium", left+59, y-28, 115).health = 360;
-        Unit patient = ally("dagger", left-53, y-39, 64);
+        Unit patient = ally("mace", left-53, y-39, 64);
         patient.health = 20;
         ally("dagger", left-31, y-55, 65).health = 10;
         ally("dp-plantago", left+24, y+61, 112).health = 50;
@@ -299,20 +301,20 @@ public class PlantagoRender extends ClientLauncher {
         ally("dp-lilium", right+54, y-81, 110);
         ally("dp-lilium", right-57, y+79, 64);
 
-        // The Dagger has no intrinsic regeneration. Check every tick through four field refreshes.
+        // The Mace has enough health to observe uninterrupted regeneration across four refreshes.
         var boost = content.statusEffect("dp-nelumbo-overdrive");
         if (boost == null) throw new AssertionError("Missing overdrive status");
-        for (int tick = 1; tick <= 128; tick++) {
-            // Two new arrivals receive their first buff on tick 120, during the first shield pulse.
-            if (tick == 91) {
+        for (int tick = 1; tick <= 368; tick++) {
+            // Two new arrivals receive their first buff on tick 360, during the third shield pulse.
+            if (tick == 271) {
                 ally("dp-centaurea", left-22, y+68, 70).health = 110;
                 ally("dp-centaurea", left+22, y-68, 110).health = 110;
             }
             float before = patient.health;
             tickScene();
-            boolean boosted = tick >= 30;
-            // The Dagger updates after the emitter and uses the first tick of each 36-tick status immediately.
-            int remaining = boosted ? 36 - 1 - tick % 30 : 0;
+            boolean boosted = tick >= 90;
+            // The patient updates after the emitter and uses one tick of the status immediately.
+            int remaining = boosted ? 105 - 1 - tick % 90 : 0;
             if (patient.hasEffect(boost) != boosted || patient.getDuration(boost) != remaining ||
                 patient.health - before != (boosted ? 0.75f : 0f) ||
                 patient.speedMultiplier != (boosted ? 1.15f : 1f) ||
@@ -321,7 +323,7 @@ public class PlantagoRender extends ClientLauncher {
                 throw new AssertionError("Overdrive tick " + tick + " duration=" + patient.getDuration(boost)
                     + " heal=" + (patient.health-before) + " speed=" + patient.speedMultiplier
                     + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier);
-            if (escort.hasEffect(boost) || escort.shield != (tick >= 120 ? 60 : 0))
+            if (escort.hasEffect(boost) || escort.shield != (tick / 120) * 60)
                 throw new AssertionError("Unexpected support on right at tick " + tick);
         }
         System.out.println("SUPPORT hp=" + patient.health + " speed=" + patient.speedMultiplier
@@ -334,6 +336,55 @@ public class PlantagoRender extends ClientLauncher {
         for (var u : Groups.unit) u.draw();
         for (var e : Groups.effect) e.draw();
         save("support", width, height);
+    }
+
+    static void bulbilRepair() {
+        Groups.clear();
+        float w = 396;
+        var bg = Color.valueOf("343743");
+        frame(w, bg);
+        var parent = ally("dp-lycoris", 99, 88, 0);
+        var type = content.unit("dp-bulbil");
+        int spawners = 0;
+        for (var a : parent.abilities) {
+            if (a instanceof UnitSpawnAbility s && s.unit == type && s.spawnTime == 1800) spawners++;
+        }
+        if (spawners != 1) throw new AssertionError("Expected one native Bulbil spawner");
+        for (int y = 6; y <= 14; y += 2) world.tile(40, y).setBlock(Blocks.titaniumWallLarge, parent.team);
+        var wall = world.tile(40, 10).build;
+        wall.damage(wall.maxHealth * 0.65f);
+        float initial = wall.health;
+        Unit patient = null;
+        for (int tick = 1; tick <= 3600; tick++) {
+            if (tick == 1801) {
+                // Show unit repair and shields alongside the independently targeted building beam.
+                patient = ally("dp-lilium", 155, 132, 30);
+                patient.health = 300;
+                ally("dp-lilium", 155, 44, -30);
+            }
+            float before = wall.health;
+            tickScene();
+            int count = Groups.unit.count(u -> u.type == type && u.team == parent.team);
+            if (count != tick / 1800 || (tick <= 1800 && wall.health != initial))
+                throw new AssertionError("Unexpected spawn or wall repair at tick " + tick + ", Bulbils=" + count);
+            if (tick == 1925) {
+                var drone = Groups.unit.find(u -> u.type == type);
+                if (!(drone.mounts[0] instanceof HealBeamMount beam) || beam.target != wall ||
+                    !beam.shoot || beam.strength < 0.9f || wall.health <= before || wall.health <= initial)
+                    throw new AssertionError("No active repair beam at capture, wall=" + wall.health + " from " + initial);
+                if (patient.health < 435 || patient.shield != 60 ||
+                    !Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
+                    !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
+                    throw new AssertionError("Missing Lycoris support during repair");
+                System.out.println("BULBIL wall=" + initial + "->" + wall.health + " shield=" + patient.shield);
+                frame(w, bg);
+                drawScene();
+                save("bulbil-repair", width, height);
+            }
+        }
+        System.out.println("PASS Bulbil spawns at ticks 1800 and 3600");
+        for (int y = 6; y <= 14; y += 2) world.tile(40, y).remove();
+        Groups.clear();
     }
 
     static void suppression() {
@@ -379,6 +430,11 @@ public class PlantagoRender extends ClientLauncher {
             !Groups.effect.contains(e -> e.effect == Fx.regenSuppressSeek))
             throw new AssertionError("Missing suppression on enemy fortifications");
         frame(w, bg);
+        drawScene();
+        save("suppression", width, height);
+    }
+
+    static void drawScene() {
         Draw.z(Layer.block);
         for (var tile : world.tiles) {
             var b = tile.build;
@@ -389,9 +445,8 @@ public class PlantagoRender extends ClientLauncher {
             if (b.damaged()) b.drawCracks();
             b.drawTeam();
         }
-        miner.draw();
+        for (var u : Groups.unit) u.draw();
         for (var e : Groups.effect) e.draw();
-        save("suppression", width, height);
     }
 
     @Override public void update() {
@@ -413,6 +468,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.green, 0, "right");
             compare();
             support();
+            bulbilRepair();
             assembly();
             suppression();
             System.out.println("PASS");

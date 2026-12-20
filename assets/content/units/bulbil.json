@@ -22,8 +22,10 @@
   "health": 150,
   "armor": 0,
   "hitSize": 8,
-  "speed": 3.25,
-  "drag": 0.05,
+  "speed": 2.9,
+  "accel": 0.12,
+  "drag": 0.06,
+  "rotateSpeed": 11,
   "itemCapacity": 0,
   "range": 96,
   "weapons": [

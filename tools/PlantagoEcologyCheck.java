@@ -187,8 +187,8 @@ public class PlantagoEcologyCheck extends GlintGameplay {
 
         fresh(always);
         var shared = deposit(60, 60, 0);
-        parked("nelumbo", blue, 40, 60).mineTile(shared);
-        parked("lycoris", red, 80, 60).mineTile(shared);
+        parked("lilium", blue, 40, 60).mineTile(shared);
+        parked("lilium", red, 80, 60).mineTile(shared);
         var copper = world.tile(110, 90);
         copper.setOverlay(Blocks.oreCopper);
         parked("lilium", blue, 100, 90).mineTile(copper);
@@ -214,7 +214,7 @@ public class PlantagoEcologyCheck extends GlintGameplay {
             .replace("op div samples area interval", "set samples 1");
         fresh(fixed);
         var t = deposit(50, 50, 3);
-        var u = parked("lycoris", blue, 23, 50);
+        var u = parked("lilium", blue, 27, 50);
         u.mineTile(t);
         ticks(6);
         check(t.overlay() == grades[3], "regenerated under active mining");
@@ -232,7 +232,7 @@ public class PlantagoEcologyCheck extends GlintGameplay {
         t.setBlock(Blocks.blastDrill, blue);
         ticks(4);
         check(t.overlay() == grades[2] && t.block() == Blocks.blastDrill, "regenerated under a drill");
-        System.out.println("PASS independent recovery, active miner excluded at 27 tiles, no resurrection");
+        System.out.println("PASS independent recovery, active miner excluded at 23 tiles, no resurrection");
     }
 
     void mining() {

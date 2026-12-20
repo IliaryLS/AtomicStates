@@ -14,8 +14,10 @@
   "health": 320,
   "armor": 1,
   "hitSize": 11,
-  "speed": 3.6,
+  "speed": 2.95,
+  "accel": 0.1,
   "drag": 0.05,
+  "rotateSpeed": 12,
   "itemCapacity": 30,
   "mineTier": 4,
   "mineItems": [

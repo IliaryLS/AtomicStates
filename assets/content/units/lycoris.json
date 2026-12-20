@@ -9,23 +9,20 @@
   "canAttack": false,
   "isEnemy": false,
   "defaultCommand": "move",
-  "controller": "MinerAI",
   "controlSelectGlobal": false,
   "logicControllable": false,
   "allowedInPayloads": false,
   "health": 7200,
   "armor": 11,
   "hitSize": 52,
-  "speed": 1.85,
-  "drag": 0.05,
+  "speed": 1.1,
+  "accel": 0.04,
+  "drag": 0.018,
+  "rotateSpeed": 1.5,
   "itemCapacity": 140,
-  "mineTier": 5,
-  "mineItems": [
-    "dp-doralia"
-  ],
-  "mineHardnessScaling": false,
-  "mineSpeed": 6.5,
-  "mineRange": 224,
+  "mineTier": -1,
+  "mineItems": [],
+  "mineSpeed": 0,
   "mineWalls": false,
   "immunities": [
     "dp-assimtherizing",
@@ -65,6 +62,12 @@
       "color": "cf425eff",
       "particleColor": "ff9b92ff",
       "effectColor": "ff5979ff"
+    },
+    {
+      "type": "UnitSpawnAbility",
+      "unit": "dp-bulbil",
+      "spawnTime": 1800,
+      "spawnY": -27
     }
   ],
   "healColor": "f57b77ff",
@@ -84,5 +87,6 @@
       "rotation": -90,
       "radius": 6.5
     }
-  ]
+  ],
+  "mineFloor": false
 }

@@ -84,10 +84,9 @@ public class PlantagoGameplay extends GlintGameplay {
         survival();
         supportFields();
         lycorisLimits();
-        suppression(false);
-        suppression(true);
-        nelumboField(false);
-        nelumboField(true);
+        suppression();
+        nelumboField();
+        supportInFlight();
         nelumboOverlap();
     }
 
@@ -227,26 +226,25 @@ public class PlantagoGameplay extends GlintGameplay {
     }
 
     void crystalMiners() {
-        for (String name : new String[]{"lilium", "nelumbo", "lycoris"}) {
-            fresh();
-            deposit(95, 30, Blocks.oreTitanium);
-            deposit(95, 60, Blocks.oreThorium);
-            deposit(110, 105, content.block("dp-ore-doralia"));
-            var u = launch(name);
-            check(!u.canMine(content.item("dp-crystal-thorium")) && !u.type.mineWalls, name + " mining ceiling");
-            float x = u.x, y = u.y;
-            ticks(360);
-            // Hovering aircraft wobble slightly even with no movement order.
-            check(u.command().currentCommand() == UnitCommand.moveCommand && u.within(x, y, tilesize) &&
-                u.mineTile == null && !u.hasItem(), name + " did not wait, command=" + u.command().currentCommand()
-                + " distance=" + u.dst(x, y) + " mine=" + u.mineTile + " stack=" + u.stack);
-            u.command().command(UnitCommand.mineCommand);
-            delivery(u, content.item("dp-doralia"));
-            for (Item target : new Item[]{Items.titanium, Items.thorium}) {
-                u.command().setStance(UnitStance.mineAuto);
-                u.command().setStance(ItemUnitStance.getByItem(target));
-                delivery(u, target);
-            }
+        String name = "lilium";
+        fresh();
+        deposit(95, 30, Blocks.oreTitanium);
+        deposit(95, 60, Blocks.oreThorium);
+        deposit(110, 105, content.block("dp-ore-doralia"));
+        var u = launch(name);
+        check(!u.canMine(content.item("dp-crystal-thorium")) && !u.type.mineWalls, name + " mining ceiling");
+        float x = u.x, y = u.y;
+        ticks(360);
+        // Hovering aircraft wobble slightly even with no movement order.
+        check(u.command().currentCommand() == UnitCommand.moveCommand && u.within(x, y, tilesize) &&
+            u.mineTile == null && !u.hasItem(), name + " did not wait, command=" + u.command().currentCommand()
+            + " distance=" + u.dst(x, y) + " mine=" + u.mineTile + " stack=" + u.stack);
+        u.command().command(UnitCommand.mineCommand);
+        delivery(u, content.item("dp-doralia"));
+        for (Item target : new Item[]{Items.titanium, Items.thorium}) {
+            u.command().setStance(UnitStance.mineAuto);
+            u.command().setStance(ItemUnitStance.getByItem(target));
+            delivery(u, target);
         }
     }
 
@@ -265,7 +263,7 @@ public class PlantagoGameplay extends GlintGameplay {
             u.health -= 100;
             float before = u.health;
             // Measure Nelumbo's passive regen before its own first field application.
-            int frames = i == 3 ? 29 : 60;
+            int frames = 60;
             ticks(frames);
             check(Math.abs(u.health - before - regen[i] * frames / 60f) < 0.05f,
                 line[i] + " regen " + (u.health - before));
@@ -301,7 +299,7 @@ public class PlantagoGameplay extends GlintGameplay {
             int heal = tier == 5 ? 135 : 0;
             int shield = tier == 5 ? 60 : 0;
             String name = line[tier - 1];
-            for (boolean mining : new boolean[]{false, true}) {
+            for (boolean mining : tier == 3 ? new boolean[]{false, true} : new boolean[]{false}) {
                 fresh();
                 String mode = name + (mining ? " mining" : " idle");
                 var miner = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
@@ -402,9 +400,9 @@ public class PlantagoGameplay extends GlintGameplay {
         return wall;
     }
 
-    void suppression(boolean mining) {
+    void suppression() {
         fresh();
-        String mode = "lycoris suppression " + (mining ? "mining" : "idle");
+        String mode = "lycoris suppression";
         var miner = type("lycoris").spawn(blue, 72 * tilesize, 72 * tilesize);
         int fields = 0;
         for (var ability : miner.abilities) {
@@ -415,10 +413,6 @@ public class PlantagoGameplay extends GlintGameplay {
             }
         }
         check(fields == 1, mode + " field count");
-        if (mining) {
-            deposit(72 + (int)(miner.type.mineRange / (2 * tilesize)), 72, content.block("dp-ore-doralia"));
-            miner.command().command(UnitCommand.mineCommand);
-        }
         // Equal vanilla menders with independent power supplies. For a 1x1
         // building the native search includes its half-tile hit radius.
         var edge = mender(90, 72, red);
@@ -441,7 +435,7 @@ public class PlantagoGameplay extends GlintGameplay {
                 mode + " building selection at " + i);
             check(blocked.health == initial, mode + " suppressed repair at " + i);
         }
-        check(miner.mining() == mining, mode + " command");
+        check(!miner.mining() && !miner.canMine(), mode + " command");
         check(edge.efficiency > 0 && reachable.health > initial && friendly.health > initial,
             mode + " powered repair controls");
         // Leave immediately after the fifth pulse. v160.8 stores an inclusive
@@ -464,9 +458,9 @@ public class PlantagoGameplay extends GlintGameplay {
             u.type + " reload/build/speed " + u.reloadMultiplier + "/" + u.buildSpeedMultiplier + "/" + u.speedMultiplier);
     }
 
-    void nelumboField(boolean mining) {
+    void nelumboField() {
         fresh();
-        String mode = mining ? "mining" : "idle";
+        String mode = "idle";
         var effect = content.statusEffect("dp-nelumbo-overdrive");
         check(effect != null && effect.damage == -0.75f, "missing continuous healing");
         var miner = type("nelumbo").spawn(blue, 72 * tilesize, 72 * tilesize);
@@ -477,7 +471,8 @@ public class PlantagoGameplay extends GlintGameplay {
                 "unexpected Nelumbo pulse");
             if (ability instanceof StatusFieldAbility f) {
                 fields++;
-                check(f.effect == effect && f.range == 112 && f.reload == 30 && f.duration == 36 && !f.onShoot,
+                check(f.effect == effect && f.range == 112 && f.reload == 90 && f.duration == 105 && !f.onShoot &&
+                    effect.effectChance == 0.02f,
                     "Nelumbo field settings");
             }
         }
@@ -488,22 +483,18 @@ public class PlantagoGameplay extends GlintGameplay {
         var ally = patient(blue, 72, 85);
         var far = patient(blue, 72, 88);
         var enemy = patient(red, 72, 66);
-        if (mining) {
-            deposit(85, 72, content.block("dp-ore-doralia"));
-            miner.command().command(UnitCommand.mineCommand);
-        }
-        ticks(29);
+        ticks(89);
         check(ally.health == 200 && ally.getDuration(effect) == 0, mode + " premature buff");
         tick();
         // The emitter processes its own statuses before its field. Other units
         // may already have consumed one tick by the end of this update.
-        check(miner.getDuration(effect) == 36 && ally.getDuration(effect) > 0, mode + " first refresh");
-        for (int i = 1; i <= 120; i++) {
+        check(miner.getDuration(effect) == 105 && ally.getDuration(effect) > 0, mode + " first refresh");
+        for (int i = 1; i <= 180; i++) {
             float before = ally.health, self = miner.health;
             tick();
             check(ally.health - before == 0.75f && ally.shield == 0, mode + " ally healing at " + i);
             check(Math.abs(miner.health - self - 1.1f) < 0.001f, mode + " passive plus field at " + i);
-            check(miner.getDuration(effect) == 36 - i % 30, mode + " field refresh at " + i);
+            check(miner.getDuration(effect) == 105 - i % 90, mode + " field refresh at " + i);
             multipliers(ally, 1.25f, 1.30f, 1.15f);
             multipliers(miner, 1.25f, 1.30f, 1.15f);
             for (var other : new Unit[]{far, enemy}) {
@@ -511,11 +502,7 @@ public class PlantagoGameplay extends GlintGameplay {
                 multipliers(other, 1, 1, 1);
             }
         }
-        if (mining) {
-            check(miner.mining() && miner.hasItem() && miner.item() == content.item("dp-doralia"), "mining interrupted");
-        } else {
-            check(!miner.mining() && miner.command().currentCommand() == UnitCommand.moveCommand, "idle interrupted");
-        }
+        check(!miner.canMine() && miner.command().currentCommand() == UnitCommand.moveCommand, "idle interrupted");
         ally.set(105 * tilesize, 85 * tilesize);
         int remaining = (int)ally.getDuration(effect);
         ticks(remaining - 1);
@@ -526,7 +513,24 @@ public class PlantagoGameplay extends GlintGameplay {
         check(!ally.hasEffect(effect) && ally.health == after, "continued healing after leaving");
         multipliers(ally, 1, 1, 1);
         check(!enemyMender.isHealSuppressed() && wall.health > wallStart, "Nelumbo suppressed enemy mender");
-        System.out.println("PASS nelumbo " + mode + " 30/36 ticks, 45 HP/s and 66 self, range, team, expiry, no suppression");
+        System.out.println("PASS nelumbo " + mode + " 90/105 ticks, 45 HP/s and 66 self, range, team, expiry, no suppression");
+    }
+
+    void supportInFlight() {
+        for (String name : new String[]{"nelumbo", "lycoris"}) {
+            fresh();
+            var plane = type(name).spawn(blue, 32 * tilesize, 72 * tilesize);
+            check(!plane.canMine() && !plane.type.commands.contains(UnitCommand.mineCommand),
+                name + " exposed a mine order");
+            for (var item : content.items()) check(!plane.canMine(item), name + " can mine " + item);
+            var ally = patient(blue, 48, 76);
+            plane.command().commandPosition(new arc.math.geom.Vec2(120 * tilesize, 72 * tilesize));
+            ticks(121);
+            check(plane.x > 40 * tilesize && plane.vel.len() > 0.5f, name + " did not fly");
+            check(ally.health > 200 && (name.equals("nelumbo") ? ally.hasEffect(content.statusEffect("dp-nelumbo-overdrive"))
+                : ally.shield == 60), name + " missed ally in flight");
+        }
+        System.out.println("PASS support while moving, no mine orders or mineable items");
     }
 
     void nelumboOverlap() {
@@ -542,20 +546,20 @@ public class PlantagoGameplay extends GlintGameplay {
         boosted.apply(StatusEffects.overclock, 240);
         var healthy = patient(blue, 75, 62);
         healthy.health = healthy.maxHealth;
-        ticks(15);
+        ticks(45);
         var second = type("nelumbo").spawn(blue, 78 * tilesize, 72 * tilesize);
         second.health -= 400;
-        ticks(16);
+        ticks(46);
         check(second.hasEffect(effect), "same-type ally missed buff before emitting its own field");
-        ticks(16);
-        // Offset both emitters by 15 ticks. All 16 damaged friends should get
+        ticks(46);
+        // Offset both emitters by 45 ticks. All 16 damaged friends should get
         // exactly one effect, even when both sources keep refreshing it.
         float start = first.health, peer = second.health, before = group.get(1).health;
         ticks(60);
         check(Math.abs(first.health - start - 66) < 0.02f && Math.abs(second.health - peer - 66) < 0.02f,
             "same-type field stacked or reduced");
         for (var u : group) {
-            check(u.health == before + 45 && u.hasEffect(effect) && u.getDuration(effect) <= 36,
+            check(u.health == before + 45 && u.hasEffect(effect) && u.getDuration(effect) <= 105,
                 "group healing or stacking " + u.health);
             if (u != boosted) multipliers(u, 1.25f, 1.30f, 1.15f);
         }
