@@ -2,7 +2,7 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)介绍十三座世处。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较内嵌脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区。
+[地图与检修步骤](../docs/issue-64/README.md)介绍 37 座世处，其中 13 座负责原有教学，12 座维护台各有一对世处。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
@@ -18,6 +18,10 @@
 | (344,272) | [D 试射岬](tutorial-range-wp.mlog) | (344,273) 开关控制 (350,276) 神曲单轮试射。以扣弹量确认发射。使用 12100000…04 |
 | (128,119) | [B 库存与 E 试航](tutorial-harbor-wp.mlog) | 读取铜、铅、算子库存，试航船在装配区以南生成。使用 12300000…02 |
 | (387,100)、(423,100) | [F 隔离岛双舱](tutorial-isolation-wp.mlog) | 同一程序按所在位置选择同化或凋零。保留本次生成对象的引用和专属标识。使用 12400000…05 和 12400020…25 |
+| [12 处维护台](../tools/tutorial/Maintenance.java)中心 | [复位与提示](tutorial-reset-wp.mlog) | 左右各两格为开关，左一格为专用世界内存元。主机确认请求，客户端显示倒计时和修复虚影 |
+| 各维护台中心向东一格 | [设施巡检模板](tutorial-maintenance.mlog) | 与左侧世处共用 cell1。生成器以出图前的预置建筑填充各区清单，直接导入空模板无法恢复设备 |
+
+维护台的 cell1 使用 0、1 保存请求编号和结果，2、3、4、6 保存修复次数、坐标和边长，7 保存已执行编号，11 起保存每个预置位置的缺失记录。主机负责改图，客户端只同步显示。要求玩家操作前拦截时，另装[服务器设施保护](../tools/tutorial/server/README.md)。
 
 ## 《辐射病》四队 PvP
 

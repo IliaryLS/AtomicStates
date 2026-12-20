@@ -4,6 +4,23 @@
 
 用 Mindustry v160.8 编辑器导入 [退潮以后.msav](../../maps/退潮以后.msav)，或创建沙盒对局。地图内嵌原子物态，初始无波次，建造需要实际扣料。第一次来可以从南堤开始修旧站。想分头试设备，沿圆厅两侧的岔路去 [六个选修区](#六个选修区) 即可。
 
+## 误拆与复位
+
+本图[设施维护 #76](https://github.com/IliaryLS/AtomicStates/issues/76) 将**拆除返还设为 0**。自己造的建筑也一样，拆前先确认位置。开关、物品源和装卸器都可以直接调整。
+
+固定设备误拆后，维护台连续两次发现缺件且整块占地都空着，就会补回设备。若有施工框或其他建筑挡住，先移走占位。修复不会恢复设备原有库存或生产进度。关键设备旁加了备用电源，重建后不依赖旧的远程电线。装有[服务器保护](../../tools/tutorial/server/README.md)时还会提前拦截玩家拆除、覆盖或搬走固定设施的请求。
+
+![晓暮提示嬗变室的设备已补回](repair.png)
+
+想重新做实验时，在本区维护台打开**左侧开关**，8 秒内打开**右侧开关**确认。随后有 5 秒倒计时，关掉任一开关即可取消。维护台由全队共用，同一区的其他人也能取消。
+
+![嬗变室复位倒计时](countdown.png)
+
+- 维护台会恢复本区预置设备、管带、供料和默认配置，清空实验物料。可拆的实验管带留给玩家排查，等主动复位才补回。
+- 旧站的换热器和传输机、辐照台的合金墙、地幔井的脉冲导管会重新留空。只清除指定位置上符合教学要求的建筑。相同队伍在原位补建的同型号也算预置件。
+- 七只样品箱只清理单一指定产物，靠近核心或混有其他物品时跳过。B 区收发端只清理铜、铅和纠缠算子，混有其他货物时保留整仓。复位前请先取出要保留的实验材料。
+- 核心、共享库存、MCV 收放区和自由堆场不在复位清单内。复位不重置玩家的剧情记录。
+
 ## 00 把核心开到北岸
 
 ![晓暮的通讯接入](connect.png)
@@ -142,9 +159,9 @@ $out = 'dist/tutorial-check'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/TutorialMcvCheck.java
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
-$labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object Name -ne 'TutorialDistricts.java'
+$labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object { $_.Name -notin 'TutorialDistricts.java','MaintenanceExport.java' }
 javac -encoding UTF-8 -cp $jar -d $out $labs.FullName
-foreach ($room in 'HeatMaterials','LogisticsDock','Range','Isolation') {
+foreach ($room in 'HeatMaterials','LogisticsDock','Range','Isolation','ResetCheck','MaintenanceCheck') {
     java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "maps/退潮以后.msav" $room
     if ($LASTEXITCODE) { throw $room }
 }
@@ -160,6 +177,22 @@ javac -encoding UTF-8 -cp "$client;$jar;$out" -d $out tools/tutorial/TutorialDis
 java "-Dfile.encoding=UTF-8" -cp "$client;$out;$jar" TutorialDistricts "$out/base/maps/退潮以后.msav" "$out/export" --preview
 python tools/tutorial_rules.py "$out/export/interior.msav" "$out/ready.msav"
 ```
+
+[维护版生成器](../../tools/tutorial/MaintenanceExport.java) 从六区版 `8fa5357` 出图。它从编辑器读出固定设施的类型、位置、方向、配置和留言，写入[各区巡检程序](../../scripts/tutorial-maintenance.mlog)与服务器保护清单。增加固定设施时在维护前的底图上改，检查[分区和分类](../../tools/tutorial/Maintenance.java)，再生成一次。请勿用玩家存档生成清单。
+
+```powershell
+git archive --format=zip --output="$out/six.zip" 8fa5357 -- "maps/退潮以后.msav"
+Expand-Archive -LiteralPath "$out/six.zip" -DestinationPath "$out/six"
+javac -encoding UTF-8 -cp "$client;$jar;$out" -d $out tools/tutorial/TutorialDistricts.java tools/tutorial/MaintenanceExport.java
+java "-Dfile.encoding=UTF-8" -cp "$client;$out;$jar" MaintenanceExport "$out/six/maps/退潮以后.msav" "$out/maintenance" --preview
+python tools/tutorial_rules.py "$out/maintenance/interior.msav" "$out/maintenance/ready.msav"
+foreach ($room in 'ResetCheck','MaintenanceCheck') {
+    java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "$out/maintenance/ready.msav" $room
+    if ($LASTEXITCODE) { throw $room }
+}
+```
+
+[复位测试](../../tools/tutorial/ResetCheck.java)覆盖超时、取消、不同工位和本地提示。[维护测试](../../tools/tutorial/MaintenanceCheck.java)在沙盒规则下实际拆墙核对返还，破坏供电、开关、源和多格建筑，再检查补回、占位、混装货物和 12 区复位。服务器过滤另按[模组说明](../../tools/tutorial/server/README.md)测试。
 
 [双人收核测试](../../tools/TutorialMcvCheck.java) 通过游戏的 `aim` 和 `controlWeapons` 输入，覆盖从空地持续射击移入、提前松开、争抢车辆、桥面行驶、实心障碍、贴车展开、材料不足、实际施工扣料、补仓和救援。三代车的单位定义均设 `aimDst: 0`。手动更新旧图时，需同时更新单位定义与本图专用的 MCV 程序。
 
