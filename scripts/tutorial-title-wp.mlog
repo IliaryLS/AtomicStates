@@ -1,5 +1,5 @@
 # 南堤长桥。首条链接指向实体徽标，标记和计时仅用于本地玩家。
-setrate 192
+setrate 240
 op mul emblem @thisy @mapw
 op add emblem emblem @thisx
 op mul emblem emblem 4
@@ -9,18 +9,49 @@ op add title emblem 2
 op add panel emblem 3
 set localMode -1
 frame:
-jump observe equal localMode @client
+jump pace equal localMode @client
 set localMode @client
 set stage 0
 set visible 1
 jump clear always 0 0
+# 减速由主机执行。只枚举玩家单位，朝北进入桥带时刷新 12 tick 的缓速。
+# 让状态自然到期，不清除其他来源的状态，也不改单位基础属性。
+pace:
+jump observe equal @client 1
+jump observe lessThan @tick scanAt
+op add scanAt @tick 3
+getlink plaque 0
+jump observe equal plaque null
+sensor plaqueType plaque @type
+jump observe notEqual plaqueType @dp-AtomicStates
+fetch playerCount count @sharded 0 0
+set idx 0
+scan:
+jump observe greaterThanEq idx count
+fetch player rider @sharded idx 0
+op add idx idx 1
+jump scan strictEqual rider null
+sensor ry rider @y
+jump scan lessThan ry 98
+jump scan greaterThanEq ry 154.5
+sensor rx rider @x
+jump scan lessThan rx 243
+jump scan greaterThan rx 253
+sensor northSpeed rider @velocityY
+jump scan lessThanEq northSpeed 0.1
+sensor boosted rider @status-fast
+jump scan greaterThan boosted 0
+status false @status-slow rider 0.2
+jump scan always 0 0
+
+# 每台客户端独立播放，离桥或失去控制单位时立即撤掉标记。
 observe:
 jump absent equal @clientUnit null
 sensor dead @clientUnit @dead
 jump absent equal dead 1
 sensor py @clientUnit @y
-jump south lessThan py 101
-jump absent lessThan py 103
+jump south lessThan py 98
+jump absent lessThan py 100
 jump north greaterThanEq py 156
 jump absent equal stage 4
 sensor px @clientUnit @x
@@ -39,19 +70,23 @@ sensor cx @clientUnit @cameraX
 sensor cy @clientUnit @cameraY
 # 优先向北播放，回到南端重新开始。原地停留四秒后自动让出视野。
 set page 1
-jump pageEnd lessThan py 121
+set edge 119
+jump pageEnd lessThan py edge
 set page 2
-jump pageEnd lessThan py 140
+set edge 138
+jump pageEnd lessThan py edge
 set page 3
+set edge 156
 pageEnd:
 jump advance greaterThan page stage
 jump absent lessThan page stage
 jump absent greaterThanEq @tick until
-jump layout equal visible 1
+jump shade equal visible 1
 jump create always 0 0
 advance:
 set stage page
-op add until @tick 240
+set start @tick
+op add until start 240
 jump publish equal visible 1
 create:
 set visible 1
@@ -59,7 +94,6 @@ makemarker quad panel 0 0 true
 setmarker drawLayer panel 135 0 0
 setmarker minimap panel 0 0 0
 setmarker outline panel 0 0 0
-setmarker color panel %101c2ace 0 0
 makemarker texture emblem 0 0 true
 setmarker drawLayer emblem 136 0 0
 setmarker minimap emblem 0 0 0
@@ -75,24 +109,81 @@ setmarker labelFlags title 0 1 0
 publish:
 op equal arrival stage 3
 setmarker world emblem arrival 0 0
-jump pack equal stage 2
-jump finale equal stage 3
-print "[#8abcd1]主要作者[]　Iliary艾铭  GPT6.3Astra"
+select size equal arrival 1 0.118 0.061
+set lastByte -1
+# 18 tick 淡入，距下一段 3 格或距超时 20 tick 时淡出。
+# 使用 smoothstep 曲线。标题、徽标、描边和底板共用同一透明度。
+shade:
+op sub rise @tick start
+op div rise rise 18
+op sub fall until @tick
+op div fall fall 20
+op sub travel edge py
+op div travel travel 3
+op min phase rise fall
+op min phase phase travel
+op min phase phase 1
+op max phase phase 0
+op mul factor phase 2
+op sub factor 3 factor
+op mul fade phase phase
+op mul fade fade factor
+op mul byteA fade 255
+op add byteA byteA 0.5
+op floor byteA byteA 0
+jump layout equal byteA lastByte
+set lastByte byteA
+op mul dark fade 0.808
+packcolor ink 0.06275 0.1098 0.1647 dark
+setmarker color panel ink 0 0
+packcolor tint 1 1 1 fade
+setmarker color emblem tint 0 0
+# 文本标记使用内联八位颜色。把透明度字节转为两位十六进制字符。
+op idiv hi byteA 16
+op mod lo byteA 16
+select highOffset greaterThan hi 9 87 48
+select lowOffset greaterThan lo 9 87 48
+op add hi hi highOffset
+op add lo lo lowOffset
+jump finale equal arrival 1
+select creditA equal stage 1 "]主要作者　" "]本地图制作　"
+select valueA equal stage 1 "]Iliary艾铭  GPT6.3Astra" "]GPT6.3Astra"
+select creditB equal stage 1 "]贴图绘制　" "]社区支持　"
+select valueB equal stage 1 "]sage  Gemini  Neon" "]群聊1103525264"
+print "[#8abcd1"
+printchar hi
+printchar lo
+print creditA
+print "[#ffffff"
+printchar hi
+printchar lo
+print valueA
 setmarker flushText label 0 0 0
-print "[#ffb6c1]贴图绘制[]　sage  Gemini  Neon"
-set size 0.061
-jump flush always 0 0
-pack:
-print "[#8abcd1]本地图制作[]　GPT6.3Astra"
-setmarker flushText label 0 0 0
-print "[#ffb6c1]社区支持[]　群聊1103525264"
-set size 0.061
+print "[#ffb6c1"
+printchar hi
+printchar lo
+print creditB
+print "[#ffffff"
+printchar hi
+printchar lo
+print valueB
 jump flush always 0 0
 finale:
-print "[#8abcd1]原子物态[]  [#ffb6c1]·[]  [#8abcd1]Atomic States[]"
+print "[#8abcd1"
+printchar hi
+printchar lo
+print "]原子物态  [#ffb6c1"
+printchar hi
+printchar lo
+print "]·  [#8abcd1"
+printchar hi
+printchar lo
+print "]Atomic States"
 setmarker flushText label 0 0 0
-print "退 潮 以 后"
-set size 0.118
+print "[#ffffff"
+printchar hi
+printchar lo
+print "]退 潮 以 后"
 flush:
 setmarker flushText title 0 0 0
 # 按镜头短边计算排版，避免放大镜头时遮住整座长桥。
@@ -149,5 +240,5 @@ setmarker remove label 0 0 0
 setmarker remove title 0 0 0
 setmarker remove panel 0 0 0
 idle:
-wait 0.05
+wait 0.033
 jump frame always 0 0

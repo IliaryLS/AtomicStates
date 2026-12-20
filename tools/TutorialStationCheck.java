@@ -37,7 +37,11 @@ public class TutorialStationCheck implements ApplicationListener {
 
     static void ticks(int count) {
         for (int i = 0; i < count; i++) {
+            // Logic.update derives @tick from graphics time even with a fixed Time.delta.
+            // Direct headless updates have no render loop to advance that clock.
+            double next = state.tick + 1;
             logic.update();
+            state.tick = next;
         }
     }
 
@@ -175,6 +179,62 @@ public class TutorialStationCheck implements ApplicationListener {
         System.out.printf("boosted crystals=%d separated outputs=%d/%d%n", box.total(), north.total(), south.total());
     }
 
+    static mindustry.gen.Player pilot(float x, float y) {
+        var p = mindustry.gen.Player.create();
+        p.team(Team.sharded);
+        p.unit(UnitTypes.alpha.spawn(Team.sharded, x * 8, y * 8));
+        p.set(p.unit());
+        p.add();
+        return p;
+    }
+
+    static void testBridge() {
+        var first = pilot(248, 108);
+        var second = pilot(249, 131);
+        var returning = pilot(248, 125);
+        var outside = pilot(256, 110);
+        var ai = UnitTypes.alpha.spawn(Team.sharded, 246 * 8, 134 * 8);
+        var previous = second.unit();
+        for (int i = 0; i < 24; i++) {
+            first.unit().vel.set(0, 0.75f);
+            second.unit().vel.set(0, 0.75f);
+            returning.unit().vel.set(0, -0.75f);
+            outside.unit().vel.set(0, 0.75f);
+            ai.vel.set(0, 0.75f);
+            ticks(1);
+        }
+        check(first.unit().speedMultiplier == 0.4f && previous.speedMultiplier == 0.4f, "two northbound pilots");
+        check(returning.unit().speedMultiplier == 1f && outside.unit().speedMultiplier == 1f, "return and outside");
+        check(ai.speedMultiplier == 1f && state.markers.size() == 0, "no AI slowdown or host markers");
+        first.unit().set(248 * 8, 158 * 8);
+        first.set(first.unit());
+        first.unit().snapInterpolation();
+        second.unit(UnitTypes.alpha.spawn(Team.sharded, 255 * 8, 131 * 8));
+        ticks(14);
+        check(first.unit().speedMultiplier == 1f && previous.speedMultiplier == 1f, "restore after exit or handover");
+        check(second.unit().speedMultiplier == 1f, "replacement outside");
+        first.unit().set(248 * 8, 114 * 8);
+        first.set(first.unit());
+        first.unit().snapInterpolation();
+        for (int i = 0; i < 12; i++) {
+            first.unit().vel.set(0, 0.75f);
+            ticks(1);
+        }
+        check(first.unit().speedMultiplier == 0.4f, "northbound again");
+        for (int i = 0; i < 14; i++) {
+            first.unit().vel.set(0, -0.75f);
+            ticks(1);
+        }
+        check(first.unit().speedMultiplier == 1f, "restore on reversal");
+        first.unit().apply(StatusEffects.fast, 60f);
+        for (int i = 0; i < 16; i++) {
+            first.unit().vel.set(0, 0.75f);
+            ticks(1);
+        }
+        check(first.unit().hasEffect(StatusEffects.fast) && !first.unit().hasEffect(StatusEffects.slow), "preserve speed boost");
+        System.out.println("Bridge PASS: 4 simulated players and 1 AI, exit, reversal, control transfer");
+    }
+
     public void init() {
         try {
             Core.settings.setDataDirectory(home);
@@ -204,6 +264,7 @@ public class TutorialStationCheck implements ApplicationListener {
             checkTerrain();
             test();
             testLabs();
+            testBridge();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable t) {
