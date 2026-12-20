@@ -66,17 +66,18 @@ public class CrystalSprites {
         face(shade, 2,2, 11,2, 28,19, 28,24, 24,28, 19,28, 2,11);
         face(body, 2,2, 11,2, 28,19, 28,24, 24,24);
         face(light, 2,2, 12,2, 18,8, 8,8);
-        face(light, 11,9, 13,9, 17,13, 15,13);
+        face(light, 12,10, 15,10, 18,13, 15,13);
+        face(body, 5,4, 8,4, 10,6, 7,6);
 
         face(shade, 4,13, 11,13, 21,23, 21,27, 18,30, 14,30, 4,20);
         face(body, 4,13, 11,13, 21,23, 21,27, 18,27);
         face(light, 4,13, 12,13, 16,17, 8,17);
-        face(light, 11,19, 13,19, 16,22, 14,22);
+        face(light, 10,18, 13,18, 16,21, 13,21);
 
         face(shade, 16,14, 22,14, 30,22, 30,25, 27,28, 24,28, 16,20);
         face(body, 16,14, 22,14, 30,22, 30,25, 27,25);
         face(light, 16,14, 23,14, 27,18, 20,18);
-        face(light, 22,19, 24,19, 27,22, 25,22);
+        face(light, 22,19, 24,19, 26,21, 24,21);
     }
 
     // Alloy suggests each crystal arrangement with rectangles. The source icons
