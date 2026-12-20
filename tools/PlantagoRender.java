@@ -12,9 +12,11 @@ import mindustry.ClientLauncher;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.core.GameState;
+import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
+import mindustry.graphics.Layer;
 import mindustry.mod.data.*;
 import mindustry.type.UnitType;
 import static mindustry.Vars.*;
@@ -113,8 +115,7 @@ public class PlantagoRender extends ClientLauncher {
         float x = margin;
         for (var t : types) {
             float half = Math.max(t.region.width, t.region.height) * t.region.scl()/2;
-            var u = t.create(team);
-            u.set(x + half, length * height / (width*2f));
+            var u = t.spawn(team, x + half, length * height / (width*2f));
             u.rotation = rotation;
             u.elevation = 1;
             u.shadowAlpha = 0;
@@ -122,6 +123,7 @@ public class PlantagoRender extends ClientLauncher {
             x += margin + half*2;
         }
         save(image, width, 496);
+        Groups.clear();
     }
 
     static void ores() {
@@ -152,6 +154,14 @@ public class PlantagoRender extends ClientLauncher {
         u.elevation = u.type.flying ? 1 : 0;
         u.shadowAlpha = 0;
         return u;
+    }
+
+    static void tickScene() {
+        Time.update();
+        state.teams.updateTeamStats();
+        Groups.unit.updatePhysics();
+        Groups.effect.update();
+        Groups.unit.update();
     }
 
     static void support() {
@@ -189,11 +199,7 @@ public class PlantagoRender extends ClientLauncher {
                 ally("dp-centaurea", left+22, y-68, 110).health = 110;
             }
             float before = patient.health;
-            Time.update();
-            state.teams.updateTeamStats();
-            Groups.unit.updatePhysics();
-            Groups.effect.update();
-            Groups.unit.update();
+            tickScene();
             boolean boosted = tick >= 30;
             // The Dagger updates after the emitter and uses the first tick of each 36-tick status immediately.
             int remaining = boosted ? 36 - 1 - tick % 30 : 0;
@@ -220,6 +226,64 @@ public class PlantagoRender extends ClientLauncher {
         save("support", width, height);
     }
 
+    static void suppression() {
+        Groups.clear();
+        float w = 234f;
+        var bg = Color.valueOf("343743");
+        frame(w, bg);
+        var miner = ally("dp-lycoris", 62, 52, 0);
+        boolean visible = false;
+        for (var a : miner.abilities) {
+            if (a instanceof SuppressionFieldAbility field && field.active && field.layer > Layer.flyingUnit
+                && field.orbRadius > 0 && field.x == 0 && field.y == 0) visible = true;
+        }
+        if (!visible) throw new AssertionError("Missing central suppression orb above the aircraft");
+
+        // A powered bank of hostile mend projectors behind a titanium wall.
+        for (int y = 3; y <= 10; y++)
+            world.tile(23, y).setBlock(y == 6 ? Blocks.powerSource : Blocks.battery, Team.crux);
+        for (int y = 3; y <= 9; y += 2) {
+            world.tile(19, y).setBlock(Blocks.titaniumWallLarge, Team.crux);
+            world.tile(21, y).setBlock(Blocks.mendProjector, Team.crux);
+            world.tile(24, y).setBlock(Blocks.mendProjector, Team.crux);
+        }
+        var target = world.tile(21, 5).build;
+        var wall = world.tile(19, 5).build;
+        float damaged = 0;
+        for (int tick = 1; tick <= 236; tick++) {
+            tickScene();
+            if (tick == 120) {
+                wall.damage(wall.maxHealth * 0.65f);
+                damaged = wall.health;
+            }
+            Groups.powerGraph.update();
+            Groups.build.update();
+            if (target.isHealSuppressed() != (tick >= 120))
+                throw new AssertionError("Unexpected suppression at tick " + tick);
+        }
+        System.out.println("SUPPRESS seeks=" + Groups.effect.count(e -> e.effect == Fx.regenSuppressSeek)
+            + " sparks=" + Groups.effect.count(e -> e.effect == Fx.regenSuppressParticle)
+            + " wallSuppressed=" + wall.isHealSuppressed()
+            + " wall=" + wall.health + "/" + wall.maxHealth + " power=" + target.power.status);
+        if (damaged >= wall.maxHealth || wall.health != damaged || target.power.status != 1 ||
+            !Groups.effect.contains(e -> e.effect == Fx.regenSuppressSeek))
+            throw new AssertionError("Missing suppression on enemy fortifications");
+        frame(w, bg);
+        Draw.z(Layer.block);
+        for (var tile : world.tiles) {
+            var b = tile.build;
+            if (b == null || b.tile != tile) continue;
+            b.block.region.texture.setFilter(Texture.TextureFilter.nearest);
+            if (b.block.drawCached) b.drawCached();
+            if (b.block.drawDynamic) b.draw();
+            if (b.damaged()) b.drawCracks();
+            b.drawTeam();
+        }
+        miner.draw();
+        for (var e : Groups.effect) e.draw();
+        save("suppression", width, height);
+    }
+
     @Override public void update() {
         if (!clientLoaded) {
             super.update();
@@ -238,6 +302,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.crux, 180, "left");
             flight(Team.green, 0, "right");
             support();
+            suppression();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable e) {

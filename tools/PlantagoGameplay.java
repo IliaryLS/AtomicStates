@@ -8,6 +8,8 @@ import mindustry.core.*;
 import mindustry.entities.abilities.RepairFieldAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.entities.abilities.StatusFieldAbility;
+import mindustry.entities.abilities.SuppressionFieldAbility;
+import mindustry.game.Team;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.Block;
@@ -82,6 +84,8 @@ public class PlantagoGameplay extends GlintGameplay {
         survival();
         supportFields();
         lycorisLimits();
+        suppression(false);
+        suppression(true);
         nelumboField(false);
         nelumboField(true);
         nelumboOverlap();
@@ -253,6 +257,11 @@ public class PlantagoGameplay extends GlintGameplay {
         for (int i = 0; i < line.length; i++) {
             fresh();
             var u = launch(line[i]);
+            if (!line[i].equals("lycoris")) {
+                for (var ability : u.abilities) {
+                    check(!(ability instanceof SuppressionFieldAbility), line[i] + " got suppression");
+                }
+            }
             u.health -= 100;
             float before = u.health;
             // Measure Nelumbo's passive regen before its own first field application.
@@ -273,7 +282,7 @@ public class PlantagoGameplay extends GlintGameplay {
     }
 
     // Stationary damaged ground units, with no intrinsic healing or weapons fire.
-    static Unit patient(mindustry.game.Team team, int x, int y) {
+    static Unit patient(Team team, int x, int y) {
         var u = UnitTypes.fortress.spawn(team, x * tilesize, y * tilesize);
         u.controller(new NoAI());
         u.health = 200;
@@ -380,6 +389,75 @@ public class PlantagoGameplay extends GlintGameplay {
             name, healed, group.size(), sameType);
     }
 
+    static Building mender(int x, int y, Team team) {
+        world.tile(x, y).setBlock(Blocks.mender, team);
+        world.tile(x + 1, y).setBlock(Blocks.powerSource, team);
+        return world.build(x, y);
+    }
+
+    static Building damagedWall(int x, int y, Team team) {
+        world.tile(x, y).setBlock(Blocks.copperWall, team);
+        var wall = world.build(x, y);
+        wall.damage(150f);
+        return wall;
+    }
+
+    void suppression(boolean mining) {
+        fresh();
+        String mode = "lycoris suppression " + (mining ? "mining" : "idle");
+        var miner = type("lycoris").spawn(blue, 72 * tilesize, 72 * tilesize);
+        int fields = 0;
+        for (var ability : miner.abilities) {
+            if (ability instanceof SuppressionFieldAbility a) {
+                fields++;
+                check(a.active && a.x == 0 && a.y == 0 && a.range == 144 && a.reload == 120 && a.maxDelay == 120,
+                    mode + " configuration");
+            }
+        }
+        check(fields == 1, mode + " field count");
+        if (mining) {
+            deposit(72 + (int)(miner.type.mineRange / (2 * tilesize)), 72, content.block("dp-ore-doralia"));
+            miner.command().command(UnitCommand.mineCommand);
+        }
+        // Equal vanilla menders with independent power supplies. For a 1x1
+        // building the native search includes its half-tile hit radius.
+        var edge = mender(90, 72, red);
+        var outside = mender(72, 91, red);
+        var ally = mender(66, 72, blue);
+        ticks(119);
+        check(!edge.isHealSuppressed(), mode + " early pulse");
+        tick();
+        check(edge.isHealSuppressed(), mode + " missed 18-tile target");
+        var blocked = damagedWall(88, 72, red);
+        // A normal wall isn't suppressable. Even inside the circle it can be
+        // healed by a mender that is outside the circle.
+        var reachable = damagedWall(72, 89, red);
+        var friendly = damagedWall(64, 72, blue);
+        float initial = blocked.health;
+        check(initial == reachable.health && initial == friendly.health && blocked.damaged(), mode + " setup");
+        for (int i = 0; i < 480; i++) {
+            tick();
+            check(edge.isHealSuppressed() && !outside.isHealSuppressed() && !ally.isHealSuppressed(),
+                mode + " building selection at " + i);
+            check(blocked.health == initial, mode + " suppressed repair at " + i);
+        }
+        check(miner.mining() == mining, mode + " command");
+        check(edge.efficiency > 0 && reachable.health > initial && friendly.health > initial,
+            mode + " powered repair controls");
+        // Leave immediately after the fifth pulse. v160.8 stores an inclusive
+        // deadline at the last application time + reload + 1.
+        miner.command().command(UnitCommand.moveCommand);
+        miner.set(125 * tilesize, 125 * tilesize);
+        ticks(121);
+        check(edge.isHealSuppressed() && blocked.health == initial, mode + " expired early");
+        tick();
+        check(!edge.isHealSuppressed(), mode + " failed to expire");
+        ticks(240);
+        check(blocked.health > initial, mode + " mender did not resume");
+        System.out.printf("PASS %s, enemy mender blocked at 18 tiles, active at 19 and allied, " +
+            "expired after 122 ticks, wall %.1f -> %.1f%n", mode, initial, blocked.health);
+    }
+
     static void multipliers(Unit u, float reload, float build, float speed) {
         check(Math.abs(u.reloadMultiplier - reload) < 0.0001f &&
             Math.abs(u.buildSpeedMultiplier - build) < 0.0001f && Math.abs(u.speedMultiplier - speed) < 0.0001f,
@@ -404,6 +482,9 @@ public class PlantagoGameplay extends GlintGameplay {
             }
         }
         check(fields == 1, "Nelumbo status field count");
+        var enemyMender = mender(78, 72, red);
+        var wall = damagedWall(80, 72, red);
+        float wallStart = wall.health;
         var ally = patient(blue, 72, 85);
         var far = patient(blue, 72, 88);
         var enemy = patient(red, 72, 66);
@@ -444,7 +525,8 @@ public class PlantagoGameplay extends GlintGameplay {
         ticks(40);
         check(!ally.hasEffect(effect) && ally.health == after, "continued healing after leaving");
         multipliers(ally, 1, 1, 1);
-        System.out.println("PASS nelumbo " + mode + " 30/36 ticks, 45 HP/s and 66 self, range, team, expiry");
+        check(!enemyMender.isHealSuppressed() && wall.health > wallStart, "Nelumbo suppressed enemy mender");
+        System.out.println("PASS nelumbo " + mode + " 30/36 ticks, 45 HP/s and 66 self, range, team, expiry, no suppression");
     }
 
     void nelumboOverlap() {

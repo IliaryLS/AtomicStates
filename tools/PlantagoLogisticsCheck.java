@@ -94,6 +94,7 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         mining("nelumbo", false);
         mining("lycoris", false);
         repair();
+        repairQueue();
         companions();
         unitLimit();
         saveAndReload();
@@ -267,6 +268,70 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         check(approached && start > 0 && finished >= measuring + 60 && finished + 180 < 1400 &&
             buds(blue, parent.flag) == 1, "incomplete repair or unexpected companion");
         System.out.println("PASS single spawned drone crossed map, fully repaired ally, left enemies intact");
+    }
+
+    void repairQueue() {
+        fresh(source);
+        var parent = type("lycoris").spawn(blue, 78 * tilesize, 78 * tilesize);
+        var drone = type("bulbil");
+        // Both allies are inside the mother's field but too far apart for one
+        // stationary beam. The enemy mender witnesses actual suppression pulses.
+        world.tile(69, 78).setBlock(Blocks.titaniumWallLarge, blue);
+        world.tile(93, 78).setBlock(Blocks.titaniumWallLarge, blue);
+        world.tile(78, 88).setBlock(Blocks.mender, red);
+        var first = world.build(69, 78);
+        var second = world.build(93, 78);
+        var witness = world.build(78, 88);
+        first.damage(155);
+        second.damage(155);
+        float startA = first.health, startB = second.health;
+        var queue = new Building[24];
+        for (int i = 0; i < queue.length; i++) {
+            var tile = world.tile(112 + i % 6 * 5, 66 + i / 6 * 8);
+            tile.setBlock(Blocks.titaniumWallLarge, blue);
+            queue[i] = tile.build;
+            queue[i].damage(650);
+        }
+
+        // Observe every spawned ID across four release intervals, without
+        // issuing orders or assigning a repair target to either drone.
+        var seen = new java.util.HashSet<Integer>();
+        Unit lead = null;
+        int doneA = -1, doneB = -1;
+        for (int t = 1; t <= 7500; t++) {
+            tick();
+            int alive = 0;
+            for (var u : Groups.unit) {
+                if (u.type != drone) continue;
+                seen.add(u.id);
+                check(u.team == blue && u.flag == parent.flag && !u.dead, "unattached repair drone");
+                if (lead == null) lead = u;
+                alive++;
+            }
+            check(seen.size() <= 2 && (t < 3700 || alive == 2), "repair queue exceeded cap or lost a drone");
+            if (doneB >= 0) continue;
+            check(parent.within(first, 18 * tilesize) && parent.within(second, 18 * tilesize) &&
+                !first.isHealSuppressed() && !second.isHealSuppressed(), "ally outside field or suppressed");
+            if (first.health == startA && second.health == startB) continue;
+            check(alive == 1 && lead != null && lead.isAdded() && witness.isHealSuppressed(),
+                "expected one drone repairing during active suppression at " + t + " drones=" +
+                    alive + " suppressed=" + witness.isHealSuppressed());
+            if (first.damaged()) {
+                check(second.health == startB && lead.mounts[0].target == first, "did not finish nearest wall first");
+            } else {
+                if (doneA < 0) doneA = t;
+                if (second.health > startB && second.damaged()) {
+                    check(lead.mounts[0].target == second, "no automatic retarget");
+                }
+                if (!second.damaged()) doneB = t;
+            }
+        }
+        int pending = 0;
+        for (var b : queue) if (b.damaged()) pending++;
+        check(doneA > 0 && doneB > doneA && doneB < 3600 && pending > 0 && pending < queue.length,
+            "repair queue stalled or exhausted " + doneA + "/" + doneB + " pending=" + pending);
+        System.out.printf("PASS one drone repaired allies under suppression at ticks %d/%d, " +
+            "%d drones in 7500 ticks, %d walls pending%n", doneA, doneB, seen.size(), pending);
     }
 
     void companions() {

@@ -10,6 +10,7 @@ import mindustry.core.*;
 import mindustry.entities.abilities.RepairFieldAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.entities.abilities.StatusFieldAbility;
+import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.io.*;
@@ -208,9 +209,12 @@ public class WpMapCheck implements ApplicationListener {
                 lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
                 lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
                 "missing support fields");
+            require(lycoris.abilities.count(a -> a instanceof SuppressionFieldAbility f && f.active &&
+                f.range == 144 && f.reload == 120 && f.maxDelay == 120 && f.layer == 116) == 1,
+                "missing Lycoris repair suppression");
             require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
                 bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
-            System.out.println("PASS embedded five-stage Plantago upgrades, support fields and maintenance drones");
+            System.out.println("PASS embedded Plantago upgrades, support fields, suppression and maintenance drones");
             for (String name : MINER_PROGRESS.keySet()) checkMinerWiring(name);
         }
     }
