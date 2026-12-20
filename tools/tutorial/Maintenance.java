@@ -103,6 +103,10 @@ class Maintenance extends District {
     static String install(Fi out) {
         for (var feed : feeds) put(feed[0], feed[1], "power-source");
         for (var station : stations) pad(station);
+        return rebuild(out);
+    }
+
+    static String rebuild(Fi out) {
         var tables = new StringBuilder[stations.length];
         Arrays.setAll(tables, i -> new StringBuilder());
         var guard = new StringJoiner("\n");

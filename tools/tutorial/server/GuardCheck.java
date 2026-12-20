@@ -114,6 +114,14 @@ public class GuardCheck implements ApplicationListener {
         String manifest = state.rules.tags.get("asProtected", state.map.tags.get("asProtected"));
         var rows = manifest.strip().lines().toList();
         check(status.equals("active " + rows.size()), "protected count");
+        for (var site : new String[]{
+            "243,162,vault", "253,162,vault", "245,168,container", "247,168,unloader",
+            "245,161,unloader", "245,162,unloader", "245,163,unloader",
+            "251,161,unloader", "251,162,unloader", "251,163,unloader",
+            "127,187,container", "135,237,container", "315,137,container", "335,275,container",
+            "139,120,container", "144,129,vault", "129,188,unloader", "315,136,unloader",
+            "337,276,unloader", "140,122,unloader", "143,127,unloader", "144,127,unloader", "145,127,unloader"
+        }) check(rows.contains(site), "missing fixed feed " + site);
         // Stress only our filter; the real pipeline rate-limits large bursts.
         // Individual actions below also go through the complete default chain.
         var guard = netServer.admins.actionFilters.peek();
@@ -155,10 +163,14 @@ public class GuardCheck implements ApplicationListener {
             verifySharedActions();
             check(!allowed(breakBlock, 350, 276, null), "turret centre");
             check(!allowed(breakBlock, 352, 278, null), "turret corner");
-            check(!allowed(pickupBlock, 248, 170, null), "supply pickup");
+            check(!allowed(pickupBlock, 246, 169, null), "thorium box corner pickup");
+            check(!allowed(breakBlock, 247, 168, null), "thorium unloader");
+            check(allowed(withdrawItem, 245, 168, null) && allowed(depositItem, 248, 174, null), "manual first batch");
+            check(world.tile(248, 170).block() == Blocks.titaniumConveyor
+                && allowed(breakBlock, 248, 170, null), "replaceable thorium belt");
             check(!allowed(placeBlock, 347, 276, Blocks.titaniumWallLarge), "overlapping placement");
             check(!allowed(placeBlock, 353, 276, Blocks.vault), "odd overlapping placement");
-            check(allowed(configure, 248, 170, null), "feed selection");
+            check(allowed(configure, 293, 196, null), "feed selection");
             check(allowed(configure, 344, 273, null), "range switch");
             check(allowed(rotate, 248, 171, null), "rotation");
             world.tile(195, 201).setBlock(Blocks.surgeWall, Team.sharded);
@@ -166,10 +178,10 @@ public class GuardCheck implements ApplicationListener {
             world.tile(132, 262).setBlock(Blocks.itemSource, Team.sharded);
             check(allowed(breakBlock, 132, 262, null), "same block elsewhere");
             check(allowed(placeBlock, 144, 259, Blocks.titaniumWallLarge), "free yard");
-            world.tile(248, 170).setBlock(Blocks.copperWall, Team.sharded);
-            check(allowed(breakBlock, 248, 170, null), "foreign obstruction");
-            world.tile(248, 170).setBlock(Blocks.itemSource, Team.sharded);
-            check(!allowed(breakBlock, 248, 170, null), "restored supply");
+            world.tile(247, 168).setBlock(Blocks.copperWall, Team.sharded);
+            check(allowed(breakBlock, 247, 168, null), "foreign obstruction");
+            world.tile(247, 168).setBlock(Blocks.unloader, Team.sharded);
+            check(!allowed(breakBlock, 247, 168, null), "restored supply");
             check("true".equals(js("asTutorialGuard.uninstall()")), "uninstall");
             check(netServer.admins.actionFilters.size == base && allowed(breakBlock,350,276,null), "filter removal");
             for (int i = 0; i < 2; i++) {
@@ -188,7 +200,7 @@ public class GuardCheck implements ApplicationListener {
             checkManifest(js("asTutorialGuard.status()"));
             load(false);
             check(allowed(breakBlock, 350, 276, null) && "standby".equals(js("asTutorialGuard.status()")), "legacy map");
-            check(allowed(pickupBlock, 248, 170, null) && allowed(placeBlock, 350, 276, Blocks.vault), "unguarded map");
+            check(allowed(pickupBlock, 246, 169, null) && allowed(placeBlock, 350, 276, Blocks.vault), "unguarded map");
             verifySharedActions();
             testUnrelated();
             System.out.println("PASS " + status + " / cold and hot install, overlap, pickup, configure, lesson, free area, recovery, uninstall, save/reload, map change");

@@ -1,0 +1,126 @@
+# 教程物资由主机补给。仓库、容器都通过真实装卸器出货。
+setrate 600
+cycle:
+jump client equal @client 1
+# 每帧检查。重建的装卸器可能处于开启状态，不能等到下一次补给。
+getblock building gate 247 168
+sensor kind gate @type
+jump stores notEqual kind @unloader
+sensor side gate @team
+jump stores notEqual side @sharded
+set run 0
+sensor selection gate @config
+jump interlock notEqual selection @thorium
+getblock building cell 255 178
+sensor kind cell @type
+jump interlock notEqual kind @world-cell
+sensor side cell @team
+jump interlock notEqual side @sharded
+read request cell 0
+read completed cell 7
+jump interlock notEqual request completed
+getblock building machine 248 174
+sensor kind machine @type
+jump interlock notEqual kind @dp-emagnetic-concentrator
+sensor side machine @team
+jump interlock notEqual side @sharded
+sensor mx machine @x
+sensor my machine @y
+jump interlock notEqual mx 248
+jump interlock notEqual my 174
+sensor fuel machine @thorium
+jump interlock lessThan fuel 24
+# 开始自动补钍前，确认只从独立的教学箱取料。
+getblock building bin 245 168
+sensor kind bin @type
+jump interlock notEqual kind @container
+sensor side bin @team
+jump interlock notEqual side @sharded
+getblock building corner 246 169
+jump interlock notEqual corner bin
+sensor capacity bin @itemCapacity
+sensor nominal @container @itemCapacity
+jump interlock notEqual capacity nominal
+sensor stock bin @totalItems
+sensor available bin @thorium
+jump interlock notEqual stock available
+set run 1
+interlock:
+sensor previous gate @enabled
+jump stores equal previous run
+control enabled gate run 0 0 0
+
+stores:
+jump idle lessThan @tick nextSupply
+op add nextSupply @tick 30
+set sx 243
+set first @graphite
+set second @metaglass
+set third @copper
+op add resume @counter 1
+jump dock always 0 0
+set sx 253
+set first @titanium
+set second @surge-alloy
+set third @lead
+op add resume @counter 1
+jump dock always 0 0
+set sx 245
+set sy 168
+set goods @thorium
+op add resume @counter 1
+jump refill always 0 0
+# ELECTIVE_SUPPLY
+idle:
+wait 0
+jump cycle always 0 0
+client:
+wait 1
+jump cycle always 0 0
+
+# 只补原位的独立库。贴核时 @itemCapacity 返回共享容量，不能写入。
+dock:
+set sy 162
+set wanted @vault
+jump verify always 0 0
+refill:
+set wanted @container
+verify:
+getblock building bin sx sy
+sensor kind bin @type
+jump back notEqual kind wanted
+sensor side bin @team
+jump back notEqual side @sharded
+sensor bx bin @x
+sensor by bin @y
+op floor bx bx 0
+op floor by by 0
+jump back notEqual sx bx
+jump back notEqual sy by
+sensor capacity bin @itemCapacity
+sensor nominal wanted @itemCapacity
+jump back notEqual capacity nominal
+sensor stock bin @totalItems
+jump triple equal wanted @vault
+sensor amount bin goods
+jump back notEqual stock amount
+jump back greaterThanEq amount 48
+setprop goods bin 96
+jump back always 0 0
+triple:
+sensor n1 bin first
+sensor n2 bin second
+sensor n3 bin third
+op add listed n1 n2
+op add listed listed n3
+jump back notEqual stock listed
+jump lane2 greaterThanEq n1 80
+setprop first bin 160
+lane2:
+jump lane3 greaterThanEq n2 80
+setprop second bin 160
+lane3:
+jump back greaterThanEq n3 80
+setprop third bin 160
+back:
+set @counter resume

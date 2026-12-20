@@ -221,9 +221,17 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.enter(248, 92);
         advance(90);
         check(a.shown("id.Frame") && !a.shown("id") && a.text().contains("通讯请求"), "incoming call");
-        advance(158);
-        check(a.number("reveal") > 0 && a.number("reveal") < 1, "portrait reveal");
-        advance(100);
+        boolean reveal=false, reef=false, guide=false;
+        for(int t=0;t<640 && a.number("opening")==1;t++){
+            advance(1);
+            reveal |= a.number("reveal") > 0 && a.number("reveal") < 1;
+            if(a.number("scene")==1 && a.complete()) {
+                reef |= a.text().contains("屋顶");
+                guide |= a.text().contains("碎月群岛");
+            }
+        }
+        check(reveal && reef && guide && a.number("opening")==0, "opening and camera release");
+        advance(30);
         a.expect(15);
         a.checkAvatar();
         for (int i = 0; i < 2 && a.number("beat") == 0; i++) a.clickText();
@@ -242,7 +250,7 @@ public class TutorialStoryCheck implements ApplicationListener {
 
         a.enter(248, 170);
         advance(42);
-        check(a.visible() && a.number("scene") == 1 && a.number("beat") == 0 &&
+        check(a.visible() && a.number("scene") == 50 && a.number("beat") == 0 &&
             a.number("english") == 0 && !a.text().isEmpty() && !a.complete(), "first line typing");
         check(b.markers.size() == 0, "started for distant player");
         a.checkAvatar();
@@ -250,6 +258,8 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.clickText();
         check(a.complete() && a.text().startsWith(prefix) && a.text().length() > prefix.length() &&
             a.text().codePoints().anyMatch(Character::isIdeographic), "Chinese skip");
+        check(a.text().contains("电磁离心浓缩机") && a.text().contains("钍") && a.number("x.Ping")==245.5,
+            "pick up thorium at the west bin");
         b.enter(248, 170);
         advance(36);
         check(b.visible() && b.number("english") == 1 && !b.complete(), "late English arrival");
@@ -287,15 +297,31 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.hidden();
         a.enter(248, 170);
         advance(60);
+        a.expect(50);
+        a.clickAvatar();
         a.hidden();
         a.clickAvatar();
-        check(a.visible() && a.number("scene") == 1, "reopen by tapping the portrait");
+        check(a.visible() && a.number("scene") == 50, "reopen by tapping the portrait");
         for (int i = 0; i < 12 && a.visible(); i++) a.clickText();
         a.hidden();
         advance(120);
         a.hidden();
         System.out.println("PASS camera scale, drag, auto advance, quiet re-entry, replay and final close");
 
+        a.cargo=Items.thorium;
+        advance(30);
+        a.expect(51);
+        check(a.number("x.Ping")==248 && a.number("y.Ping")==174 && a.readEnding().contains("拖到"),"centrifuge handoff");
+        a.cargo=null;
+        var machine=world.build(248,174);
+        machine.items.set(Items.thorium,23);
+        advance(30);
+        a.expect(50);
+        machine.items.set(Items.thorium,24);
+        advance(30);
+        a.expect(52);
+        b.expect(52);
+        System.out.println("PASS west bin, carried thorium, 23/24 boundary and shared first batch");
         checkStation();
         checkLabs();
         checkSamples();
@@ -303,6 +329,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         checkElectives();
         checkCargoAndPier();
         checkInterrupted();
+        checkCameraExit();
     }
 
     void checkElectives() {
@@ -561,7 +588,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         a = new Client("zh_CN", 48, 27);
         b = new Client("en_US", 36, 27);
         a.enter(310,127);
-        b.enter(220,220);
+        b.enter(220,184);
         advance(340);
         a.expect(33);
         b.clickAvatar();
@@ -609,26 +636,30 @@ public class TutorialStoryCheck implements ApplicationListener {
     void checkInterrupted() {
         a=new Client("zh_CN",48,27);
         b=new Client("en_US",36,27);
-        a.enter(220,220);
-        b.enter(220,220);
+        a.enter(220,184);
+        b.enter(220,184);
         advance(340);
         var socket=world.tile(248,176);
         socket.remove();
         ((HeatProducerBuild)world.build(248,174)).heat=0;
-        a.enter(248,170);
-        b.enter(248,170);
+        a.enter(248,211);
+        b.enter(248,211);
         advance(28);
+        a.clickAvatar();
+        b.clickAvatar();
         a.expect(1);
         b.expect(1);
         b.clickText();
-        a.enter(220,220);
-        b.enter(220,220);
+        a.enter(196,201);
+        b.enter(196,201);
         advance(35);
         check(a.number("knewReef")==0 && b.number("knewReef")==1,"interrupted reveal");
-        a.enter(248,170);
+        a.enter(248,211);
         advance(32);
+        a.clickAvatar();
         a.expect(1);
         a.readEnding();
+        a.clickAvatar();
         a.enter(220,220);
         advance(25);
         a.clickAvatar();
@@ -651,6 +682,29 @@ public class TutorialStoryCheck implements ApplicationListener {
         check(a.text().contains("那支笔"),"chart callback");
         check(a.readEnding().contains("蚀月沙洲"),"end after personal callback");
         System.out.println("PASS interrupted opening, local pen memory, blight route and chart callback");
+    }
+
+    void checkCameraExit(){
+        a=new Client("zh_CN",48,27);
+        b=new Client("en_US",36,27);
+        a.enter(238,94);
+        advance(350);
+        a.expect(25);
+        check(a.number("opening")==0 && a.number("knewReef")==0,"late join replay");
+        tick=1;
+        world.tile(248,162).remove();
+        world.tile(248,92).setBlock(Blocks.coreShard,Team.sharded);
+        b.enter(238,94);
+        advance(60);
+        check(b.number("opening")==1 && a.number("opening")==0,"independent cutscenes");
+        b.dead=true;
+        advance(15);
+        check(b.number("opening")==0 && b.markers.size()==0,"death left camera locked");
+        b.dead=false;
+        advance(45);
+        b.expect(15);
+        check(b.number("opening")==0,"respawn replayed opening");
+        System.out.println("PASS late join, independent cutscene state, death and respawn");
     }
 
     @Override public void init() {

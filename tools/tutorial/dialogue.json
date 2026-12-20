@@ -5,8 +5,7 @@
   ],
   "1": [
     ["疑", null, "指挥官、你标的那块礁石……\n是屋顶。", "That reef you marked?\nIt's a roof, Commander."],
-    ["笑", null, "在碎月群岛说好我给你带路。\n这回倒让你先找着了。", "I was meant to be your guide.\nYou beat me to it."],
-    ["工", [248, 170], "旧热力站。南边料口还在。\n给它一点钍试试。", "An old heat station.\nTry thorium down south."]
+    ["笑", null, "在碎月群岛说好我给你带路。\n这回倒让你先找着了。", "I was meant to be your guide.\nYou beat me to it."]
   ],
   "2": [
     ["工", null, "炉子已经点着了。\n咱们接下一段。", "Someone lit the furnace.\nLet's take the next shift."],
@@ -37,7 +36,7 @@
     ["工", [248, 176], "旧站北面有个红点。\n补台声子传输机，朝北。", "Fit a transmitter on the dot.\nFace it north."]
   ],
   "9": [
-    ["工", [248, 170], "箭头对了。先别拆。\n南边有钍吗？", "Right direction.\nThorium down south?"]
+    ["工", [248, 174], "箭头对了。再看看浓缩机。\n钍够二十四份了吗？", "The arrow is right.\nIs there 24 thorium inside?"]
   ],
   "10": [
     ["常", null, "两块金墙中间留了道缝。\n别站那儿，正对着射线。", "That gap in the gold walls?\nRight in the beam's path."],
@@ -58,7 +57,7 @@
     ["工", [251, 177], "箭头朝北，没错。\n等北线有热，再看北罐。", "Facing north. Wait for heat,\nthen check the tank."]
   ],
   "15": [
-    ["笑", null, "指挥官、听得见吗？\n桥口这座核心，咱们得带走。", "Commander, hear me?\nTake the middle core."],
+    ["笑", null, "指挥官、先别急着过桥。\n桥口这座核心，咱们得带走。", "Wait before crossing.\nTake the middle core."],
     ["工", [248, 95], "直接点核心会打开物品菜单。\n先在空地按住射击，别松手。", "Tapping opens storage.\nHold fire on open ground."],
     ["工", [248, 92], "按住射击，从空地移到核心上。\n停半秒，等它收成 MCV。", "Keep firing. Drag onto\nthe core and hold 0.5 s."]
   ],
@@ -93,7 +92,7 @@
     ["常", null, "南堤桥口，腾出三格见方。\n我给你们补一座。", "Clear the south pad.\nA spare will arrive there."]
   ],
   "25": [
-    ["笑", [248, 170], "材料回核了，全队都能用。\n走，去北边看看那块礁石。", "The crew can build now.\nLet's go see that reef."]
+    ["工", [245.5, 168.5], "材料回核了。往北进圆厅，\n西侧箱子里有钍。", "Supplies are in. Head north.\nThorium is in the west bin."]
   ],
   "26": [
     ["工", [248, 162], "带回来了？放进这座核心。\n凑齐四份，咱们就能修北线。", "Drop the Myriad here.\nWe need four in the core."]
@@ -185,6 +184,16 @@
     ["笑", null, "刚认识那会儿，我指一条路，\n你得自己再核一遍。", "You used to double-check\nevery route I gave you."],
     ["常", null, "有一回我照旧报坐标。\n你把笔递给我了。", "One day you handed me a pen\nas I read out coordinates."],
     ["笑", null, "「副官，你来画。」\n……那支笔，我还在用。", "“You draw it, Adjutant.”\nI still use that pen."]
+  ],
+  "50": [
+    ["工", [245.5, 168.5], "先点西侧的补给箱，取出钍。\n电磁离心浓缩机要 24 份。", "Tap the west bin for thorium.\nThe centrifuge needs 24."],
+    ["工", [248, 174], "把身上的钍拖进正中这台机器。\n不够就再去取。", "Drag it from your unit to the\ncentre machine. Top up to 24."]
+  ],
+  "51": [
+    ["工", [248, 174], "带上钍了。按住自己的单位，\n拖到电磁离心浓缩机上松手。", "Drag from your unit onto\nthe centrifuge and release."]
+  ],
+  "52": [
+    ["笑", [248, 174], "钍够了，装卸器会接着送料。\n看热量往上升。", "Enough thorium. The unloader\nwill take over. Watch the heat."]
   ],
   "lit": [
     ["笑", null, "点着了。指挥官、\n你在记录上真写了「礁石」？", "It lit up. Did you really\nwrite 'reef' in the log?"]

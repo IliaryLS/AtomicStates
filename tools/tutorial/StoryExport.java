@@ -9,13 +9,15 @@ import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.game.MapObjectives.TextMarker;
 import mindustry.io.MapIO;
+import mindustry.io.JsonIO;
+import mindustry.world.blocks.logic.MessageBlock.MessageBuild;
 import mindustry.logic.LExecutor;
 import mindustry.maps.Map;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import java.util.Arrays;
 import static mindustry.Vars.*;
 
-/** Replace only Xiaomu's script in a maintained tutorial. Play the second editor
+/** Upgrade the maintained tutorial to the first-batch lesson. Play the second editor
  * copy for screenshots, leaving the exported map cold and the input untouched. */
 public class StoryExport extends MaintenanceExport {
     public static void main(String[] args) {
@@ -59,6 +61,27 @@ public class StoryExport extends MaintenanceExport {
         MapIO.writeMap(output, editor.createMap(output), true);
     }
 
+    static void program(int x, int y, String name) {
+        var wp = (LogicBuild)world.build(x,y);
+        District.check(wp.block == Blocks.worldProcessor && wp.links.isEmpty(), "unexpected processor at " + wp);
+        String src = new Fi("scripts/tutorial-" + name + "-wp.mlog").readString("UTF-8").replace("\r", "");
+        if (name.equals("supply")) {
+            src = src.replace("# ELECTIVE_SUPPLY", ElectiveSupply.supplyCode());
+            out.child("supply.mlog").writeString(src);
+        }
+        wp.updateCode(src, false, null);
+        District.check(wp.executor.initialized() && wp.code.replace("\r", "").equals(src), name + " source");
+        var ops = wp.executor.instructions;
+        District.check(ops.length < 1000, name + " too long");
+        for (int i = 0; i < ops.length; i++) District.check(!(ops[i] instanceof LExecutor.NoopI), name + " noop " + i);
+        System.out.println(name + " instructions=" + ops.length);
+    }
+
+    static boolean worker(LogicBuild p) {
+        for (var s : Maintenance.stations) if (p.tileX() == s.x()+1 && p.tileY() == s.y()) return true;
+        return false;
+    }
+
     @Override void export() throws Exception {
         logic.reset();
         var original = MapIO.createMap(input, true);
@@ -66,19 +89,52 @@ public class StoryExport extends MaintenanceExport {
         checkMap(original, manifest);
         editor.beginEdit(original);
         var before = snapshot();
-        var wp = narrator();
+        var preserved = new java.util.HashMap<Integer, String>();
         for (var t : world.tiles) {
-            if (t.build instanceof LogicBuild p && p != wp) code.put(p.pos(), signature(p));
+            if (t.build instanceof LogicBuild p && p != narrator() && p != world.build(254,160)
+                && p != world.build(261,89) && !worker(p)) preserved.put(p.pos(), signature(p));
         }
-        verify(code);
-        String src = new Fi("scripts/tutorial-story-wp.mlog").readString("UTF-8").replace("\r", "");
-        editor.load(() -> wp.updateCode(src, false, null));
-        District.check(wp.executor.initialized() && wp.code.replace("\r", "").equals(src), "story source");
-        var ops = wp.executor.instructions;
-        for (int i = 0; i < ops.length; i++) District.check(!(ops[i] instanceof LExecutor.NoopI), "story noop " + i);
-        code.put(wp.pos(), signature(wp));
-        verify(code);
-        District.check(Arrays.equals(before, snapshot()), "script changed tiles");
+        verify(preserved);
+        String[] csv = {null};
+        editor.load(() -> {
+            if (world.tile(248,170).block() == Blocks.itemSource) {
+                StationSupply.install();
+                ElectiveSupply.install();
+                District.put(261,89,"world-processor");
+            }
+            var plaque = (MessageBuild)world.build(245,166);
+            plaque.message = new StringBuilder("[#ffb6c1]01   /   唤醒旧热力站[]\n"
+                + "点西侧补给箱取钍。按住自己的单位，拖到正中电磁离心浓缩机上松手。\n"
+                + "全队共投 24 份钍后，装卸器会自动续料。等热量升到 15，再接西侧换热器。");
+            program(261,89,"supply");
+            program(254,160,"station");
+            program(262,89,"story");
+            csv[0] = Maintenance.rebuild(out);
+        });
+        verify(preserved);
+        var after = snapshot();
+        int taps = 0;
+        for (var t : world.tiles) {
+            int i = t.x + t.y * 512;
+            var a = before[i];
+            var b = after[i];
+            boolean edge = (t.x==244 || t.x==252) && t.y==161 && b.block()==Blocks.vault.id;
+            District.check(a.ore()==b.ore() && a.floor()==b.floor() && (a.data()==b.data() || edge && b.data()==0), "terrain " + t);
+            if (a.block()!=b.block()) District.check(a.block()==Blocks.air.id || a.block()==Blocks.itemSource.id
+                || edge, "overwrote facility " + t);
+            if (t.build instanceof LogicBuild p) code.put(p.pos(),signature(p));
+            if (t.block() == Blocks.itemSource) {
+                District.check(t.build.config()==null, "unexpected fixed feed " + t);
+                taps++;
+            }
+        }
+        District.check(taps == 21, "manual ports " + taps);
+        manifest = csv[0];
+        var rules = original.rules();
+        rules.tags.put("asProtected",manifest);
+        original.tags.put("asProtected",manifest);
+        original.tags.put("rules",JsonIO.write(rules));
+        state.rules.tags.putAll(rules.tags);
 
         var target = out.child("interior.msav");
         writeCopy(target, original);
@@ -87,7 +143,11 @@ public class StoryExport extends MaintenanceExport {
         checkMap(edited, manifest);
         editor.beginEdit(edited);
         verify(code);
-        District.check(Arrays.equals(before, snapshot()), "editor changed tiles");
+        var reloaded = snapshot();
+        for (int i=0; i<after.length; i++) {
+            if (!after[i].equals(reloaded[i])) throw new AssertionError("editor changed " + i%512 + "," + i/512
+                + " from " + after[i] + " to " + reloaded[i]);
+        }
         var copy = out.child("editor-copy.msav");
         writeCopy(copy, original);
         logic.reset();
@@ -97,18 +157,16 @@ public class StoryExport extends MaintenanceExport {
         state.rules = loaded.rules();
         District.check(!world.isInvalidMap(), "invalid play copy");
         verify(code);
-        District.check(Arrays.equals(before, snapshot()), "play changed tiles");
-        System.out.println("PASS story editor + play, instructions=" + ops.length + " programs=" + code.size()
+        District.check(Arrays.equals(after, snapshot()), "play changed tiles");
+        System.out.println("PASS story editor + play, manual feeds=" + taps + " programs=" + code.size()
             + " protected=" + manifest.lines().count() + " refund=0");
     }
 
     record Stop(String name, int x, int y, int scene) {}
     final Stop[] route = {
-        new Stop("station", 248, 173, 1), new Stop("chart", 248, 211, 49),
-        new Stop("beam", 196, 201, 10),
-        new Stop("east", 300, 201, 20), new Stop("isolation", 378, 108, 37),
-        new Stop("blight", 414, 108, 38), new Stop("north", 248, 170, 7),
-        new Stop("return", 248, 92, 29)
+        new Stop("reef",248,92,1), new Stop("control",248,92,15),
+        new Stop("bin",248,170,50), new Stop("carry",248,170,51),
+        new Stop("warm",248,170,2)
     };
     int captured = -1, settled = 0;
 
@@ -121,12 +179,18 @@ public class StoryExport extends MaintenanceExport {
         int elapsed = frame - arrival;
         District.check(elapsed < 2400, "dialogue timed out at " + stop.name);
         if (elapsed == 0) {
-            // Simulate another player repairing the northern branch while we tour the labs.
-            if (stop.name.equals("beam")) {
-                feed(248, 170, Items.thorium);
-                District.put(248, 176, "dp-phonon-transmitter", 1);
-            }
             var unit = player.unit();
+            if (stop.scene == 51) {
+                var bin = world.build(245,168);
+                District.check(bin.items.get(Items.thorium) >= 24, "empty supply");
+                bin.items.remove(Items.thorium,24);
+                unit.addItem(Items.thorium,24);
+            } else if (stop.scene == 2) {
+                var machine = world.build(248,174);
+                District.check(machine.acceptStack(Items.thorium,24,unit)==24, "first handoff");
+                machine.handleStack(Items.thorium,24,unit);
+                unit.clearItem();
+            }
             unit.set(stop.x * tilesize, stop.y * tilesize);
             unit.vel.setZero();
             unit.snapInterpolation();
@@ -135,14 +199,13 @@ public class StoryExport extends MaintenanceExport {
         float zoom = 4f;
         renderer.setScale(zoom);
         renderer.camerascale = zoom;
-        Core.camera.position.set(stop.x * tilesize, stop.y * tilesize);
+        if (control.input.logicCutscene) {
+            Core.camera.position.lerp(control.input.logicCamPan,control.input.logicCamSpeed);
+        } else {
+            Core.camera.position.set(stop.x * tilesize, stop.y * tilesize);
+        }
         Core.camera.resize(Core.graphics.getWidth() / zoom, Core.graphics.getHeight() / zoom);
         Core.camera.update();
-        if (stop.scene == 49 && elapsed >= 25 && elapsed <= 40) {
-            var avatar = (mindustry.game.MapObjectives.TextureMarker)state.markers.get(value("id"));
-            player.unit().aim(avatar.pos.x, avatar.pos.y);
-            player.shooting = player.unit().isShooting = elapsed < 32;
-        }
         Time.delta = 1;
         Core.assets.update();
         state.tick = frame++;
@@ -163,6 +226,8 @@ public class StoryExport extends MaintenanceExport {
             || !label.text.equals(narrator().executor.optionalVar("line").obj())) return;
         // Give the desktop font atlas a render pass for newly encountered glyphs.
         if (++settled < 18) return;
+        District.check(control.input.logicCutscene == (scene == 1), "camera at scene " + scene);
+        if (scene == 1) District.check(control.input.logicCamPan.dst(248*8,174*8)<1, "camera target");
         String name = stop.name + "-s" + scene + "-b" + beat + ".png";
         if (elapsed % 12 != 0) {
             renderer.draw();

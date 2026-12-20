@@ -45,8 +45,30 @@ op floor heat heat 0
 op floor steamW steamW 0
 op floor liquid liquid 0
 op floor steamN steamN 0
-print "[#ffb6c1]01  热源[]  "
+sensor fuel center @thorium
+print "[#ffb6c1]01  钍[]  "
+print fuel
+jump running greaterThan heat 0
+jump ready greaterThanEq fuel 24
+print "/24  ·  "
+sensor hand @clientUnit @firstItem
+jump carrying equal hand @thorium
+print "点西侧钍箱取钍"
+jump display always 0 0
+carrying:
+print "从自己拖到正中浓缩机"
+jump display always 0 0
+ready:
+print "  ·  等待升温"
+jump display always 0 0
+running:
+print "  ·  热量  "
 print heat
+getblock building gate 247 168
+sensor active gate @enabled
+jump display notEqual active 1
+print "  ·  自动续钍"
+display:
 setmarker flushText heatId 0 0 0
 print "[#8abcd1]02  西罐蒸汽[]  "
 print steamW

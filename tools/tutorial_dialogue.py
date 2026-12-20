@@ -12,12 +12,13 @@ FACES = ["常", "笑", "疑", "工"]
 
 
 def render(data):
-    # Each cue is exactly three instructions so any scene can be replayed directly.
-    code, offsets = [], {}
+    # A two-instruction row selects the line and returns to the presenter.
+    # Decimal metadata is indexed separately. A longer story still fits in one processor.
+    code, cues, offsets = [], [], {}
     for key, page in data.items():
         if not page or not 1 <= len(page) <= 5:
             raise ValueError(key)
-        offsets[key] = len(code) // 3
+        offsets[key] = len(cues)
         for index, (face, target, zh, en) in enumerate(page):
             if any(not text or len(text) >= 80 or text.count("\n") > 1 or
                    any(ch in text for ch in ['"', "\\", "\r", "\t"]) for text in (zh, en)):
@@ -34,11 +35,12 @@ def render(data):
                 point = int(x*2)*1000 + int(y*2)
             last = index == len(page)-1 and key not in ("lit", "pen")
             cue = 10*point + FACES.index(face) + 4*last
-            quote = lambda s: json.dumps(s, ensure_ascii=False)
-            code += [f"set cue {cue}", f"select line equal english 1 {quote(en)} {quote(zh)}", "jump speak always 0 0"]
+            cues.append(cue)
+            zh, en = (json.dumps(s, ensure_ascii=False) for s in (zh, en))
+            code += [f"select line equal english 1 {en} {zh}", "jump speak always 0 0"]
     # Select the first cue, then apply local variants without changing scene IDs.
     numeric = sorted(int(key) for key in offsets if key.isdecimal())
-    if numeric != list(range(len(numeric))) or len(numeric) > 53 or len(code) > 300:
+    if numeric != list(range(len(numeric))) or len(numeric) > 53 or len(cues) > 100:
         raise ValueError("Expected consecutive scene IDs 0..52 and at most 100 rows")
     if any(len(data[k]) != n for k, n in {"2": 2, "7": 3, "16": 1, "28": 3, "29": 3, "lit": 1,
                                          "keepsake": 2, "touch": 1, "pen": 2}.items()):
@@ -46,6 +48,8 @@ def render(data):
     starts = [offsets[str(i)] for i in numeric]
     tens = "".join(str(i//10) for i in starts)
     units = "".join(str(i%10) for i in starts)
+    stride = len(str(max(cues)))
+    metadata = "".join(str(c).zfill(stride) for c in cues)
     table = [
         "# 场景号索引两串十进制数字。read 取字符码，按 '0' = 48 还原首句行号。",
         f'read tens "{tens}" scene',
@@ -66,12 +70,23 @@ def render(data):
         "jump emit equal @clientMobile 0",
         f"select row equal scene 16 {offsets['touch']} row",
         "emit:",
-        "op mul offset row 3",
+        "# 每行元数据依次编码半格坐标、表情和末句标记。",
+        f"op mul digit row {stride}",
+        f"op add stopDigit digit {stride}",
+        "set cue 0",
+        "decodeCue:",
+        f'read charCode "{metadata}" digit',
+        "op mul cue cue 10",
+        "op add cue cue charCode",
+        "op sub cue cue 48",
+        "op add digit digit 1",
+        "jump decodeCue lessThan digit stopDigit",
+        "op mul offset row 2",
         "op add @counter @counter offset",
     ]
     for key, start in offsets.items():
         table.append(f"# {key}")
-        table += code[3*start:3*(start+len(data[key]))]
+        table += code[2*start:2*(start+len(data[key]))]
     return "\n".join(table)
 
 

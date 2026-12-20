@@ -6,7 +6,9 @@ import arc.util.Time;
 import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.game.Team;
+import mindustry.input.InputHandler;
 import mindustry.io.MapIO;
+import mindustry.type.Item;
 import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
@@ -114,12 +116,80 @@ public class TutorialStationCheck implements ApplicationListener {
 
     static void checkScript(int x, int y, String path) {
         var processor = (LogicBuild)world.build(x, y);
-        var script = new Fi("scripts/" + path + ".mlog").readString("UTF-8");
-        check(processor.code.replace("\r", "").strip().equals(script.replace("\r", "").strip()), "embedded " + path);
+        var script = new Fi("scripts/" + path + ".mlog").readString("UTF-8").replace("\r", "").strip();
+        var code = processor.code.replace("\r", "").strip();
+        if (path.equals("tutorial-supply-wp")) {
+            // The exporter inserts the elective rooms' generated refill instructions here.
+            var parts = script.split("# ELECTIVE_SUPPLY");
+            check(parts.length == 2 && code.startsWith(parts[0]) && code.endsWith(parts[1].stripLeading())
+                && !code.contains("# ELECTIVE_SUPPLY"), "embedded supply template");
+        } else {
+            check(code.equals(script), "embedded " + path);
+        }
         check(processor.executor.initialized(), "not initialized " + path);
         for (var op : processor.executor.instructions) {
             check(!(op instanceof mindustry.logic.LExecutor.NoopI), "unrecognized instruction in " + path);
         }
+    }
+
+    static void checkColdFeed(HeatProducerBuild machine, int amount) {
+        check(machine.items.get(Items.thorium) == amount && machine.heat == 0, "premature start at " + amount);
+        check(!world.build(247, 168).enabled, "thorium gate open at " + amount);
+        for (int y = 168; y <= 172; y++) {
+            var belt = world.build(248, y);
+            check(belt.block == Blocks.titaniumConveyor && belt.rotation == 1 && belt.items.total() == 0,
+                "cold thorium belt at " + y);
+        }
+    }
+
+    static void testFirstLoad(HeatProducerBuild machine) {
+        var box = world.build(245, 168);
+        var gate = world.build(247, 168);
+        check(box.block == Blocks.container && box.items.get(Items.thorium) == 96, "starter box");
+        check(gate.block == Blocks.unloader && gate.config() == Items.thorium, "thorium filter");
+        checkColdFeed(machine, 0);
+        var operator = pilot(247, 171);
+        InputHandler.requestItem(operator, box, Items.thorium, 23);
+        InputHandler.transferInventory(operator, machine);
+        checkColdFeed(machine, 23);
+
+        // The separate MCV test covers deploying by hand. Exercise all six real
+        // lanes long enough to require more than one full load of each item.
+        Item[][] cargo = {{Items.graphite, Items.metaglass, Items.copper},
+                          {Items.titanium, Items.surgeAlloy, Items.lead}};
+        var before = Team.sharded.core().items.copy();
+        check(!before.has(Items.metaglass), "delivery before docking");
+        world.tile(248, 162).setBlock(Blocks.coreShard, Team.sharded);
+        var dock = world.build(248, 162);
+        check(dock.items == world.build(238, 94).items, "dock must share core inventory");
+        for (int tick = 0; tick < 1080; tick++) {
+            ticks(1);
+            checkColdFeed(machine, 23);
+            for (int side = 0; side < 2; side++) {
+                int sign = side == 0 ? -1 : 1;
+                var vault = world.build(248 + 5 * sign, 162);
+                check(vault.block == Blocks.vault && vault.items != dock.items, "linked supply vault");
+                for (int row = 0; row < 3; row++) {
+                    var item = cargo[side][row];
+                    var outlet = world.build(248 + 3 * sign, 161 + row);
+                    var belt = world.build(248 + 2 * sign, 161 + row);
+                    check(outlet.block == Blocks.unloader && outlet.config() == item, "dock filter " + item);
+                    check(belt.block == Blocks.titaniumConveyor && belt.items.total() == belt.items.get(item),
+                        "mixed dock lane " + item);
+                    check(vault.items.get(item) <= 160, "vault overfilled " + item);
+                }
+            }
+        }
+        for (var bank : cargo) for (var item : bank) {
+            check(dock.items.get(item) - before.get(item) > 160, "dock did not replenish " + item);
+        }
+        check(box.items.get(Items.thorium) == 73, "unexpected withdrawal before first load");
+        InputHandler.requestItem(operator, box, Items.thorium, 1);
+        InputHandler.transferInventory(operator, machine);
+        check(machine.items.get(Items.thorium) == 24 && box.items.get(Items.thorium) == 72, "24th thorium");
+        operator.unit().remove();
+        operator.remove();
+        System.out.println("PASS six isolated dock lanes, cold at 0 and 23, pilot loaded 24 thorium");
     }
 
     static void testSigns() {
@@ -143,6 +213,7 @@ public class TutorialStationCheck implements ApplicationListener {
     }
 
     static void test() {
+        checkScript(261, 89, "tutorial-supply-wp");
         checkScript(143, 185, "tutorial-heat-materials");
         checkScript(303, 118, "entangle-logistics-wp");
         checkScript(128, 119, "tutorial-harbor-wp");
@@ -183,10 +254,12 @@ public class TutorialStationCheck implements ApplicationListener {
         ticks(600);
         System.out.printf("cold heat %.2f water %.2f power %.2f markers %d%n", c.heat, c.liquids.get(Liquids.water), c.power.status, state.markers.size());
         check(c.heat == 0 && n.heat == 0 && e.heat == 0 && onlyLogisticsMarkers(), "cold");
-        supply(248, 170, "thorium");
+        testFirstLoad(c);
         ticks(1350);
         System.out.printf("heat %.2f east %.2f thorium %d water %.2f power %.2f%n", c.heat, e.heat, c.items.get(Items.thorium), c.liquids.get(Liquids.water), c.power.status);
         check(c.heat > 14.9f, "start");
+        check(world.build(247, 168).enabled && c.items.get(Items.thorium) == 48, "automatic thorium feed");
+        check(world.build(245, 168).items.get(Items.thorium) > 72, "thorium box not replenished");
         repair(245, 173, "dp-heat-exchanger", 0);
         var w = (HeatCrafterBuild)world.build(245, 173);
         supply(250, 171, "dp-doralia");
@@ -212,6 +285,7 @@ public class TutorialStationCheck implements ApplicationListener {
         int recovered = output.get(content.item("dp-crystal-thorium"));
         System.out.printf("restored %.2f steam %.2f product %d total %d%n", n.heat, steam(251), recovered, output.total());
         check(n.heat > 4.9f && steam(251) > stopped && recovered == 8 && output.total() == recovered, "recovery");
+        check(c.items.get(Items.thorium) == 48, "no refill after first batch");
     }
 
     static void testLabs() {

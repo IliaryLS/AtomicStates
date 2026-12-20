@@ -2,12 +2,13 @@
 
 ## 《退潮以后》多人实验室
 
-[地图与检修步骤](../docs/issue-64/README.md)介绍 37 座世处，其中 13 座负责原有教学，12 座维护台各有一对世处。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
+[地图与检修步骤](../docs/issue-64/README.md)介绍 38 座世处，其中 14 座负责教学与补给，12 座维护台各有一对世处。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
 
 | 位置 | 程序 | 读取对象 |
 | --- | --- | --- |
 | (263,89) | [长桥移速、署名与标题](tutorial-title-wp.mlog) | 第一条链接指向 (253,95) 的原子物态徽标。主机设置和恢复桥上移速，客户端各自播放。海路可跳过 |
-| (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 固定坐标的浓缩机、西罐、东罐和北罐 |
+| (261,89) | [物资补给](tutorial-supply-wp.mlog) | 两座北岸仓库、首批 24 钍的装卸条件、[选修区补给箱](../tools/tutorial/ElectiveSupply.java)。由 StoryExport 写入选修区供料段 |
+| (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 取钍、投钍、自动续料及热量，西罐、东罐和北罐 |
 | (205,194) | [双翼实验室读数](tutorial-labs-wp.mlog) | 辐照靶位、增值仪、多诺晶箱、銰箱和钛箱 |
 | (260,238) | [地幔井与淬相车间读数](tutorial-north-wp.mlog) | 送汽缺口、矿渣缓冲、炉料、万象合金与副产物箱 |
 | (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 南堤通讯、收核、五处施工虚影、分区对话和海图尾声。无需链接。改词请编辑[中英对白表](../tools/tutorial/dialogue.json)后运行 `python tools/tutorial_dialogue.py`，再[写回地图](../docs/issue-64/README.md#更新礁石对白) |
