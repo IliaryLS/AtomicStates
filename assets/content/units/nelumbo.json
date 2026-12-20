@@ -1,0 +1,52 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "flying": true,
+  "canAttack": false,
+  "isEnemy": false,
+  "defaultCommand": "move",
+  "controlSelectGlobal": false,
+  "health": 2450,
+  "armor": 7,
+  "hitSize": 33,
+  "speed": 1.5,
+  "accel": 0.05,
+  "drag": 0.021,
+  "rotateSpeed": 2.4,
+  "itemCapacity": 100,
+  "mineTier": -1,
+  "mineItems": [],
+  "mineSpeed": 0,
+  "mineWalls": false,
+  "immunities": [
+    "dp-assimtherizing",
+    "corroded"
+  ],
+  "abilities": [
+    {
+      "type": "RegenAbility",
+      "amount": 0.35
+    },
+    {
+      "type": "StatusFieldAbility",
+      "effect": "dp-nelumbo-overdrive",
+      "range": 112,
+      "reload": 90,
+      "duration": 105,
+      "color": "ffcf66ff",
+      "activeEffect": "overdriveWave",
+      "effectSizeParam": true,
+      "applyEffect": "none"
+    }
+  ],
+  "healColor": "ffc15dff",
+  "outlineColor": "565666ff",
+  "outlineRadius": 4,
+  "engineOffset": 16,
+  "engineSize": 5.8,
+  "mineFloor": false
+}

@@ -68,5 +68,6 @@
     "serpulo"
   ],
   "type": "UnitAssembler",
+  "droneType": "dp-unlimited-drone",
   "hideDetails": false
 }
