@@ -77,8 +77,8 @@ public class HeatFlowCheck implements ApplicationListener {
         check(transmitter.size == 1 && transmitter.rotate && !transmitter.splitHeat, "transmitter");
         check(router.size == 1 && router.rotate && router.splitHeat, "router");
         check(exchanger.size == 2 && !exchanger.canOverdrive && !exchanger.ignoreLiquidFullness, "exchanger");
-        near(exchanger.heatRequirement, 1, "rating");
-        near(exchanger.maxEfficiency, 400, "max multiplier");
+        near(exchanger.heatRequirement, 10, "rating");
+        near(exchanger.maxEfficiency, 40, "max multiplier");
         near(exchanger.liquidCapacity, 600, "liquid buffer");
         check(releaser.size == 1 && releaser.rotate && !releaser.canOverdrive, "releaser");
         check(releaser.ignoreLiquidFullness, "condensate overflow must not block heating");
@@ -104,6 +104,8 @@ public class HeatFlowCheck implements ApplicationListener {
         closedLoop(releaser, 90, releaseRate);
         releasePipes(20, 1);
         releasePipes(40, .01f);
+        pair(40, 10, false);
+        pair(60, 10.24f, false);
         pair(80, 163.84f, false);
         pair(100, 400, false);
         pair(120, 400, true);
@@ -261,11 +263,12 @@ public class HeatFlowCheck implements ApplicationListener {
         var s = source(29, 40, 0, 0);
         var b = (HeatCrafterBuild)place(exchanger, 30, 40, 0);
         check(b.acceptLiquid(b, Liquids.water) && !b.acceptLiquid(b, steam), "water inlet filter");
-        for (float heat : new float[]{0, .5f, 1, 8, 40, 100, 200, 400, 600}) {
+        for (float heat : new float[]{0, .5f, 1, 8, 10, 40, 100, 200, 400, 600}) {
             s.heat = heat;
             b.liquids.clear();
             tick(b); // The heat sample affects the next updateConsumption().
             near(b.heat, heat, "source");
+            near(b.efficiencyScale(), Math.min(heat, 400) / 10d, "exchanger efficiency");
             double q = Math.min(heat, 400) / 20d;
             double water = 0, gas = 0;
             for (int t = 0; t < 600; t++) {
@@ -436,7 +439,7 @@ public class HeatFlowCheck implements ApplicationListener {
         var b = (HeatProducerBuild)place(releaser, 80, 108, 0);
         check(b.acceptLiquid(b, steam) && !b.acceptLiquid(b, Liquids.water), "steam inlet filter");
         b.applyBoost(3, 10000);
-        for (float input : new float[]{0, .0512f, 5.12f, 8.192f, 10.24f, 20, releaseRate, 600, 0, releaseRate}) {
+        for (float input : new float[]{0, .0512f, .512f, 5.12f, 8.192f, 10.24f, 20, releaseRate, 600, 0, releaseRate}) {
             b.liquids.clear();
             b.liquids.set(steam, input);
             tick(b);
