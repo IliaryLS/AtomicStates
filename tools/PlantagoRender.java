@@ -7,10 +7,14 @@ import arc.graphics.Texture;
 import arc.graphics.g2d.Draw;
 import arc.struct.Seq;
 import arc.util.ScreenUtils;
+import arc.util.Time;
 import mindustry.ClientLauncher;
 import mindustry.content.Blocks;
+import mindustry.content.Fx;
 import mindustry.core.GameState;
 import mindustry.game.Team;
+import mindustry.gen.Groups;
+import mindustry.gen.Unit;
 import mindustry.mod.data.*;
 import mindustry.type.UnitType;
 import static mindustry.Vars.*;
@@ -142,6 +146,61 @@ public class PlantagoRender extends ClientLauncher {
         save("ores", 768, 576);
     }
 
+    static Unit ally(String id, float x, float y, float angle) {
+        var u = content.unit(id).spawn(Team.sharded, x, y);
+        u.rotation = angle;
+        u.elevation = u.type.flying ? 1 : 0;
+        u.shadowAlpha = 0;
+        return u;
+    }
+
+    static void support() {
+        float w = 570f, y = w*height/(2*width), left = 139, right = 422;
+        var bg = Color.valueOf("343743");
+        frame(w, bg);
+        renderer.enableEffects = true;
+        state.rules.fog = false;
+        state.rules.unitCap = 100;
+        Time.setDeltaProvider(() -> 1f);
+        Time.delta = 1f;
+
+        // Only the left formation is damaged, so the right formation shows shields in isolation.
+        ally("dp-nelumbo", left, y, 90);
+        ally("dp-lycoris", right, y, 90);
+        Unit patient = ally("dp-lilium", left-61, y+24, 70);
+        Unit escort = ally("dp-lilium", right+90, y+43, 110);
+        patient.health = 300;
+        ally("dp-lilium", left+59, y-28, 115).health = 360;
+        ally("dagger", left-53, y-39, 64).health = 20;
+        ally("dagger", left-31, y-55, 65).health = 10;
+        ally("dp-plantago", left+24, y+61, 112).health = 50;
+        ally("dp-plantago", left+51, y+46, 126).health = 40;
+        ally("dp-lilium", right-91, y-42, 64);
+        ally("dp-lilium", right+54, y-81, 110);
+        ally("dp-lilium", right-57, y+79, 64);
+
+        // Capture the two native effects eight ticks into their first pulse.
+        for (int tick = 1; tick <= 128; tick++) {
+            float before = patient.health;
+            Time.update();
+            state.teams.updateTeamStats();
+            Groups.unit.updatePhysics();
+            Groups.effect.update();
+            Groups.unit.update();
+            if (tick == 120) {
+                if (patient.health - before < 90 || escort.shield != 60) throw new AssertionError("Missing support pulse");
+                System.out.println("PULSE heal=" + (patient.health-before) + " shield=" + escort.shield);
+            }
+        }
+        if (!Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
+            !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
+            throw new AssertionError("Missing field effects at capture");
+        frame(w, bg);
+        for (var u : Groups.unit) u.draw();
+        for (var e : Groups.effect) e.draw();
+        save("support", width, height);
+    }
+
     @Override public void update() {
         if (!clientLoaded) {
             super.update();
@@ -159,6 +218,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.sharded, 90, "flight");
             flight(Team.crux, 180, "left");
             flight(Team.green, 0, "right");
+            support();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable e) {

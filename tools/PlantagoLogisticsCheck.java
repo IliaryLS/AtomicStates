@@ -3,6 +3,7 @@ import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
 import mindustry.ai.UnitCommand;
 import mindustry.ai.types.NoAI;
+import mindustry.ai.types.RepairAI;
 import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.game.Team;
@@ -92,6 +93,7 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         mining("lycoris", true);
         mining("nelumbo", false);
         mining("lycoris", false);
+        repair();
         companions();
         unitLimit();
         saveAndReload();
@@ -115,14 +117,14 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         var idle = parked("lycoris", wild, 42, 120, ore);
         var lost = parked("lycoris", Team.get(6), 25, 20, ore);
         var lower = parked("lilium", blue, 30, 80, ore);
-        var child = parked("bulbil", blue, 25, 125, Items.titanium);
+        var child = parked("bulbil", blue, 25, 125, null);
         ticks(100);
         var stock = blue.core().items;
         check(a.stack.amount == 0 && b.stack.amount == 0 && c.stack.amount == 0, "eligible cargo");
         check(stock.get(ore) == 100 && stock.get(Items.titanium) == 140 &&
             stock.get(Items.thorium) == 100 && stock.get(fee) == 4, "conservation or duplicate debit");
         check(half.stack.amount == 139 && near.stack.amount == 100 && wrong.stack.amount == 140 &&
-            lower.stack.amount == 60 && child.stack.amount == 30, "unexpected transfer");
+            lower.stack.amount == 60 && child.itemCapacity() == 0 && !child.hasItem(), "unexpected transfer");
         check(other.stack.amount == 100 && red.core().items.get(ore) == 0 &&
             lost.stack.amount == 140 && idle.stack.amount == 140 && wild.core().items.get(fee) == 2 &&
             idle.flag == 0, "team isolation");
@@ -214,6 +216,59 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         return Groups.unit.count(u -> u.team == owner && !u.dead && u.type == type("bulbil") && u.flag == family);
     }
 
+    void repair() {
+        fresh(source);
+        var parent = parked("lycoris", blue, 30, 80, null);
+        world.tile(118, 80).setBlock(Blocks.titaniumWallLarge, blue);
+        world.tile(114, 83).setBlock(Blocks.titaniumWallLarge, red);
+        var ally = world.build(118, 80);
+        var enemy = world.build(114, 83);
+        ally.damage(180);
+        enemy.damage(180);
+        var hostile = UnitTypes.mono.spawn(red, 114 * tilesize, 78 * tilesize);
+        hostile.controller(new NoAI());
+        hostile.health -= 20;
+        float initial = ally.health, enemyHealth = enemy.health, unitHealth = hostile.health;
+        ticks(1820);
+        var bud = Groups.unit.find(u -> u.type == type("bulbil") && u.flag == parent.flag);
+        check(bud != null && bud.team == blue && buds(blue, parent.flag) == 1, "first repair drone");
+        check(bud.controller() instanceof RepairAI && bud.type.defaultCommand == UnitCommand.repairCommand
+            && bud.type.canHeal && !bud.type.canAttack && !bud.canMine() && bud.mounts.length == 1,
+            "repair AI or command " + bud.controller() + " / " + bud.type.commands + " / "
+                + bud.type.defaultCommand + " / canHeal=" + bud.type.canHeal + " canAttack=" + bud.type.canAttack);
+        check(ally.health == initial && bud.dst(ally) > 60 * tilesize, "fixture already healed or in range");
+        // The mother is far outside repair range. Do not replace the child's
+        // controller, aim it, set a target, or issue a command after birth.
+        float start = 0;
+        int measuring = -1, finished = -1;
+        boolean approached = false;
+        for (int i = 0; i < 1400; i++) {
+            tick();
+            check(enemy.health == enemyHealth && hostile.health == unitHealth && Groups.bullet.size() == 0,
+                "enemy healed, damaged, or bullet fired");
+            check(bud.mounts[0].target == null || bud.mounts[0].target == ally, "wrong repair target");
+            if (ally.health > initial && !approached) {
+                check(bud.within(ally, 14 * tilesize), "remote repair without approaching");
+                approached = true;
+                measuring = i + 60;
+            }
+            if (approached && i == measuring) {
+                ally.damage(10);
+                start = ally.health;
+            }
+            if (approached && i == measuring + 60) {
+                float rate = ally.health - start;
+                check(Math.abs(rate - 27) < 0.05f, "single-beam repair " + rate);
+                System.out.printf("PASS automatic allied building repair %.2f HP/s%n", rate);
+            }
+            if (!ally.damaged() && finished < 0) finished = i;
+            if (finished >= 0 && i >= finished + 180) break;
+        }
+        check(approached && start > 0 && finished >= measuring + 60 && finished + 180 < 1400 &&
+            buds(blue, parent.flag) == 1, "incomplete repair or unexpected companion");
+        System.out.println("PASS single spawned drone crossed map, fully repaired ally, left enemies intact");
+    }
+
     void companions() {
         fresh(source);
         var a = parked("lycoris", blue, 50, 55, null);
@@ -238,7 +293,7 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         check(buds(blue, a.flag) == 2 && buds(blue, b.flag) == 2 && marked.flag == 123 &&
             blue.data().countType(type("bulbil")) == 5 && !markedChild.dead && markedChild.flag == -42,
             "spawn cap or unrelated flag");
-        check(blue.core().items.get(Items.titanium) >= 60, "spawned companions failed to mine");
+        check(blue.core().items.get(Items.titanium) == 0, "repair companions mined titanium");
         var lost = Groups.unit.find(u -> u.type == type("bulbil") && u.flag == a.flag);
         lost.kill();
         ticks(90);
@@ -247,7 +302,7 @@ public class PlantagoLogisticsCheck extends GlintGameplay {
         a.kill();
         ticks(160);
         check(buds(blue, old) == 0 && buds(blue, b.flag) == 2, "orphan handling");
-        System.out.println("PASS 30s cadence, family cap, mining, flags, script reload, losses, orphans");
+        System.out.println("PASS 30s cadence, family cap, no mining, flags, script reload, losses, orphans");
     }
 
     void unitLimit() {

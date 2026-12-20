@@ -8,8 +8,10 @@
   "flying": true,
   "canAttack": false,
   "isEnemy": false,
-  "defaultCommand": "mine",
-  "controller": "MinerAI",
+  "defaultCommand": "repair",
+  "controller": "RepairAI",
+  "targetAir": false,
+  "targetGround": false,
   "controlSelectGlobal": false,
   "logicControllable": false,
   "playerControllable": false,
@@ -22,16 +24,33 @@
   "hitSize": 8,
   "speed": 3.25,
   "drag": 0.05,
-  "itemCapacity": 30,
-  "mineTier": 4,
-  "mineItems": [
-    "titanium",
-    "thorium"
+  "itemCapacity": 0,
+  "range": 96,
+  "weapons": [
+    {
+      "type": "RepairBeamWeapon",
+      "x": 0,
+      "y": 2,
+      "mirror": false,
+      "noAttack": true,
+      "targetBuildings": true,
+      "targetUnits": false,
+      "repairSpeed": 0.45,
+      "recentDamageMultiplier": 1,
+      "beamWidth": 0.7,
+      "pulseRadius": 3,
+      "pulseStroke": 1,
+      "laserColor": "ffaaa1ff",
+      "healColor": "ffaaa1ff",
+      "bullet": {
+        "type": "BulletType",
+        "rangeOverride": 96,
+        "damage": 0,
+        "healAmount": 0.45,
+        "collides": false
+      }
+    }
   ],
-  "mineHardnessScaling": false,
-  "mineSpeed": 3.25,
-  "mineRange": 105,
-  "mineWalls": false,
   "abilities": [
     {
       "type": "RegenAbility",

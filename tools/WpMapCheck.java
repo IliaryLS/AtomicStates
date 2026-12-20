@@ -7,12 +7,15 @@ import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.core.*;
+import mindustry.entities.abilities.RepairFieldAbility;
+import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.io.*;
 import mindustry.logic.LAssembler;
 import mindustry.logic.LExecutor;
 import mindustry.logic.MessageType;
+import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.units.Reconstructor;
@@ -192,7 +195,16 @@ public class WpMapCheck implements ApplicationListener {
                     machine.upgrades.contains(row -> row[0] == in && row[1] == out), "bad miner upgrade " + in);
             }
             require(content.unit("dp-plantago").mineTier == 2, "outdated Plantago");
-            System.out.println("PASS embedded five-stage Plantago upgrades");
+            var nelumbo = content.unit("dp-nelumbo");
+            var lycoris = content.unit("dp-lycoris");
+            var bulbil = content.unit("dp-bulbil");
+            require(nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 90) &&
+                lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
+                lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
+                "missing support fields");
+            require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
+                bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
+            System.out.println("PASS embedded five-stage Plantago upgrades, support fields and maintenance drones");
             for (String name : MINER_PROGRESS.keySet()) checkMinerWiring(name);
         }
     }

@@ -2,8 +2,11 @@ import arc.*;
 import arc.backend.headless.HeadlessApplication;
 import java.util.ArrayList;
 import mindustry.ai.*;
+import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
+import mindustry.entities.abilities.RepairFieldAbility;
+import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.Block;
@@ -76,6 +79,9 @@ public class PlantagoGameplay extends GlintGameplay {
         centaurea();
         crystalMiners();
         survival();
+        supportFields();
+        repairLimits("nelumbo", 90, 8);
+        repairLimits("lycoris", 135, 12);
     }
 
     static void verifyPair(Reconstructor block, UnitType in, UnitType out) {
@@ -258,5 +264,110 @@ public class PlantagoGameplay extends GlintGameplay {
             }
         }
         System.out.println("PASS regen 6/6/12/21/36 per second, T3-T5 assimilation and corrosion immunity");
+    }
+
+    // Stationary damaged ground units, with no intrinsic healing or weapons fire.
+    static Unit patient(mindustry.game.Team team, int x, int y) {
+        var u = UnitTypes.fortress.spawn(team, x * tilesize, y * tilesize);
+        u.controller(new NoAI());
+        u.health = 200;
+        return u;
+    }
+
+    static void verifyPatient(Unit u, int repair, int shield, int pulses, String label) {
+        float hp = Math.min(u.maxHealth, 200 + repair * pulses);
+        int protection = Math.min(300, shield * pulses);
+        check(u.health == hp && u.shield == protection, label + " pulse " + pulses +
+            " hp/shield " + u.health + "/" + u.shield + " expected " + hp + "/" + protection);
+    }
+
+    void supportFields() {
+        for (int tier = 3; tier <= 5; tier++) {
+            int heal = tier == 5 ? 135 : tier == 4 ? 90 : 0;
+            int shield = tier == 5 ? 60 : 0;
+            String name = line[tier - 1];
+            for (boolean mining : new boolean[]{false, true}) {
+                fresh();
+                String mode = name + (mining ? " mining" : " idle");
+                var miner = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
+                int heals = 0, shields = 0;
+                for (var ability : miner.abilities) {
+                    if (ability instanceof RepairFieldAbility a) {
+                        heals++;
+                        check(a.amount == heal && a.reload == 120 && a.range == (tier == 4 ? 112 : 144),
+                            mode + " repair field");
+                    }
+                    if (ability instanceof ShieldRegenFieldAbility a) {
+                        shields++;
+                        check(a.amount == shield && a.reload == 120 && a.range == 144 && a.max == 300,
+                            mode + " shield field");
+                    }
+                }
+                check(heals == (tier >= 4 ? 1 : 0) && shields == (tier == 5 ? 1 : 0), mode + " ability count");
+                // Native range checks include the target hit radius. Leave room for
+                // that radius and idle hover, with a middle witness between 14 and 18.
+                var near = patient(blue, 72, 78);
+                var middle = patient(blue, 72, 88);
+                var far = patient(blue, 72, 96);
+                var enemy = patient(red, 72, 66);
+                if (mining) {
+                    // Start at the native MinerAI stand-off distance. No manual
+                    // mineTile, movement lock, field triggers or timer changes.
+                    deposit(72 + (int)(miner.type.mineRange / (2 * tilesize)), 72, content.block("dp-ore-doralia"));
+                    miner.command().command(UnitCommand.mineCommand);
+                }
+                for (int p = 1; p <= 6; p++) {
+                    ticks(119);
+                    verifyPatient(near, heal, shield, p - 1, mode + " before pulse");
+                    tick();
+                    verifyPatient(near, heal, shield, p, mode + " near");
+                    verifyPatient(middle, tier == 5 ? heal : 0, shield, p, mode + " middle");
+                    verifyPatient(far, 0, 0, p, mode + " far");
+                    verifyPatient(enemy, 0, 0, p, mode + " enemy");
+                    if (mining) {
+                        check(miner.mining() && miner.item() == content.item("dp-doralia") && miner.hasItem(),
+                            mode + " lost mining target on pulse " + p);
+                    } else {
+                        check(!miner.mining() && !miner.hasItem() && miner.command().currentCommand() == UnitCommand.moveCommand,
+                            mode + " did not stay idle");
+                    }
+                }
+                System.out.printf("PASS %s, six 120-tick intervals, repair %d shield %d, ally shield %.0f%n",
+                    mode, heal, shield, near.shield);
+            }
+        }
+    }
+
+    void repairLimits(String name, int heal, int limit) {
+        fresh();
+        type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
+        var group = new ArrayList<Unit>();
+        for (int x = 66; x <= 78; x += 4) {
+            for (int y = 66; y <= 78; y += 4) group.add(patient(blue, x, y));
+        }
+        ticks(120);
+        int healed = 0;
+        for (var u : group) {
+            if (u.health > 200) healed++;
+            verifyPatient(u, u.health > 200 ? heal : 0, name.equals("lycoris") ? 60 : 0, 1, name + " group");
+        }
+        check(healed == limit, name + " healed " + healed + " of " + group.size());
+
+        fresh();
+        var emitter = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
+        emitter.health -= 400;
+        ticks(115);
+        // Spawn two equally damaged peers late enough that neither can pulse.
+        // Subtract the out-of-range peer's passive regeneration.
+        var peer = type(name).spawn(blue, 80 * tilesize, 72 * tilesize);
+        var control = type(name).spawn(blue, 105 * tilesize, 72 * tilesize);
+        peer.health = control.health = emitter.health;
+        ticks(5);
+        float sameType = peer.health - control.health;
+        check(Math.abs(sameType - heal * 0.25f) < 0.01f, name + " same type heal " + sameType);
+        check(Math.abs(emitter.health - peer.health) < 0.01f, name + " self field heal");
+        check(emitter.shield == (name.equals("lycoris") ? 60 : 0), name + " self shield");
+        System.out.printf("PASS %s healed %d/%d, same type and self bonus %.2f%n",
+            name, healed, group.size(), sameType);
     }
 }

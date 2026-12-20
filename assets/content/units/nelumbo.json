@@ -33,6 +33,14 @@
     {
       "type": "RegenAbility",
       "amount": 0.35
+    },
+    {
+      "type": "RepairFieldAbility",
+      "range": 112,
+      "reload": 120,
+      "amount": 90,
+      "maxTargets": 8,
+      "sameTypeHealMult": 0.25
     }
   ],
   "healColor": "ffc15dff",
