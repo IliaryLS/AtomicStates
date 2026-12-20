@@ -1,5 +1,6 @@
 {
   "hitSize": 18,
+  "aimDst": 0,
   "speed": 1.5,
   "omniMovement": false,
   "rotateSpeed": 3,

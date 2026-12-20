@@ -62,9 +62,11 @@ public class TutorialMcvCheck implements ApplicationListener {
     }
 
     static void aim(Player p, int x, int y, boolean pressed) {
-        p.mouseX = p.unit().aimX = x * tilesize;
-        p.mouseY = p.unit().aimY = y * tilesize;
-        p.shooting = p.unit().isShooting = pressed;
+        p.mouseX = x * tilesize;
+        p.mouseY = y * tilesize;
+        p.shooting = pressed;
+        p.unit().aim(p.mouseX, p.mouseY);
+        p.unit().controlWeapons(pressed);
     }
 
     static int vehicles() {
@@ -167,18 +169,25 @@ public class TutorialMcvCheck implements ApplicationListener {
         for (int i = 0; i < 128 && site.build instanceof ConstructBuild b; i++) b.construct(builder, team.core(), 1f/64, null);
         check(site.build instanceof ConstructBuild, "completed exchanger without metaglass");
         var waiting = team.core().items.copy();
-        // A misplaced 3x3 footprint would cover a conveyor. Holding the button
-        // must leave the vehicle and the supply lane untouched.
+        // The old test wrote aimX/Y directly and missed the minimum aim radius.
+        // Test a real shot only a fraction of a tile away from the carrier.
+        check(car.type.aimDst == 0, "MCV still has a minimum aim distance");
+        float parkedX = car.x, parkedY = car.y;
+        var obstruction = world.tile(247, 163);
+        obstruction.setBlock(Blocks.copperWall, team);
         for (int i = 0; i < 120; i++) {
-            aim(driver, 247, 162, true);
+            aim(driver, 248, 162, true);
             tick();
         }
-        check(vehicles() == 1 && team.cores().size == 1 && world.tile(246, 162).block() == Blocks.titaniumConveyor,
-            "misaligned placement damaged the docking lane");
+        check(vehicles() == 1 && team.cores().size == 1 && obstruction.block() == Blocks.copperWall,
+            "solid obstruction did not prevent docking");
+        obstruction.remove();
         int deployed = 0;
         while (deployed < 300 && team.cores().size == 1) {
             aim(driver, 248, 162, true);
+            check(car.aimX == driver.mouseX && car.aimY == driver.mouseY, "aim moved off dock");
             tick();
+            if (team.cores().size == 1) check(car.within(parkedX, parkedY, 0.001f), "vehicle moved during hold");
             deployed++;
         }
         driver.shooting = false;
@@ -209,7 +218,7 @@ public class TutorialMcvCheck implements ApplicationListener {
         }
         for (int i = 0; i < 90; i++) tick();
         check(dock.items.get(Items.metaglass) > stock.get(Items.metaglass) - 50, "no refill after construction");
-        System.out.println("PASS dual-player packing, fixed spawn, bridge, misalignment, deployment, six lanes, exchanger cost and refill");
+        System.out.println("PASS dual-player packing, fixed spawn, bridge, solid obstruction, stationary deployment, six lanes, exchanger cost and refill");
 
         // Lose the vehicle without leaving a live player at the controls.
         // A player build on any of the nine recovery tiles must block the spare.

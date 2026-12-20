@@ -13,7 +13,7 @@
 1. **先在空地按住射击。** 直接点核心会打开物品菜单。跟着晓暮的指引，把准星放在核心上方的空地 (248,95)。
 2. **不要松手**，把准星移到正中的核心 (248,92) 上，停半秒。看到核心收成 MCV 再松开。停留时间从移入核心时开始算。
 3. 按住 Ctrl 单击车身接管 MCV，触屏用双击。沿桥向北开。队友已经在开车时，其他人可以先飞到北岸接应。
-4. 停在六条送料带之间，瞄准虚影中心 (248,162) 按住射击一秒。展开后，左排送入铜、钢化玻璃、石墨，右排送入铅、巨浪合金、钛。观察核心库存变化。
+4. 停在六条送料带之间，瞄准虚影中心的红点 (248,162) 按住射击一秒。准星可以贴着车身，读条时车不会被拖向准星。展开前看清 3×3 轮廓，偏一格可能覆盖送料带。展开后，左排送入铜、钢化玻璃、石墨，右排送入铅、巨浪合金、钛。观察核心库存变化。
 
 ![在核心北边的空地起手](ground.png)
 ![保持射击，准星移到核心](landing.png)
@@ -140,7 +140,7 @@ javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/Tut
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
 ```
 
-[双人收核实测](../../tools/TutorialMcvCheck.java) 覆盖从空地持续射击移入、提前松开、争抢车辆、桥面行驶、错位展开、材料不足、实际施工扣料、补仓和救援。
+[双人收核测试](../../tools/TutorialMcvCheck.java) 通过游戏的 `aim` 和 `controlWeapons` 输入，覆盖从空地持续射击移入、提前松开、争抢车辆、桥面行驶、实心障碍、贴车展开、材料不足、实际施工扣料、补仓和救援。三代车的单位定义均设 `aimDst: 0`。手动更新旧图时，需同时更新单位定义与本图专用的 MCV 程序。
 
 ```powershell
 java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialMcvCheck "maps/退潮以后.msav" "$out/mcv-$([DateTime]::Now.Ticks)"
