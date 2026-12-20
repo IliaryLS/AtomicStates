@@ -1,0 +1,17 @@
+{
+  "name": "原子物态车前草系重构",
+  "block": {
+    "additive-reconstructor": {
+      "upgrades.+": [["dp-plantago", "dp-centaurea"]]
+    },
+    "multiplicative-reconstructor": {
+      "upgrades.+": [["dp-centaurea", "dp-lilium"]]
+    },
+    "exponential-reconstructor": {
+      "upgrades.+": [["dp-lilium", "dp-nelumbo"]]
+    },
+    "tetrative-reconstructor": {
+      "upgrades.+": [["dp-nelumbo", "dp-lycoris"]]
+    }
+  }
+}

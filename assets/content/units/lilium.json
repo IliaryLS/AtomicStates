@@ -1,0 +1,54 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "flying": true,
+  "canAttack": false,
+  "isEnemy": false,
+  "defaultCommand": "move",
+  "controller": "MinerAI",
+  "controlSelectGlobal": false,
+  "health": 680,
+  "armor": 4,
+  "hitSize": 17,
+  "speed": 2.6,
+  "drag": 0.05,
+  "itemCapacity": 60,
+  "mineTier": 5,
+  "mineItems": [
+    "dp-doralia"
+  ],
+  "mineHardnessScaling": false,
+  "mineSpeed": 4.25,
+  "mineRange": 192,
+  "mineWalls": false,
+  "immunities": [
+    "dp-assimtherizing",
+    "corroded"
+  ],
+  "abilities": [
+    {
+      "type": "RegenAbility",
+      "amount": 0.2
+    }
+  ],
+  "healColor": "ffed9eff",
+  "outlineColor": "646477ff",
+  "outlineRadius": 4,
+  "engineSize": 0,
+  "engines": [
+    {
+      "x": -4,
+      "y": -8,
+      "radius": 2.9
+    },
+    {
+      "x": 4,
+      "y": -8,
+      "radius": 2.9
+    }
+  ]
+}

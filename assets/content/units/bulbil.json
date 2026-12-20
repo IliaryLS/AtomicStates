@@ -1,0 +1,46 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "flying": true,
+  "canAttack": false,
+  "isEnemy": false,
+  "defaultCommand": "mine",
+  "controller": "MinerAI",
+  "controlSelectGlobal": false,
+  "logicControllable": false,
+  "playerControllable": false,
+  "allowedInPayloads": false,
+  "createWreck": false,
+  "crashDamageMultiplier": 0,
+  "useUnitCap": true,
+  "health": 150,
+  "armor": 0,
+  "hitSize": 8,
+  "speed": 3.25,
+  "drag": 0.05,
+  "itemCapacity": 30,
+  "mineTier": 4,
+  "mineItems": [
+    "titanium",
+    "thorium"
+  ],
+  "mineHardnessScaling": false,
+  "mineSpeed": 3.25,
+  "mineRange": 105,
+  "mineWalls": false,
+  "abilities": [
+    {
+      "type": "RegenAbility",
+      "amount": 0.08
+    }
+  ],
+  "healColor": "f57b77ff",
+  "outlineColor": "646477ff",
+  "outlineRadius": 3,
+  "engineOffset": 4,
+  "engineSize": 1.8
+}

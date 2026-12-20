@@ -1,0 +1,169 @@
+import arc.Core;
+import arc.backend.sdl.SdlApplication;
+import arc.backend.sdl.SdlConfig;
+import arc.files.Fi;
+import arc.graphics.Color;
+import arc.graphics.Texture;
+import arc.graphics.g2d.Draw;
+import arc.struct.Seq;
+import arc.util.ScreenUtils;
+import mindustry.ClientLauncher;
+import mindustry.content.Blocks;
+import mindustry.core.GameState;
+import mindustry.game.Team;
+import mindustry.mod.data.*;
+import mindustry.type.UnitType;
+import static mindustry.Vars.*;
+
+/** v160.8 desktop sprite check. Run in an isolated directory with the path to assets/ as argument. */
+public class PlantagoRender extends ClientLauncher {
+    static final int width = 1440, height = 640;
+    static Fi source;
+    static final String[] ids = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil"};
+
+    public static void main(String[] args) {
+        if (args.length != 1) throw new IllegalArgumentException("Provide the path to assets/");
+        source = new Fi(args[0]);
+        System.setProperty("mindustry.data.dir", new Fi("plantago-test-home").absolutePath());
+        var cfg = new SdlConfig();
+        cfg.width = width;
+        cfg.height = height;
+        cfg.initialVisible = false;
+        cfg.disableAudio = true;
+        cfg.vSyncEnabled = false;
+        new SdlApplication(new PlantagoRender(), cfg);
+    }
+
+    static void loadAssets() {
+        var assets = new Seq<DataAsset>();
+        for (var kind : DataAssetType.all) {
+            var dir = source.child(kind.folder);
+            if (!dir.exists()) continue;
+            dir.walk(file -> {
+                if (!kind.extensions.contains(file.extension())) return;
+                if (kind == DataAssetType.content) {
+                    for (var type : ContentAsset.loadableContent) {
+                        String folder = switch (type) {
+                            case status -> "statuses";
+                            case weather -> "weather";
+                            default -> type.name() + "s";
+                        };
+                        if (folder.equals(file.parent().name())) {
+                            assets.add(new ContentAsset(file.name(), type, file.readString()));
+                            return;
+                        }
+                    }
+                    throw new AssertionError(file);
+                }
+                var asset = kind.create();
+                asset.readFromZip(file.absolutePath().substring(dir.absolutePath().length()+1).replace('\\','/'), file);
+                assets.add(asset);
+            });
+        }
+        state.data.load(assets);
+        state.data.regenerateContentSprites(false);
+        state.data.reloadImages();
+        state.data.reloadContent(false);
+        for (var a : state.data.getContent()) {
+            if (a.errored) throw new AssertionError(a.name);
+            if (a.warnings.any()) System.out.println("WARN " + a.name + " " + a.warnings);
+        }
+    }
+
+    static void frame(float w, Color bg) {
+        float h = w*height/width;
+        Core.camera.position.set(w/2, h/2);
+        Core.camera.resize(w,h);
+        Core.camera.update();
+        Core.graphics.clear(bg);
+        Draw.flush();
+        Draw.reset();
+        Draw.proj(0,0,w,h);
+        Draw.sort(true);
+    }
+
+    static void save(String name, int w, int h) {
+        Draw.flush();
+        Draw.sort(false);
+        ScreenUtils.saveScreenshot(new Fi(name+".png"), (width-w)/2, (height-h)/2, w, h);
+    }
+
+    static void flight(Team team, float rotation, String image) {
+        var types = new Seq<UnitType>();
+        float margin = 14f, length = margin;
+        for (var id : ids) {
+            var t = content.unit("dp-" + id);
+            if (t == null || !t.region.found() || !t.cellRegion.found() || !t.fullIcon.found()) throw new AssertionError(id);
+            if (t.region.width != t.cellRegion.width || t.region.height != t.cellRegion.height)
+                throw new AssertionError("Misaligned team layer on " + id);
+            if (team == Team.sharded) {
+                System.out.println(t.name + " body=" + t.region.width + "x" + t.region.height +
+                    " cell=" + t.cellRegion.width + "x" + t.cellRegion.height + " engines=" + t.engines.size);
+            }
+            t.region.texture.setFilter(Texture.TextureFilter.nearest);
+            t.cellRegion.texture.setFilter(Texture.TextureFilter.nearest);
+            length += margin + Math.max(t.region.width, t.region.height) * t.region.scl();
+            types.add(t);
+        }
+        frame(length, Color.valueOf("383c4b"));
+        float x = margin;
+        for (var t : types) {
+            float half = Math.max(t.region.width, t.region.height) * t.region.scl()/2;
+            var u = t.create(team);
+            u.set(x + half, length * height / (width*2f));
+            u.rotation = rotation;
+            u.elevation = 1;
+            u.shadowAlpha = 0;
+            u.draw();
+            x += margin + half*2;
+        }
+        save(image, width, 496);
+    }
+
+    static void ores() {
+        var stages = new String[]{"","-normal","-poor","-trace"};
+        frame(60, Color.valueOf("3b3d49"));
+        for (int i = 0; i < stages.length; i++) {
+            var t = content.block("dp-ore-doralia" + stages[i]);
+            if (t.itemDrop != content.item("dp-doralia") || t.variantRegions.length != 3 ||
+                !t.region.found() || !t.fullIcon.found()) throw new AssertionError(t.name);
+            System.out.println(t.name + " region=" + t.region.found() + " icon=" + t.fullIcon.found() +
+                " variants=" + t.variantRegions.length);
+            for (int j = 0; j < 3; j++) {
+                var r = t.variantRegions[j];
+                if (!r.found() || r.width != 32 || r.height != 32) throw new AssertionError(t.name + " " + j);
+                r.texture.setFilter(Texture.TextureFilter.nearest);
+                float x = 30 + (i - 1.5f) * 8;
+                float y = 60f * height / (width*2f) + (1 - j) * 8;
+                Draw.rect(Blocks.stone.variantRegions[j], x, y, 8, 8);
+                Draw.rect(r, x, y, 8, 8);
+            }
+        }
+        save("ores", 768, 576);
+    }
+
+    @Override public void update() {
+        if (!clientLoaded) {
+            super.update();
+            return;
+        }
+        try {
+            logic.reset();
+            loadAssets();
+            world.beginMapLoad();
+            world.resize(128,128).fill();
+            for (var tile : world.tiles) tile.setFloor(Blocks.stone.asFloor());
+            world.endMapLoad();
+            state.set(GameState.State.playing);
+            ores();
+            flight(Team.sharded, 90, "flight");
+            flight(Team.crux, 180, "left");
+            flight(Team.green, 0, "right");
+            System.out.println("PASS");
+            System.exit(0);
+        } catch (Throwable e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
+    }
+}
