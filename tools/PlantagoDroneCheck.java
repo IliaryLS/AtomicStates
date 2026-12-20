@@ -1,6 +1,7 @@
 import arc.*;
 import arc.backend.headless.HeadlessApplication;
 import arc.math.Angles;
+import arc.util.Time;
 import java.util.HashMap;
 import java.util.HashSet;
 import mindustry.ai.UnitCommand;
@@ -13,13 +14,16 @@ import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.gen.*;
 import mindustry.io.SaveIO;
+import mindustry.mod.data.PatchAsset;
 import mindustry.world.Block;
 
 import static mindustry.Vars.*;
 
 /** Compile with GlintGameplay.java against Mindustry v160.8 server, run at repository root. */
 public class PlantagoDroneCheck extends GlintGameplay {
-    final HashMap<Integer, Integer> births = new HashMap<>();
+    static final int life = 3595, fastLife = 1795;
+    final HashMap<Integer, Integer> births = new HashMap<>(), owner = new HashMap<>();
+    int peak;
 
     public static void main(String[] args) {
         platform = new Platform(){};
@@ -47,7 +51,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
     }
 
     @Override void tick() {
-        state.tick++;
+        state.tick += Time.delta;
         super.tick();
     }
 
@@ -64,6 +68,8 @@ public class PlantagoDroneCheck extends GlintGameplay {
         world.tile(12, 12).setBlock(Blocks.coreShard, blue);
         check(!Groups.build.contains(b -> b.block == Blocks.worldProcessor), "unexpected world processor");
         births.clear();
+        owner.clear();
+        peak = 0;
     }
 
     void runChecks() {
@@ -75,15 +81,26 @@ public class PlantagoDroneCheck extends GlintGameplay {
             var parent = e.spawnerUnit;
             check(e.unit.within(parent.x + Angles.trnsx(parent.rotation, -27),
                 parent.y + Angles.trnsy(parent.rotation, -27), 0.01f), "wrong launch point");
+            check(e.unit instanceof TimedKillc timer && timer.time() == 0 && timer.lifetime() == e.unit.type.lifetime,
+                "newborn lifetime");
+            // The event precedes Unit.add(). Count the arriving child now to catch
+            // overlap even if an older drone expires later in this same update.
+            peak = Math.max(peak, 1 + live(parent.id));
+            owner.put(e.unit.id, parent.id);
             births.merge(parent.id, 1, Integer::sum);
         });
+        check(type("bulbil").lifetime == life, "standard lifetime");
         support("nelumbo");
         support("lycoris");
         repair();
         repairQueue();
         companions();
         unitLimit();
+        harmlessExpiry();
         saveAndReload();
+        boundary(1, 2);
+        boundary(2, 4);
+        doubleSpeedPatch();
     }
 
     void support(String name) {
@@ -140,6 +157,11 @@ public class PlantagoDroneCheck extends GlintGameplay {
         return Groups.unit.count(u -> u.team == blue && !u.dead && u.type == type("bulbil"));
     }
 
+    int live(int parentId) {
+        return Groups.unit.count(u -> !u.dead && u.type == type("bulbil") &&
+            owner.getOrDefault(u.id, -1) == parentId);
+    }
+
     Unit firstBud() {
         var bud = Groups.unit.find(u -> u.type == type("bulbil") && u.team == blue && !u.dead);
         check(bud != null && bud.type.useUnitCap && bud.type.defaultCommand == UnitCommand.repairCommand &&
@@ -147,6 +169,9 @@ public class PlantagoDroneCheck extends GlintGameplay {
             !bud.canMine() && bud.mounts.length == 1, "repair drone configuration");
         check(bud.controller() instanceof RepairAI && !bud.type.playerControllable &&
             !bud.type.logicControllable, "automatic repair AI " + bud.controller());
+        check(bud instanceof TimedKillc && !bud.type.createWreck && !bud.type.createScorch &&
+            bud.type.crashDamageMultiplier == 0 && bud.type.deathShake == 0 && bud.type.deathSoundVolume == 0 &&
+            bud.type.deathExplosionEffect == Fx.none && !bud.mounts[0].weapon.shootOnDeath, "destructive expiry");
         return bud;
     }
 
@@ -239,7 +264,10 @@ public class PlantagoDroneCheck extends GlintGameplay {
                 if (lead == null) lead = u;
                 alive++;
             }
-            check(alive == t / 1800 && seen.size() == alive, "spawn cadence or replacement at " + t);
+            // The birth update counts as the first tick of the drone's life.
+            int expired = Math.max(0, (t - life + 1) / 1800);
+            check(alive == t / 1800 - expired && seen.size() == t / 1800 && peak <= 2,
+                "spawn cadence or replacement at " + t);
             if (doneB >= 0) continue;
             check(parent.within(first, 18 * tilesize) && parent.within(second, 18 * tilesize) &&
                 !first.isHealSuppressed() && !second.isHealSuppressed(), "ally outside field or suppressed");
@@ -281,13 +309,17 @@ public class PlantagoDroneCheck extends GlintGameplay {
         tick();
         check(buds() == 2 && births.getOrDefault(b.id, 0) == 1, "second mother");
         ticks(3600);
-        check(buds() == 6 && births.get(a.id) == 3 && births.get(b.id) == 3, "per-mother limit");
+        int aId = a.id;
+        check(buds() == 4 && births.get(aId) == 3 && births.get(b.id) == 3 &&
+            live(aId) == 2 && live(b.id) == 2 && peak == 2, "per-mother limit");
         check(a.flag == 123 && b.flag == -4_100_000_001_500d &&
             !Groups.unit.contains(u -> u.type == type("bulbil") && u.flag != 0), "changed or inherited flag");
         a.kill();
         ticks(1800);
-        check(buds() == 7 && births.get(b.id) == 4, "orphan cleanup or surviving mother stalled");
-        System.out.println("PASS two independent mothers, flags preserved, no orphan cleanup or two-drone limit");
+        check(live(aId) == 1 && live(b.id) == 2 && births.get(b.id) == 4, "mother death affected other drones");
+        ticks(1350);
+        check(live(aId) == 0 && live(b.id) == 2 && peak == 2, "orphan lifetime");
+        System.out.println("PASS two independent mothers, peak two each, flags preserved, orphans age out");
     }
 
     void unitLimit() {
@@ -319,12 +351,16 @@ public class PlantagoDroneCheck extends GlintGameplay {
         type("lycoris").spawn(blue, 80 * tilesize, 80 * tilesize);
         ticks(2700);
         check(buds() == 1, "missing pre-save drone");
+        float age = ((TimedKillc)firstBud()).time();
+        check(age == 901, "pre-save age " + age);
         var copy = Core.settings.getDataDirectory().child("drones.msav");
         SaveIO.write(copy);
         SaveIO.load(copy);
         var restored = Groups.unit.find(u -> u.type == type("lycoris"));
         check(restored != null && buds() == 1, "units lost on reload");
         var drone = firstBud();
+        var timer = (TimedKillc)drone;
+        check(timer.time() == age && timer.lifetime() == life, "lost age or lifetime on load");
         world.tile(105, 80).setBlock(Blocks.titaniumWallLarge, blue);
         var damaged = world.build(105, 80);
         damaged.damage(250);
@@ -337,8 +373,106 @@ public class PlantagoDroneCheck extends GlintGameplay {
         check(buds() == 2, "missing post-load spawn");
         restored.kill();
         damaged.damage(250);
-        ticks(1900);
-        check(buds() == 2 && drone.isAdded() && !damaged.damaged(), "repair after mother death");
-        System.out.println("PASS SaveIO preserved drones, restarted 1800-tick timer, repairs after mother death");
+        ticks(life - (int)age - 1800 - 1);
+        check(buds() == 2 && drone.isAdded() && timer.time() == life - 1 && !damaged.damaged(),
+            "lost repairs or aged incorrectly after mother death");
+        tick();
+        check(!drone.isAdded() && buds() == 1, "saved drone missed expiry");
+        var last = (TimedKillc)firstBud();
+        ticks(life - (int)last.time() - 1);
+        check(buds() == 1 && last.time() == life - 1, "younger orphan expired early");
+        tick();
+        check(buds() == 0, "orphan did not expire");
+        System.out.println("PASS SaveIO preserved 901 ticks of life, restarted production, orphans repaired then expired");
+    }
+
+    void harmlessExpiry() {
+        fresh();
+        check(state.rules.damageExplosions && state.rules.unitCrashDamage(blue) > 0, "disabled crash damage");
+        type("lycoris").spawn(blue, 80 * tilesize, 80 * tilesize);
+        ticks(1800);
+        var drone = firstBud();
+        ticks(life - 2);
+        check(((TimedKillc)drone).time() == life - 1 && buds() == 2, "early expiry");
+        var tile = world.tileWorld(drone.x, drone.y);
+        tile.setBlock(Blocks.copperWall, red);
+        var wall = tile.build;
+        var air = UnitTypes.mono.spawn(red, drone.x, drone.y);
+        // Keep the ground witness on an adjacent open tile, out of the wall.
+        float dx = drone.x >= wall.x ? tilesize : -tilesize;
+        var ground = UnitTypes.dagger.spawn(red, wall.x + dx, drone.y);
+        air.controller(new NoAI());
+        ground.controller(new NoAI());
+        tick();
+        check(!drone.isAdded() && buds() == 1 && blue.data().countType(type("bulbil")) == 1,
+            "wreck or delayed unit cap release");
+        for (int i = 0; i < 60; i++) {
+            check(air.isAdded() && ground.isAdded() && wall.isValid() &&
+                !air.damaged() && !ground.damaged() && !wall.damaged() && Groups.bullet.size() == 0,
+                "expiry tick " + i + " air=" + air.health + " ground=" + ground.health +
+                    " wall=" + wall.health + " bullets=" + Groups.bullet.size());
+            tick();
+        }
+        check(buds() == 2 && peak == 2, "replacement overlap");
+        System.out.println("PASS expiry with crash damage enabled, no damage to nearby air, ground or building");
+    }
+
+    void boundary(int speed, int limit) {
+        int period = 1800 / speed;
+        for (boolean reorder : new boolean[]{false, true}) {
+            fresh();
+            state.rules.unitBuildSpeedMultiplier = speed;
+            var earlier = UnitTypes.mono.spawn(blue, 24 * tilesize, 24 * tilesize);
+            earlier.controller(new NoAI());
+            var parent = type("lycoris").spawn(blue, 80 * tilesize, 80 * tilesize);
+            ticks(period - 1);
+            // A short frame on birth and a 4-tick frame exactly at replacement
+            // reveal overlaps hidden by a fixed 1-tick simulation.
+            Time.delta = 0.5f;
+            tick();
+            check(buds() == 0, "early birth");
+            tick();
+            Time.delta = 1;
+            var first = firstBud();
+            check(((TimedKillc)first).time() == 0.5f, "fractional birth age");
+            if (reorder) {
+                // Removing the first unit swaps the newest child ahead of its parent.
+                earlier.remove();
+                check(Groups.unit.first() == first, "unit order did not change");
+            }
+            ticks(period * limit - 4);
+            check(!first.isAdded() && buds() == limit - 1, "no margin before replacement");
+            Time.delta = 4;
+            tick();
+            Time.delta = 1;
+            check(peak == limit && live(parent.id) == limit && births.get(parent.id) == limit + 1,
+                "replacement overlap or wrong rate " + speed + "x peak=" + peak);
+        }
+        System.out.printf("PASS %dx lifetime %.0f peak %d, variable delta and both entity orders%n",
+            speed, type("bulbil").lifetime, limit);
+    }
+
+    void doubleSpeedPatch() {
+        // Apply a real content patch in memory, without replacing the unit JSON.
+        fresh();
+        var patch = new PatchAsset("""
+            {"name":"Bulbil 2x test","unit":{"dp-bulbil":{"lifetime":%d}}}
+            """.formatted(fastLife));
+        state.data.reloadPatches(state.data.getPatches().copy().add(patch));
+        check(!patch.error && patch.warnings.isEmpty() && type("bulbil").lifetime == fastLife,
+            "failed 2x map patch " + patch.warnings);
+        boundary(2, 2);
+
+        fresh();
+        state.rules.unitCap = 1;
+        state.rules.unitBuildSpeedMultiplier = 2;
+        var parent = type("lycoris").spawn(blue, 80 * tilesize, 80 * tilesize);
+        ticks(900 + fastLife - 2);
+        check(buds() == 1 && births.get(parent.id) == 1, "2x map ignored cap");
+        tick();
+        check(buds() == 0, "2x map missed expiry");
+        tick();
+        check(buds() == 1 && births.get(parent.id) == 2 && peak == 1, "2x map missed free slot");
+        System.out.println("PASS 2x cap one, replacement on the first update after expiry");
     }
 }

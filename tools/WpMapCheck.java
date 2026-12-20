@@ -225,6 +225,17 @@ public class WpMapCheck implements ApplicationListener {
                 f.unit == bulbil && f.spawnTime == 1800) == 1, "missing native Bulbil deployment");
             require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
                 bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
+            // UnitSpawnAbility follows build speed. TimedKillUnit counts unscaled game ticks.
+            // The drone definition is shared, so the fastest team sets the limit.
+            float fastest = 0;
+            for (int id : PLAYERS) fastest = Math.max(fastest, state.rules.unitBuildSpeed(Team.get(id)));
+            require(fastest > 0, "no player can build units");
+            float expected = (float)Math.floor(3600d / fastest) - 5;
+            var drone = bulbil.create(state.rules.defaultTeam);
+            require(expected > 0 && drone instanceof mindustry.gen.TimedKillc timer && timer.lifetime() == expected &&
+                drone.controller() instanceof mindustry.ai.types.RepairAI,
+                "Bulbil at " + fastest + "x needs RepairAI and lifetime " + expected + ", found " + bulbil.lifetime);
+            System.out.println("Bulbil lifetime " + bulbil.lifetime + " matches " + fastest + "x build speed");
             System.out.println("PASS embedded Plantago upgrades, support fields, suppression and maintenance drones");
             for (String name : MINER_PROGRESS.keySet()) checkMinerWiring(name);
         }

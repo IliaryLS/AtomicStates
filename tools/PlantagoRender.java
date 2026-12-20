@@ -355,7 +355,8 @@ public class PlantagoRender extends ClientLauncher {
         wall.damage(wall.maxHealth * 0.65f);
         float initial = wall.health;
         Unit patient = null;
-        for (int tick = 1; tick <= 3600; tick++) {
+        int firstId = -1, retireAt = -1;
+        for (int tick = 1; tick <= 5400; tick++) {
             if (tick == 1801) {
                 // Show unit repair and shields alongside the independently targeted building beam.
                 patient = ally("dp-lilium", 155, 132, 30);
@@ -365,7 +366,23 @@ public class PlantagoRender extends ClientLauncher {
             float before = wall.health;
             tickScene();
             int count = Groups.unit.count(u -> u.type == type && u.team == parent.team);
-            if (count != tick / 1800 || (tick <= 1800 && wall.health != initial))
+            if (tick % 1800 == 0) {
+                var newborn = Groups.unit.find(u -> u.type == type && u.team == parent.team &&
+                    u instanceof mindustry.gen.TimedKillc timer && timer.time() <= 1);
+                if (!(newborn instanceof mindustry.gen.TimedKillc timer) || timer.lifetime() != 3595)
+                    throw new AssertionError("Missing timed Bulbil at tick " + tick);
+                if (tick == 1800) {
+                    firstId = newborn.id;
+                    // EntityGroup may have already updated the newborn on its spawn tick.
+                    retireAt = tick + (int)(timer.lifetime() - timer.time());
+                    if (retireAt >= 5400) throw new AssertionError("First Bulbil would overlap the third");
+                }
+            }
+            boolean retired = retireAt > 0 && tick >= retireAt;
+            if (firstId != -1 && (Groups.unit.getByID(firstId) == null) != retired)
+                throw new AssertionError("Unexpected first Bulbil lifetime at tick " + tick);
+            int expected = tick / 1800 - (retired ? 1 : 0);
+            if (count != expected || (tick <= 1800 && wall.health != initial))
                 throw new AssertionError("Unexpected spawn or wall repair at tick " + tick + ", Bulbils=" + count);
             if (tick == 1925) {
                 var drone = Groups.unit.find(u -> u.type == type);
@@ -382,7 +399,7 @@ public class PlantagoRender extends ClientLauncher {
                 save("bulbil-repair", width, height);
             }
         }
-        System.out.println("PASS Bulbil spawns at ticks 1800 and 3600");
+        System.out.println("PASS Bulbil spawns at ticks 1800, 3600 and 5400, first retired at " + retireAt);
         for (int y = 6; y <= 14; y += 2) world.tile(40, y).remove();
         Groups.clear();
     }

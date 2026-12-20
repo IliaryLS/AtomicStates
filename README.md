@@ -44,6 +44,12 @@ New-Item -ItemType Directory -Force -Path dist | Out-Null
 Compress-Archive -Path .\assets\* -DestinationPath .\dist\AtomicStatesAssets.zip -Force
 ```
 
+以上是标准建造速度的资源包。为《辐射病》等双倍单位建造速度的地图导入资源时，用以下命令另存双倍版。工具只调整珠芽的寿命和对应的轮廓缓存路径，输出文件须使用新文件名。[放机间隔与存档兼容性](docs/issue-41/README.md#放机读档与旧图迁移)
+
+```powershell
+python tools/prepare_bulbil_pack.py dist/AtomicStatesAssets.zip dist/AtomicStatesAssets-2x.zip
+```
+
 ## 开发流程
 
 先创建或认领 GitHub Issue，再从最新的 `main` 创建独立分支，例如 `issue-12-crystal-production`。通过 Pull Request 提交变更，正文写入 `Closes #12` 并记录验证情况。具体约定见 [AGENTS.md](AGENTS.md)。

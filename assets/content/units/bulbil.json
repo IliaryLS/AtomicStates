@@ -5,6 +5,12 @@
     "serpulo"
   ],
   "alwaysUnlocked": true,
+  "type": "missile",
+  "lifetime": 3595,
+  "createScorch": false,
+  "deathExplosionEffect": "none",
+  "deathSoundVolume": 0,
+  "deathShake": 0,
   "flying": true,
   "canAttack": false,
   "isEnemy": false,
