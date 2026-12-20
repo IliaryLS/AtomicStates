@@ -1,212 +1,212 @@
 {
   "0": [
-    ["笑", null, "找我？\n我在。", "Need me?\nI'm here."],
-    ["工", null, "点对白能快进。\n挡住了就把我挪一挪。", "Tap the text to skip ahead.\nDrag me out of the way."]
+    ["笑", null, "找我呀？\n我在呢。", "Need me?\nI'm here."],
+    ["工", null, "点一下对白就能快进。\n挡住你了？拖我一下。", "Tap to skip ahead.\nIn the way? Drag me aside."]
   ],
   "1": [
-    ["疑", null, "指挥官、你标的那块礁石……\n是屋顶。", "That reef you marked?\nIt's a roof, Commander."],
-    ["笑", null, "在碎月群岛说好我给你带路。\n这回倒让你先找着了。", "I was meant to be your guide.\nYou beat me to it."]
+    ["疑", null, "你标的那块礁石……\n是屋顶。", "That reef you marked…\nIt’s a roof."],
+    ["笑", null, "这儿涨潮的时候，\n连屋顶都瞧不见。", "At high tide even the roof\ngoes under."]
   ],
   "2": [
-    ["工", null, "炉子已经点着了。\n咱们接下一段。", "Someone lit the furnace.\nLet's take the next shift."],
-    ["工", [245.5, 173.5], "西边缺一台热交换器。\n贴着浓缩机放，留两格接触。", "Fit an exchanger west.\nTwo tiles must touch."]
+    ["工", null, "你们已经点着了？\n正好。", "Oh, it's hot already.\nPerfect."],
+    ["工", [245.5, 173.5], "热交换器贴着浓缩机西侧放。\n两格都挨上。", "Fit a Heat Exchanger west.\nBoth tiles need to touch."]
   ],
   "3": [
-    ["工", [195, 201], "西罐进汽了。去西翼的时候，\n别从射线前头穿。", "Steam in the west tank.\nStay clear of the beam."],
-    ["常", null, "这地方，小时候就有人教我认。\n只教了一句。", "They taught us one thing\nabout this spot as kids."],
-    ["常", null, "「退了潮，也别去捡贝壳。」", "Even at low tide,\nleave the shells alone."]
+    ["工", [195, 201], "西罐进汽了。\n去西翼记得绕开射线啊。", "Steam in the west tank.\nFly clear of the beam."],
+    ["常", null, "小时候，每次经过这儿，\n总有人叮嘱我。", "Every time we passed here\nas kids, we'd hear it."],
+    ["常", null, "「退了潮，也别去捡贝壳。」", "“Even at low tide,\nleave the shells alone.”"]
   ],
   "4": [
-    ["工", [254, 173], "东罐里是多诺莉安。\n先沿着管子查一圈。", "Doralian in the east tank.\nCheck the pipes for leaks."],
-    ["工", [240, 244], "北边能淬出万象合金。\n送四份回核心，再接北线。", "Quench Myriad up north.\nBring four back to the core."]
+    ["工", [254, 173], "多诺莉安进东罐了。\n咱们去北边试试淬相炉。", "Doralian in the east tank.\nLet's try the north furnace."],
+    ["工", [240, 244], "炼四份万象合金带回核心，\n修北线要用。", "Bring four Myriad Alloy back\nfor the north line."]
   ],
   "5": [
-    ["工", [248, 176], "白箭头指哪儿，热往哪儿走。\n要送的是北边那台。", "Heat follows the arrow.\nPoint it north."]
+    ["工", [248, 176], "热顺着白箭头传。\n往北转，对准上面那台。", "Heat follows the white arrow.\nTurn it north."]
   ],
   "6": [
-    ["疑", [248, 176], "接反了、指挥官。\n海里不用供暖。", "Backwards, Commander.\nThe sea is warm enough."],
-    ["工", [248, 176], "把白箭头转向北。\n咱们看北罐的读数。", "Turn the arrow north.\nWatch the north tank."]
+    ["疑", [248, 176], "反啦，指挥官。\n海里用不着供暖。", "Other way, Commander.\nThe sea's warm enough."],
+    ["工", [248, 176], "白箭头朝北。\n这回再看北罐。", "Point the white arrow north.\nNow watch the north tank."]
   ],
   "7": [
-    ["工", [251, 177], "北罐有汽，北线有热。\n这座旧站，通了。", "Heat and steam up north.\nThe old station is running."],
-    ["常", null, "开头那一段我没看见。\n谁先点的火，我去问。", "I missed the start.\nI'll ask who lit the fire."],
-    ["笑", null, "先记你看见的。\n回南堤时，帮我核一行字。", "Log what you saw. Meet me\nat the south pier later."]
+    ["工", [251, 177], "北罐也进汽了。", "Steam in the north tank too."],
+    ["常", null, "我在南堤都看得见。", "I can see it from the pier."],
+    ["笑", null, "飞回来看看？", "Fly back for a look?"]
   ],
   "8": [
-    ["工", [248, 176], "旧站北面有个红点。\n补台声子传输机，朝北。", "Fit a transmitter on the dot.\nFace it north."]
+    ["工", [248, 176], "北边那个红点，\n放台朝北的声子传输机。", "Fit a Phonon Transmitter\non the dot, facing north."]
   ],
   "9": [
-    ["工", [248, 174], "箭头对了。再看看浓缩机。\n钍够二十四份了吗？", "The arrow is right.\nIs there 24 thorium inside?"]
+    ["工", [248, 174], "箭头对了。再瞧瞧浓缩机，\n里面的钍够 24 份吗？", "The arrow looks good.\nGot 24 thorium in there?"]
   ],
   "10": [
-    ["常", null, "两块金墙中间留了道缝。\n别站那儿，正对着射线。", "That gap in the gold walls?\nRight in the beam's path."],
-    ["工", [195, 201], "给它补块靶。\n红点上，巨浪合金墙。", "It needs a target.\nSurge Wall on the dot."]
+    ["常", null, "两块金墙中间那道缝，\n别停在那儿，正对着射线。", "See the gap in the walls?\nDon't hover in the beam."],
+    ["工", [195, 201], "在红点上补块巨浪合金墙。", "Put a Surge Wall on the dot."]
   ],
   "11": [
-    ["工", [191, 204], "你盯着墙。我看北箱。\n等二十来秒。", "Watch the wall. I'll take\nthe bin. Give it 20 seconds."]
+    ["工", [191, 204], "你看着墙，我盯北边的箱子。\n等个二十来秒。", "Watch the wall. I'll take\nthe north bin. Give it 20 s."]
   ],
   "12": [
-    ["疑", [191, 204], "墙还好好的。\n箱子里却多了多诺晶。", "The wall is intact.\nThere's Doralia in the bin."],
-    ["常", null, "「从墙里长出来的」……\n这句我划了。咱们没看见。", "Grew out of the wall?\nI'll cross that out."],
-    ["工", [294, 201], "先记下在哪儿收的。\n东翼还得取一份銰。", "Log where we found it.\nWe need Es from the east."]
+    ["疑", [191, 204], "北箱里有多诺晶了。\n那堵墙呢？", "Doralia in the north bin!\nHow's the wall?"],
+    ["常", null, "……还真一点儿没坏。", "…Not a scratch."],
+    ["工", [294, 201], "去东翼吧。熔炉还差一份銰。", "Let's try the east wing.\nWe need one Einsteinium."]
   ],
   "13": [
-    ["笑", null, "记录我收好了。回南堤的时候，\n帮我核一行字。", "I've got the log. When you\nhead south, check one line."]
+    ["笑", null, "我在桥那头，南堤这边。", "Over here, at the south end\nof the bridge."]
   ],
   "14": [
-    ["工", [251, 177], "箭头朝北，没错。\n等北线有热，再看北罐。", "Facing north. Wait for heat,\nthen check the tank."]
+    ["工", [251, 177], "方向对了，等热传过去。\n看，北罐要进汽了。", "That's it. Once it heats up,\nwatch the north tank."]
   ],
   "15": [
-    ["笑", null, "指挥官、先别急着过桥。\n桥口这座核心，咱们得带走。", "Wait before crossing.\nTake the middle core."],
-    ["工", [248, 95], "直接点核心会打开物品菜单。\n先在空地按住射击，别松手。", "Tapping opens storage.\nHold fire on open ground."],
-    ["工", [248, 92], "按住射击，从空地移到核心上。\n停半秒，等它收成 MCV。", "Keep firing. Drag onto\nthe core and hold 0.5 s."]
+    ["笑", null, "等等。桥头那座核心，\n咱们得一起带过去。", "Wait. We need to take the core\nat the bridge with us."],
+    ["工", [248, 95], "点核心会开物品菜单。\n在空地按住射击，别松手。", "Tapping opens storage.\nStart firing on empty ground."],
+    ["工", [248, 92], "准星移到核心上，停半秒。", "Slide onto the core.\nHold for half a second."]
   ],
   "16": [
-    ["工", "车", "按住 Ctrl 点车，接管 MCV。\n沿桥往北开，我在那头接你。", "Ctrl-click the MCV.\nDrive north over the bridge."]
+    ["工", "车", "按住 Ctrl 点车，接管 MCV。\n沿桥往北开。", "Ctrl-click the MCV.\nDrive north over the bridge."]
   ],
   "17": [
-    ["笑", [248, 162], "一直往北。看到两排传送带，\n就在中间停下来。", "Straight north. Stop\nbetween the belts."]
+    ["笑", [248, 162], "看见前面两排传送带了吗？\n开到正中间再停。", "See those two rows of belts?\nPark right between them."]
   ],
   "18": [
-    ["工", [248, 162], "停进虚影，瞄准中心。\n按住射击一秒，展开核心。", "Stop on the core outline.\nAim at its centre. Fire 1s."]
+    ["工", [248, 162], "把车停进虚影，瞄准正中间。\n按住射击一秒，展开核心。", "Park on the outline. Aim at\nthe centre and fire for 1 s."]
   ],
   "19": [
-    ["工", null, "看，带子动了。\n材料进了核心，才能拿来建造。", "See the belts moving?\nOnly core stock can build."]
+    ["工", null, "等带子把材料送进核心，\n咱们就能开工了。", "Once the supplies reach\nthe core, we can build."]
   ],
   "20": [
-    ["常", null, "这间屋子是前文明留下的。\nCrux 比咱们先复原了这套设备。", "The old builders left this.\nCrux rebuilt it before us."],
-    ["工", [294, 196], "左边浓缩钍，右边铅。\n你盯北箱，我看南边。", "Crystal thorium left.\nLead right. I'll watch south."]
+    ["常", null, "前文明留下的这套设备，\nCrux 比咱们先复原了。", "The old builders left this.\nCrux got it running first."],
+    ["工", [294, 196], "左边选浓缩钍，右边选铅。\n帮我盯着北箱。", "Enriched Thorium left,\nlead right. Watch the north."]
   ],
   "21": [
-    ["笑", [306, 204], "北箱一份銰，南箱三份钛。\n两条带子有快慢，按批算。", "One Es north. Three Ti south.\nCount batches, not belt speed."],
-    ["常", null, "复原这栏，Crux 排在咱们前头。\n原作者那栏……还得空着。", "Crux rebuilt it first.\nWho designed it? Still blank."],
-    ["工", [250, 173], "一份銰配三颗多诺晶。\n回旧站，试东边那座炉。", "One Es. Three Doralia.\nTry the east melter."]
+    ["笑", [306, 204], "北箱一份銰，南箱三份钛。", "One Es up north.\nThree titanium down south."],
+    ["常", null, "两条带子有快有慢，\n等这一批都到了再看。", "Give both belts time\nto finish a batch."],
+    ["工", [250, 173], "回旧站试试东边的熔炉。\n一份銰配三颗多诺晶。", "Try the east melter back home.\nOne Es, three Doralia."]
   ],
   "22": [
-    ["常", [248, 162], "有人开车了。\n咱们先去北岸接应。", "We have a driver.\nMeet them at the north dock."]
+    ["常", [248, 162], "有人开车了。\n你先飞去北岸吧。", "Someone’s driving.\nYou can fly ahead."]
   ],
   "23": [
-    ["疑", "车", "没对上料口。空地按住射击，\n别松手，移到这座核心停半秒。", "Off centre. Hold fire over\nopen ground. Drag here."]
+    ["疑", "车", "偏了点。先在空地按住射击，\n别松手，移到核心上停半秒。", "Off centre. Fire at the ground.\nDrag onto the core for 0.5 s."]
   ],
   "24": [
-    ["常", null, "南堤桥口，腾出三格见方。\n我给你们补一座。", "Clear the south pad.\nA spare will arrive there."]
+    ["常", null, "南堤桥口空出三格见方，\n我补座核心。", "Clear a 3 × 3 spot at the pier.\nI'll send a spare core."]
   ],
   "25": [
-    ["工", [245.5, 168.5], "材料回核了。往北进圆厅，\n西侧箱子里有钍。", "Supplies are in. Head north.\nThorium is in the west bin."]
+    ["工", [245.5, 168.5], "往北飞进圆厅。\n西边的补给箱里有钍。", "Fly north into the hall.\nThorium's in the west bin."]
   ],
   "26": [
-    ["工", [248, 162], "带回来了？放进这座核心。\n凑齐四份，咱们就能修北线。", "Drop the Myriad here.\nWe need four in the core."]
+    ["工", [248, 162], "万象合金带回来了？\n放进这座核心，凑齐四份。", "Got the Myriad Alloy?\nPut four in this core."]
   ],
   "27": [
-    ["笑", [248, 176], "四份万象合金，收到了。\n再备八份巨浪合金，修北线。", "Four Myriad in stock.\nAdd eight Surge for the line."]
+    ["笑", [248, 176], "四份万象合金，够了。\n再备八份巨浪合金就能修了。", "That's four Myriad Alloy.\nWe also need eight Surge."]
   ],
   "28": [
-    ["工", null, "海图上我写了「水下有旧站」。\n够短吧？", "Old station underwater.\nShort enough for the chart?"],
-    ["疑", null, "……不够。再添四个字。\n「此处禁锚。」", "Wait. I left something out.\nDo not anchor."],
-    ["笑", null, "下回我带路、指挥官。\n说好了，去蚀月沙洲。", "My turn to lead, Commander.\nNext stop, Eclipse Shoals."]
+    ["工", null, "从这儿看，还真像块礁石。", "It does look like a reef\nfrom here."],
+    ["疑", null, "难怪船家都绕着它。", "No wonder the boats\nkeep clear."],
+    ["笑", null, "去蚀月沙洲，还走这边吗？", "Same route to Eclipse Shoals?"]
   ],
   "29": [
-    ["工", null, "给后来的人留一句吧。\n「水下有旧站，此处禁锚。」", "For the next crew. Old station\nbelow. Do not anchor."],
-    ["常", null, "还有，哪怕只捡了个贝壳，\n也别带上船。", "Leave it all on the shore.\nEven the shells."],
-    ["笑", null, "往蚀月沙洲的路我认得。\n这趟，换我带你走。", "I know the way to Eclipse Shoals.\nMy turn to lead."]
+    ["工", null, "这片滩上，\n退潮的时候全是贝壳。", "At low tide, this beach\nis covered in shells."],
+    ["常", null, "隔离舱就在旁边。\n一个也别捡。", "The lab's right there.\nDon't pick up a single one."],
+    ["笑", null, "下回去蚀月沙洲，\n咱们从外海绕吧。", "On the way to Eclipse Shoals,\nlet's keep to open water."]
   ],
   "30": [
-    ["工", [190, 241], "井口在这儿。两块金墙之间，\n补一格朝北的脉冲导管。", "Bridge the gap in gold.\nPulse Conduit facing north."],
-    ["常", null, "管子上这道水印，比我还高。\n咱们挑对时候了。", "That tide mark is above me.\nGood timing."]
+    ["工", [190, 241], "两块金墙中间缺节脉冲导管。\n箭头朝北。", "A Pulse Conduit's missing.\nFit it facing north."],
+    ["常", null, "那道水印都没过我头顶了。\n还好赶上退潮。", "That tide line's over my head.\nGood thing the tide's out."]
   ],
   "31": [
-    ["笑", [232, 245], "有矿渣了。顺着管子往东走。\n这段我认得，跟我来。", "Slag. Follow the pipe east.\nI know this stretch."]
+    ["笑", [232, 245], "矿渣出来了。\n顺着管子往东就是淬相炉。", "There's the slag. The pipe\nruns east to the furnace."]
   ],
   "32": [
-    ["工", [108, 189], "两个料口都选钍。\n上面直送，下面分三路。", "Feed thorium to both.\nOne line, then three."],
-    ["笑", null, "上面十五，下面三个五。\n这笔账倒是好对。", "Fifteen up top. Three fives\nbelow. That one adds up."]
+    ["工", [108, 189], "两个料口都选钍。\n看下面那台怎么分热。", "Thorium in both feeds.\nWatch the lower line split."],
+    ["笑", null, "十五点热，正好分成三份。", "Fifteen split three ways.\nFive each."]
   ],
   "33": [
-    ["工", [295, 123], "左铜右铅。东边先留着铜筛选。\n等接收仓里有铜再动。", "Copper left. Lead right.\nKeep the copper filter."],
-    ["常", null, "东西送得这么远。\n收货那头放什么进来，得看紧。", "It travels a long way.\nWatch what gets through."]
+    ["工", [295, 123], "左边选铜，右边选铅。", "Copper on the left,\nlead on the right."],
+    ["常", null, "东边的装卸器先选铜。\n等它送到那头。", "Set the east filter to copper.\nWait for the first delivery."]
   ],
   "34": [
-    ["工", [342, 207], "上面放沙，下面放多诺晶。\n留意水箱，水还能收回来。", "Sand above, Doralia below.\nWatch the water tank."],
-    ["常", null, "能收回多少，记多少。\n这水我可不敢喝。", "Log how much comes back.\nI'm not drinking it."]
+    ["工", [342, 207], "上面选沙，下面选多诺晶。\n留意右边的水箱。", "Sand above, Doralia below.\nWatch the tank on the right."],
+    ["常", null, "回收的水还能用。\n嗯……给机器用。", "We can reuse that water.\nIn the machines, I mean."]
   ],
   "35": [
-    ["工", [344, 273], "东边那圈红漆还在。\n开一次，神曲只打一轮。", "See the red paint out east?\nOne switch, one volley."],
-    ["常", null, "我只记发射次数。\n打没打中，得你自己看。", "I count volleys.\nYou're watching the target."]
+    ["工", [344, 273], "按一下，神曲打一轮。\n预热时再按就能停。", "Tap to fire one volley.\nTap during warm-up to cancel."],
+    ["常", null, "镜头拉远点。\n靶子在东边那圈红漆里。", "Zoom out a little.\nWatch the red ring out east."]
   ],
   "36": [
-    ["工", [121, 135], "第二条线选钛。\n等浮光滑到挡墙前。", "Titanium on lane two.\nWatch for Glint at the wall."],
-    ["笑", [140, 126], "记下它的样子。东南边选硅，\n看它改成掠影后还认得出吗？", "Look closely. Feed silicon\nsoutheast. Recognise it now?"]
+    ["工", [121, 135], "第二条线选钛。\n挡墙前面那架就是浮光。", "Titanium on the second line.\nWatch for Glint by the wall."],
+    ["笑", [140, 126], "再去东南边选硅。\n看看掠影的机翼。", "Now feed silicon southeast.\nTake a look at Skim's wings."]
   ],
   "37": [
-    ["工", [378, 115], "左边留作对照，右边试同化。\n再按一次就能停。", "Control left. Assimilation right.\nTap again to stop."],
-    ["常", null, "想试试它能传多远？\n这项我不同意。", "Test how far it spreads?\nI won't sign off on that."],
-    ["常", null, "隔离舱里的东西，一样都别带走。\n哪怕只是一点碎屑。", "Nothing leaves this chamber.\nNot even a speck."]
+    ["工", [378, 115], "左边那株留着对照。\n按一下，看右边那株同化。", "Compare the two. Tap for\nAssimilation on the right."],
+    ["常", null, "想停就再按一下。", "Tap again to stop."],
+    ["常", null, "看看机身上有没有碎屑。\n别带出隔离舱。", "Check your hull for debris.\nDon't take any outside."]
   ],
   "38": [
-    ["工", [414, 115], "右边那株只碰一下凋零。\n记第一秒。再按一次能停。", "Blight the right sample.\nRead at 1 s. Tap to stop."],
-    ["常", null, "一秒够我们抄个数。\n可不够说它安全。", "One second gives us a number.\nToo soon to call it safe."]
+    ["工", [414, 115], "按一下，右边那株会中凋零。\n留意头一秒。", "Tap for Wither on the right.\nWatch the first second."],
+    ["常", null, "想停就再按一下。\n等它复位了才安全。", "Tap again to stop.\nWait for it to reset."]
   ],
   "39": [
-    ["笑", [138, 263], "这片地空着。想试什么自己搭。\n拆了可不退料。", "Room to build. No refunds\nwhen you take it apart."],
-    ["笑", null, "你画图。我帮你挑错。\n跟以前一样。", "You draw. I'll find the flaws.\nLike old times."]
+    ["笑", [138, 263], "这片空地随你搭。\n拆了不退料啊。", "Build all you want.\nNo refunds if you dismantle."],
+    ["笑", null, "你又在试哪张图？\n给我瞧瞧。", "Which design are you trying?\nLet me see."]
   ],
   "40": [
-    ["工", [240, 236], "东边送多诺莉安，南边送料。\n巨浪合金，别拿错了。", "Doralian from the east.\nSurge from the south."]
+    ["工", [240, 236], "东边选多诺莉安，\n南边选巨浪合金。", "Doralian from the east.\nSurge Alloy from the south."]
   ],
   "41": [
-    ["常", [257, 249], "盯着北箱等万象合金？\n往右看，副产物也得有去处。", "Waiting for Myriad?\nLeave room for the byproducts."]
+    ["常", [257, 249], "还没出万象合金？\n看看右边，别让副产物堵了。", "Still waiting for Myriad?\nCheck the right-hand outlet."]
   ],
   "42": [
-    ["笑", [240, 252], "北箱里攒够四份万象合金，\n送回接料台的核心。", "Take four Myriad from\nthe north bin to the core."],
-    ["工", [248, 162], "东南箱里的备件别算进去。\n这回得记咱们自己炼的。", "Don't count the spares.\nLog what we made here."]
+    ["笑", [240, 252], "北边箱子里的万象合金，\n凑够四份就带回去。", "Take four Myriad Alloy\nfrom the north bin."],
+    ["工", [248, 162], "放进桥头这座核心就行。", "Drop them in this core\nby the bridge."]
   ],
   "43": [
-    ["工", [232, 241], "还差矿渣。西边的井能送来。\n单独试炉就用这个备用口。", "Still needs slag. Use\nthis spare feed to test."]
+    ["工", [232, 241], "还差矿渣。西边有口井，\n想先试炉就从这儿加。", "Slag comes from the west well.\nUse this inlet to test."]
   ],
   "44": [
-    ["工", [319, 131], "铜到了。现在清空装卸器筛选。\n看铅能不能跟过来。", "Copper in. Clear the filter.\nWatch for lead."]
+    ["工", [319, 131], "铜到了。清空装卸器的筛选，\n瞧瞧铅能不能过来。", "There's the copper.\nClear the filter. Any lead?"]
   ],
   "45": [
-    ["常", [317, 131], "两种都到了。记着，空选的意思\n是「什么都收」。", "Both arrived. An empty filter\naccepts every item."],
-    ["工", null, "把隔离舱的货也接到这儿？\n不行、指挥官。这条线得分开。", "Connect the quarantine lab?\nNo. Keep those lines apart."]
+    ["常", [317, 131], "铅也到了吧？\n筛选留空，什么都能进来。", "There's the lead too.\nA blank filter lets it all in."],
+    ["工", null, "隔离舱那边可别接上来啊。", "Keep the quarantine lab\noff this line, please."]
   ],
   "46": [
-    ["工", [317, 131], "筛选空了。西边左铜右铅。\n各攒到三十一件，等它送。", "Copper left. Lead right.\nWait for 31 of each."]
+    ["工", [317, 131], "西边左铜右铅。\n哪种先攒到 31，就先送哪种。", "Copper left, lead right.\nEach ships once it hits 31."]
   ],
   "47": [
-    ["疑", [190, 241], "导管接上了，箭头还没朝北。\n转过来，再看井口。", "The pipe is in. Turn it north,\nthen check the well."]
+    ["疑", [190, 241], "导管转一下，箭头朝北。", "Turn the arrow north."]
   ],
   "48": [
-    ["工", [190, 244], "管子朝北，接对了。\n井里出矿渣得等一会儿。", "The pipe faces north.\nGive the well a moment."]
+    ["工", [190, 244], "接好了。等会儿，\n矿渣得从井底上来呢。", "That's it. Give the slag\na moment to come up."]
   ],
   "49": [
-    ["常", null, "指挥官、你还记得\n碎月群岛那张海图吗？", "Remember our first chart,\nback on the islands?"],
-    ["笑", null, "刚认识那会儿，我指一条路，\n你得自己再核一遍。", "You used to double-check\nevery route I gave you."],
-    ["常", null, "有一回我照旧报坐标。\n你把笔递给我了。", "One day you handed me a pen\nas I read out coordinates."],
-    ["笑", null, "「副官，你来画。」\n……那支笔，我还在用。", "“You draw it, Adjutant.”\nI still use that pen."]
+    ["常", null, "碎月群岛那张海图，\n我还留着呢。", "I kept that chart of the\nShattered Moon Islands."],
+    ["笑", null, "头几天，我指哪儿，\n你都得先绕过去看一圈。", "At first you’d scout ahead\nevery time I gave a heading."],
+    ["常", null, "后来有一回，我刚说往东，\n你就拐了。", "Then one day I said east,\nand you just turned."],
+    ["笑", null, "我都忘了把那支笔提起来。\n图上洇了好大个墨点。", "I forgot to lift my pen.\nLeft a huge blot on the chart."]
   ],
   "50": [
-    ["工", [245.5, 168.5], "先点西侧的补给箱，取出钍。\n电磁离心浓缩机要 24 份。", "Tap the west bin for thorium.\nThe centrifuge needs 24."],
-    ["工", [248, 174], "把身上的钍拖进正中这台机器。\n不够就再去取。", "Drag it from your unit to the\ncentre machine. Top up to 24."]
+    ["工", [245.5, 168.5], "西边箱子里有钍。\n先拿 24 份。", "Tap the west bin.\nTake 24 thorium."],
+    ["工", [248, 174], "送到中间这台浓缩机。", "Bring it to the centrifuge\nin the middle."]
   ],
   "51": [
-    ["工", [248, 174], "带上钍了。按住自己的单位，\n拖到电磁离心浓缩机上松手。", "Drag from your unit onto\nthe centrifuge and release."]
+    ["工", [248, 174], "按住核心机，拖到浓缩机上松手。", "Drag from your core unit\nto the centrifuge."]
   ],
   "52": [
-    ["笑", [248, 174], "钍够了，装卸器会接着送料。\n看热量往上升。", "Enough thorium. The unloader\nwill take over. Watch the heat."]
+    ["笑", [248, 174], "够了。后面它自己上料。", "That’s enough. It’ll feed\nitself now."]
   ],
   "lit": [
-    ["笑", null, "点着了。指挥官、\n你在记录上真写了「礁石」？", "It lit up. Did you really\nwrite 'reef' in the log?"]
+    ["笑", null, "听，屋里有动静了。", "Hear that?\nIt’s running."]
   ],
   "keepsake": [
-    ["常", null, "指挥官、启动记录给我留一份。\n回南堤时，帮我核一行字。", "Save me a copy of the log.\nMeet me at the south pier."],
-    ["笑", null, "从头留。第一行那个「礁石」，\n别改。", "All of it. Keep 'reef'\non the first line."]
+    ["常", null, "我在南堤，看见它冒汽了。", "I can see it steaming\nfrom the south pier."],
+    ["笑", null, "你飞回来看看，\n还像不像礁石？", "Fly back for a look.\nStill think it’s a reef?"]
   ],
   "touch": [
-    ["工", "车", "双击车身，接管 MCV。\n沿桥往北开，我在那头接你。", "Double-tap the MCV.\nDrive north over the bridge."]
+    ["工", "车", "双击车身就能接管 MCV。\n沿桥往北开。", "Double-tap the MCV.\nDrive north over the bridge."]
   ],
   "pen": [
-    ["笑", null, "嗯，还是那支笔。添了四个字。\n「此处禁锚。」", "Same pen. One more note.\nDo not anchor."],
-    ["工", null, "我用那支笔，在海图上添了一行。\n「水下有旧站，此处禁锚。」", "Same pen. One new line.\nOld station below. No anchoring."]
+    ["笑", null, "我拿那支笔在这儿点了一下。\n这回是故意的。", "Same pen, another ink spot.\nOn purpose this time."],
+    ["工", null, "我用那支笔，\n把整座隔离岛都圈上了。", "I used that pen to put a ring\nround the quarantine island."]
   ]
 }

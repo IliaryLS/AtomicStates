@@ -17,7 +17,7 @@ import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import java.util.Arrays;
 import static mindustry.Vars.*;
 
-/** Upgrade the maintained tutorial to the first-batch lesson. Play the second editor
+/** Update the maintained tutorial and its flight routes. Play the second editor
  * copy for screenshots, leaving the exported map cold and the input untouched. */
 public class StoryExport extends MaintenanceExport {
     public static void main(String[] args) {
@@ -63,7 +63,12 @@ public class StoryExport extends MaintenanceExport {
 
     static void program(int x, int y, String name) {
         var wp = (LogicBuild)world.build(x,y);
-        District.check(wp.block == Blocks.worldProcessor && wp.links.isEmpty(), "unexpected processor at " + wp);
+        boolean title = name.equals("title");
+        boolean reset = name.equals("reset");
+        District.check(wp.block == Blocks.worldProcessor && (title ? wp.links.size == 1
+            && wp.links.first().x == 253 && wp.links.first().y == 95
+            : reset ? wp.links.size == 1 && wp.links.first().x == x-1 && wp.links.first().y == y
+            : wp.links.isEmpty()), "unexpected processor at " + wp);
         String src = new Fi("scripts/tutorial-" + name + "-wp.mlog").readString("UTF-8").replace("\r", "");
         if (name.equals("supply")) {
             src = src.replace("# ELECTIVE_SUPPLY", ElectiveSupply.supplyCode());
@@ -77,9 +82,29 @@ public class StoryExport extends MaintenanceExport {
         System.out.println(name + " instructions=" + ops.length);
     }
 
-    static boolean worker(LogicBuild p) {
-        for (var s : Maintenance.stations) if (p.tileX() == s.x()+1 && p.tileY() == s.y()) return true;
+    static boolean maintenance(LogicBuild p) {
+        for (var s : Maintenance.stations) if ((p.tileX() == s.x() || p.tileX() == s.x()+1) && p.tileY() == s.y()) return true;
         return false;
+    }
+
+    static void sign(int x, int y, String text) {
+        var board = (MessageBuild)world.build(x,y);
+        board.message = new StringBuilder(text);
+    }
+
+    static void updateSigns() {
+        sign(255,95, "[#8abcd1]南堤  /  搬核心[]\n在空地按住射击，准星移到桥口核心上，停半秒。\nCtrl 点车接管，触屏双击。西侧核心留给大家重生。");
+        sign(252,164, "[#8abcd1]北岸  /  接料台[]\n车停在两排传送带中间。瞄准红点，按住射击一秒。");
+        sign(245,166, "[#ffb6c1]01  /  电磁离心浓缩机[]\n从西侧箱子取钍，按住核心机拖到浓缩机上。\n凑满 24 份后自动续料。");
+        sign(219,172, "[#8abcd1]西翼[]\n沿蓝灯飞到辐照台。往西是热能工程和船坞。");
+        sign(277,172, "[#ffb6c1]东翼[]\n沿粉色灯带飞到嬗变室。东南边是物流站和隔离岛。");
+        sign(205,201, "[#8abcd1]靶墙[]\n箱子里有晶体了？看看靶墙还在不在。");
+        sign(301,203, "[#ffb6c1]分料口[]\n銰进北箱，钛进南箱。上面的罐子收蒸汽。");
+        sign(195,237, "[#ffd37f]井口[]\n金墙之间补一节脉冲导管，箭头朝北。沿橙色管线往东是淬相车间。");
+        sign(196,247, "[#ffd37f]地幔井[]\n井停了？先看看矿渣罐满了没。");
+        sign(378,101, "[#4fb648]同化[]\n右边只掉了一点血。再过三分钟就没命了。\n机身上长出绿斑，赶紧去共振晶塔。");
+        sign(414,101, "[#ffb6c1]凋零[]\n留意右边晶种的血量。遇到强辐射，先用铅墙隔开。");
+        for (var s : Maintenance.stations) sign(s.x()+3, s.y(), Maintenance.instructions(s));
     }
 
     @Override void export() throws Exception {
@@ -88,11 +113,13 @@ public class StoryExport extends MaintenanceExport {
         String manifest = original.tags.get("asProtected");
         checkMap(original, manifest);
         editor.beginEdit(original);
+        editor.load(IslandDetails::install);
         var before = snapshot();
         var preserved = new java.util.HashMap<Integer, String>();
         for (var t : world.tiles) {
             if (t.build instanceof LogicBuild p && p != narrator() && p != world.build(254,160)
-                && p != world.build(261,89) && !worker(p)) preserved.put(p.pos(), signature(p));
+                && p != world.build(261,89) && p != world.build(219,171) && p != world.build(263,89)
+                && !maintenance(p)) preserved.put(p.pos(), signature(p));
         }
         verify(preserved);
         String[] csv = {null};
@@ -102,10 +129,10 @@ public class StoryExport extends MaintenanceExport {
                 ElectiveSupply.install();
                 District.put(261,89,"world-processor");
             }
-            var plaque = (MessageBuild)world.build(245,166);
-            plaque.message = new StringBuilder("[#ffb6c1]01   /   唤醒旧热力站[]\n"
-                + "点西侧补给箱取钍。按住自己的单位，拖到正中电磁离心浓缩机上松手。\n"
-                + "全队共投 24 份钍后，装卸器会自动续料。等热量升到 15，再接西侧换热器。");
+            updateSigns();
+            for (var s : Maintenance.stations) program(s.x(),s.y(),"reset");
+            program(219,171,"signs");
+            program(263,89,"title");
             program(261,89,"supply");
             program(254,160,"station");
             program(262,89,"story");
@@ -131,6 +158,8 @@ public class StoryExport extends MaintenanceExport {
         District.check(taps == 21, "manual ports " + taps);
         manifest = csv[0];
         var rules = original.rules();
+        // Leave the editor unrestricted. The first mapArea change also suspends remote labs.
+        District.check(!rules.limitMapArea, "use the editable map, not a saved session");
         rules.tags.put("asProtected",manifest);
         original.tags.put("asProtected",manifest);
         original.tags.put("rules",JsonIO.write(rules));
@@ -141,6 +170,7 @@ public class StoryExport extends MaintenanceExport {
         logic.reset();
         var edited = MapIO.createMap(target, true);
         checkMap(edited, manifest);
+        District.check(!edited.rules().limitMapArea, "restricted editor copy");
         editor.beginEdit(edited);
         verify(code);
         var reloaded = snapshot();
@@ -180,7 +210,10 @@ public class StoryExport extends MaintenanceExport {
         District.check(elapsed < 2400, "dialogue timed out at " + stop.name);
         if (elapsed == 0) {
             var unit = player.unit();
-            if (stop.scene == 51) {
+            if (stop.scene == 50) {
+                world.tile(248,92).setAir();
+                world.tile(248,162).setBlock(Blocks.coreShard, mindustry.game.Team.sharded);
+            } else if (stop.scene == 51) {
                 var bin = world.build(245,168);
                 District.check(bin.items.get(Items.thorium) >= 24, "empty supply");
                 bin.items.remove(Items.thorium,24);
@@ -213,6 +246,10 @@ public class StoryExport extends MaintenanceExport {
         if (elapsed % 12 == 0) {
             renderer.draw();
             Draw.flush();
+        }
+        if (elapsed == 36 && (stop.scene == 50 || stop.scene == 2)) {
+            District.check(state.markers.has(12500003), "no signal at " + stop.name);
+            ScreenUtils.saveScreenshot(out.child(stop.scene == 50 ? "wings.png" : "island.png"));
         }
         // Let the local processor change rooms, finish typing and show the actual line.
         if (elapsed < 24 || value("visible") == 0 || value("finished") == 0) {

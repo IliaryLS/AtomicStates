@@ -46,6 +46,13 @@ op floor steamW steamW 0
 op floor liquid liquid 0
 op floor steamN steamN 0
 sensor fuel center @thorium
+# 人还在取钍时只显示装料进度，开炉再看两翼，接北线才亮北罐。
+op greaterThan active heat 0
+setmarker world westId active 0 0
+setmarker world eastId active 0 0
+getblock block link 248 176
+op equal connected link @dp-phonon-transmitter
+setmarker world northId connected 0 0
 print "[#ffb6c1]01  钍[]  "
 print fuel
 jump running greaterThan heat 0
@@ -53,10 +60,10 @@ jump ready greaterThanEq fuel 24
 print "/24  ·  "
 sensor hand @clientUnit @firstItem
 jump carrying equal hand @thorium
-print "点西侧钍箱取钍"
+print "西侧补给箱"
 jump display always 0 0
 carrying:
-print "从自己拖到正中浓缩机"
+print "核心机 → 浓缩机"
 jump display always 0 0
 ready:
 print "  ·  等待升温"

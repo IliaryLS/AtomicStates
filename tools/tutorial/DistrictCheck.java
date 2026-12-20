@@ -60,6 +60,15 @@ public class DistrictCheck extends District implements ApplicationListener {
             var task = Class.forName(args[1]).asSubclass(District.class);
             if (args.length == 3 && args[2].equals("--build")) task.getDeclaredMethod("build").invoke(null);
             logic.play();
+            // Isolated lab fixtures start after the two shared milestones. FlightCheck
+            // and TutorialStationCheck exercise the progression with the actual map limits.
+            if (task != FlightCheck.class && world.build(219,171) instanceof
+                mindustry.world.blocks.logic.LogicBlock.LogicBuild signs && signs.code.contains("as-tide-docked")) {
+                rules.objectiveFlags.add("as-tide-docked");
+                rules.objectiveFlags.add("as-tide-powered");
+                ticks(12);
+                check(!state.rules.limitMapArea && world.build(294,201).allowUpdate(), "lab still closed");
+            }
             task.getDeclaredMethod("verify").invoke(null);
             check(!state.gameOver && !state.rules.canGameOver, "game over");
             System.out.println("PASS " + args[1]);

@@ -1,8 +1,117 @@
-# 旧站岔路的方向牌。读本机单位，只保留最近一块的文字。
-setrate 60
+# 旧站航线。主机改边界，全队的两个里程碑随存档保存；路标和扫光只在本机画。
+setrate 120
 set note 12500000
 set shown -1
+set seenArea -1
 loop:
+jump routeCheck equal area 2
+getflag docked "as-tide-docked"
+getflag powered "as-tide-powered"
+jump reveal equal @client 1
+jump open equal powered 1
+jump testHeat equal docked 1
+getblock building pier 248 162
+sensor kind pier @type
+jump shore notEqual kind @core-shard
+sensor team pier @team
+jump shore notEqual team @sharded
+sensor cx pier @x
+sensor cy pier @y
+jump shore notEqual cx 248
+jump shore notEqual cy 162
+setflag "as-tide-docked" 1
+set docked 1
+jump wings always 0 0
+shore:
+jump reveal equal bounded 1
+# 开场相机、两座核心、整座桥和两侧的海路都在初始范围内。
+setrule mapArea 0 208 52 80 140
+set bounded 1
+jump reveal always 0 0
+testHeat:
+getblock building heater 248 174
+sensor kind heater @type
+jump wings notEqual kind @dp-emagnetic-concentrator
+sensor heat heater @heat
+jump wings lessThanEq heat 0
+setflag "as-tide-powered" 1
+set powered 1
+open:
+setrule mapArea 0 0 0 @mapw @maph
+jump reveal always 0 0
+wings:
+jump reveal equal bounded 2
+setrule mapArea 0 166 48 164 178
+set bounded 2
+reveal:
+select area equal powered 1 2 docked
+jump routeCheck equal seenArea area
+set previousArea seenArea
+set seenArea area
+set shown -1
+jump routeCheck lessThan previousArea 0
+jump routeCheck equal @clientUnit null
+sensor ux @clientUnit @x
+sensor uy @clientUnit @y
+op sub ux ux 248
+op sub uy uy 168
+op len range ux uy
+jump routeCheck greaterThan range 31
+# 港口或炉心向外扫过两圈。不中断飞行，不接管镜头，不重播旧进度。
+select originY equal area 1 162 174
+setmarker remove note 0 0 0
+set start @tick
+set anim 1
+set ring 12500001
+ringInit:
+makemarker shape ring 248 originY true
+setmarker shape ring 8 0 0
+setmarker rotation ring 22.5 0 0
+setmarker outline ring 0 0 0
+setmarker minimap ring 0 0 0
+setmarker drawLayer ring 112 0 0
+op add ring ring 1
+jump ringInit lessThanEq ring 12500002
+makemarker text 12500003 248 originY true
+select labelY equal area 1 167.5 179.5
+setmarker pos 12500003 248 labelY 0
+setmarker minimap 12500003 0 0 0
+setmarker drawLayer 12500003 117 0 0
+setmarker labelFlags 12500003 1 1 0
+jump allTitle equal area 2
+print "[#8ee9ff]西翼  辐照台[]     [#ffb6c1]东翼  嬗变室[]"
+jump caption always 0 0
+allTitle:
+print "[#ffd37f]全岛开放[]"
+caption:
+setmarker flushText 12500003 0 0 0
+routeCheck:
+jump signs notEqual anim 1
+op sub elapsed @tick start
+jump clearFx greaterThanEq elapsed 136
+jump clearFx equal @clientUnit null
+op div t elapsed 85
+op min t t 1
+op sub alpha 1 t
+op mul outer t 30
+op add outer outer 1
+op mul inner outer 0.78
+packcolor frost 0.52 0.86 1 alpha
+packcolor amber 1 0.83 0.49 alpha
+setmarker color 12500001 frost 0 0
+setmarker color 12500002 amber 0 0
+setmarker stroke 12500001 1.3 0 0
+setmarker stroke 12500002 0.6 0 0
+setmarker radius 12500001 outer 0 0
+setmarker radius 12500002 inner 0 0
+wait 0.033
+jump loop always 0 0
+clearFx:
+setmarker remove 12500001 0 0 0
+setmarker remove 12500002 0 0 0
+setmarker remove 12500003 0 0 0
+set anim 0
+signs:
 set route 0
 jump display equal @clientUnit null
 sensor dead @clientUnit @dead
@@ -16,6 +125,7 @@ jump west lessThan distance 13
 op sub dx x 277
 op len distance dx dy
 jump east lessThan distance 13
+jump display lessThan area 2
 op sub dx x 126
 op sub dy y 158
 op len distance dx dy
@@ -68,10 +178,23 @@ jump f equal route 4
 print "[#83dbca]西[]  嬗变室     [#ffd37f]东[]  C 材料防御 · D 试射岬"
 jump show always 0 0
 w:
+jump dockHint equal area 0
+jump westWing equal area 1
 print "[#83dbca]西北[]  辐照台     [#ffd37f]西[]  A 热能工程 · E 船坞"
 jump show always 0 0
 e:
+jump dockHint equal area 0
+jump eastWing equal area 1
 print "[#83dbca]东北[]  嬗变室     [#ffd37f]东南[]  B 纠缠物流 · F 隔离岛"
+jump show always 0 0
+dockHint:
+print "先把核心展开在北岸红点上"
+jump show always 0 0
+westWing:
+print "[#83dbca]西北[]  辐照台     [#ffd37f]东[]  圆厅投钍"
+jump show always 0 0
+eastWing:
+print "[#83dbca]东北[]  嬗变室     [#ffd37f]西[]  圆厅投钍"
 jump show always 0 0
 c:
 print "[#ffd37f]北[]  A 热能工程 · 堆场     [#83dbca]南[]  E 机库船坞"

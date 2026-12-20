@@ -175,7 +175,7 @@ sensor py @clientUnit @y
 op sub dx px @thisx
 op sub dy py @thisy
 op len distance dx dy
-select limit equal status 0 12 36
+select limit equal status 0 7 36
 jump noSign greaterThan distance limit
 jump refresh equal shown 1
 set shown 1
@@ -198,7 +198,7 @@ jump cancelled equal status 60
 print "[#ffb379]维护台暂不可用 · 请检查两个开关和维护程序[]"
 jump flush always 0 0
 ready:
-print "[#8abcd1]维护台[]   左侧申请复位 · 拆除返还为 0"
+print "[#8abcd1]维护台[]   左侧开关复位 · 拆除无返还"
 jump flush always 0 0
 confirm:
 op sub seconds status 10

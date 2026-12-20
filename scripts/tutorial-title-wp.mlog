@@ -282,7 +282,7 @@ setmarker minimap title 0 0 0
 setmarker drawLayer title 120 0 0
 setmarker labelFlags title 1 1 0
 setmarker fontSize title 1.05 0 0
-print "[#8abcd1]MCV 沿桥北上[]    ·    飞行单位可绕海"
+print "[#8abcd1]MCV 沿桥北上[]    ·    核心机可从桥旁飞过"
 setmarker flushText title 0 0 0
 jump idle always 0 0
 missing:

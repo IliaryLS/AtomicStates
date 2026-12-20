@@ -281,11 +281,13 @@ public class TutorialStationCheck implements ApplicationListener {
         check(world.tile(248, 176).block() == Blocks.air, "north gap");
         ticks(600);
         System.out.printf("cold heat %.2f water %.2f power %.2f markers %d%n", c.heat, c.liquids.get(Liquids.water), c.power.status, state.markers.size());
-        check(c.heat == 0 && n.heat == 0 && e.heat == 0 && onlyLogisticsMarkers(), "cold");
+        check(c.heat == 0 && n.heat == 0 && e.heat == 0 && state.markers.size()==0, "cold or marker outside map");
+        check(state.rules.limitMapArea && !world.build(319,131).allowUpdate(), "locked labs at spawn");
         testFirstLoad(c);
         ticks(1350);
         System.out.printf("heat %.2f east %.2f thorium %d water %.2f power %.2f%n", c.heat, e.heat, c.items.get(Items.thorium), c.liquids.get(Liquids.water), c.power.status);
         check(c.heat > 14.9f, "start");
+        check(!state.rules.limitMapArea && onlyLogisticsMarkers(), "heating opens the island");
         check(world.build(247, 168).enabled && c.items.get(Items.thorium) == 48, "automatic thorium feed");
         check(world.build(245, 168).items.get(Items.thorium) > 72, "thorium box not replenished");
         repair(245, 173, "dp-heat-exchanger", 0);

@@ -91,13 +91,17 @@ class Maintenance extends District {
         var w=(LogicBuild)put(x+1,y,"world-processor");
         w.links.add(new LogicLink(x-1,y,"cell1",true));
         put(x+2,y,"switch").enabled=false;
+        plaque(x+3,y,instructions(s));
+    }
+
+    static String instructions(Station s) {
         String gaps = switch (s.title.charAt(0)) {
-            case '0' -> "教学缺口上按提示建造的部件会移除。";
-            case 'B' -> "收发端会清空铜、铅和算子，混有其他货物时跳过整仓。";
+            case '0' -> "会拆掉补在缺口的零件。";
+            case 'B' -> "清掉收发端的铜、铅和算子，混装其他货物的仓除外。";
             default -> "";
         };
-        plaque(x+3,y,"[#8abcd1]维护协议   /   "+s.title+"[]\n左开关申请，8 秒内打开右开关确认。5 秒倒计时内关掉任意一侧可以取消。\n"
-            +"只复位本区预置实验设备和供料，清空实验物料。"+gaps+"其他建筑占位时跳过，核心库存保留。\n[accent]全图拆除返还为零。[]");
+        return "[#8abcd1]复位  /  "+s.title+"[]\n先开左边，8 秒内开右边。倒计时 5 秒内关任意一个就能取消。\n"
+            +"清空本区实验物料，保留核心库存。"+gaps+"\n[accent]拆除不退料。[]";
     }
 
     static String install(Fi out) {

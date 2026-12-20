@@ -227,7 +227,7 @@ public class TutorialStoryCheck implements ApplicationListener {
             reveal |= a.number("reveal") > 0 && a.number("reveal") < 1;
             if(a.number("scene")==1 && a.complete()) {
                 reef |= a.text().contains("屋顶");
-                guide |= a.text().contains("碎月群岛");
+                guide |= a.text().contains("涨潮");
             }
         }
         check(reveal && reef && guide && a.number("opening")==0, "opening and camera release");
@@ -239,7 +239,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         check(a.text().contains("物品菜单") && a.text().contains("空地按住射击") && a.text().contains("别松手")
             && a.number("y.Ping") == 95 && world.tile(248, 95).block() == Blocks.air, "first aim at open ground");
         String steps = a.readEnding();
-        check(steps.contains("从空地移到核心") && steps.contains("半秒") && a.number("y.Ping") == 92,
+        check(steps.contains("移到核心") && steps.contains("半秒") && a.number("y.Ping") == 92,
             "drag onto the core without releasing");
         b.enter(238, 94);
         checkLanding();
@@ -258,7 +258,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         a.clickText();
         check(a.complete() && a.text().startsWith(prefix) && a.text().length() > prefix.length() &&
             a.text().codePoints().anyMatch(Character::isIdeographic), "Chinese skip");
-        check(a.text().contains("电磁离心浓缩机") && a.text().contains("钍") && a.number("x.Ping")==245.5,
+        check(a.text().contains("24") && a.text().contains("钍") && a.number("x.Ping")==245.5,
             "pick up thorium at the west bin");
         b.enter(248, 170);
         advance(36);
@@ -462,8 +462,8 @@ public class TutorialStoryCheck implements ApplicationListener {
         world.tile(245, 173).setBlock(content.block("dp-heat-exchanger"), Team.sharded);
         advance(15);
         a.clearSite();
-        a.clickText();
-        b.clickText();
+        if (!a.complete()) a.clickText();
+        if (!b.complete()) b.clickText();
         check(a.complete() && b.complete() && !a.text().equals(b.text()), "late arrival at a running station");
         world.build(243, 177).liquids.add(content.liquid("dp-steam-water"), 1);
         advance(30);
@@ -629,7 +629,7 @@ public class TutorialStoryCheck implements ApplicationListener {
         advance(30);
         a.expect(29);
         b.expect(28);
-        check(a.readEnding().contains("带你走") && b.readEnding().contains("Shoals"), "separate return lines");
+        check(a.readEnding().contains("蚀月沙洲") && b.readEnding().contains("Shoals"), "separate return lines");
         System.out.println("PASS staged cargo prompts, quarantine, different bilingual endings on one map");
     }
 
