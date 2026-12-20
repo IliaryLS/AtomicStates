@@ -4,7 +4,7 @@ import mindustry.gen.Unit;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import static mindustry.Vars.*;
 
-/** F. Two independent sample chambers. No world ecology or radiation controller. */
+/** F. Two independent sample chambers. The ecology controller excludes the four sample positions. */
 public class Isolation extends District {
     static final int WEST = 378, EAST = 414;
     static final String SCRIPT = "scripts/tutorial-isolation-wp.mlog";

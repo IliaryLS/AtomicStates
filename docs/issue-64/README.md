@@ -4,6 +4,21 @@
 
 用 Mindustry v160.8 编辑器导入 [退潮以后.msav](../../maps/退潮以后.msav)，或创建沙盒对局。地图内嵌原子物态，初始无波次，建造需要实际扣料。第一次来可以从南堤开始修旧站。想分头试设备，沿圆厅两侧的岔路去 [六个选修区](#六个选修区) 即可。
 
+## 全量联调版
+
+地图内嵌 776 项资源，整合了 [B1 徽标](https://github.com/IliaryLS/AtomicStates/pull/68)、[MCV 修复](https://github.com/IliaryLS/AtomicStates/pull/75)、[车前草系和采掘](https://github.com/IliaryLS/AtomicStates/pull/77)与[热量调整](https://github.com/IliaryLS/AtomicStates/pull/80)。换热器在 10 热时每帧产出 0.5 临界蒸汽，400 热时达到上限。释热器的造价为 75 钢化玻璃、60 钛、35 相织布和 13 万象合金。教程仍从收核、过桥和手投 24 钍开始。
+
+原有 38 座世处保留，另加三座无链接世处。按坐标从 (261,90) 到 (263,90) 依次放置[车前草系提交中的脚本](https://github.com/IliaryLS/AtomicStates/tree/bceb47495bc1727b291e469942964f16843b012a/scripts) `doralia-ecology-wp.mlog`、`doralia-mining-wp.mlog`、`plantago-logistics-wp.mlog`。后两份直接使用原文。重装第一份时，在 `sensor seed.type seed.u @type` 前插入以下判断，避免生态程序抢走 F1、F2 十秒实验中由教学世处管理的样本。
+
+```mlog
+jump F_lab_check notEqual seed.y 108
+jump L_seed_next_u equal seed.x 373
+jump L_seed_next_u equal seed.x 383
+jump L_seed_next_u equal seed.x 409
+jump L_seed_next_u equal seed.x 419
+F_lab_check:
+```
+
 ## 误拆与复位
 
 本图[设施维护 #76](https://github.com/IliaryLS/AtomicStates/issues/76) 将**拆除返还设为 0**。自己造的建筑也一样，拆前先确认位置。开关、物品源和装卸器都可以直接调整。

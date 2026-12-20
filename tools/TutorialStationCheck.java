@@ -212,7 +212,35 @@ public class TutorialStationCheck implements ApplicationListener {
         System.out.println("PASS five junctions and bridge clearance");
     }
 
+    static void checkJointRelease() {
+        // Historical maintenance maps are still used to reproduce the earlier layout.
+        if (content.unit("dp-unlimited-drone") == null) {
+            check(state.data.getAllAssets().size == 721, "legacy tutorial assets");
+            return;
+        }
+        check(state.data.getAllAssets().size == 776, "joint tutorial assets");
+        var heat = (mindustry.world.blocks.production.HeatCrafter)world.tile(133, 188).block();
+        var release = (mindustry.world.blocks.heat.HeatProducer)world.tile(141, 188).block();
+        check(heat.heatRequirement == 10 && heat.maxEfficiency == 40 && heat.outputLiquid.amount == .5f,
+            "10 heat rating and 400 cap");
+        check(release.heatOutput == 400 && release.requirements.length == 4, "releaser");
+        var cost = java.util.Map.of(Items.metaglass, 75, Items.titanium, 60, Items.phaseFabric, 35,
+            content.item("dp-myriad-alloy"), 13);
+        for (var stack : release.requirements) check(cost.getOrDefault(stack.item, -1) == stack.amount, "releaser cost");
+        String[] markers = {"L_seed_next_u equal seed.x 373", "@status-dp-lilium-dwell", "@dp-bulbil"};
+        for (int i=0; i<markers.length; i++) {
+            var proc = (LogicBuild)world.build(261 + i, 90);
+            check(proc != null && proc.enabled && proc.links.isEmpty() && proc.code.contains(markers[i])
+                && proc.executor.initialized(), "miner program " + i);
+            for (var op : proc.executor.instructions) {
+                check(!(op instanceof mindustry.logic.LExecutor.NoopI), "invalid miner instruction " + i);
+            }
+        }
+        System.out.println("PASS embedded heat rating, releaser cost and three miner programs");
+    }
+
     static void test() {
+        checkJointRelease();
         checkScript(261, 89, "tutorial-supply-wp");
         checkScript(143, 185, "tutorial-heat-materials");
         checkScript(303, 118, "entangle-logistics-wp");

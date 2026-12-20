@@ -78,7 +78,13 @@ public class TutorialDistricts extends ClientLauncher {
 
     void verify(Map<Integer, String> processors) {
         District.check(world.width() == 512 && world.height() == 384, "dimensions");
-        District.check(state.data.getAllAssets().size == 721 && state.data.getMissingAssets().isEmpty(), "asset list");
+        // Archived terrain and maintenance bases predate the Plantago content.
+        int expected = content.unit("dp-unlimited-drone") == null ? 721 : 776;
+        District.check(state.data.getAllAssets().size == expected && state.data.getMissingAssets().isEmpty(), "asset list");
+        if (expected == 776) {
+            District.check(content.unit("dp-lycoris") != null && content.block("dp-ore-doralia-trace") != null,
+                "incomplete miner resources");
+        }
         for (var e : processors.entrySet()) {
             var b = world.build(e.getKey());
             District.check(b instanceof LogicBuild logic && signature(logic).equals(e.getValue()), "changed program at " + b);
