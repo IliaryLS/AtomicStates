@@ -7,6 +7,7 @@ import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.abilities.RepairFieldAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
+import mindustry.entities.abilities.StatusFieldAbility;
 import mindustry.gen.*;
 import mindustry.type.*;
 import mindustry.world.Block;
@@ -80,8 +81,10 @@ public class PlantagoGameplay extends GlintGameplay {
         crystalMiners();
         survival();
         supportFields();
-        repairLimits("nelumbo", 90, 8);
-        repairLimits("lycoris", 135, 12);
+        lycorisLimits();
+        nelumboField(false);
+        nelumboField(true);
+        nelumboOverlap();
     }
 
     static void verifyPair(Reconstructor block, UnitType in, UnitType out) {
@@ -252,8 +255,11 @@ public class PlantagoGameplay extends GlintGameplay {
             var u = launch(line[i]);
             u.health -= 100;
             float before = u.health;
-            ticks(60);
-            check(Math.abs(u.health - before - regen[i]) < 0.05f, line[i] + " regen " + (u.health - before));
+            // Measure Nelumbo's passive regen before its own first field application.
+            int frames = i == 3 ? 29 : 60;
+            ticks(frames);
+            check(Math.abs(u.health - before - regen[i] * frames / 60f) < 0.05f,
+                line[i] + " regen " + (u.health - before));
             for (var status : new StatusEffect[]{assimilation, StatusEffects.corroded}) {
                 check(u.isImmune(status) == (i >= 2), line[i] + " immunity " + status);
                 if (i >= 2) {
@@ -282,8 +288,8 @@ public class PlantagoGameplay extends GlintGameplay {
     }
 
     void supportFields() {
-        for (int tier = 3; tier <= 5; tier++) {
-            int heal = tier == 5 ? 135 : tier == 4 ? 90 : 0;
+        for (int tier : new int[]{3, 5}) {
+            int heal = tier == 5 ? 135 : 0;
             int shield = tier == 5 ? 60 : 0;
             String name = line[tier - 1];
             for (boolean mining : new boolean[]{false, true}) {
@@ -292,9 +298,10 @@ public class PlantagoGameplay extends GlintGameplay {
                 var miner = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
                 int heals = 0, shields = 0;
                 for (var ability : miner.abilities) {
+                    check(!(ability instanceof StatusFieldAbility), mode + " unexpected status field");
                     if (ability instanceof RepairFieldAbility a) {
                         heals++;
-                        check(a.amount == heal && a.reload == 120 && a.range == (tier == 4 ? 112 : 144),
+                        check(a.amount == heal && a.reload == 120 && a.range == 144,
                             mode + " repair field");
                     }
                     if (ability instanceof ShieldRegenFieldAbility a) {
@@ -303,7 +310,7 @@ public class PlantagoGameplay extends GlintGameplay {
                             mode + " shield field");
                     }
                 }
-                check(heals == (tier >= 4 ? 1 : 0) && shields == (tier == 5 ? 1 : 0), mode + " ability count");
+                check(heals == (tier == 5 ? 1 : 0) && shields == (tier == 5 ? 1 : 0), mode + " ability count");
                 // Native range checks include the target hit radius. Leave room for
                 // that radius and idle hover, with a middle witness between 14 and 18.
                 var near = patient(blue, 72, 78);
@@ -338,7 +345,9 @@ public class PlantagoGameplay extends GlintGameplay {
         }
     }
 
-    void repairLimits(String name, int heal, int limit) {
+    void lycorisLimits() {
+        String name = "lycoris";
+        int heal = 135, limit = 12;
         fresh();
         type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
         var group = new ArrayList<Unit>();
@@ -349,7 +358,7 @@ public class PlantagoGameplay extends GlintGameplay {
         int healed = 0;
         for (var u : group) {
             if (u.health > 200) healed++;
-            verifyPatient(u, u.health > 200 ? heal : 0, name.equals("lycoris") ? 60 : 0, 1, name + " group");
+            verifyPatient(u, u.health > 200 ? heal : 0, 60, 1, name + " group");
         }
         check(healed == limit, name + " healed " + healed + " of " + group.size());
 
@@ -366,8 +375,112 @@ public class PlantagoGameplay extends GlintGameplay {
         float sameType = peer.health - control.health;
         check(Math.abs(sameType - heal * 0.25f) < 0.01f, name + " same type heal " + sameType);
         check(Math.abs(emitter.health - peer.health) < 0.01f, name + " self field heal");
-        check(emitter.shield == (name.equals("lycoris") ? 60 : 0), name + " self shield");
+        check(emitter.shield == 60, name + " self shield");
         System.out.printf("PASS %s healed %d/%d, same type and self bonus %.2f%n",
             name, healed, group.size(), sameType);
+    }
+
+    static void multipliers(Unit u, float reload, float build, float speed) {
+        check(Math.abs(u.reloadMultiplier - reload) < 0.0001f &&
+            Math.abs(u.buildSpeedMultiplier - build) < 0.0001f && Math.abs(u.speedMultiplier - speed) < 0.0001f,
+            u.type + " reload/build/speed " + u.reloadMultiplier + "/" + u.buildSpeedMultiplier + "/" + u.speedMultiplier);
+    }
+
+    void nelumboField(boolean mining) {
+        fresh();
+        String mode = mining ? "mining" : "idle";
+        var effect = content.statusEffect("dp-nelumbo-overdrive");
+        check(effect != null && effect.damage == -0.75f, "missing continuous healing");
+        var miner = type("nelumbo").spawn(blue, 72 * tilesize, 72 * tilesize);
+        miner.health -= 500;
+        int fields = 0;
+        for (var ability : miner.abilities) {
+            check(!(ability instanceof RepairFieldAbility || ability instanceof ShieldRegenFieldAbility),
+                "unexpected Nelumbo pulse");
+            if (ability instanceof StatusFieldAbility f) {
+                fields++;
+                check(f.effect == effect && f.range == 112 && f.reload == 30 && f.duration == 36 && !f.onShoot,
+                    "Nelumbo field settings");
+            }
+        }
+        check(fields == 1, "Nelumbo status field count");
+        var ally = patient(blue, 72, 85);
+        var far = patient(blue, 72, 88);
+        var enemy = patient(red, 72, 66);
+        if (mining) {
+            deposit(85, 72, content.block("dp-ore-doralia"));
+            miner.command().command(UnitCommand.mineCommand);
+        }
+        ticks(29);
+        check(ally.health == 200 && ally.getDuration(effect) == 0, mode + " premature buff");
+        tick();
+        // The emitter processes its own statuses before its field. Other units
+        // may already have consumed one tick by the end of this update.
+        check(miner.getDuration(effect) == 36 && ally.getDuration(effect) > 0, mode + " first refresh");
+        for (int i = 1; i <= 120; i++) {
+            float before = ally.health, self = miner.health;
+            tick();
+            check(ally.health - before == 0.75f && ally.shield == 0, mode + " ally healing at " + i);
+            check(Math.abs(miner.health - self - 1.1f) < 0.001f, mode + " passive plus field at " + i);
+            check(miner.getDuration(effect) == 36 - i % 30, mode + " field refresh at " + i);
+            multipliers(ally, 1.25f, 1.30f, 1.15f);
+            multipliers(miner, 1.25f, 1.30f, 1.15f);
+            for (var other : new Unit[]{far, enemy}) {
+                check(other.health == 200 && !other.hasEffect(effect), mode + " out of range / enemy");
+                multipliers(other, 1, 1, 1);
+            }
+        }
+        if (mining) {
+            check(miner.mining() && miner.hasItem() && miner.item() == content.item("dp-doralia"), "mining interrupted");
+        } else {
+            check(!miner.mining() && miner.command().currentCommand() == UnitCommand.moveCommand, "idle interrupted");
+        }
+        ally.set(105 * tilesize, 85 * tilesize);
+        int remaining = (int)ally.getDuration(effect);
+        ticks(remaining - 1);
+        check(ally.getDuration(effect) == 1, "lost buff prematurely");
+        tick();
+        float after = ally.health;
+        ticks(40);
+        check(!ally.hasEffect(effect) && ally.health == after, "continued healing after leaving");
+        multipliers(ally, 1, 1, 1);
+        System.out.println("PASS nelumbo " + mode + " 30/36 ticks, 45 HP/s and 66 self, range, team, expiry");
+    }
+
+    void nelumboOverlap() {
+        fresh();
+        var effect = content.statusEffect("dp-nelumbo-overdrive");
+        var first = type("nelumbo").spawn(blue, 72 * tilesize, 72 * tilesize);
+        first.health -= 400;
+        var group = new ArrayList<Unit>();
+        for (int x = 69; x <= 81; x += 4) {
+            for (int y = 66; y <= 78; y += 4) group.add(patient(blue, x, y));
+        }
+        var boosted = group.get(0);
+        boosted.apply(StatusEffects.overclock, 240);
+        var healthy = patient(blue, 75, 62);
+        healthy.health = healthy.maxHealth;
+        ticks(15);
+        var second = type("nelumbo").spawn(blue, 78 * tilesize, 72 * tilesize);
+        second.health -= 400;
+        ticks(16);
+        check(second.hasEffect(effect), "same-type ally missed buff before emitting its own field");
+        ticks(16);
+        // Offset both emitters by 15 ticks. All 16 damaged friends should get
+        // exactly one effect, even when both sources keep refreshing it.
+        float start = first.health, peer = second.health, before = group.get(1).health;
+        ticks(60);
+        check(Math.abs(first.health - start - 66) < 0.02f && Math.abs(second.health - peer - 66) < 0.02f,
+            "same-type field stacked or reduced");
+        for (var u : group) {
+            check(u.health == before + 45 && u.hasEffect(effect) && u.getDuration(effect) <= 36,
+                "group healing or stacking " + u.health);
+            if (u != boosted) multipliers(u, 1.25f, 1.30f, 1.15f);
+        }
+        check(healthy.health == healthy.maxHealth && healthy.hasEffect(effect), "full-health target");
+        multipliers(healthy, 1.25f, 1.30f, 1.15f);
+        check(boosted.hasEffect(StatusEffects.overclock), "vanilla overclock removed");
+        multipliers(boosted, 1.25f * 1.25f, 1.30f, 1.15f * 1.15f);
+        System.out.println("PASS nelumbo 16/16 plus healthy ally, staggered overlap, same type, vanilla overclock");
     }
 }

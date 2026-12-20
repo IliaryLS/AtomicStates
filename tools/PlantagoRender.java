@@ -167,11 +167,11 @@ public class PlantagoRender extends ClientLauncher {
         // Only the left formation is damaged, so the right formation shows shields in isolation.
         ally("dp-nelumbo", left, y, 90);
         ally("dp-lycoris", right, y, 90);
-        Unit patient = ally("dp-lilium", left-61, y+24, 70);
+        ally("dp-lilium", left-61, y+24, 70).health = 300;
         Unit escort = ally("dp-lilium", right+90, y+43, 110);
-        patient.health = 300;
         ally("dp-lilium", left+59, y-28, 115).health = 360;
-        ally("dagger", left-53, y-39, 64).health = 20;
+        Unit patient = ally("dagger", left-53, y-39, 64);
+        patient.health = 20;
         ally("dagger", left-31, y-55, 65).health = 10;
         ally("dp-plantago", left+24, y+61, 112).health = 50;
         ally("dp-plantago", left+51, y+46, 126).health = 40;
@@ -179,20 +179,39 @@ public class PlantagoRender extends ClientLauncher {
         ally("dp-lilium", right+54, y-81, 110);
         ally("dp-lilium", right-57, y+79, 64);
 
-        // Capture the two native effects eight ticks into their first pulse.
+        // The Dagger has no intrinsic regeneration. Check every tick through four field refreshes.
+        var boost = content.statusEffect("dp-nelumbo-overdrive");
+        if (boost == null) throw new AssertionError("Missing overdrive status");
         for (int tick = 1; tick <= 128; tick++) {
+            // Two new arrivals receive their first buff on tick 120, during the first shield pulse.
+            if (tick == 91) {
+                ally("dp-centaurea", left-22, y+68, 70).health = 110;
+                ally("dp-centaurea", left+22, y-68, 110).health = 110;
+            }
             float before = patient.health;
             Time.update();
             state.teams.updateTeamStats();
             Groups.unit.updatePhysics();
             Groups.effect.update();
             Groups.unit.update();
-            if (tick == 120) {
-                if (patient.health - before < 90 || escort.shield != 60) throw new AssertionError("Missing support pulse");
-                System.out.println("PULSE heal=" + (patient.health-before) + " shield=" + escort.shield);
-            }
+            boolean boosted = tick >= 30;
+            // The Dagger updates after the emitter and uses the first tick of each 36-tick status immediately.
+            int remaining = boosted ? 36 - 1 - tick % 30 : 0;
+            if (patient.hasEffect(boost) != boosted || patient.getDuration(boost) != remaining ||
+                patient.health - before != (boosted ? 0.75f : 0f) ||
+                patient.speedMultiplier != (boosted ? 1.15f : 1f) ||
+                patient.reloadMultiplier != (boosted ? 1.25f : 1f) ||
+                patient.buildSpeedMultiplier != (boosted ? 1.3f : 1f))
+                throw new AssertionError("Overdrive tick " + tick + " duration=" + patient.getDuration(boost)
+                    + " heal=" + (patient.health-before) + " speed=" + patient.speedMultiplier
+                    + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier);
+            if (escort.hasEffect(boost) || escort.shield != (tick >= 120 ? 60 : 0))
+                throw new AssertionError("Unexpected support on right at tick " + tick);
         }
-        if (!Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
+        System.out.println("SUPPORT hp=" + patient.health + " speed=" + patient.speedMultiplier
+            + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier + " shield=" + escort.shield);
+        if (Groups.effect.count(e -> e.effect == Fx.heal) != 2 ||
+            !Groups.effect.contains(e -> e.effect == Fx.overdriveWave) ||
             !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
             throw new AssertionError("Missing field effects at capture");
         frame(w, bg);

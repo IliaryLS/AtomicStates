@@ -9,6 +9,7 @@ import mindustry.content.Liquids;
 import mindustry.core.*;
 import mindustry.entities.abilities.RepairFieldAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
+import mindustry.entities.abilities.StatusFieldAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.io.*;
@@ -198,7 +199,12 @@ public class WpMapCheck implements ApplicationListener {
             var nelumbo = content.unit("dp-nelumbo");
             var lycoris = content.unit("dp-lycoris");
             var bulbil = content.unit("dp-bulbil");
-            require(nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 90) &&
+            var overdrive = content.statusEffect("dp-nelumbo-overdrive");
+            require(overdrive != null && overdrive.damage == -0.75f && overdrive.speedMultiplier == 1.15f &&
+                overdrive.reloadMultiplier == 1.25f && overdrive.buildSpeedMultiplier == 1.3f &&
+                nelumbo.abilities.contains(a -> a instanceof StatusFieldAbility f && f.effect == overdrive &&
+                    f.range == 112 && f.reload == 30 && f.duration == 36) &&
+                !nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility) &&
                 lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
                 lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
                 "missing support fields");

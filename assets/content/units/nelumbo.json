@@ -35,12 +35,15 @@
       "amount": 0.35
     },
     {
-      "type": "RepairFieldAbility",
+      "type": "StatusFieldAbility",
+      "effect": "dp-nelumbo-overdrive",
       "range": 112,
-      "reload": 120,
-      "amount": 90,
-      "maxTargets": 8,
-      "sameTypeHealMult": 0.25
+      "reload": 30,
+      "duration": 36,
+      "color": "ffcf66ff",
+      "activeEffect": "overdriveWave",
+      "effectSizeParam": true,
+      "applyEffect": "none"
     }
   ],
   "healColor": "ffc15dff",

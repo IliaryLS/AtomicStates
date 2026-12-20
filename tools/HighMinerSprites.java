@@ -147,10 +147,21 @@ public class HighMinerSprites {
         p.save(out,"lycoris");
     }
 
+    // The two chevrons leave room for a repair cross at status-icon scale.
+    static void overdrive(Path out) throws IOException {
+        var p = new PlantagoSprites.Hull(12,24);
+        p.plate(gold,sun, 0,0, 3,0, 10,7, 10,11, 8,11, 1,4, 0,4);
+        p.plate(amber,gold, 0,7, 2,7, 7,12, 7,15, 5,15, 1,11, 0,11);
+        p.plate(gold,sun, 7,20, 12,15, 12,19, 7,24, 5,24, 5,22);
+        p.plate(white,pearl, 0,14, 2,14, 2,17, 5,17, 5,21, 2,21, 2,24, 0,24);
+        PlantagoSprites.write(p.body, out, "nelumbo-overdrive");
+    }
+
     public static void main(String[] args) throws IOException {
         Path out=Files.createDirectories(Path.of(args[0]));
         nelumbo(out);
         lycoris(out);
         bulbil(out);
+        overdrive(out);
     }
 }
