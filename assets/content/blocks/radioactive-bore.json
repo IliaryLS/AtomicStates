@@ -1,6 +1,9 @@
 {
-  "sparkColor": "c6eafdff",
-  "glowColor": "edfffbff",
+  "sparkColor": "ffb6c1ff",
+  "glowColor": "ffffffff",
+  "glowScl": 5,
+  "glowIntensity": 0.18,
+  "pulseIntensity": 0.08,
   "drillMultipliers": {
     "dp-doralia": 0.3,
     "dp-crystal-thorium": 0.5
@@ -57,10 +60,13 @@
   "databaseCategory": "block",
   "boostHeatColor": "61cc84ff",
   "optionalBoostIntensity": 38.3,
-  "heatColor": "ffdb59e5",
-  "laserCenterBoost": "dp-drill-laser-boost-center",
-  "laserEndBoost": "dp-drill-laser-boost-end",
-  "laserBoost": "dp-drill-laser-boost",
+  "heatColor": "ffb6c1e5",
+  "laser": "dp-radioactive-bore-beam",
+  "laserEnd": "dp-radioactive-bore-beam-end",
+  "laserCenter": "dp-radioactive-bore-beam-center",
+  "laserBoost": "dp-radioactive-bore-beam-boost",
+  "laserEndBoost": "dp-radioactive-bore-beam-boost-end",
+  "laserCenterBoost": "dp-radioactive-bore-beam-boost-center",
   "shownPlanets": [
     "serpulo"
   ],
