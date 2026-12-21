@@ -10,7 +10,7 @@ import java.util.Arrays;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
-import mindustry.entities.bullet.LaserBulletType;
+import mindustry.entities.bullet.ShrapnelBulletType;
 import mindustry.entities.effect.MultiEffect;
 import mindustry.entities.effect.ParticleEffect;
 import mindustry.entities.part.RegionPart;
@@ -106,10 +106,16 @@ public class ParadoxCheck extends Logic {
         check(collapse.splashDamage == ((PowerGenerator)Blocks.thoriumReactor).explosionDamage,
             "base damage differs from thorium reactor");
         var pull = collapse.intervalBullet;
-        check(pull.fragBullet instanceof LaserBulletType ray && pull.fragOffsetMin == pull.fragOffsetMax
-            && pull.fragOffsetMax + ray.length == radius, "pull rays do not reach blast edge");
-        check(pull.fragBullet.impact && pull.fragBullet.knockback < 0 && pull.fragBullet.damage > 0
-            && pull.fragBullet.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
+        // LaserBulletType draws a line before applying its colors. Shrapnel uses the same collision path.
+        check(pull.fragBullet instanceof ShrapnelBulletType, "expected invisible shrapnel");
+        var ray = (ShrapnelBulletType)pull.fragBullet;
+        check(pull.fragOffsetMin == pull.fragOffsetMax && pull.fragOffsetMax + ray.length == radius,
+            "pull rays do not reach blast edge");
+        check(ray.width == 0 && ray.serrations == 0 && ray.fromColor.a == 0 && ray.toColor.a == 0
+            && ray.lightOpacity == 0 && ray.hitEffect == Fx.none && ray.despawnEffect == Fx.none,
+            "visible pull rays or impact effects");
+        check(!ray.hitLarge && ray.impact && ray.knockback == -6.5f && ray.damage == 4
+            && ray.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
         check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
             * collapse.intervalBullet.fragBullets == 480, "unexpected pull ray count");
         checkLights(assets.child("sprites"));

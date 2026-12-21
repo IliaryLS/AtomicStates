@@ -591,10 +591,14 @@
       "fragOffsetMin": 20,
       "fragOffsetMax": 20,
       "fragBullet": {
-        "type": "LaserBulletType",
+        "type": "ShrapnelBulletType",
         "length": 132,
         "lifetime": 1,
         "width": 0,
+        "serrations": 0,
+        "fromColor": "00000000",
+        "toColor": "00000000",
+        "hitLarge": false,
         "damage": 4,
         "knockback": -6.5,
         "impact": true,
@@ -609,18 +613,13 @@
         "absorbable": false,
         "reflectable": false,
         "hittable": false,
-        "laserEffect": "none",
         "despawnEffect": "none",
         "hitEffect": "none",
         "smokeEffect": "none",
         "shootEffect": "none",
-        "sideLength": 0,
-        "sideWidth": 0,
+        "lightRadius": 0,
         "lightOpacity": 0,
         "laserAbsorb": false,
-        "colors": [
-          "00000000"
-        ],
         "buildingDamageMultiplier": 0
       }
     },
