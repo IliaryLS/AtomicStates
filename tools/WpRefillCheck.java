@@ -33,7 +33,7 @@ import static mindustry.content.Items.*;
  */
 public class WpRefillCheck implements ApplicationListener {
     static String map, source;
-    static boolean baseline, useCell, perTeam;
+    static boolean baseline, useCell, perTeam, samples;
     static int limit;
     static int commitPc = -1, fencePc = -1, directPc, returnPc;
     static final Team team = Team.get(6);
@@ -73,6 +73,7 @@ public class WpRefillCheck implements ApplicationListener {
                 check(labels.put(line.substring(0, line.length()-1), lines.size()) == null, "duplicate " + line);
             } else lines.add(line);
         }
+        samples = labels.containsKey("probe_limit");
         perTeam = lines.contains("sensor ti @this @team");
         check(perTeam || lines.contains("set ti minTeams"), "unknown team selection logic");
         if (perTeam) {
@@ -150,6 +151,7 @@ public class WpRefillCheck implements ApplicationListener {
         if (perTeam) {
             testOwnershipChanges();
             testEnabled();
+            if (samples) testRouting();
         }
         testQueue();
         testBatches();
@@ -181,13 +183,23 @@ public class WpRefillCheck implements ApplicationListener {
                     check(link.x!=x+1 || link.y!=y, "test world-cell already linked");
             cell.setBlock(Blocks.worldCell,owner);
             processor.links.add(new LogicLink(x+1,y,"cell1",true));
+            if (samples) {
+                var ledger=world.tile(x+1,y+1);
+                check(ledger.build==null,"sample ledger site occupied");
+                for (var build : Groups.build) if (build instanceof LogicBuild existing)
+                    for (var link : existing.links)
+                        check(link.x!=x+1 || link.y!=y+1, "sample ledger site already linked");
+                ledger.setBlock(Blocks.worldCell,owner);
+                processor.links.add(new LogicLink(x+1,y+1,"cell2",true));
+            }
         }
         processor.updateCode(source);
         var ex = processor.executor;
         check(ex.thisv.obj()==processor && ex.privileged, "missing world processor context");
         if (useCell) {
-            check(ex.links.length==1 && ex.links[0]==world.build(x+1,y) &&
+            check(ex.links.length==(samples ? 2 : 1) && ex.links[0]==world.build(x+1,y) &&
                 ex.links[0].team==owner && ex.optionalVar("cell1").obj()==ex.links[0], "cell1 link missing");
+            if(samples) check(ex.optionalVar("cell2").obj()==world.build(x+1,y+1), "cell2 link missing");
         } else check(ex.links.length==0, "unexpected processor link");
         return processor;
     }
@@ -319,7 +331,16 @@ public class WpRefillCheck implements ApplicationListener {
         vault[0].set(copper,200);
         vault[0].set(op,200);
         run("wildcard skips full first item and finds DP cargo");
-        check(vault[0].get(copper)==200 && vault[0].get(doralia)==200 && core.get(op)==300,"wildcard blocked");
+        int batch=samples ? 1 : 200;
+        check(vault[0].get(copper)==200 && vault[0].get(doralia)==batch && core.get(op)==500-batch,
+            "wildcard blocked");
+        if (samples) {
+            run("DP sample remains untouched");
+            check(vault[0].get(doralia)==1 && core.get(op)==499,"repeated DP sample");
+            vault[0].remove(doralia,1);
+            run("DP sample removed");
+            check(vault[0].get(doralia)==(useCell?199:1),"DP sample did not activate independently");
+        }
 
         reset(500,500);
         gates[0].sortItem=null;
@@ -327,9 +348,9 @@ public class WpRefillCheck implements ApplicationListener {
         vault[0].set(copper,3);
         core.set(lead,200);
         vault[0].set(lead,2);
-        run("wildcard prefers lowest of two eligible items");
-        check(vault[0].get(lead)==200 && vault[0].get(copper)==3 && vault[0].get(op)==2,
-            "wildcard ignored lower stock or served two requests");
+        run("two stocked items with no recorded sample consumption");
+        check(vault[0].get(lead)==(samples?2:200) && vault[0].get(copper)==3 &&
+            vault[0].get(op)==(samples?200:2),"unexpected refill of pre-existing stock");
 
         reset(500,500);
         gates[0].sortItem=lead;
@@ -498,6 +519,10 @@ public class WpRefillCheck implements ApplicationListener {
                     reset(coreFuel, refill ? 60 : 0);
                     if (!refill) anchor.set(copper,60);
                     vault[0].set(op,vaultFuel);
+                    if (samples && !queued && !toCore) {
+                        gates[0].sortItem=op;
+                        run("reset the previous blank subscription");
+                    }
                     if (!queued) gates[0].sortItem = null;
                     String name = path + " " + endpoint.block.name + (queued ? " disabled at commit" : " disabled before scan");
                     Runnable disable = () -> endpoint.control(LAccess.enabled,0,0,0,0);
@@ -514,9 +539,12 @@ public class WpRefillCheck implements ApplicationListener {
                         vault[0].get(copper)==0, "disabled endpoint was changed or charged: " + name);
                     endpoint.control(LAccess.enabled,1,0,0,0);
                     run(path + " resume " + endpoint.block.name);
-                    check(endpoint.enabled && anchor.get(copper)==0 && vault[0].get(copper)==(toCore ? 0 : 60) &&
-                        core.get(copper)==(toCore ? 60 : 0) && core.get(op)==(refill || toCore ? 30 : 0) &&
-                        vault[0].get(op)==0, "incorrect resume or fuel cost: " + name);
+                    int sent=(samples && !queued && !toCore) ? 1 : 60;
+                    check(endpoint.enabled && anchor.get(copper)==(refill ? 0 : 60-sent) &&
+                        vault[0].get(copper)==(toCore ? 0 : sent) &&
+                        core.get(copper)==(toCore ? 60 : refill ? 60-sent : 0) &&
+                        core.get(op)==(refill || toCore ? 90-sent : 0) &&
+                        vault[0].get(op)==(toCore ? 0 : 60-sent), "incorrect resume or fuel cost: " + name);
                 }
             }
         }
@@ -560,6 +588,112 @@ public class WpRefillCheck implements ApplicationListener {
         check(!gates[0].enabled && vault[0].get(copper)==0 && vault[0].get(op)==60 &&
             core.get(copper)==60 && core.get(op)==90, "late disable bypassed tick check");
         gates[0].control(LAccess.enabled,1,0,0,0);
+    }
+
+    void checkTint(String wanted) {
+        var marker=(mindustry.game.MapObjectives.ShapeMarker)state.markers.get(exec.optionalVar("vBase").numi());
+        check(marker!=null && marker.color.toString().startsWith(wanted),
+            "expected vault tint " + wanted + ", got " + (marker==null ? "none" : marker.color));
+    }
+
+    void testRouting() {
+        reset(0,0);
+        gates[0].sortItem=op;
+        run("no valid unloader");
+        checkTint("868c99");
+        gates[0].sortItem=copper;
+        run("waiting for fuel");
+        checkTint("ff5252");
+        vault[0].set(op,80);
+        run("waiting for cargo");
+        checkTint("ffcf62");
+        anchor.set(copper,60);
+        run("supplied");
+        checkTint("b67dff");
+
+        reset(31,200);
+        gates[0].sortItem=null;
+        vault[0].set(op,200);
+        vault[7].set(copper,90);
+        vault[7].set(op,200);
+        run("last available core operator goes to explicit request first");
+        check(vault[7].get(copper)==91 && vault[0].get(copper)==0 && core.get(op)==30, "wildcard stole a scarce item");
+
+        reset(500,500);
+        gates[0].sortItem=null;
+        second.sortItem=lead;
+        vault[0].set(op,200);
+        vault[0].set(lead,20);
+        core.set(lead,200);
+        run("explicit request behind blank on the same vault");
+        check(vault[0].get(lead)==200 && vault[0].get(copper)==0, "blank gate hid a selected one");
+        run("sample after explicit request fulfilled");
+        check(vault[0].get(copper)==1 && vault[0].get(op)==19, "missing copper sample");
+        core.set(silicon,100);
+        run("probe silicon independently while copper remains");
+        check(vault[0].get(copper)==1 && vault[0].get(silicon)==1, "different samples interfered");
+        vault[0].remove(copper,1);
+        run("activate just copper");
+        check(vault[0].get(copper)==(useCell?18:1) && vault[0].get(silicon)==1, "activation leaked to another item");
+        gates[0].enabled=false;
+        run("remove last blank request");
+        gates[0].enabled=true;
+        vault[0].set(copper,0);
+        vault[0].set(op,200);
+        run("restored blank starts with a new sample");
+        check(vault[0].get(copper)==1,"reactivated without a new trial");
+        if (useCell) {
+            var ledger=(MemoryBuild)exec.optionalVar("cell2").obj();
+            ledger.changeTeam(Team.crux);
+            vault[0].set(copper,0);
+            run("foreign ledger never authorizes bulk");
+            check(vault[0].get(copper)==1,"used a foreign subscription");
+            ledger.changeTeam(team);
+            core.set(lead,0);
+            core.set(silicon,0);
+            var receiver=world.tile(110,80);
+            receiver.setAir();
+            vault[0]=vaultAt(110,80,team);
+            vault[0].set(op,200);
+            run("rebuilt vault gets a fresh sample");
+            check(vault[0].get(copper)==1,"rebuilt vault inherited the previous sample");
+        }
+
+        var out=world.tile(100,91);
+        var in=world.tile(112,81);
+        var other=world.tile(109,81);
+        for (var site:List.of(out,in,other)) {
+            check(site.build==null,"occupied switch site");
+            site.setBlock(Blocks.switchBlock,team);
+            site.build.enabled=false;
+        }
+        reset(500,500);
+        anchor.set(copper,60);
+        vault[0].set(op,200);
+        run("both switches closed still permit direct dispatch");
+        check(anchor.get(copper)==0 && vault[0].get(copper)==60 && core.get(copper)==500
+            && core.get(op)==500,"ignored vault switch or suppressed direct transfer");
+        in.build.enabled=true;
+        run("one closed switch still vetoes core supply");
+        check(vault[0].get(copper)==60 && core.get(copper)==500,"open switch overrode veto");
+        other.build.changeTeam(Team.crux);
+        run("foreign switch cannot block allied refill");
+        check(vault[0].get(copper)==200 && core.get(copper)==360,"foreign switch blocked");
+        reset(500,500);
+        vault[0].set(op,200);
+        run("close receiver switch after queueing",commitPc,()->in.build.enabled=false);
+        check(vault[0].get(copper)==0 && core.get(op)==500,"late switch missed");
+        reset(500,0);
+        anchor.set(copper,60);
+        run("unmatched shipment stays when return disabled");
+        check(anchor.get(copper)==60 && core.get(op)==500,"ignored sender switch");
+        out.build.enabled=true;
+        run("close sender switch at commit",returnPc,()->out.build.enabled=false);
+        check(anchor.get(copper)==60 && core.get(op)==500,"late sender switch missed");
+        out.build.enabled=true;
+        run("sender switch reopened");
+        check(core.get(copper)==60 && anchor.get(copper)==0 && core.get(op)==440,"return did not resume");
+        for(var site:List.of(out,in,other))site.setAir();
     }
 
     void testQueue() {
@@ -710,8 +844,20 @@ public class WpRefillCheck implements ApplicationListener {
             for (var it : kinds) if (it != kinds[i%3]) v.set(it,200);
         }
         run("full queue with different wildcard cargo per vault");
+        if(samples) {
+            for (int i=0;i<limit;i++) {
+                check(stores[i].get(kinds[i%3])==1 && stores[i].get(op)==unit-1,"wrong sample " + i);
+                stores[i].remove(kinds[i%3],1);
+            }
+            if (!useCell) {
+                check(core.get(op)==30+(unit-1)*limit,"unlinked sample fuel cost");
+                for (var v:stores) v.clear();
+                return;
+            }
+            run("full queue after consuming one of each sample");
+        }
         for (int i=0;i<limit;i++)
-            check(stores[i].get(kinds[i%3])==unit && stores[i].get(op)==0,
+            check(stores[i].get(kinds[i%3])==(samples?unit-1:unit) && stores[i].get(op)==0,
                 "mixed wildcard cache failed at " + i);
         check(core.get(op)==30, "wildcard batch fuel cost");
     }

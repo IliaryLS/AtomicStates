@@ -20,9 +20,9 @@ import java.nio.file.Path;
 import java.util.*;
 import static mindustry.Vars.*;
 
-/** v160.8, in memory only. WpEntangleCheck map.msav [script.mlog] [--cell]. */
+/** v160.8, in memory only. WpEntangleCheck map.msav [logistics.mlog [operator.mlog]] [--cell]. */
 public class WpEntangleCheck implements ApplicationListener {
-    private static String map, source;
+    private static String map, logisticsSource, operatorSource;
     private static boolean useCell, perTeam;
     private static final Team team = Team.get(6);
     private LExecutor exec;
@@ -33,10 +33,21 @@ public class WpEntangleCheck implements ApplicationListener {
     public static void main(String[] args) throws Exception {
         var inputs = new ArrayList<>(List.of(args));
         useCell = inputs.remove("--cell");
-        if (inputs.isEmpty() || inputs.size()>2)
-            throw new IllegalArgumentException("WpEntangleCheck map.msav [script.mlog] [--cell]");
+        if (inputs.isEmpty() || inputs.size()>3)
+            throw new IllegalArgumentException("WpEntangleCheck map.msav [logistics.mlog [operator.mlog]] [--cell]");
         map = inputs.get(0);
-        var path = Path.of(inputs.size()==2 ? inputs.get(1) : "scripts/entangle-logistics-wp.mlog");
+        logisticsSource = loadScript(Path.of(inputs.size()>=2 ? inputs.get(1) : "scripts/entangle-logistics-wp.mlog"));
+        operatorSource = loadScript(Path.of(inputs.size()>=3 ? inputs.get(2) : "scripts/entangle-operator-wp.mlog"));
+        perTeam = logisticsSource.contains("sensor ti @this @team");
+        check(perTeam || logisticsSource.contains("set ti minTeams"), "unknown team selection logic");
+        check(!logisticsSource.contains("@dp-operator-synthesizer") && !operatorSource.contains("@dp-entangle-vault"),
+            "replace the combined processor before enabling split programs");
+        platform = new Platform(){};
+        net = new mindustry.net.Net(platform.getNet());
+        new HeadlessApplication(new WpEntangleCheck(), e -> { e.printStackTrace(); System.exit(1); });
+    }
+
+    private static String loadScript(Path path) throws Exception {
         // Resolve labels before loading the exact candidate, irrespective of the embedded version.
         var lines = new ArrayList<String>();
         var labels = new HashMap<String, Integer>();
@@ -47,8 +58,6 @@ public class WpEntangleCheck implements ApplicationListener {
                 check(labels.put(line.substring(0, line.length()-1), lines.size()) == null, "duplicate " + line);
             } else lines.add(line);
         }
-        perTeam = lines.contains("sensor ti @this @team");
-        check(perTeam || lines.contains("set ti minTeams"), "unknown team selection logic");
         lines.replaceAll(line -> {
             if (!line.startsWith("jump ")) return line;
             var parts = line.split(" ", 3);
@@ -56,10 +65,7 @@ public class WpEntangleCheck implements ApplicationListener {
             return "jump " + labels.get(parts[1]) + " " + parts[2];
         });
         check(lines.size() <= 1000, "instruction limit");
-        source = String.join("\n", lines);
-        platform = new Platform(){};
-        net = new mindustry.net.Net(platform.getNet());
-        new HeadlessApplication(new WpEntangleCheck(), e -> { e.printStackTrace(); System.exit(1); });
+        return String.join("\n", lines);
     }
 
     @Override public void init() {
@@ -86,35 +92,47 @@ public class WpEntangleCheck implements ApplicationListener {
         state.rules.disableWorldProcessors=false;
         logicVars.update();
         // Do not run or reconfigure any of the map's existing processors.
-        check(world.build(94,90)==null,"processor test site occupied");
-        world.tile(94,90).setBlock(Blocks.worldProcessor,team);
-        var processor = (LogicBuild)world.build(94,90);
-        if (useCell) {
-            check(world.build(95,90)==null,"world-cell test site occupied");
+        var logistics = install(94,logisticsSource,useCell ? 2 : 0);
+        testWithoutCore();
+        testLogistics();
+
+        var operator = install(97,operatorSource,0);
+        salt = exec.optionalVar("salt");
+        check(salt != null, "missing per-challenge salt");
+        testPassiveGeneration();
+        testMining();
+        testNativeMining(operator);
+        embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
+            "test grid overwrote a map processor or world cell at " + build.tile));
+        System.out.println("PASS logistics=" + logistics.executor.instructions.length +
+            " operator=" + exec.instructions.length + " instructions, perTeam=" + perTeam + ", cells=" + useCell);
+        System.exit(0);
+    }
+
+    LogicBuild install(int x, String source, int cellCount) {
+        for (int i=0; i<=cellCount; i++) {
+            check(world.build(x+i,90)==null,"occupied processor test site at " + (x+i));
             for (var build : mindustry.gen.Groups.build) if (build instanceof LogicBuild existing)
                 for (var link : existing.links)
-                    check(link.x!=95 || link.y!=90, "world-cell test site already linked");
-            world.tile(95,90).setBlock(Blocks.worldCell,team);
-            processor.links.add(new LogicLink(95,90,"cell1",true));
+                    check(link.x!=x+i || link.y!=90, "processor test site already linked");
+        }
+        world.tile(x,90).setBlock(Blocks.worldProcessor,team);
+        var processor = (LogicBuild)world.build(x,90);
+        for (int i=1; i<=cellCount; i++) {
+            world.tile(x+i,90).setBlock(Blocks.worldCell,team);
+            processor.links.add(new LogicLink(x+i,90,"cell"+i,true));
         }
         processor.updateCode(source);
         exec = processor.executor;
         check(exec.thisv.obj()==processor && processor.team==team && exec.privileged,
             "wrong world processor context");
-        check(useCell ? exec.links.length==1 && exec.links[0]==world.build(95,90)
-            && exec.links[0].team==team : exec.links.length==0, "unexpected processor links");
+        check(exec.links.length==cellCount, "unexpected processor links");
+        for (int i=1; i<=cellCount; i++)
+            check(exec.links[i-1]==world.build(x+i,90) && world.build(x+i,90).team==team,
+                "incorrect cell"+i+" link");
         waitPc = exec.instructions.length - 2;
-        check(source.lines().count() == waitPc + 2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
-        salt = exec.optionalVar("salt");
-        check(salt != null, "missing per-challenge salt");
-        testWithoutCore();
-        testLogistics();
-        testMining();
-        testNativeMining(processor);
-        embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
-            "test grid overwrote a map processor or world cell at " + build.tile));
-        System.out.println("PASS " + exec.instructions.length + " instructions, perTeam=" + perTeam + ", cell=" + useCell);
-        System.exit(0);
+        check(source.lines().count()==waitPc+2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
+        return processor;
     }
 
     static void check(boolean ok, String msg) {
@@ -209,7 +227,10 @@ public class WpEntangleCheck implements ApplicationListener {
             var v=world.build(x+2,54).items;
             check(v.get(Items.copper)==sent && v.get(fuel)==60-sent &&
                 world.build(x,54).items.get(Items.copper)==60-sent,"coreless transfer for pair " + i);
-            if (perTeam && i==0) testPlayerSwitches(start,ownerWithoutCore);
+            if (perTeam && i==0) {
+                testPlayerSwitches(start,ownerWithoutCore);
+                testExplicitPriority(start,ownerWithoutCore);
+            }
             world.tile(x,54).setAir();
             world.tile(x+2,54).setAir();
             world.tile(x+2,56).setAir();
@@ -260,6 +281,28 @@ public class WpEntangleCheck implements ApplicationListener {
         micro.tile.setAir();
     }
 
+    void testExplicitPriority(int x, Team owner) {
+        var fuel = content.item("dp-entangle-operator");
+        var anchor = world.build(x,54);
+        var dedicated = world.build(x+2,54);
+        // An empty wildcard must not take a sample ahead of a low explicit request.
+        world.tile(x+5,54).setBlock(content.block("dp-entangle-vault"),owner);
+        world.tile(x+5,56).setBlock(Blocks.unloader,owner);
+        var wildcard = world.build(x+5,54);
+        ((UnloaderBuild)world.build(x+5,56)).sortItem = null;
+        anchor.items.set(Items.copper,60);
+        dedicated.items.set(Items.copper,20);
+        dedicated.items.set(fuel,100);
+        wildcard.items.set(fuel,100);
+        runFrame();
+        check(anchor.items.get(Items.copper)==0 && dedicated.items.get(Items.copper)==80 &&
+              dedicated.items.get(fuel)==40 && wildcard.items.get(Items.copper)==0 &&
+              wildcard.items.get(fuel)==100, "wildcard preempted an explicit delivery");
+        world.tile(x+5,56).setAir();
+        wildcard.tile.setAir();
+        System.out.println("PASS explicit request ahead of lower-stock wildcard");
+    }
+
     void testLogistics() {
         var vault = content.block("dp-entangle-vault");
         var anchor = content.block("dp-entangle-anchor");
@@ -306,10 +349,41 @@ public class WpEntangleCheck implements ApplicationListener {
         u.sortItem = null;
         v.set(fuel,200);
         v.set(cu,200);
-        a.set(pb,31);
+        a.set(pb,60);
         runFrame();
-        check(v.get(pb)==31 && v.get(cu)==200 && a.get(cu)==50, "blocked first item");
+        check(v.get(pb)==1 && a.get(pb)==59 && v.get(cu)==200 && a.get(cu)==50 && v.get(fuel)==199,
+            "wildcard must sample one lead past blocked copper");
+        runFrame();
+        check(v.get(pb)==1 && a.get(pb)==59 && v.get(fuel)==199, "repeated unconsumed sample");
+        v.remove(pb,1);
+        runFrame();
+        int supplied=useCell ? 59 : 1;
+        check(v.get(pb)==supplied && a.get(pb)==59-supplied && v.get(fuel)==199-supplied,
+            "sample consumption and subsequent transfer");
+        // Both sources compete for one wildcard. A direct sample costs no
+        // core fuel, and must not trigger a core refill in the same pass.
         a.clear();
+        v.clear();
+        a.set(Items.silicon,60);
+        v.set(fuel,200);
+        c.set(Items.silicon,300);
+        c.set(fuel,500);
+        runFrame();
+        check(v.get(Items.silicon)==1 && a.get(Items.silicon)==59 && v.get(fuel)==199 &&
+              c.get(Items.silicon)==300 && c.get(fuel)==500, "duplicate sample across routes");
+        a.clear();
+        runFrame();
+        check(v.get(Items.silicon)==1 && c.get(Items.silicon)==300 && v.get(fuel)==199 &&
+              c.get(fuel)==500, "core refilled an unconsumed direct sample");
+        v.remove(Items.silicon,1);
+        runFrame();
+        int refill=useCell ? 199 : 1;
+        check(v.get(Items.silicon)==refill && c.get(Items.silicon)==300-refill &&
+              v.get(fuel)==199-refill && c.get(fuel)==500-refill, "core ignored direct sample consumption");
+        System.out.println("PASS wildcard sample accounting shared by anchor and core");
+
+        c.clear();
+        u.sortItem = cu;
         v.clear();
         a.set(cu,30);
         v.set(fuel,100);
@@ -379,6 +453,28 @@ public class WpEntangleCheck implements ApplicationListener {
         runFrame();
         check(syn.items.get(fuel)==before, "awarded " + reason);
         check(pending(cell).equals(issued), "did not restore puzzle after " + reason);
+    }
+
+    void testPassiveGeneration() {
+        // The no-link generator has its own frame counter. A single weight-2
+        // microprocessor yields floor(ln(3) * 40) operators in 120 passes.
+        for (int x=80; x<=84; x++) for (int y=68; y<=72; y++)
+            check(world.build(x,y)==null, "occupied passive-generation test site");
+        world.tile(82,70).setBlock(content.block("dp-operator-synthesizer"),team);
+        world.tile(82,72).setBlock(Blocks.microProcessor,team);
+        var syn=world.build(82,70);
+        var micro=world.build(82,72);
+        var fuel=content.item("dp-entangle-operator");
+        syn.efficiency=0;
+        for (int i=0; i<120; i++) runFrame();
+        check(syn.items.get(fuel)==0,"passive output without supply");
+        syn.items.set(Items.phaseFabric,50);
+        syn.efficiency=1;
+        for (int i=0; i<120; i++) runFrame();
+        check(!micro.enabled && syn.items.get(fuel)==43,"wrong passive output or processor state");
+        micro.tile.setAir();
+        syn.tile.setAir();
+        System.out.println("PASS operator passive generation, phase supply and processor control");
     }
 
     void testMining() {
