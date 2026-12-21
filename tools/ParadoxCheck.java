@@ -95,7 +95,7 @@ public class ParadoxCheck extends Logic {
         steam = content.liquid("dp-steam-water");
         check(reactor != null && operator != null && steam != null, "missing reactor or fuel definitions");
         check(reactor.size == 3 && !reactor.canOverdrive && reactor.itemCapacity == 15
-            && reactor.liquidCapacity == 180 && reactor.itemDuration == 12, "reactor size, overdrive or buffers");
+            && reactor.liquidCapacity == 180 && reactor.itemDuration == 6, "reactor size, overdrive or buffers");
         var alloy = content.item("dp-myriad-alloy");
         check(alloy != null && Arrays.stream(reactor.requirements).anyMatch(s -> s.item == alloy && s.amount > 0),
             "reactor construction requires Myriad Alloy");
@@ -229,13 +229,24 @@ public class ParadoxCheck extends Logic {
         }
         check(firstNet > 0 && firstNet < full, "two batteries failed to reach full output");
         fill();
-        ticks(60);
-        check(reactor.itemCapacity - core.items.get(operator) == 5
-            && reactor.liquidCapacity - core.liquids.get(steam) == 60, "expected 5 operators and 60 steam/s");
+        // The item buffer holds less than a second of fuel. Feed at the rated throughput.
+        int delivered = 0;
+        for (int i = 0; i < 60; i++) {
+            ticks(1);
+            check(core.warmup == 1, "reactor cooled despite a steady fuel supply");
+            if (core.acceptItem(core, operator)) {
+                core.handleItem(core, operator);
+                delivered++;
+            }
+        }
+        int usedItems = reactor.itemCapacity + delivered - core.items.get(operator);
+        float usedSteam = reactor.liquidCapacity - core.liquids.get(steam);
+        check(usedItems == 60 && usedSteam == 120, "expected 60 operators and 120 steam/s");
         check(core.getPowerProduction() == 525 && reactor.consPower.requestedPower(core) == 105
             && Mathf.equal(core.power.graph.getPowerBalance(), 420, .01f), "expected 25200 net power/s");
         System.out.printf("PASS startup: one battery depleted, two net positive at %.2fs, full at %.2fs, "
-            + "5 operators + 60 steam/s, net %.0f/s%n", firstNet / 60f, full / 60f, core.power.graph.getPowerBalance() * 60);
+            + "%d operators + %.0f steam/s, net %.0f/s%n", firstNet / 60f, full / 60f,
+            usedItems, usedSteam, core.power.graph.getPowerBalance() * 60);
     }
 
     void cutoff(boolean cutSteam) {
@@ -278,6 +289,8 @@ public class ParadoxCheck extends Logic {
         var left = spawn(UnitTypes.mace, ally, -32, 0);
         var right = spawn(UnitTypes.mace, enemy, 32, 0);
         var air = spawn(UnitTypes.flare, ally, 24, 24);
+        // Keep the target alive through the pull. A destroyed flare can drift before detonation.
+        air.maxHealth = air.health = 10000;
         var far = spawn(UnitTypes.flare, enemy, 0, -176);
         var blueWall = place(0, 2, Blocks.thoriumWall, ally);
         var redWall = place(0, -2, Blocks.thoriumWall, enemy);
@@ -287,7 +300,7 @@ public class ParadoxCheck extends Logic {
         check(!core.isValid() && Groups.bullet.count(b -> b.type == reactor.destroyBullet && b.team == Team.derelict) == 1,
             "expected a single neutral collapse field");
         ticks((int)reactor.destroyBullet.lifetime - 3);
-        check(left.dst(core) < 32 && right.dst(core) < 32 && air.dst(core) < 33,
+        check(left.dst(core) < 32 && right.dst(core) < 32 && air.isValid() && air.dst(core) < 33,
             "field did not pull both teams, ground and air");
         float blueBefore = blueWall.health, redBefore = redWall.health;
         float leftBefore = left.health, rightBefore = right.health;

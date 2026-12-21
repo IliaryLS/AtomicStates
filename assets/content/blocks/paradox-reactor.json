@@ -12,15 +12,22 @@
   "canOverdrive": false,
   "itemCapacity": 15,
   "liquidCapacity": 180,
-  "itemDuration": 12,
+  "itemDuration": 6,
   "warmupSpeed": 0.0012,
   "powerProduction": 525,
   "consumes": {
     "power": 105,
-    "item": "dp-entangle-operator",
+    "items": {
+      "items": [
+        {
+          "item": "dp-entangle-operator",
+          "amount": 6
+        }
+      ]
+    },
     "liquid": {
       "liquid": "dp-steam-water",
-      "amount": 1
+      "amount": 2
     }
   },
   "ambientSound": "loopTech",
