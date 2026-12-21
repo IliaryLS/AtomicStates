@@ -1,0 +1,57 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "default",
+  "generateIcons": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "color": "78dcf4",
+  "speedMultiplier": 0,
+  "disarm": true,
+  "parentizeApplyEffect": true,
+  "applyEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "sides": 4,
+        "sizeFrom": 20,
+        "sizeTo": 11,
+        "rotation": 45,
+        "strokeFrom": 1.2,
+        "strokeTo": 0.7,
+        "lifetime": 14,
+        "colorFrom": "efffffed",
+        "colorTo": "78dcf433",
+        "lightOpacity": 0.45,
+        "lightColor": "78dcf4",
+        "lightScl": 2,
+        "interp": "pow3Out",
+        "followParent": true
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 4,
+        "rotationSpacing": 90,
+        "rotationOffset": 45,
+        "effect": {
+          "type": "TriangleEffect",
+          "widthFrom": 5,
+          "widthTo": 2,
+          "heightFrom": 7,
+          "heightTo": 3,
+          "lifetime": 14,
+          "startX": 21,
+          "endX": 11,
+          "offset": 180,
+          "useRotation": true,
+          "interp": "pow3Out",
+          "colorFrom": "ffffffff",
+          "colorTo": "78dcf470",
+          "followParent": true
+        }
+      }
+    ]
+  }
+}

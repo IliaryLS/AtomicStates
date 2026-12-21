@@ -1,0 +1,317 @@
+{
+  "type": "PowerTurret",
+  "category": "turret",
+  "size": 4,
+  "range": 240,
+  "shootY": 12,
+  "rotateSpeed": 2.2,
+  "shootCone": 3,
+  "consumes": {
+    "power": 90
+  },
+  "reload": 220,
+  "shoot": {
+    "type": "ShootPattern",
+    "shots": 3,
+    "shotDelay": 18
+  },
+  "shootType": {
+    "type": "MultiBulletType",
+    "bullets": [
+      {
+        "type": "ContinuousLaserBulletType",
+        "damage": 96,
+        "length": 228,
+        "lifetime": 15,
+        "fadeTime": 2,
+        "damageInterval": 4,
+        "pierceCap": -1,
+        "status": "dp-daze",
+        "statusDuration": 60,
+        "smokeEffect": "none",
+        "shootEffect": "none",
+        "hitEffect": {
+          "type": "ParticleEffect",
+          "particles": 3,
+          "line": true,
+          "cone": 170,
+          "length": 8,
+          "lenFrom": 3.5,
+          "lenTo": 0,
+          "strokeFrom": 0.9,
+          "strokeTo": 0,
+          "lightOpacity": 0,
+          "lifetime": 9,
+          "colorFrom": "f0dcffff",
+          "colorTo": "b67dff00"
+        },
+        "despawnEffect": "none",
+        "width": 5.2,
+        "strokeFrom": 1.5,
+        "strokeTo": 0.42,
+        "frontLength": 4,
+        "backLength": 2,
+        "oscMag": 0.36,
+        "lightStroke": 18,
+        "colors": [
+          "6c33c24d",
+          "b67dffae",
+          "d9aeffff",
+          "fffcffff"
+        ],
+        "hitColor": "b67dff",
+        "lightColor": "b67dff"
+      },
+      {
+        "type": "BasicBulletType",
+        "speed": 0.001,
+        "damage": 0,
+        "collides": false,
+        "hittable": false,
+        "absorbable": false,
+        "reflectable": false,
+        "keepVelocity": false,
+        "width": 0,
+        "height": 0,
+        "lifetime": 72,
+        "fragOnHit": false,
+        "fragOnDespawn": true,
+        "fragRandomSpread": 0,
+        "fragOffsetMin": 0,
+        "fragOffsetMax": 0,
+        "fragBullets": 1,
+        "fragBullet": {
+          "type": "MultiBulletType",
+          "bullets": [
+            {
+              "type": "LaserBulletType",
+              "length": 228,
+              "damage": 620,
+              "status": "dp-phasepause",
+              "statusDuration": 14,
+              "lifetime": 7,
+              "smokeEffect": "none",
+              "shootEffect": "none",
+              "hitEffect": {
+                "type": "MultiEffect",
+                "effects": [
+                  {
+                    "type": "WaveEffect",
+                    "sides": 8,
+                    "sizeFrom": 2,
+                    "sizeTo": 17,
+                    "strokeFrom": 2.7,
+                    "strokeTo": 0,
+                    "lifetime": 12,
+                    "colorFrom": "fff1dfff",
+                    "colorTo": "ff8a4700",
+                    "lightOpacity": 0.4,
+                    "lightColor": "ff8a47",
+                    "lightScl": 2,
+                    "interp": "pow2Out"
+                  },
+                  {
+                    "type": "ParticleEffect",
+                    "particles": 7,
+                    "line": true,
+                    "cone": 180,
+                    "length": 24,
+                    "lenFrom": 8,
+                    "lenTo": 1,
+                    "strokeFrom": 1.35,
+                    "strokeTo": 0,
+                    "lightOpacity": 0.18,
+                    "lightColor": "ff8a47",
+                    "lifetime": 17,
+                    "colorFrom": "fff0cdff",
+                    "colorTo": "ff8a4700",
+                    "interp": "pow2Out"
+                  }
+                ]
+              },
+              "despawnEffect": "none",
+              "width": 16,
+              "sideWidth": 1.2,
+              "sideLength": 16,
+              "sideAngle": 48,
+              "pierceCap": -1,
+              "colors": [
+                "ff733c5c",
+                "ff9c4bff",
+                "fff0c2ff",
+                "ffffffff"
+              ],
+              "hitColor": "ff8a47",
+              "lightColor": "ff8a47",
+              "laserEffect": {
+                "type": "WaveEffect",
+                "sides": 4,
+                "sizeFrom": 13,
+                "sizeTo": 1,
+                "strokeFrom": 1,
+                "strokeTo": 3,
+                "lifetime": 7,
+                "colorFrom": "ff8a4780",
+                "colorTo": "fff8de00",
+                "lightColor": "ff8a47",
+                "lightOpacity": 0.65,
+                "lightScl": 4
+              }
+            },
+            {
+              "type": "LaserBulletType",
+              "length": 228,
+              "damage": 0.001,
+              "status": "invincible",
+              "statusDuration": 14,
+              "lifetime": 1,
+              "smokeEffect": "none",
+              "shootEffect": "none",
+              "hitEffect": "none",
+              "despawnEffect": "none",
+              "laserEffect": "none",
+              "pierceCap": -1,
+              "width": 0,
+              "sideLength": 0,
+              "sideWidth": 0,
+              "lightOpacity": 0,
+              "colors": [
+                "00000000",
+                "00000000",
+                "00000000"
+              ]
+            }
+          ],
+          "smokeEffect": "none",
+          "shootEffect": "none",
+          "hitEffect": "none",
+          "despawnEffect": "none"
+        },
+        "smokeEffect": "none",
+        "shootEffect": "none",
+        "hitEffect": "none",
+        "despawnEffect": "none",
+        "lightRadius": 0
+      }
+    ],
+    "smokeEffect": "none",
+    "shootEffect": "none",
+    "hitEffect": "none",
+    "despawnEffect": "none"
+  },
+  "credit": "DP-原子物态",
+  "databaseTag": "turret",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "health": 4650,
+  "armor": 12,
+  "requirements": [
+    {
+      "item": "silicon",
+      "amount": 640
+    },
+    {
+      "item": "plastanium",
+      "amount": 320
+    },
+    {
+      "item": "phase-fabric",
+      "amount": 260
+    },
+    {
+      "item": "surge-alloy",
+      "amount": 200
+    },
+    {
+      "item": "dp-myriad-alloy",
+      "amount": 90
+    },
+    {
+      "item": "dp-entangle-operator",
+      "amount": 180
+    }
+  ],
+  "targetAir": true,
+  "targetGround": true,
+  "targetBlocks": true,
+  "predictTarget": false,
+  "shootSound": "shootLancer",
+  "recoil": 0.55,
+  "recoilTime": 14,
+  "cooldownTime": 45,
+  "shake": 1.6,
+  "heatColor": "ffffffff",
+  "outlineIcon": false,
+  "fullOverride": "dp-caesura-full",
+  "drawer": {
+    "type": "DrawTurret"
+  },
+  "smokeEffect": "none",
+  "shootEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "sides": 4,
+        "sizeFrom": 1,
+        "sizeTo": 10,
+        "rotation": 45,
+        "strokeFrom": 2,
+        "strokeTo": 0,
+        "lifetime": 11,
+        "colorFrom": "fff9ff",
+        "colorTo": "b67dff00",
+        "lightColor": "b67dff",
+        "lightOpacity": 0.55,
+        "lightScl": 3,
+        "interp": "pow2Out"
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "randLength": false,
+        "line": true,
+        "cap": false,
+        "cone": 0,
+        "baseLength": 0.2,
+        "length": 0,
+        "useRotation": true,
+        "lenFrom": 227.8,
+        "lenTo": 227.8,
+        "strokeFrom": 0.35,
+        "strokeTo": 0.85,
+        "lightOpacity": 0,
+        "lifetime": 72,
+        "colorFrom": "b67dff70",
+        "colorTo": "ffc081bd",
+        "colorInterp": "pow3In",
+        "clip": 255
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "randLength": false,
+        "line": true,
+        "cap": false,
+        "cone": 0,
+        "baseLength": 1,
+        "length": 212,
+        "lenFrom": 9,
+        "lenTo": 15,
+        "strokeFrom": 1.2,
+        "strokeTo": 2.5,
+        "lightOpacity": 0.65,
+        "lightColor": "ff8a47",
+        "useRotation": true,
+        "interp": "pow2In",
+        "lifetime": 72,
+        "colorFrom": "d6baff95",
+        "colorTo": "fff5ccff",
+        "clip": 255
+      }
+    ]
+  },
+  "hideDetails": false
+}
