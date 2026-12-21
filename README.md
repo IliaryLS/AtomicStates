@@ -1,10 +1,18 @@
 # 原子物态 · Atomic States
 
-以赛普罗为主的 Mindustry DataPatcher 内容包。初始基线来自 V1.1 的 `AtomicStatesAssets.zip`，本地参考版本为 Mindustry v160.8 和 PatchEditor v1.19。
+以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
+
+## V3.0 · 跃迁门与单位改装
+
+[下载 V3.0](https://github.com/IliaryLS/AtomicStates/releases/tag/v3.0) · [世处部署](scripts/README.md) · [热量系统](docs/myriad-heat.md)
+
+直接游玩请下载地图合集，解压后导入其中一张 `.msav` 并新开一局。三张地图均已内置内容包和世处。制图时按单位建造倍率选用标准或双倍 DP。发行包采用无损压缩，完整素材保留在 `assets/`。
+
+- 跃迁门可以在同队两座门之间转运单位和建筑载荷。全队仅剩一辆移动核心时，请勿将它送入跃迁门，运输期间可能判负。
+- 车前草系支持采矿、治疗和压制。浮光系包含对空拦截机、隐形轰炸机和天衡。
+- 万象合金热量系统支持临界蒸汽储热与释热。纠缠物流按队独立调度，移动核心收起时可将溢出的物资留在全队共享缓存中。
 
 ## V2.0 · 万象合金与纠缠物流
-
-[集成草稿 #6](https://github.com/IliaryLS/AtomicStates/pull/6) 汇集本轮内容。[验收清单 #10](https://github.com/IliaryLS/AtomicStates/issues/10) 跟踪客户端、编辑器和联机结果。当前版本仍在验收。
 
 | 模块 | 本轮内容 | 跟踪 |
 | --- | --- | --- |
