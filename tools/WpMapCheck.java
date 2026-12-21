@@ -13,14 +13,18 @@ import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.entities.abilities.StatusFieldAbility;
 import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.game.Team;
+import mindustry.gen.Building;
 import mindustry.gen.Groups;
 import mindustry.io.*;
 import mindustry.logic.LAssembler;
 import mindustry.logic.LExecutor;
 import mindustry.logic.MessageType;
 import mindustry.type.weapons.RepairBeamWeapon;
+import mindustry.world.Edges;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.storage.StorageBlock;
+import mindustry.world.blocks.storage.StorageBlock.StorageBuild;
 import mindustry.world.blocks.units.Reconstructor;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -31,11 +35,14 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe|--miners]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe|--miners|--entangle]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
  * --miners [scripts] compares the two miner-related programs on P, C or A
  * and runs the actual map without replacing any code or adding test devices.
+ * --entangle [scripts] checks both per-team programs and their links on P, C
+ * or A. Only these processors run. Both storage types are also tested on
+ * a temporary Core Shard after the run. All edits are in memory.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
@@ -45,7 +52,9 @@ public class WpMapCheck implements ApplicationListener {
     private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
         "doralia-ecology", "doralia-mining",
         "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
-        "entangle-logistics-3", "entangle-logistics-5");
+        "entangle-logistics-3", "entangle-logistics-5",
+        "entangle-operator-1", "entangle-operator-2", "entangle-operator-3", "entangle-operator-5");
+    private static final Set<String> ENTANGLE = Set.of("entangle-logistics", "entangle-operator");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
         "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
@@ -107,8 +116,18 @@ public class WpMapCheck implements ApplicationListener {
                     }
                 }
                 checkLastCore();
+            } else if (argv.length > 1 && argv[1].equals("--entangle")) {
+                int[] owners = switch (map.plainName()) {
+                    case "辐射病 - 原子物态4队（测试）PvP" -> PLAYERS;
+                    case "AS-原子物态 DP测试——蓝图实验室1.58" -> new int[]{1,4,5,6,7,8,9,10,11,12,13,14};
+                    case "原子物态打机械推进" -> new int[]{1};
+                    default -> throw new IllegalArgumentException("unknown entanglement layout " + map.plainName());
+                };
+                inventory(owners);
+                advanceEntangle(owners);
+                checkMergedPorts();
             } else {
-                inventory();
+                inventory(null);
                 if (argv.length > 1 && argv[1].equals("--miners")) {
                     logic.play();
                     Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
@@ -124,6 +143,7 @@ public class WpMapCheck implements ApplicationListener {
     private static String identify(String code) {
         if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
+        if (code.contains("@dp-operator-synthesizer") && code.contains("op rand salt ")) return "entangle-operator";
         if (code.contains("@scathe-missile") && code.contains("@titanium")) return "scathe-antimissile";
         // Mining also references doralia.team and the activated crystal.
         if (code.contains("@status-dp-lilium-dwell") && code.contains("@dp-ore-doralia-trace")) return "doralia-mining";
@@ -142,16 +162,22 @@ public class WpMapCheck implements ApplicationListener {
         return HexFormat.of().formatHex(bytes).substring(0, 16);
     }
 
-    private void inventory() throws Exception {
+    private void inventory(int[] entangleOwners) throws Exception {
         int total = 0;
         boolean minersOnly = argv.length > 1 && argv[1].equals("--miners");
         var missing = new TreeSet<String>();
-        String logisticsCode = null;
+        var teamPrograms = new HashMap<String, String>();
         var src = Path.of(argv.length > 2 ? argv[2] : "scripts");
         for (var b : Groups.build) {
             if (!(b instanceof LogicBuild l) || !b.block.privileged) continue;
             total++;
             String name = identify(l.code);
+            if (entangleOwners != null && "mcv-core".equals(name)) {
+                // The MCV script reserves this tile even when no building occupies it.
+                var pad = world.tile(l.tileX()+2, l.tileY());
+                require(pad != null && pad.block() == Blocks.air, "MCV staging tile obstructed at " + pad);
+            }
+            if (entangleOwners != null && (name == null || !ENTANGLE.contains(name))) continue;
             if ("plantago-logistics".equals(name)) {
                 require(argv.length == 1, "obsolete drone processor at " + b.tileX() + "," + b.tileY());
                 System.out.println("Obsolete drone processor at " + b.tileX() + "," + b.tileY());
@@ -175,27 +201,35 @@ public class WpMapCheck implements ApplicationListener {
                 var t = world.tile(link.x, link.y);
                 System.out.printf("  %s=(%d,%d) %s%n", link.name, link.x, link.y, t == null ? "OUTSIDE" : t.block());
             }
-            if (name.equals("entangle-logistics"))
+            if (name.equals("entangle-operator"))
                 raw.lines().filter(s -> s.startsWith("set logScale ") || s.startsWith("set blockReward ")
                     || s.startsWith("sensor synEff ")).distinct().forEach(s -> System.out.println("  " + s));
-            if (minersOnly || argv.length > 2) require(raw.equals(ref), "script mismatch " + name);
-            if (name.equals("entangle-logistics")) {
-                if (argv.length > 1) require(logisticsCode == null || logisticsCode.equals(raw),
-                    "per-team logistics programs differ");
-                logisticsCode = raw;
+            if (entangleOwners != null || minersOnly || argv.length > 2)
+                require(raw.equals(ref), "script mismatch " + name);
+            if (ENTANGLE.contains(name)) {
+                var first = teamPrograms.putIfAbsent(name, raw);
+                if (argv.length > 1) require(first == null || first.equals(raw), "per-team programs differ for " + name);
                 name += "-" + b.team.id;
             }
             if (processors.put(name, l) != null && argv.length > 1)
                 throw new IllegalStateException("duplicate processor " + name);
         }
         var absent = new TreeSet<>(minersOnly ? MINER_PROGRESS.keySet() : SUITE);
+        if (entangleOwners != null) {
+            absent.clear();
+            for (int id : entangleOwners) for (String name : ENTANGLE) absent.add(name + "-" + id);
+        }
         absent.removeAll(processors.keySet());
         System.out.printf("privileged=%d missingScripts=%s missingDP=%s%n", total, absent, missing);
         if (argv.length > 1) {
             require(missing.isEmpty(), "unresolved DP references " + missing);
             require(absent.isEmpty(), "missing processors " + absent);
-            if (!minersOnly) require(total == SUITE.size(), "unexpected processor count " + total);
             require(!state.rules.disableWorldProcessors, "map disables world processors");
+            if (entangleOwners != null) {
+                require(processors.size() == entangleOwners.length * 2, "unexpected entanglement owner");
+                return;
+            }
+            if (!minersOnly) require(total == SUITE.size(), "unexpected processor count " + total);
             for (String suffix : List.of("plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil")) {
                 String id = "dp-" + suffix;
                 var type = content.unit(id);
@@ -734,7 +768,7 @@ public class WpMapCheck implements ApplicationListener {
             && world.tile(mcv.tileX()+2, mcv.tileY()).block() == Blocks.air, "bad cell1 or staging tile");
         for (var entry : processors.entrySet()) {
             var wp = entry.getValue();
-            require(wp.enabled && (entry.getKey().startsWith("entangle-logistics-") || wp.team.id == 1),
+            require(wp.enabled && (entry.getKey().startsWith("entangle-") || wp.team.id == 1),
                 "disabled or wrong owner " + wp);
         }
         var event = processors.get("radiation-sickness");
@@ -808,15 +842,12 @@ public class WpMapCheck implements ApplicationListener {
         System.out.println("PASS save/load and one-shot event");
         // Resume the saved game before checking live links. A saved instruction
         // counter alone can be nonzero even while the world is still paused.
-        var oldFrames = new HashMap<Integer, Double>();
-        for (int id : PLAYERS) oldFrames.put(id, liveLogistics(id).executor.optionalVar("frameCnt").num());
+        var oldFrames = entangleFrames();
         double savedTick = state.tick;
         state.set(GameState.State.playing);
         advanceMiners();
         require(state.tick > savedTick, "world did not resume after reload");
-        for (int id : PLAYERS)
-            require(liveLogistics(id).executor.optionalVar("frameCnt").num() > oldFrames.get(id),
-                "logistics did not resume after reload for " + id);
+        checkEntangleProgress(oldFrames);
         for (var wp : processors.values()) {
             var loaded = (LogicBuild)world.tile(wp.tileX(), wp.tileY()).build;
             require(loaded.enabled, "disabled after reload " + loaded);
@@ -835,48 +866,159 @@ public class WpMapCheck implements ApplicationListener {
         checkElimination();
     }
 
-    private LogicBuild liveLogistics(int id) {
-        var original = processors.get("entangle-logistics-" + id);
-        return (LogicBuild)world.tile(original.tileX(), original.tileY()).build;
+    private LogicBuild live(String name) {
+        var original = processors.get(name);
+        var current = world.build(original.tileX(), original.tileY());
+        require(current instanceof LogicBuild && current.block == Blocks.worldProcessor && current.enabled,
+            "missing or disabled " + name);
+        var wp = (LogicBuild)current;
+        require(wp.executor.privileged && !wp.executor.stop && wp.executor.instructions.length > 0 &&
+            wp.executor.instructions.length <= 1000, "invalid or stopped " + name);
+        return wp;
+    }
+
+    private Map<String, Double> entangleFrames() {
+        var frames = new TreeMap<String, Double>();
+        for (String name : processors.keySet()) if (name.startsWith("entangle-"))
+            frames.put(name, live(name).executor.optionalVar("frameCnt").num());
+        return frames;
+    }
+
+    private void checkEntangleProgress(Map<String, Double> before) {
+        entangleFrames().forEach((name, value) -> require(value > before.get(name), "stalled " + name));
+    }
+
+    // Mixed maps can contain hundreds of helpers. Do not run or replace any
+    // of those while checking the deployed logistics and operator programs.
+    private void advanceEntangle(int[] owners) {
+        state.teams.updateTeamStats();
+        var programs = processors.keySet().stream().map(this::live).toList();
+        var before = entangleFrames();
+        for (int i=0; i<180; i++) {
+            Time.delta = 1f;
+            state.tick++;
+            logicVars.update();
+            for (var wp : programs) {
+                wp.updateConsumption();
+                wp.updateTile();
+            }
+            if (i==59) {
+                checkEntangleProgress(before);
+                before = entangleFrames();
+            }
+        }
+        checkEntangleProgress(before);
+        checkEntangleWiring(owners);
+        System.out.println("PASS both embedded entanglement programs advanced for " + Arrays.toString(owners));
     }
 
     private void checkLogisticsCells() {
         var mcv = (LogicBuild)world.tile(0,0).build;
-        var used = new HashSet<mindustry.gen.Building>();
-        var ranges = new HashSet<Integer>();
         require(mcv.optionalLink("cell1") == world.tile(1,0).build, "MCV storage changed");
-        used.add(mcv.optionalLink("cell1"));
-        for (int id : PLAYERS) {
-            var wp = liveLogistics(id);
+        checkEntangleWiring(PLAYERS);
+    }
+
+    private void checkEntangleWiring(int[] owners) {
+        for (String name : List.of("dp-entangle-anchor", "dp-entangle-vault"))
+            require(content.block(name) instanceof StorageBlock storage && storage.coreMerge,
+                "missing coreMerge for " + name);
+        var used = new HashMap<mindustry.gen.Building, LogicBuild>();
+        var ranges = new HashSet<Integer>();
+        for (int id : owners) {
+            var wp = live("entangle-logistics-" + id);
+            var operator = live("entangle-operator-" + id);
+            for (var program : List.of(wp, operator)) {
+                require(program.team.id == id && program.executor.optionalVar("ti").numi() == id
+                    && program.executor.optionalVar("frameCnt").numi() > 0, "wrong owner or idle " + program);
+            }
+            require(operator.links.isEmpty() && operator.executor.links.length == 0, "linked operator " + id);
+            require(operator.executor.optionalVar("logScale").numi() == 40 &&
+                operator.executor.optionalVar("blockReward").numi() == 8, "unexpected operator rates " + id);
             var ex = wp.executor;
-            var scratch = wp.optionalLink("cell1");
-            require(wp.team.id == id && ex.optionalVar("ti").numi() == id
-                && ex.optionalVar("frameCnt").numi() > 0, "wrong logistics owner " + id);
-            require(wp.links.size == 1 && scratch != null && scratch.block == Blocks.worldCell
-                && scratch.team == wp.team && ex.optionalVar("cell1").obj() == scratch
-                && used.add(scratch), "invalid or shared cell for " + id);
+            require(wp.links.size == 2 && ex.links.length == 2, "logistics requires two private cells for " + id);
+            for (String key : List.of("cell1", "cell2")) {
+                var cell = wp.optionalLink(key);
+                require(cell != null && cell.block == Blocks.worldCell && cell.team == wp.team
+                    && ex.optionalVar(key).obj() == cell && used.put(cell, wp) == null,
+                    "invalid or shared " + key + " for " + id);
+            }
             for (String name : List.of("aBase", "vBase", "lineBase")) {
                 int base = ex.optionalVar(name).numi();
-                int limit = name.equals("lineBase") ? 12 : 64;
+                int limit = name.equals("lineBase") ? 12 : 96;
                 for (int i=0; i<limit; i++) require(ranges.add(base+i), "marker collision " + base);
             }
         }
-        System.out.println("PASS four owners, five private cells including MCV, distinct marker ranges");
+        for (var b : Groups.build) if (b instanceof LogicBuild other) for (var link : other.links) {
+            var owner = used.get(world.build(link.x, link.y));
+            require(owner == null || owner == other, "second processor linked to private memory " + other);
+        }
+        System.out.printf("PASS %d logistics/operator pairs, %d private cells, distinct marker ranges%n",
+            owners.length, used.size());
     }
 
-    // Mutate only the in-memory copy after the map, event and save assertions.
-    // Five requests per team in one pass require the linked queue. Advance
-    // one processor at a time to detect writes to an unserved team immediately.
+    private static void requireMerged(Building port, Building core) {
+        require(port instanceof StorageBuild storage && storage.linkedCore == core && port.items == core.items
+            && port.enabled && port.team == core.team, "unmerged or disabled port " + port);
+    }
+
+    // Do this only after exercising all shipped programs. Use the actual DP
+    // blocks without overriding coreMerge, forcing links or moving map devices.
+    private static void checkMergedPorts() {
+        var team = Arrays.stream(Team.all).filter(t -> t.id > 14 && t.core()==null).findFirst().orElseThrow();
+        var anchor = content.block("dp-entangle-anchor");
+        var vault = content.block("dp-entangle-vault");
+        require(anchor.size==1 && vault.size==2 && anchor.itemCapacity==60 && vault.itemCapacity==200,
+            "unexpected port sizes or capacities");
+        outer: for (var tile : world.tiles) {
+            int x = tile.x, y = tile.y;
+            if (x<3 || x+2>=world.width() || y<1 || y+1>=world.height()) continue;
+            for (int dx=-3; dx<=2; dx++) for (int dy=-1; dy<=1; dy++)
+                if (world.tile(x+dx,y+dy).block()!=Blocks.air) continue outer;
+            tile.setBlock(Blocks.coreShard, team);
+            var core = team.core();
+            int before = core.storageCapacity;
+            world.tile(x+2,y).setBlock(anchor, team);
+            world.tile(x-3,y).setBlock(vault, team);
+            core.onProximityUpdate();
+            requireMerged(world.build(x+2,y), core);
+            requireMerged(world.build(x-3,y), core);
+            require(core.storageCapacity==before+anchor.itemCapacity+vault.itemCapacity,
+                "contact ports did not add capacity");
+            System.out.println("PASS both native ports share core inventory and add 60 + 200 capacity");
+            return;
+        }
+        throw new IllegalStateException("no empty core port test site");
+    }
+
+    // All measured core supply must flow through a real, unfiltered output.
+    private static void installSender(Team team) {
+        var core = team.core();
+        var anchor = content.block("dp-entangle-anchor");
+        outer: for (var edge : Edges.getEdges(core.block.size)) {
+            var tile = world.tile(core.tileX()+edge.x,core.tileY()+edge.y);
+            if (tile==null || tile.block()!=Blocks.air) continue;
+            for (int d=0; d<4; d++)
+                if (tile.nearby(d)!=null && tile.nearby(d).block()==Blocks.unloader) continue outer;
+            tile.setBlock(anchor,team);
+            core.onProximityUpdate();
+            requireMerged(tile.build,core);
+            return;
+        }
+        throw new IllegalStateException("no free output tile near " + core);
+    }
+
+    // Advance one reloaded processor at a time. The other teams must
+    // receive neither a debit nor a delivery, even during the sample pass.
     private void checkReloadedRefill() {
         var fuel = content.item("dp-entangle-operator");
-        var copper = mindustry.content.Items.copper;
         for (int id : PLAYERS) {
             var team = Team.get(id);
             require(team.core() != null, "missing player core " + id);
+            installSender(team);
             var source = team.core().items;
             source.clear();
-            source.set(copper, 1000+id);
-            source.set(fuel, 1030+id);
+            source.set(Items.copper, 1005+id);
+            source.set(fuel, 1035+id);
             for (int i=0; i<5; i++) {
                 int x=110+i*5, y=80+id*10;
                 world.tile(x,y).setBlock(content.block("dp-entangle-vault"), team);
@@ -885,33 +1027,81 @@ public class WpMapCheck implements ApplicationListener {
             }
         }
         state.teams.updateTeamStats();
-        var served = new HashSet<Integer>();
-        for (int id : PLAYERS) {
-            var wp = liveLogistics(id);
-            var frame = wp.executor.optionalVar("frameCnt");
-            int start = frame.numi();
-            for (int i=0; i<50 && frame.numi()==start; i++) {
-                Time.delta=1;
-                state.tick++;
-                logicVars.update();
-                wp.updateTile();
+        for (int pass=0; pass<3; pass++) {
+            if (pass==2) {
+                var saved = Core.settings.getDataDirectory().child("samples.msav");
+                SaveIO.write(saved);
+                SaveIO.load(saved);
+                state.set(GameState.State.playing);
+                state.teams.updateTeamStats();
+                for (int id : PLAYERS) for (int i=0; i<5; i++) {
+                    var v = world.build(110+i*5,80+id*10).items;
+                    require(v.get(Items.copper)==1 && v.get(fuel)==199, "lost sample on reload");
+                    v.remove(Items.copper,1);
+                    v.set(fuel,200);
+                }
             }
-            require(frame.numi()==start+1 && wp.executor.optionalVar("spool").obj()==wp.optionalLink("cell1"),
-                "reloaded processor did not use its own memory " + id);
-            served.add(id);
-            for (int owner : PLAYERS) {
-                var stock = Team.get(owner).core().items;
-                int count = served.contains(owner) ? 200 : 0;
-                require(stock.get(copper)==1000+owner-5*count && stock.get(fuel)==1030+owner-5*count,
-                    "wrong debit on team " + owner + " while running " + id);
-                for (int i=0; i<5; i++) {
-                    var v = world.tile(110+i*5,80+owner*10).build.items;
-                    require(v.get(copper)==count && v.get(fuel)==200-count,
-                        "wrong receipt on team " + owner + " while running " + id);
+            var served = new HashSet<Integer>();
+            for (int id : PLAYERS) {
+                refillPass(id, null);
+                served.add(id);
+                for (int owner : PLAYERS) {
+                    var stock = Team.get(owner).core().items;
+                    int count = switch (pass) {
+                        case 0 -> served.contains(owner) ? 1 : 0; // Initial sample.
+                        case 1 -> 1; // Holding it must not request more.
+                        default -> served.contains(owner) ? 200 : 0; // Consumed.
+                    };
+                    int debit = 5 * (count + (pass==2 ? 1 : 0));
+                    require(stock.get(Items.copper)==1005+owner-debit && stock.get(fuel)==1035+owner-debit,
+                        "wrong debit on team " + owner + " pass " + pass + " running " + id);
+                    for (int i=0; i<5; i++) {
+                        var v = world.build(110+i*5,80+owner*10).items;
+                        require(v.get(Items.copper)==count && v.get(fuel)==200-count,
+                            "wrong receipt on team " + owner + " pass " + pass + " running " + id);
+                    }
                 }
             }
         }
-        System.out.println("PASS reloaded logistics delivered 4 x 5 x 200, no foreign debits or receipts");
+        System.out.println("PASS 4 x 5 samples held at 1, saved, consumed and refilled to 200 without foreign writes");
+    }
+
+    // Infinite supply only during the large-network warmup. Retain per-tick
+    // accounting for both sample and bulk transfers before the measured run.
+    private void refillPass(int id, mindustry.gen.Building[] stores) {
+        var wp = live("entangle-logistics-" + id);
+        var frame = wp.executor.optionalVar("frameCnt");
+        var core = Team.get(id).core();
+        requireMerged(core.proximity.find(b -> b.block==content.block("dp-entangle-anchor")),core);
+        var source = core.items;
+        var fuel = content.item("dp-entangle-operator");
+        int start = frame.numi();
+        int previous = 0;
+        for (int i=0; i<500 && frame.numi()==start; i++) {
+            if (stores!=null) {
+                source.set(Items.copper,3000);
+                source.set(fuel,3000);
+            }
+            Time.delta=1;
+            state.tick++;
+            logicVars.update();
+            wp.updateConsumption();
+            wp.updateTile();
+            if (stores!=null) {
+                int total = 0;
+                for (var vault : stores) {
+                    int stock = vault.items.get(Items.copper);
+                    require(stock == 200-vault.items.get(fuel), "preload vault ledger team " + id);
+                    total += stock;
+                }
+                require(total-previous == 3000-source.get(Items.copper)
+                    && total-previous == 3000-source.get(fuel), "preload core ledger team " + id);
+                previous = total;
+            }
+        }
+        require(frame.numi()==start+1 && wp.executor.optionalVar("spool").obj()==wp.optionalLink("cell1")
+            && wp.executor.optionalVar("ledger").obj()==wp.optionalLink("cell2"),
+            "reloaded processor did not use its own memory " + id);
     }
 
     private void checkElimination() {
@@ -945,6 +1135,7 @@ public class WpMapCheck implements ApplicationListener {
         int low=99;
         for (int t=0; t<PLAYERS.length; t++) {
             var team=Team.get(PLAYERS[t]);
+            installSender(team);
             var source=team.core().items;
             source.clear();
             for (var item : others) source.set(item,500);
@@ -955,12 +1146,27 @@ public class WpMapCheck implements ApplicationListener {
                 world.tile(x,y).setBlock(content.block("dp-entangle-vault"),team);
                 stores[t][j]=world.tile(x,y).build;
                 var v=stores[t][j].items;
-                v.set(copper,99);
+                v.set(fuel,200);
                 for (var item : others) v.set(item,200);
                 world.tile(x,y+2).setBlock(Blocks.unloader,team);
             }
         }
         state.teams.updateTeamStats();
+        // Start the measured 3600 ticks at 99 copper as before, but only
+        // after all 96 wildcard requests have genuinely consumed a sample.
+        for (int t=0; t<PLAYERS.length; t++) {
+            refillPass(PLAYERS[t],stores[t]);
+            for (var vault : stores[t]) {
+                require(vault.items.get(copper)==1, "wrong initial sample " + vault);
+                vault.items.remove(copper,1);
+                vault.items.set(fuel,200);
+            }
+            refillPass(PLAYERS[t],stores[t]);
+            for (var vault : stores[t]) {
+                require(vault.items.get(copper)==200, "not activated " + vault);
+                vault.items.set(copper,99);
+            }
+        }
         for (int step=1; step<=3600; step++) {
             for (int t=0; t<PLAYERS.length; t++) {
                 var source=Team.get(PLAYERS[t]).core().items;

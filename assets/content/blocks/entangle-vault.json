@@ -9,7 +9,7 @@
   ],
   "size": 2,
   "health": 420,
-  "coreMerge": false,
+  "coreMerge": true,
   "hasItems": true,
   "itemCapacity": 200,
   "requirements": [
