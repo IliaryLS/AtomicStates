@@ -92,6 +92,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
         check(type("bulbil").lifetime == life, "standard lifetime");
         support("nelumbo");
         support("lycoris");
+        selfRepair();
         repair();
         repairQueue();
         companions();
@@ -139,7 +140,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
             name + " idle support fixture");
         for (var patient : new Unit[]{air, ground}) {
             if (t5) {
-                check(patient.health == 235 && patient.shield == 60, "lost repair/shield " + patient.type);
+                check(patient.health == 235 && patient.shield == 480, "lost repair/shield " + patient.type);
             } else {
                 check(patient.health > 100 && patient.hasEffect(content.statusEffect("dp-nelumbo-overdrive")),
                     "lost overdrive/healing " + patient.type);
@@ -175,6 +176,24 @@ public class PlantagoDroneCheck extends GlintGameplay {
         return bud;
     }
 
+    void selfRepair() {
+        fresh();
+        // No carrier or allied units in this fixture, so only the drone's own regeneration can heal it.
+        var bud = type("bulbil").spawn(blue, 80 * tilesize, 80 * tilesize);
+        check(bud.maxHealth == 150 && bud.armor == 0, "Bulbil durability");
+        bud.damage(12);
+        float before = bud.health;
+        for (int i = 1; i <= 60; i++) {
+            tick();
+            check(Math.abs(bud.health - before - 0.08f * i) < 0.001f, "Bulbil regen at tick " + i);
+        }
+        float rate = bud.health - before;
+        ticks(100);
+        check(bud.health == bud.maxHealth && bud.shield == 0 && Groups.unit.size() == 1,
+            "Bulbil isolated recovery");
+        System.out.printf("PASS isolated Bulbil recovers %.2f HP/s to full%n", rate);
+    }
+
     void repair() {
         fresh();
         type("lycoris").spawn(blue, 30 * tilesize, 80 * tilesize);
@@ -182,7 +201,8 @@ public class PlantagoDroneCheck extends GlintGameplay {
         world.tile(114, 83).setBlock(Blocks.titaniumWallLarge, red);
         var ally = world.build(118, 80);
         var enemy = world.build(114, 83);
-        ally.damage(180);
+        // Leave enough missing health for beam warmup and a full second at 81 HP/s.
+        ally.damage(300);
         enemy.damage(180);
         var hostile = UnitTypes.mono.spawn(red, 114 * tilesize, 78 * tilesize);
         hostile.controller(new NoAI());
@@ -215,7 +235,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
             }
             if (approached && i == measuring + 60) {
                 float rate = ally.health - start;
-                check(Math.abs(rate - 27) < 0.05f, "single-beam repair " + rate);
+                check(Math.abs(rate - 81) < 0.05f, "single-beam repair " + rate);
                 System.out.printf("PASS automatic allied building repair %.2f HP/s%n", rate);
             }
             if (!ally.damaged() && finished < 0) finished = i;

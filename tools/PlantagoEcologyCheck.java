@@ -84,6 +84,13 @@ public class PlantagoEcologyCheck extends GlintGameplay {
         return u;
     }
 
+    Unit miningAt(Team team, Tile tile, int offset) {
+        var u = parked("lilium", team, tile.x + offset, tile.y);
+        check(u.validMine(tile), "invalid Lilium mining fixture " + tile + " at offset " + offset);
+        u.mineTile(tile);
+        return u;
+    }
+
     Tile crystal(int x, int y) {
         var t = world.tile(x, y);
         t.setBlock(node, wild);
@@ -173,8 +180,7 @@ public class PlantagoEcologyCheck extends GlintGameplay {
         var item = content.item("dp-doralia");
         var t = deposit(50, 50, 0);
         var original = t.floor();
-        var u = parked("lilium", blue, 41, 50);
-        u.mineTile(t);
+        var u = miningAt(blue, t, -8);
         check(indexer.findClosestOre(u, item) == t, "fixture not indexed");
         tick();
         for (int stage = 1; stage <= 4; stage++) {
@@ -187,18 +193,18 @@ public class PlantagoEcologyCheck extends GlintGameplay {
 
         fresh(always);
         var shared = deposit(60, 60, 0);
-        parked("lilium", blue, 40, 60).mineTile(shared);
-        parked("lilium", red, 80, 60).mineTile(shared);
+        miningAt(blue, shared, -8);
+        miningAt(red, shared, 8);
         var copper = world.tile(110, 90);
         copper.setOverlay(Blocks.oreCopper);
-        parked("lilium", blue, 100, 90).mineTile(copper);
+        miningAt(blue, copper, -8);
         ticks(8);
         check(shared.overlay() == grades[2], "two independent rolls on one tile");
         check(copper.overlay() == Blocks.oreCopper, "touched another resource");
 
         fresh(always);
         var covered = deposit(50, 50, 3);
-        parked("lilium", blue, 41, 50).mineTile(covered);
+        miningAt(blue, covered, -8);
         for (int i = 0; i < 10 && wp.executor.optionalVar("grade").obj() == null; i++) tick();
         check(wp.executor.optionalVar("grade").obj() == grades[3], "fixture did not reach commit");
         covered.setBlock(Blocks.copperWall, red);
@@ -214,10 +220,9 @@ public class PlantagoEcologyCheck extends GlintGameplay {
             .replace("op div samples area interval", "set samples 1");
         fresh(fixed);
         var t = deposit(50, 50, 3);
-        var u = parked("lilium", blue, 27, 50);
-        u.mineTile(t);
+        var u = miningAt(blue, t, -8);
         ticks(6);
-        check(t.overlay() == grades[3], "regenerated under active mining");
+        check(u.mining() && u.mineTile == t && t.overlay() == grades[3], "regenerated under active mining");
         u.mineTile(null);
         for (int stage = 2; stage >= 0; stage--) {
             tick();
@@ -232,7 +237,7 @@ public class PlantagoEcologyCheck extends GlintGameplay {
         t.setBlock(Blocks.blastDrill, blue);
         ticks(4);
         check(t.overlay() == grades[2] && t.block() == Blocks.blastDrill, "regenerated under a drill");
-        System.out.println("PASS independent recovery, active miner excluded at 23 tiles, no resurrection");
+        System.out.println("PASS independent recovery, active miner excluded at 8 tiles, no resurrection");
     }
 
     void mining() {

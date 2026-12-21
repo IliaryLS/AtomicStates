@@ -2,6 +2,7 @@ import arc.Core;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
+import arc.files.ZipFi;
 import arc.graphics.Color;
 import arc.graphics.Pixmap;
 import arc.graphics.Texture;
@@ -21,20 +22,22 @@ import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.graphics.Layer;
+import mindustry.io.MapIO;
 import mindustry.mod.data.*;
 import mindustry.type.UnitType;
 import mindustry.type.weapons.RepairBeamWeapon.HealBeamMount;
 import static mindustry.Vars.*;
 
-/** v160.8 desktop check. Run in an isolated directory with assets/ and optionally vanilla assets-raw/sprites/units/. */
+/** v160.8 desktop check. Run in an isolated directory. A map or exported ZIP checks the ore atlas only. */
 public class PlantagoRender extends ClientLauncher {
     static final int width = 1440, height = 640;
     static Fi source, vanilla;
     static final String[] ids = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil"};
 
     public static void main(String[] args) {
-        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Expected assets/ [vanilla-units/]");
+        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Expected assets/ [vanilla-units/], pack.zip or map.msav");
         source = new Fi(args[0]);
+        if (source.extension().equals("zip")) source = new ZipFi(source);
         if (args.length == 2) vanilla = new Fi(args[1]);
         System.setProperty("mindustry.data.dir", new Fi("plantago-test-home").absolutePath());
         var cfg = new SdlConfig();
@@ -73,9 +76,13 @@ public class PlantagoRender extends ClientLauncher {
             });
         }
         state.data.load(assets);
+        checkOrePages("load");
+        // When building missing icons from raw sources the atlas is replaced before patches are reapplied.
         state.data.regenerateContentSprites(false);
+        if (source instanceof ZipFi) checkOrePages("exported sprite cache");
         state.data.reloadImages();
         state.data.reloadContent(false);
+        checkOrePages("reload");
         for (var a : state.data.getContent()) {
             if (a.errored) throw new AssertionError(a.name);
             if (a.warnings.any()) System.out.println("WARN " + a.name + " " + a.warnings);
@@ -133,6 +140,7 @@ public class PlantagoRender extends ClientLauncher {
             u.rotation = rotation;
             u.elevation = 1;
             u.shadowAlpha = 0;
+            u.shield = 0; // Keep the full force field out of the sprite lineup.
             u.draw();
             x += margin + half*2;
         }
@@ -179,17 +187,38 @@ public class PlantagoRender extends ClientLauncher {
             float h = span * 1.3f - UnitType.shadowTY, w = h * width / height;
             float dx = -UnitType.shadowTX / 2f, y = (h - UnitType.shadowTY) / 2f;
             frame(w, Color.valueOf("383c4b"));
-            ally(miner.name, w * 0.25f + dx, y, 90).draw();
+            var flyer = ally(miner.name, w * 0.25f + dx, y, 90);
             var reference = ally(peer.name, w * 0.75f + dx, y, 90);
-            reference.shield = 0; // An active Oct force field would obscure the other aircraft.
+            flyer.shield = reference.shield = 0; // Compare aircraft without overlapping force fields.
+            flyer.draw();
             reference.draw();
             save("compare-" + ids[i] + "-" + peers[i], width, height);
             Groups.clear();
         }
     }
 
+    static final String[] stages = {"", "-normal", "-poor", "-trace"};
+
+    // A valid atlas region on the ordinary sprite page draws as env-error in FloorRenderer.
+    static void checkOrePages(String phase) {
+        var env = Core.atlas.find("grass1").texture;
+        for (String stage : stages) {
+            var ore = content.block("dp-ore-doralia" + stage);
+            if (ore == null || !Core.atlas.has(ore.name) || !ore.fullIcon.found() ||
+                !ore.uiIcon.found() || ore.variantRegions.length != 3)
+                throw new AssertionError(phase + " missing ore base or icons: " + stage);
+            for (int i = 1; i <= 3; i++) {
+                String name = "dp-ore-un" + stage + i;
+                var region = ore.variantRegions[i - 1];
+                if (!Core.atlas.has(ore.name + i) || !region.found() || region != Core.atlas.find(name) ||
+                    region.texture != env || region.width != 32 || region.height != 32)
+                    throw new AssertionError(phase + " expected " + name + " on the floor texture page");
+            }
+        }
+        System.out.println("PASS " + phase + " Doralia 12/12 variants on the floor texture page");
+    }
+
     static void ores() {
-        var stages = new String[]{"","-normal","-poor","-trace"};
         frame(60, Color.valueOf("3b3d49"));
         for (int i = 0; i < stages.length; i++) {
             var t = content.block("dp-ore-doralia" + stages[i]);
@@ -288,7 +317,7 @@ public class PlantagoRender extends ClientLauncher {
 
         // Only the left formation is damaged, so the right formation shows shields in isolation.
         ally("dp-nelumbo", left, y, 90);
-        ally("dp-lycoris", right, y, 90);
+        Unit carrier = ally("dp-lycoris", right, y, 90);
         ally("dp-lilium", left-61, y+24, 70).health = 300;
         Unit escort = ally("dp-lilium", right+90, y+43, 110);
         ally("dp-lilium", left+59, y-28, 115).health = 360;
@@ -316,18 +345,19 @@ public class PlantagoRender extends ClientLauncher {
             // The patient updates after the emitter and uses one tick of the status immediately.
             int remaining = boosted ? 105 - 1 - tick % 90 : 0;
             if (patient.hasEffect(boost) != boosted || patient.getDuration(boost) != remaining ||
-                patient.health - before != (boosted ? 0.75f : 0f) ||
-                patient.speedMultiplier != (boosted ? 1.15f : 1f) ||
-                patient.reloadMultiplier != (boosted ? 1.25f : 1f) ||
-                patient.buildSpeedMultiplier != (boosted ? 1.3f : 1f))
+                patient.health - before != (boosted ? 1.5f : 0f) ||
+                patient.speedMultiplier != (boosted ? 2f : 1f) ||
+                patient.reloadMultiplier != (boosted ? 2f : 1f) ||
+                patient.buildSpeedMultiplier != (boosted ? 2f : 1f))
                 throw new AssertionError("Overdrive tick " + tick + " duration=" + patient.getDuration(boost)
                     + " heal=" + (patient.health-before) + " speed=" + patient.speedMultiplier
                     + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier);
-            if (escort.hasEffect(boost) || escort.shield != (tick / 120) * 60)
+            if (carrier.shield != 14000 || escort.hasEffect(boost) || escort.shield != (tick / 120) * 480)
                 throw new AssertionError("Unexpected support on right at tick " + tick);
         }
         System.out.println("SUPPORT hp=" + patient.health + " speed=" + patient.speedMultiplier
-            + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier + " shield=" + escort.shield);
+            + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier +
+            " shield=" + escort.shield + " barrier=" + carrier.shield);
         if (Groups.effect.count(e -> e.effect == Fx.heal) != 2 ||
             !Groups.effect.contains(e -> e.effect == Fx.overdriveWave) ||
             !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
@@ -355,12 +385,15 @@ public class PlantagoRender extends ClientLauncher {
         wall.damage(wall.maxHealth * 0.65f);
         float initial = wall.health;
         Unit patient = null;
+        // A late RepairAI lock can cost one 40-tick beam scan. Capture the following pulse,
+        // with enough time for the first drone to approach, acquire and warm up on its own.
+        final int arrival = 1801, capture = 2045;
         int firstId = -1, retireAt = -1;
         for (int tick = 1; tick <= 5400; tick++) {
-            if (tick == 1801) {
+            if (tick == arrival) {
                 // Show unit repair and shields alongside the independently targeted building beam.
                 patient = ally("dp-lilium", 155, 132, 30);
-                patient.health = 300;
+                patient.health = 200;
                 ally("dp-lilium", 155, 44, -30);
             }
             float before = wall.health;
@@ -384,16 +417,28 @@ public class PlantagoRender extends ClientLauncher {
             int expected = tick / 1800 - (retired ? 1 : 0);
             if (count != expected || (tick <= 1800 && wall.health != initial))
                 throw new AssertionError("Unexpected spawn or wall repair at tick " + tick + ", Bulbils=" + count);
-            if (tick == 1925) {
+            if (tick >= arrival && tick <= capture) {
+                // RepairFieldAbility stays ready when idle. It fires on arrival, then every
+                // 120 ticks. The shield has its own clock and first reaches Lilium at 1920.
+                int age = tick - arrival + 1;
+                float hp = 200 + age * 0.2f + 135 * (1 + (age - 1) / 120);
+                int shield = 480 * (age / 120);
+                if (Math.abs(patient.health - hp) > 0.05f || patient.shield != shield)
+                    throw new AssertionError("Lycoris support at tick " + tick + ", hp/shield=" +
+                        patient.health + "/" + patient.shield + ", expected " + hp + "/" + shield);
+            }
+            if (tick == capture) {
                 var drone = Groups.unit.find(u -> u.type == type);
                 if (!(drone.mounts[0] instanceof HealBeamMount beam) || beam.target != wall ||
                     !beam.shoot || beam.strength < 0.9f || wall.health <= before || wall.health <= initial)
                     throw new AssertionError("No active repair beam at capture, wall=" + wall.health + " from " + initial);
-                if (patient.health < 435 || patient.shield != 60 ||
-                    !Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
+                if (!Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
                     !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
-                    throw new AssertionError("Missing Lycoris support during repair");
-                System.out.println("BULBIL wall=" + initial + "->" + wall.health + " shield=" + patient.shield);
+                    throw new AssertionError("Missing Lycoris support during repair, hp=" + patient.health
+                        + " shield=" + patient.shield + " healWave=" + Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic)
+                        + " shieldWave=" + Groups.effect.contains(e -> e.effect == Fx.shieldWave));
+                System.out.println("BULBIL tick=" + tick + " wall=" + initial + "->" + wall.health +
+                    " hp=" + patient.health + " shield=" + patient.shield);
                 frame(w, bg);
                 drawScene();
                 save("bulbil-repair", width, height);
@@ -473,12 +518,25 @@ public class PlantagoRender extends ClientLauncher {
         }
         try {
             logic.reset();
+            if (source.extension().equals("msav")) {
+                var map = MapIO.createMap(source, true);
+                world.loadMap(map, map.rules());
+                checkOrePages(source.name());
+                System.exit(0);
+                return;
+            }
             loadAssets();
+            if (source instanceof ZipFi) {
+                System.exit(0);
+                return;
+            }
             world.beginMapLoad();
             world.resize(128,128).fill();
             for (var tile : world.tiles) tile.setFloor(Blocks.stone.asFloor());
             world.endMapLoad();
             state.set(GameState.State.playing);
+            // Manual captures draw outside the renderer's animated shield compositor.
+            renderer.animateShields = false;
             ores();
             flight(Team.sharded, 90, "flight");
             flight(Team.crux, 180, "left");

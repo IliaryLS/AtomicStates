@@ -2,9 +2,9 @@
   "type": "OreBlock",
   "itemDrop": "dp-doralia",
   "variantRegions": [
-    "dp-ore-doralia-normal1",
-    "dp-ore-doralia-normal2",
-    "dp-ore-doralia-normal3"
+    "dp-ore-un-normal1",
+    "dp-ore-un-normal2",
+    "dp-ore-un-normal3"
   ],
   "buildVisibility": "editorOnly",
   "hasShadow": false,

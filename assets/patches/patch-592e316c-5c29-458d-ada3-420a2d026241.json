@@ -12,6 +12,15 @@
     },
     "tetrative-reconstructor": {
       "upgrades.+": [["dp-nelumbo", "dp-lycoris"]]
+    },
+    "dp-ore-doralia-normal": {
+      "variantRegions": {"0": "dp-ore-un-normal1", "1": "dp-ore-un-normal2", "2": "dp-ore-un-normal3"}
+    },
+    "dp-ore-doralia-poor": {
+      "variantRegions": {"0": "dp-ore-un-poor1", "1": "dp-ore-un-poor2", "2": "dp-ore-un-poor3"}
+    },
+    "dp-ore-doralia-trace": {
+      "variantRegions": {"0": "dp-ore-un-trace1", "1": "dp-ore-un-trace2", "2": "dp-ore-un-trace3"}
     }
   }
 }
