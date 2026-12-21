@@ -13,14 +13,18 @@ import mindustry.entities.abilities.ShieldRegenFieldAbility;
 import mindustry.entities.abilities.StatusFieldAbility;
 import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.game.Team;
+import mindustry.gen.Building;
 import mindustry.gen.Groups;
 import mindustry.io.*;
 import mindustry.logic.LAssembler;
 import mindustry.logic.LExecutor;
 import mindustry.logic.MessageType;
 import mindustry.type.weapons.RepairBeamWeapon;
+import mindustry.world.Edges;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.storage.StorageBlock;
+import mindustry.world.blocks.storage.StorageBlock.StorageBuild;
 import mindustry.world.blocks.units.Reconstructor;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -37,7 +41,8 @@ import static mindustry.Vars.*;
  * --miners [scripts] compares the two miner-related programs on P, C or A
  * and runs the actual map without replacing any code or adding test devices.
  * --entangle [scripts] checks both per-team programs and their links on P, C
- * or A. Only these processors run. All tests operate on a copy in memory.
+ * or A. Only these processors run. Both storage types are also tested on
+ * a temporary Core Shard after the run. All edits are in memory.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
@@ -120,6 +125,7 @@ public class WpMapCheck implements ApplicationListener {
                 };
                 inventory(owners);
                 advanceEntangle(owners);
+                checkMergedPorts();
             } else {
                 inventory(null);
                 if (argv.length > 1 && argv[1].equals("--miners")) {
@@ -166,6 +172,11 @@ public class WpMapCheck implements ApplicationListener {
             if (!(b instanceof LogicBuild l) || !b.block.privileged) continue;
             total++;
             String name = identify(l.code);
+            if (entangleOwners != null && "mcv-core".equals(name)) {
+                // The MCV script reserves this tile even when no building occupies it.
+                var pad = world.tile(l.tileX()+2, l.tileY());
+                require(pad != null && pad.block() == Blocks.air, "MCV staging tile obstructed at " + pad);
+            }
             if (entangleOwners != null && (name == null || !ENTANGLE.contains(name))) continue;
             if ("plantago-logistics".equals(name)) {
                 require(argv.length == 1, "obsolete drone processor at " + b.tileX() + "," + b.tileY());
@@ -908,6 +919,9 @@ public class WpMapCheck implements ApplicationListener {
     }
 
     private void checkEntangleWiring(int[] owners) {
+        for (String name : List.of("dp-entangle-anchor", "dp-entangle-vault"))
+            require(content.block(name) instanceof StorageBlock storage && storage.coreMerge,
+                "missing coreMerge for " + name);
         var used = new HashMap<mindustry.gen.Building, LogicBuild>();
         var ranges = new HashSet<Integer>();
         for (int id : owners) {
@@ -942,6 +956,57 @@ public class WpMapCheck implements ApplicationListener {
             owners.length, used.size());
     }
 
+    private static void requireMerged(Building port, Building core) {
+        require(port instanceof StorageBuild storage && storage.linkedCore == core && port.items == core.items
+            && port.enabled && port.team == core.team, "unmerged or disabled port " + port);
+    }
+
+    // Do this only after exercising all shipped programs. Use the actual DP
+    // blocks without overriding coreMerge, forcing links or moving map devices.
+    private static void checkMergedPorts() {
+        var team = Arrays.stream(Team.all).filter(t -> t.id > 14 && t.core()==null).findFirst().orElseThrow();
+        var anchor = content.block("dp-entangle-anchor");
+        var vault = content.block("dp-entangle-vault");
+        require(anchor.size==1 && vault.size==2 && anchor.itemCapacity==60 && vault.itemCapacity==200,
+            "unexpected port sizes or capacities");
+        outer: for (var tile : world.tiles) {
+            int x = tile.x, y = tile.y;
+            if (x<3 || x+2>=world.width() || y<1 || y+1>=world.height()) continue;
+            for (int dx=-3; dx<=2; dx++) for (int dy=-1; dy<=1; dy++)
+                if (world.tile(x+dx,y+dy).block()!=Blocks.air) continue outer;
+            tile.setBlock(Blocks.coreShard, team);
+            var core = team.core();
+            int before = core.storageCapacity;
+            world.tile(x+2,y).setBlock(anchor, team);
+            world.tile(x-3,y).setBlock(vault, team);
+            core.onProximityUpdate();
+            requireMerged(world.build(x+2,y), core);
+            requireMerged(world.build(x-3,y), core);
+            require(core.storageCapacity==before+anchor.itemCapacity+vault.itemCapacity,
+                "contact ports did not add capacity");
+            System.out.println("PASS both native ports share core inventory and add 60 + 200 capacity");
+            return;
+        }
+        throw new IllegalStateException("no empty core port test site");
+    }
+
+    // All measured core supply must flow through a real, unfiltered output.
+    private static void installSender(Team team) {
+        var core = team.core();
+        var anchor = content.block("dp-entangle-anchor");
+        outer: for (var edge : Edges.getEdges(core.block.size)) {
+            var tile = world.tile(core.tileX()+edge.x,core.tileY()+edge.y);
+            if (tile==null || tile.block()!=Blocks.air) continue;
+            for (int d=0; d<4; d++)
+                if (tile.nearby(d)!=null && tile.nearby(d).block()==Blocks.unloader) continue outer;
+            tile.setBlock(anchor,team);
+            core.onProximityUpdate();
+            requireMerged(tile.build,core);
+            return;
+        }
+        throw new IllegalStateException("no free output tile near " + core);
+    }
+
     // Advance one reloaded processor at a time. The other teams must
     // receive neither a debit nor a delivery, even during the sample pass.
     private void checkReloadedRefill() {
@@ -949,6 +1014,7 @@ public class WpMapCheck implements ApplicationListener {
         for (int id : PLAYERS) {
             var team = Team.get(id);
             require(team.core() != null, "missing player core " + id);
+            installSender(team);
             var source = team.core().items;
             source.clear();
             source.set(Items.copper, 1005+id);
@@ -1005,7 +1071,9 @@ public class WpMapCheck implements ApplicationListener {
     private void refillPass(int id, mindustry.gen.Building[] stores) {
         var wp = live("entangle-logistics-" + id);
         var frame = wp.executor.optionalVar("frameCnt");
-        var source = Team.get(id).core().items;
+        var core = Team.get(id).core();
+        requireMerged(core.proximity.find(b -> b.block==content.block("dp-entangle-anchor")),core);
+        var source = core.items;
         var fuel = content.item("dp-entangle-operator");
         int start = frame.numi();
         int previous = 0;
@@ -1067,6 +1135,7 @@ public class WpMapCheck implements ApplicationListener {
         int low=99;
         for (int t=0; t<PLAYERS.length; t++) {
             var team=Team.get(PLAYERS[t]);
+            installSender(team);
             var source=team.core().items;
             source.clear();
             for (var item : others) source.set(item,500);

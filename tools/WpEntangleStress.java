@@ -12,6 +12,8 @@ import mindustry.io.SaveIO;
 import mindustry.type.Item;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
+import mindustry.world.blocks.storage.StorageBlock;
+import mindustry.world.blocks.storage.StorageBlock.StorageBuild;
 import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
 import java.io.PrintWriter;
 import java.nio.file.*;
@@ -35,6 +37,7 @@ import static mindustry.Vars.*;
  * --cell adds a dedicated same-team cell1, plus cell2 for scripts using it.
  * Wildcard trials with cell2 consume genuine 1-item samples, then reset
  * opening balances to 99 for the same 3600-tick test as earlier versions.
+ * v0.15 supply uses a real merged sender with no filter beside each core.
  * --shared tests v0.10 with just one WP for all teams. --scaled tests the
  * per-team script at 250 IPT each by changing its setrate in RAM only.
  * strict fails on any per-tick accounting difference (including split writes)
@@ -47,7 +50,7 @@ public class WpEntangleStress implements ApplicationListener {
     static final int ticks = 3600, capacity = 200, initial = 99, reserve = 30;
     static String map, code, out, mode;
     static Item fuel;
-    static boolean mixed, strict, withCell, withSamples, shared, scaled, idle;
+    static boolean mixed, strict, withCell, withSamples, withPorts, shared, scaled, idle;
     static final List<Item> otherItems = new ArrayList<>();
     static final List<String> failures = new ArrayList<>();
     static int ledgerDifferences;
@@ -97,6 +100,7 @@ public class WpEntangleStress implements ApplicationListener {
         check(lines.size()<=1000,"instruction limit");
         code=String.join("\n",lines);
         withSamples=withCell && code.contains("cell2");
+        withPorts=labels.containsKey("dispatch_done") || code.contains("portItem");
         ops=lines.toArray(String[]::new);
         platform=new Platform(){};
         net=new mindustry.net.Net(platform.getNet());
@@ -120,6 +124,9 @@ public class WpEntangleStress implements ApplicationListener {
         SaveIO.load(new Fi(map));
         fuel=content.item("dp-entangle-operator");
         check(fuel!=null && content.block("dp-entangle-vault").itemCapacity==capacity,"wrong DP");
+        if (withPorts) for (String name : List.of("dp-entangle-anchor","dp-entangle-vault"))
+            check(content.block(name) instanceof StorageBlock storage && storage.coreMerge,
+                "missing coreMerge for "+name);
         if (mixed) {
             for (Item item : content.items()) {
                 if (item == Items.copper || item == fuel) continue;
@@ -152,7 +159,7 @@ public class WpEntangleStress implements ApplicationListener {
                 }
             }
         }
-        System.out.println("Processors="+(shared?1:teams.length)+" IPT="+ipt+" cells="+cellCount());
+        System.out.println("Processors="+(shared?1:teams.length)+" IPT="+ipt+" cells="+cellCount()+" ports="+withPorts);
         try {
             csv=new PrintWriter(Files.newBufferedWriter(Path.of(out)));
             ledger=new PrintWriter(Files.newBufferedWriter(Path.of(out+".ledger.csv")));
@@ -202,7 +209,7 @@ public class WpEntangleStress implements ApplicationListener {
 
     static final class Lane {
         final Team team;
-        final Building core;
+        final Building core, sender;
         final Building[] vault;
         final int[] since, first, before, afterOps;
         final boolean[] starved;
@@ -217,6 +224,17 @@ public class WpEntangleStress implements ApplicationListener {
             int baseY=30+70*id;
             world.tile(15,baseY).setBlock(Blocks.coreShard,team);
             core=world.tile(15,baseY).build;
+            // The idle trial still contains only a core. Older candidate
+            // scripts supply directly and must not see a shared inventory.
+            if (withPorts && !idle) {
+                var tile=world.tile(17,baseY);
+                check(tile.build==null,"occupied core output site "+tile);
+                for (int d=0;d<4;d++) check(tile.nearby(d).block()!=Blocks.unloader,"filtered core output "+tile);
+                tile.setBlock(content.block("dp-entangle-anchor"),team);
+                core.onProximityUpdate();
+                sender=tile.build;
+                checkSender();
+            } else sender=null;
             core.items.clear();
             core.items.set(fuel, reserve+50*n);
             for(Item item:otherItems) core.items.set(item,500);
@@ -229,11 +247,18 @@ public class WpEntangleStress implements ApplicationListener {
                 world.tile(x,y+2).setBlock(Blocks.unloader,team);
                 ((UnloaderBuild)world.tile(x,y+2).build).sortItem=wild ? null : Items.copper;
                 var b=vault[j]=world.tile(x,y).build;
+                check(b.items!=core.items,"demand vault merged into core "+b);
                 b.items.clear();
                 for(Item item:otherItems) b.items.set(item,capacity);
                 b.items.set(Items.copper,initial);
                 b.items.set(fuel,capacity);
             }
+        }
+
+        void checkSender() {
+            check(sender instanceof StorageBuild storage && storage.linkedCore==core
+                && sender.items==core.items && sender.team==team && sender.enabled && sender.isValid(),
+                "unmerged or disabled core output "+sender);
         }
 
         // Only the warmup is new. Keep every inactive item full. Require the
@@ -356,6 +381,7 @@ public class WpEntangleStress implements ApplicationListener {
         }
 
         void report(int frames) {
+            if (sender!=null) checkSender();
             int any=0, all=0, never=0, count=0;
             for(int i=0;i<n;i++) {
                 if(first[i]==0)never++;
@@ -382,6 +408,7 @@ public class WpEntangleStress implements ApplicationListener {
                 world.tile(b.tile.x,b.tile.y+2).setAir();
                 b.tile.setAir();
             }
+            if (sender!=null) sender.tile.setAir();
             core.tile.setAir();
         }
     }

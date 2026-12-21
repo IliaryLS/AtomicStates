@@ -16,6 +16,7 @@ import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
 import mindustry.world.blocks.logic.MemoryBlock;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.storage.StorageBlock.StorageBuild;
 import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
 import mindustry.world.modules.ItemModule;
 import java.nio.file.*;
@@ -33,7 +34,7 @@ import static mindustry.content.Items.*;
  */
 public class WpRefillCheck implements ApplicationListener {
     static String map, source;
-    static boolean baseline, useCell, perTeam, samples;
+    static boolean baseline, useCell, perTeam, samples, ports;
     static int limit;
     static int commitPc = -1, fencePc = -1, directPc, returnPc;
     static final Team team = Team.get(6);
@@ -41,6 +42,8 @@ public class WpRefillCheck implements ApplicationListener {
     final ItemModule[] vault = new ItemModule[count];
     final UnloaderBuild[] gates = new UnloaderBuild[count];
     ItemModule core, anchor;
+    Building outlet, inlet;
+    UnloaderBuild inletGate;
     final List<ItemModule> extra = new ArrayList<>();
     UnloaderBuild second;
     Item op, doralia;
@@ -74,14 +77,15 @@ public class WpRefillCheck implements ApplicationListener {
             } else lines.add(line);
         }
         samples = labels.containsKey("probe_limit");
+        ports = labels.containsKey("dispatch_done");
         perTeam = lines.contains("sensor ti @this @team");
         check(perTeam || lines.contains("set ti minTeams"), "unknown team selection logic");
         if (perTeam) {
             directPc=labels.get("a2v_deliver");
-            returnPc=labels.get("s3_core_done");
+            returnPc=ports ? directPc : labels.get("s3_core_done");
         }
         // Locate the final Core -> Vault read/validate/write sequence, independent of jump offsets.
-        for (int i = labels.get("stage2c_core_pull"); i < labels.get("stage3_return"); i++) {
+        for (int i = labels.get("stage2c_core_pull"); i < labels.get(ports ? "dispatch_done" : "stage3_return"); i++) {
             var line = lines.get(i);
             if (line.startsWith("set ") && line.endsWith(" @tick")) commitPc = i;
             if (line.startsWith("jump ") && line.endsWith(" @tick")) fencePc = i;
@@ -145,6 +149,7 @@ public class WpRefillCheck implements ApplicationListener {
             gates[i] = gateAt(x,82,team,copper);
         }
         second = gateAt(110,79,team,op);
+        if (ports) testPorts();
         testRefill();
         testSources();
         testInterleaving();
@@ -208,6 +213,15 @@ public class WpRefillCheck implements ApplicationListener {
         var tile = world.tile(x,y);
         tile.setBlock(content.block("dp-entangle-vault"),owner);
         return tile.build.items;
+    }
+
+    static Building portAt(int x, int y, Building parent, String id) {
+        check(world.build(x,y)==null, "occupied port site at "+x+","+y);
+        world.tile(x,y).setBlock(content.block("dp-entangle-"+id),parent.team);
+        var port=world.build(x,y);
+        check(port instanceof StorageBuild storage && storage.linkedCore==parent && port.items==parent.items,
+            id+" did not join the core at "+parent.tile+" (check coreMerge in the map)");
+        return port;
     }
 
     static UnloaderBuild gateAt(int x, int y, Team owner, Item type) {
@@ -282,6 +296,102 @@ public class WpRefillCheck implements ApplicationListener {
         for (var v : vault) for (var item : content.items())
             check(v.get(item) >= 0 && v.get(item) <= 200, "vault bounds in " + name);
         System.out.println(++cases + ". " + name + " steps=" + steps);
+    }
+
+    void testPorts() {
+        var main=world.build(100,80);
+        reset(500,60);
+        vault[0].set(op,60);
+        anchor.set(lead,60);
+        run("bare core neither supplies nor accepts returns");
+        check(vault[0].get(copper)==0 && core.get(copper)==60 && anchor.get(lead)==60 &&
+            core.get(lead)==0 && core.get(op)==500, "used a core without ports");
+
+        outlet=portAt(102,80,main,"anchor");
+        inlet=portAt(100,82,main,"vault");
+        run("outlet without a filter and inlet without a request");
+        check(vault[0].get(copper)==60 && core.get(copper)==0 && anchor.get(lead)==60 &&
+            core.get(lead)==0 && core.get(op)==440, "wrong unconfigured port behavior");
+
+        inletGate=gateAt(100,84,team,copper);
+        run("return gate rejects unrequested lead");
+        check(anchor.get(lead)==60 && core.get(lead)==0 && core.get(op)==440, "ignored inlet filter");
+        inletGate.sortItem=null;
+        run("blank return gate takes a whole stack without sampling");
+        check(anchor.get(lead)==0 && core.get(lead)==60 && core.get(op)==380, "wrong blank inlet");
+
+        int cap=(int)main.sense(LAccess.itemCapacity);
+        check(cap>200, "expected shared core capacity");
+        reset(500,cap-12);
+        anchor.set(copper,60);
+        run("return uses actual capacity beyond 200");
+        check(core.get(copper)==cap && anchor.get(copper)==48 && core.get(op)==488,
+            "return exceeded shared capacity or used vault limits");
+        reset(36,100);
+        anchor.set(copper,60);
+        inletGate.sortItem=copper;
+        run("specified return honors reserve and ignores ordinary 100 threshold");
+        check(core.get(copper)==106 && anchor.get(copper)==54 && core.get(op)==30, "return reserve");
+        inletGate.sortItem=null;
+
+        var filter=gateAt(103,80,team,lead);
+        reset(500,60);
+        vault[0].set(op,60);
+        run("outlet whitelist excludes copper");
+        check(core.get(copper)==60 && core.get(op)==500 && vault[0].get(copper)==0,"ignored outlet whitelist");
+        filter.sortItem=copper;
+        filter.control(LAccess.enabled,0,0,0,0);
+        run("disabled outlet filter cannot grant access");
+        check(core.get(copper)==60 && core.get(op)==500 && vault[0].get(copper)==0,"disabled filter opened outlet");
+        filter.control(LAccess.enabled,1,0,0,0);
+        run("outlet filter switched after bid",commitPc,()->filter.sortItem=lead);
+        check(core.get(copper)==60 && core.get(op)==500 && vault[0].get(copper)==0,"stale outlet permission");
+        filter.sortItem=null;
+        run("enabled blank filter allows all");
+        check(core.get(copper)==0 && core.get(op)==440 && vault[0].get(copper)==60,"blank export filter");
+        filter.tile.setAir();
+
+        var exportSwitch=world.tile(103,80);
+        var importSwitch=world.tile(102,83);
+        check(exportSwitch.build==null && importSwitch.build==null, "occupied port switches");
+        exportSwitch.setBlock(Blocks.switchBlock,team);
+        importSwitch.setBlock(Blocks.switchBlock,team);
+        reset(500,60);
+        vault[0].set(op,60);
+        run("merged sender switch closed after queueing",commitPc,()->exportSwitch.build.enabled=false);
+        check(core.get(copper)==60 && core.get(op)==500 && vault[0].get(copper)==0,"late export switch");
+        anchor.set(lead,60);
+        run("merged receiver switch closed after matching",returnPc,()->importSwitch.build.enabled=false);
+        check(anchor.get(lead)==60 && core.get(lead)==0 && core.get(op)==500,"late import switch");
+        run("both merged switches closed");
+        check(anchor.get(lead)==60 && core.get(copper)==60 && core.get(op)==500,"closed port still active");
+        exportSwitch.setAir();
+        importSwitch.setAir();
+        run("both merged switches removed");
+        check(anchor.get(lead)==0 && core.get(lead)==60 && core.get(copper)==0 &&
+            vault[0].get(copper)==60 && core.get(op)==380,"independent port permissions");
+
+        // Removing a queued endpoint invalidates the order, even if another
+        // building of the same type is immediately merged at the same site.
+        reset(500,60);
+        vault[0].set(op,60);
+        run("rebuild exporting node before commit",commitPc,()->{
+            outlet.tile.setAir();
+            outlet=portAt(102,80,main,"anchor");
+            nextTick();
+        });
+        check(core.get(copper)==60 && core.get(op)==500 && vault[0].get(copper)==0,"rebuilt outlet inherited order");
+
+        reset(500,0);
+        anchor.set(copper,60);
+        run("remove receiving port before return",returnPc,()->{
+            inlet.tile.setAir();
+            nextTick();
+        });
+        check(core.get(copper)==0 && core.get(op)==500 && anchor.get(copper)==60,"returned into a removed port");
+        inlet=portAt(100,82,main,"vault");
+        run("reconnect return port");
+        check(core.get(copper)==60 && core.get(op)==440 && anchor.get(copper)==0,"return failed after reconnect");
     }
 
     void testRefill() {
@@ -508,11 +618,15 @@ public class WpRefillCheck implements ApplicationListener {
 
         // Only one route is funded per test. Check both ends of its ledger,
         // including the first pass after the player turns the endpoint back on.
-        for (int route : new int[]{commitPc, directPc, returnPc}) {
-            boolean refill = route == commitPc, toCore = route == returnPc;
-            String path = refill ? "core refill" : toCore ? "return" : "direct";
-            for (Building endpoint : new Building[]{receiver, gates[0], sender}) {
-                if ((toCore && endpoint != sender) || (refill && endpoint == sender)) continue;
+        for (String path : List.of("core refill","direct","return")) {
+            boolean refill = path.equals("core refill"), toCore = path.equals("return");
+            int route = refill ? commitPc : toCore ? returnPc : directPc;
+            var endpoints = new ArrayList<Building>();
+            if (!toCore) Collections.addAll(endpoints,receiver,gates[0]);
+            if (!refill) endpoints.add(sender);
+            if (ports && refill) endpoints.add(outlet);
+            if (ports && toCore) Collections.addAll(endpoints,inlet,inletGate);
+            for (Building endpoint : endpoints) {
                 for (boolean queued : new boolean[]{false,true}) {
                     int coreFuel = refill || toCore ? 90 : 0;
                     int vaultFuel = toCore ? 0 : 60;
@@ -728,10 +842,53 @@ public class WpRefillCheck implements ApplicationListener {
         var another=world.tile(150,80);
         another.setBlock(Blocks.coreShard,team);
         check(another.build.items==core,"expected shared core inventory");
+        Building near = ports ? portAt(148,80,another.build,"anchor") : null;
         run("equal stock uses closest of two cores");
         check(vault[7].get(copper)==200 && vault[0].get(copper)==0,
             "distance based on first core instead of nearest");
-        another.setBlock(Blocks.air);
+        if (ports) {
+            reset(500,60);
+            var receiver=portAt(150,82,another.build,"vault");
+            var gate=gateAt(150,84,team,null);
+            check(outlet.items==receiver.items && inlet.items==near.items && near.items==core,
+                "both cores must share one real inventory");
+            run("merged endpoints on both cores never pay to transport to themselves");
+            check(core.get(copper)==60 && core.get(op)==500,"shared inventory copied, lost or charged");
+            near.control(LAccess.enabled,0,0,0,0);
+            inlet.control(LAccess.enabled,0,0,0,0);
+            run("export and return on different cores still share one inventory");
+            check(core.get(copper)==60 && core.get(op)==500,"cross-core self transfer");
+            anchor.set(copper,60);
+            run("normal anchor returns into the second core");
+            check(anchor.get(copper)==0 && core.get(copper)==120 && core.get(op)==440,
+                "missing return to second core");
+            inlet.control(LAccess.enabled,1,0,0,0);
+            reset(230,500);
+            vault[0].set(op,200);
+            vault[7].set(op,200);
+            run("disabled nearest exporter cannot influence supply distance");
+            check(vault[0].get(copper)==200 && vault[7].get(copper)==0 &&
+                core.get(copper)==300 && core.get(op)==30,"disabled outlet kept its priority");
+            // Remove the second core while its exporter remains enabled.
+            // Empty inventories first so vanilla detachment has nothing to split.
+            reset(0,0);
+            gate.tile.setAir();
+            receiver.tile.setAir();
+            near.control(LAccess.enabled,1,0,0,0);
+            outlet.control(LAccess.enabled,0,0,0,0);
+            another.setAir();
+            check(near.isValid() && ((StorageBuild)near).linkedCore==null && near.items!=core,
+                "removed core left its exporter attached");
+            reset(90,60);
+            vault[7].set(op,60);
+            run("detached node cannot export another core's inventory");
+            check(core.get(copper)==60 && core.get(op)==90 && vault[7].get(copper)==0,
+                "stale core link after disconnection");
+            near.tile.setAir();
+            outlet.control(LAccess.enabled,1,0,0,0);
+        } else {
+            another.setAir();
+        }
 
         reset(1630,1600);
         // One request from each possible position around a 2x2 vault.
@@ -801,8 +958,8 @@ public class WpRefillCheck implements ApplicationListener {
             stock[i] = i==n-1 ? 0 : 1+(53*i)%97;
             stores[i].set(copper,stock[i]);
             stores[i].set(op,unit);
-            // Distances to the core at (100,80) in half-tile units.
-            long dx=2*(x-100)+1, dy=2*(y-80)+1;
+            // Distances to the supply endpoint in half-tile units.
+            long dx=2*(x-(ports ? 102 : 100))+1, dy=2*(y-80)+1;
             rank.put(stores[i],1000000L*stock[i]+dx*dx+dy*dy);
         }
         long previous = Long.MIN_VALUE;
@@ -896,7 +1053,12 @@ public class WpRefillCheck implements ApplicationListener {
             Team owner = owners[i];
             int x = 110+5*i;
             // The Blueprint Lab and other single-team maps need synthetic opponents.
-            if (owner.core()==null) world.tile(x,100).setBlock(Blocks.coreShard,owner);
+            if (ports || owner.core()==null) {
+                for (int dx=-1; dx<=1; dx++) for (int dy=-1; dy<=1; dy++)
+                    check(world.build(x+dx,100+dy)==null, "occupied core site for "+owner);
+                world.tile(x,100).setBlock(Blocks.coreShard,owner);
+                if (ports) portAt(x,102,world.build(x,100),"anchor");
+            }
             cores[i] = owner.core();
             var c = cores[i].items;
             c.clear();

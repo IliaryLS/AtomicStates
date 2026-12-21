@@ -328,9 +328,15 @@ public class WpEntangleCheck implements ApplicationListener {
         check(mismatch < 15000, "demand filter regression");
         c.set(fuel,2500);
         runFrame();
-        check(c.get(cu)==1200, "first 20 exact return slots");
+        check(c.get(cu)==0 && c.get(fuel)==2500,"bare Core accepted returns");
+        world.tile(55,57).setBlock(vault,team);
+        var inlet = world.build(55,57);
+        check(inlet.items==c,"return Vault did not merge with Core");
         runFrame();
-        check(c.get(cu)==1920 && c.get(fuel)==580, "overflow must drain in next pass");
+        check(c.get(cu)==0 && c.get(fuel)==2500,"no request on Core-linked Vault");
+        world.tile(55,59).setBlock(Blocks.unloader,team);
+        runFrame();
+        check(c.get(cu)==1920 && c.get(fuel)==580,"all 32 unmatched stacks should return once");
         c.clear();
         var a = world.tile(30,40).build.items;
         var v = world.tile(30,30).build.items;
@@ -360,14 +366,20 @@ public class WpEntangleCheck implements ApplicationListener {
         int supplied=useCell ? 59 : 1;
         check(v.get(pb)==supplied && a.get(pb)==59-supplied && v.get(fuel)==199-supplied,
             "sample consumption and subsequent transfer");
-        // Both sources compete for one wildcard. A direct sample costs no
-        // core fuel, and must not trigger a core refill in the same pass.
+        // A linked receiving Vault cannot offer goods from the Core.
         a.clear();
         v.clear();
-        a.set(Items.silicon,60);
         v.set(fuel,200);
         c.set(Items.silicon,300);
         c.set(fuel,500);
+        runFrame();
+        check(v.get(Items.silicon)==0 && c.get(Items.silicon)==300 && c.get(fuel)==500,
+            "Core supplied without a merged Anchor");
+        world.tile(57,55).setBlock(anchor,team);
+        check(world.build(57,55).items==c,"supply Anchor did not merge with Core");
+        // Both sources compete for one wildcard. A direct sample costs no
+        // core fuel, and must not trigger a core refill in the same pass.
+        a.set(Items.silicon,60);
         runFrame();
         check(v.get(Items.silicon)==1 && a.get(Items.silicon)==59 && v.get(fuel)==199 &&
               c.get(Items.silicon)==300 && c.get(fuel)==500, "duplicate sample across routes");

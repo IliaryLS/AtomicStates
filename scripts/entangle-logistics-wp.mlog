@@ -1,23 +1,18 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.14)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.15)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
 #   - One processor per participating team. The building owner is the only
 #     managed team. Do not combine with a shared processor or a second copy.
 #   - cell2: a second private 512-slot world-cell tracks wildcard consumption.
 #     Install the unlinked entangle-operator-wp separately on the same team.
-#   - Allocation Engine (Priority: Anchor->Vault > Core->Vault > Anchor->Core):
-#       * Stock priority + locality: BOTH Anchor->Vault & Core->Vault select the
-#         explicit requests before wildcard, then LOWEST current stock `curItem`, tie-breaking by
-#         closest squared distance `dist2`.
-#       * Only enabled Anchors and Vaults participate in transfers. Read enabled
-#         same-team Unloaders on the perimeter without changing their state.
-#         Blank gates sample one unit before mirroring. Operators are fuel only and
-#         can be extracted locally by normal Unloaders.
-#       * Anchor (1x1, cap 60): needs 0 ops, triggers at >30 and drains max
-#         possible (per item, skipping blocked cargo).
-#       * Multi-Core: Stage 2C & Stage 3 always link to NEAREST Core on team `ti`
-#         while strictly protecting `coreOpReserve = 30`.
+#   - Ordinary Anchors send stacks over 30 to ordinary Vaults first, then
+#     to merged Vaults. A merged Vault accepts up to the team capacity.
+#   - Merged Anchors supply only ordinary Vaults. All merged ports on the
+#     team share one inventory, even on different Cores. Never pair two.
+#   - Rank by selected item, lowest stock, then distance. A blank Unloader
+#     on an ordinary Vault samples each item before mirroring.
+#   - For Core routes check both endpoint switches and reserve 30 operators.
 #   - Visuals:
 #       * Soft rotating 4-sided ShapeMarker diamonds on Anchors & Vaults (Layer 35)
 #       * Low-opacity Hell Orange -> Quantum Purple wave + translucent LineMarker
@@ -36,6 +31,9 @@ set loopDelay 0.05
 set sendThreshold 30
 set receiveThreshold 100
 set coreOpReserve 30
+# StorageBuild reports the linked Core capacity instead of its own.
+set anchorSize 60
+set vaultSize 200
 set frameCnt 0
 set linkHead 0
 set linkTail 0
@@ -112,13 +110,10 @@ jump v_maint_next always 0 0
 stage2_init:
 set demandMask 0
 set anyWild 0
-# Gate scanner: 1 = index, 2 = direct, 3 = refill, 5 = recheck switch.
-# Mode 4 is reserved for reading the failed dispatch queue.
+# Perimeter scanner modes: 1 = index, 2 = dispatch, 3 = refill, 4 = switch check.
 set scanMode 1
-fetch coreCount cCnt ti 0 0
-fetch core core ti 0 0
-sensor originX core @x
-sensor originY core @y
+set stockPort null
+set portCount 0
 jump stage2b_anchors lessThanEq vCount 0
 set vi 0
 v_maint_loop:
@@ -128,6 +123,8 @@ sensor active vault @enabled
 jump vault_off notEqual active 1
 sensor vx vault @x
 sensor vy vault @y
+sensor vCap vault @itemCapacity
+select threshold greaterThan vCap vaultSize vCap receiveThreshold
 set requested 0
 set hungry 0
 jump scan_gates always 0 0
@@ -136,7 +133,7 @@ jump cs_next strictEqual cfg @dp-entangle-operator
 set requested 1
 jump index_wild strictEqual cfg null
 sensor held vault cfg
-op lessThan needs held receiveThreshold
+op lessThan needs held threshold
 op or hungry hungry needs
 sensor requestId cfg @id
 jump index_unfiltered lessThan requestId 0
@@ -160,6 +157,7 @@ jump v_draw notEqual ownerTeam ti
 op mul tag vi 2
 read previous ledger tag
 select tracked equal wildGate null null vault
+select tracked greaterThan vCap vaultSize null tracked
 jump v_draw strictEqual tracked previous
 write tracked ledger tag
 op add tag tag 1
@@ -170,7 +168,8 @@ op add vmid vBase vi
 sensor vOps vault @dp-entangle-operator
 # A blank gate also waits for a sample to be picked up.
 select tint equal hungry 1 %ffcf62ff %b67dffb8
-select tint lessThan vOps 1 %ff5252ff tint
+select reserve greaterThan vCap vaultSize coreOpReserve 0
+select tint lessThanEq vOps reserve %ff5252ff tint
 select tint equal requested 0 %868c99ab tint
 makemarker shape vmid vx vy false
 setmarker pos vmid vx vy 0
@@ -186,15 +185,10 @@ jump v_maint_loop always 0 0
 # Stage 2B: direct dispatch. Explicit requests have their own priority tier.
 stage2b_anchors:
 set scanMode 2
-set missCount 0
-jump stage2c_core_pull lessThanEq aCount 0
-# Rotate the first Anchor so that bounded return work is shared across frames.
+jump dispatch_done lessThanEq aCount 0
+# Rotate the first Anchor to share scarce fuel across dispatches.
 op mod ai frameCnt aCount
 set leftAnchors aCount
-set canReturn 0
-jump a2v_loop strictEqual core null
-sensor coreOps core @dp-entangle-operator
-op greaterThan canReturn coreOps coreOpReserve
 a2v_loop:
 fetch build anc ti ai @dp-entangle-anchor
 sensor active anc @enabled
@@ -212,6 +206,14 @@ setmarker drawLayer amid 35 0 0
 setmarker color amid %ff8a47b8 0 0
 setmarker rotation amid rotNeg 0 0
 a2v_draw_skip:
+sensor aCap anc @itemCapacity
+jump ordinary_anchor equal aCap anchorSize
+jump a2v_next lessThan aCap anchorSize
+# One view of team stock, irrespective of the number of attached senders.
+set stockPort anc
+op add portCount portCount 1
+jump a2v_next always 0 0
+ordinary_anchor:
 # Try the first stack in O(1). Bound fallback by unexamined stock.
 sensor remaining anc @totalItems
 jump a2v_next lessThanEq remaining sendThreshold
@@ -251,9 +253,9 @@ op and matches demandMask bit
 jump a2v_miss equal matches 0
 a2v_find:
 set bestV null
-set bestStock receiveThreshold
 set bestD2 10000000000
-set bestTier 2
+# 0/1 = ordinary selected/blank, 2/3 = merged selected/blank.
+set bestTier 4
 set vi 0
 a2v_vloop:
 jump a2v_vdone greaterThanEq vi vCount
@@ -261,25 +263,38 @@ fetch build vault ti vi @dp-entangle-vault
 sensor active vault @enabled
 jump a2v_vnext notEqual active 1
 sensor vOps vault @dp-entangle-operator
-jump a2v_vnext lessThan vOps 1
 sensor vCap vault @itemCapacity
+op greaterThan merged vCap vaultSize
+jump a2v_vnext lessThan vCap vaultSize
+op mul tier merged 2
+jump a2v_vnext greaterThan tier bestTier
+select reserve equal merged 1 coreOpReserve 0
+jump a2v_vnext lessThanEq vOps reserve
 sensor vCur vault retItem
-jump a2v_vnext greaterThanEq vCur receiveThreshold
-jump as_search greaterThan bestTier 0
+select threshold equal merged 1 vCap receiveThreshold
+jump a2v_vnext greaterThanEq vCur threshold
+jump as_search lessThan tier bestTier
 jump a2v_vnext greaterThan vCur bestStock
 as_search:
 sensor vx vault @x
 sensor vy vault @y
+set selected null
 jump scan_gates always 0 0
 as_chk:
 jump cs_next notEqual cfg retItem
-set tier 0
-jump as_rank always 0 0
-as_blank:
+set selected adj
+jump cs_next always 0 0
+as_match_gate:
+jump as_pick equal merged 0
+jump a2v_vnext notEqual blocked 0
+as_pick:
+set adj selected
+jump as_rank notEqual selected null
 jump a2v_vnext strictEqual wildGate null
-jump a2v_vnext equal bestTier 0
+op add tier tier 1
+jump a2v_vnext greaterThan tier bestTier
 set adj wildGate
-set tier 1
+jump as_rank equal merged 1
 jump as_rank equal vCur 0
 set probeItem retItem
 set probeVault vault
@@ -305,132 +320,20 @@ set bestGate adj
 set bestStock vCur
 set bestD2 d2
 set bestCap vCap
-set bestVx vx
-set bestVy vy
 a2v_vnext:
 op add vi vi 1
 jump a2v_vloop always 0 0
 a2v_vdone:
 jump a2v_deliver notEqual bestV null
 a2v_miss:
-jump miss_enqueue greaterThanEq ai 96
+jump a2v_resume greaterThanEq ai 96
 setmarker color amid %ffcf62ff 0 0
-miss_enqueue:
-# Queue only failed (source, item) pairs, never partially delivered stacks.
-# No links needed. Each of the 20 slots below is exactly three instructions.
-jump a2v_resume equal canReturn 0
-jump a2v_resume greaterThanEq missCount 20
-sensor coreStock core retItem
-sensor coreCap core @itemCapacity
-jump a2v_resume greaterThanEq coreStock coreCap
-op mul skip missCount 3
-op add missCount missCount 1
-# Return and enqueue share the same dispatch. The otherwise unused jump
-# operands allocate the two named @this variables for each queue entry.
-miss_dispatch:
-op add @counter @counter skip
-set sourceName "origin0"
-set itemName "cargo0"
-jump miss_access always origin0 cargo0
-set sourceName "origin1"
-set itemName "cargo1"
-jump miss_access always origin1 cargo1
-set sourceName "origin2"
-set itemName "cargo2"
-jump miss_access always origin2 cargo2
-set sourceName "origin3"
-set itemName "cargo3"
-jump miss_access always origin3 cargo3
-set sourceName "origin4"
-set itemName "cargo4"
-jump miss_access always origin4 cargo4
-set sourceName "origin5"
-set itemName "cargo5"
-jump miss_access always origin5 cargo5
-set sourceName "origin6"
-set itemName "cargo6"
-jump miss_access always origin6 cargo6
-set sourceName "origin7"
-set itemName "cargo7"
-jump miss_access always origin7 cargo7
-set sourceName "origin8"
-set itemName "cargo8"
-jump miss_access always origin8 cargo8
-set sourceName "origin9"
-set itemName "cargo9"
-jump miss_access always origin9 cargo9
-set sourceName "origin10"
-set itemName "cargo10"
-jump miss_access always origin10 cargo10
-set sourceName "origin11"
-set itemName "cargo11"
-jump miss_access always origin11 cargo11
-set sourceName "origin12"
-set itemName "cargo12"
-jump miss_access always origin12 cargo12
-set sourceName "origin13"
-set itemName "cargo13"
-jump miss_access always origin13 cargo13
-set sourceName "origin14"
-set itemName "cargo14"
-jump miss_access always origin14 cargo14
-set sourceName "origin15"
-set itemName "cargo15"
-jump miss_access always origin15 cargo15
-set sourceName "origin16"
-set itemName "cargo16"
-jump miss_access always origin16 cargo16
-set sourceName "origin17"
-set itemName "cargo17"
-jump miss_access always origin17 cargo17
-set sourceName "origin18"
-set itemName "cargo18"
-jump miss_access always origin18 cargo18
-set sourceName "origin19"
-set itemName "cargo19"
-jump miss_access always origin19 cargo19
-miss_access:
-jump s3_read equal scanMode 4
-write anc @this sourceName
-write retItem @this itemName
 jump a2v_resume always 0 0
 a2v_deliver:
 wait 0
-# Use the same live vault/unloader check as core refills.
-set commitTick @tick
 set bestItem retItem
-jump validate_request always 0 0
-a2v_deliver_ok:
-sensor active anc @enabled
-jump a2v_next notEqual active 1
-sensor removed anc @dead
-jump a2v_resume notEqual removed 0
-sensor ownerTeam anc @team
-jump a2v_resume notEqual ownerTeam ti
-sensor avail anc retItem
-jump a2v_resume lessThanEq avail sendThreshold
-sensor bestStock bestV retItem
-jump a2v_resume greaterThanEq bestStock receiveThreshold
-sensor bestOps bestV @dp-entangle-operator
-op sub vSpace bestCap bestStock
-op min xfer avail bestOps
-op min xfer xfer allowed
-op min xfer xfer vSpace
-jump a2v_resume lessThan xfer 1
-op sub newAnc avail xfer
-op sub newOps bestOps xfer
-op add newCur bestStock xfer
-jump a2v_deliver notEqual commitTick @tick
-setprop retItem anc newAnc
-setprop @dp-entangle-operator bestV newOps
-setprop retItem bestV newCur
-op add postReturn @counter 1
-jump finish_delivery always 0 0
-effect wave ax ay 1.8 %ff8a479c
-effect wave bestVx bestVy 2.4 %b67dff9c
-op add resumeLink @counter 1
-jump link_effect always 0 0
-jump a2v_resume always 0 0
+set port anc
+jump commit_route always 0 0
 anchor_off:
 jump a2v_next greaterThanEq ai 96
 op add amid aBase ai
@@ -447,12 +350,12 @@ jump a2v_loop always 0 0
 # Rank by current stock, then nearest squared distance. All map distances
 # fit below 10^10. Scores including the sentinel are exact in a double.
 stage2c_core_pull:
-jump stage3_return lessThanEq vCount 0
-jump stage3_return strictEqual core null
-sensor coreOps core @dp-entangle-operator
-jump stage3_return lessThanEq coreOps coreOpReserve
-sensor totalGoods core @totalItems
-jump stage3_return lessThanEq totalGoods coreOps
+jump dispatch_done lessThanEq vCount 0
+jump dispatch_done strictEqual stockPort null
+sensor coreOps stockPort @dp-entangle-operator
+jump dispatch_done lessThanEq coreOps coreOpReserve
+sensor totalGoods stockPort @totalItems
+jump dispatch_done lessThanEq totalGoods coreOps
 # Optional private scratch. Never share this cell with the MCV processor.
 set spool null
 set cacheEnd 480
@@ -472,6 +375,15 @@ set spool cell1
 set queued 0
 scratch_done:
 set scanMode 3
+# A single unrestricted sender can be reused without rescanning its filters
+# for every candidate item. Always recheck the live port before transfer.
+jump prepare_queue notEqual portCount 1
+set port stockPort
+set portItem null
+op add portReturn @counter 1
+jump inspect_port always 0 0
+set singleOpen portOK
+prepare_queue:
 set noBid 2000000000000
 set worst noBid
 set key0 noBid
@@ -484,6 +396,8 @@ jump c2v_ready greaterThanEq vi vCount
 fetch build vault ti vi @dp-entangle-vault
 sensor active vault @enabled
 jump c2v_vnext notEqual active 1
+sensor vCap vault @itemCapacity
+jump c2v_vnext notEqual vCap vaultSize
 sensor vOps vault @dp-entangle-operator
 jump c2v_vnext lessThan vOps 1
 sensor vx vault @x
@@ -527,9 +441,9 @@ jump cs_chk notEqual adj null
 getblock building adj bxm by1
 op add resumeGate @counter 1
 jump cs_chk notEqual adj null
-jump as_blank equal scanMode 2
+jump as_match_gate equal scanMode 2
 jump index_done equal scanMode 1
-jump c2v_switch_checked equal scanMode 5
+jump switch_checked equal scanMode 4
 jump c2v_vnext notEqual blocked 0
 jump c2v_bid lessThan bestStock receiveThreshold
 jump c2v_vnext strictEqual wildGate null
@@ -538,7 +452,7 @@ jump c2v_wild_check always 0 0
 cs_chk:
 sensor atype adj @type
 jump cs_switch equal atype @switch
-jump cs_next equal scanMode 5
+jump cs_next equal scanMode 4
 jump cs_next notEqual atype @unloader
 sensor ateam adj @team
 jump cs_next notEqual ateam ti
@@ -563,11 +477,11 @@ jump cs_next always 0 0
 cs_item:
 sensor vCur vault cfg
 jump cs_next greaterThanEq vCur bestStock
-sensor cAvail core cfg
+sensor cAvail stockPort cfg
 jump cs_next lessThan cAvail 1
-set bestGate adj
-set bestItem cfg
-set bestStock vCur
+set portItem cfg
+set pickReturn resumeGate
+jump pick_offer always 0 0
 cs_next:
 set @counter resumeGate
 # A wildcard subsumes all remaining gates. Rotate the starting cargo by frame.
@@ -581,7 +495,7 @@ op add resumeItem @counter 1
 jump lookup_cargo always 0 0
 jump c2v_wnext strictEqual candIt null
 jump c2v_wnext strictEqual candIt @dp-entangle-operator
-sensor cAvail core candIt
+sensor cAvail stockPort candIt
 jump c2v_wnext lessThan cAvail 1
 jump direct_eval strictEqual spool null
 jump direct_eval greaterThan totalItemCnt 31
@@ -589,7 +503,9 @@ write candIt spool cacheEnd
 op add cacheEnd cacheEnd 1
 jump c2v_wnext always 0 0
 direct_eval:
-op add wildReturn @counter 1
+sensor vCur vault candIt
+jump c2v_wnext greaterThanEq vCur bestStock
+op add pickReturn @counter 1
 jump wild_candidate always 0 0
 jump c2v_bid equal bestStock 0
 c2v_wnext:
@@ -605,13 +521,13 @@ cache_loop:
 jump c2v_bid greaterThanEq slot cacheEnd
 read candIt spool slot
 op add slot slot 1
-op add wildReturn @counter 1
+sensor vCur vault candIt
+jump cache_loop greaterThanEq vCur bestStock
+op add pickReturn @counter 1
 jump wild_candidate always 0 0
 jump cache_loop greaterThan bestStock 0
 jump c2v_bid always 0 0
 wild_candidate:
-sensor vCur vault candIt
-jump wild_done greaterThanEq vCur bestStock
 jump wild_take equal vCur 0
 set probeItem candIt
 set probeVault vault
@@ -620,11 +536,18 @@ op add probeReturn @counter 1
 jump probe_limit always 0 0
 jump wild_done lessThanEq probeLimit 0
 wild_take:
+set portItem candIt
+pick_offer:
+op add resumePort @counter 1
+jump nearest_port always 0 0
+jump wild_done strictEqual chosen null
+set offerPort chosen
+set offerD2 chosenD2
 set bestGate adj
-set bestItem candIt
+set bestItem portItem
 set bestStock vCur
 wild_done:
-set @counter wildReturn
+set @counter pickReturn
 c2v_bid:
 jump c2v_vnext greaterThanEq bestStock receiveThreshold
 # All explicit orders sort before any wildcard, in both queues.
@@ -633,9 +556,7 @@ op add bestStock bestStock 100
 c2v_score:
 op mul score bestStock 10000000000
 jump c2v_vnext greaterThanEq score worst
-op add resumeCore @counter 1
-jump nearest_core always 0 0
-op add score score vCoreD2
+op add score score offerD2
 jump c2v_vnext greaterThanEq score worst
 jump heap_insert notEqual spool null
 register_bid:
@@ -650,7 +571,7 @@ set idx3 vi
 set gate3 bestGate
 set type3 bestItem
 set vault3 vault
-set core3 vNearCore
+set port3 offerPort
 jump c2v_max always 0 0
 save2:
 set key2 score
@@ -658,7 +579,7 @@ set idx2 vi
 set gate2 bestGate
 set type2 bestItem
 set vault2 vault
-set core2 vNearCore
+set port2 offerPort
 jump c2v_max always 0 0
 save1:
 set key1 score
@@ -666,7 +587,7 @@ set idx1 vi
 set gate1 bestGate
 set type1 bestItem
 set vault1 vault
-set core1 vNearCore
+set port1 offerPort
 jump c2v_max always 0 0
 save0:
 set key0 score
@@ -674,7 +595,7 @@ set idx0 vi
 set gate0 bestGate
 set type0 bestItem
 set vault0 vault
-set core0 vNearCore
+set port0 offerPort
 c2v_max:
 op max worst key0 key1
 op max worst worst key2
@@ -684,7 +605,7 @@ op add vi vi 1
 jump c2v_vloop always 0 0
 # cell1[0..95]: min-heap of (4 * score) * 128 + slot (integer, below 2^53).
 # Squared distance can be fractional at half-tile centers. Scale by 4 before packing.
-# [96..479]: gate, item, vault, core for each slot. [480..510]: cargo cache.
+# [96..479]: gate, item, vault, merged sender per slot. [480..510]: cargo cache.
 # All counts reset per team. Old memory is never used to authorize a transfer.
 heap_insert:
 set pos queued
@@ -737,21 +658,18 @@ write bestItem spool addr
 op add addr addr 1
 write vault spool addr
 op add addr addr 1
-write vNearCore spool addr
+write offerPort spool addr
 jump c2v_vnext always 0 0
 c2v_ready:
 set burst 0
 jump heap_pop notEqual spool null
-jump stage3_return equal key0 noBid
-# Yield once per non-empty batch. Start validation and all four absolute
-# writes with a fresh 1000-instruction tick, including the last request.
-wait 0
+jump dispatch_done equal key0 noBid
 c2v_pop:
 jump heap_pop notEqual spool null
 op min winner key0 key1
 op min winner winner key2
 op min winner winner key3
-jump stage3_return equal winner noBid
+jump dispatch_done equal winner noBid
 jump pop0 equal key0 winner
 jump pop1 equal key1 winner
 jump pop2 equal key2 winner
@@ -761,7 +679,7 @@ set bestIndex idx3
 set bestGate gate3
 set bestItem type3
 set bestV vault3
-set bestCore core3
+set port port3
 jump c2v_apply always 0 0
 pop2:
 set key2 noBid
@@ -769,7 +687,7 @@ set bestIndex idx2
 set bestGate gate2
 set bestItem type2
 set bestV vault2
-set bestCore core2
+set port port2
 jump c2v_apply always 0 0
 pop1:
 set key1 noBid
@@ -777,7 +695,7 @@ set bestIndex idx1
 set bestGate gate1
 set bestItem type1
 set bestV vault1
-set bestCore core1
+set port port1
 jump c2v_apply always 0 0
 pop0:
 set key0 noBid
@@ -785,15 +703,15 @@ set bestIndex idx0
 set bestGate gate0
 set bestItem type0
 set bestV vault0
-set bestCore core0
+set port port0
 jump c2v_apply always 0 0
 request_invalid:
 jump a2v_resume equal scanMode 2
 jump c2v_pop always 0 0
 heap_pop:
-jump stage3_return lessThanEq queued 0
+jump dispatch_done lessThanEq queued 0
 sensor removed spool @dead
-jump stage3_return notEqual removed 0
+jump dispatch_done notEqual removed 0
 read winner spool 0
 op sub queued queued 1
 read tail spool queued
@@ -830,22 +748,41 @@ read bestItem spool addr
 op add addr addr 1
 read bestV spool addr
 op add addr addr 1
-read bestCore spool addr
-# Budget for a second switch scan, sample state and four inventory writes.
+read port spool addr
+# Two orders per fresh tick leave room for both perimeters, the next heap
+# pop, sample state and all four absolute writes even with adjacent switches.
+c2v_apply:
 jump heap_commit greaterThan burst 0
 wait 0
-set burst 3
+set burst 2
 heap_commit:
 op sub burst burst 1
-c2v_apply:
+set bestCap vaultSize
+commit_route:
 set commitTick @tick
+# Mode 2 sources must still be ordinary, mode 3 sources still merged.
+sensor liveCap port @itemCapacity
+jump ordinary_source equal scanMode 2
+jump request_invalid lessThanEq liveCap anchorSize
+jump check_port always 0 0
+ordinary_source:
+jump request_invalid notEqual liveCap anchorSize
+check_port:
+set portItem bestItem
+op add portReturn @counter 1
+jump inspect_port always 0 0
+jump request_invalid equal portOK 0
+jump check_switches equal scanMode 3
+jump validate_request equal bestCap vaultSize
+check_switches:
 sensor vx bestV @x
 sensor vy bestV @y
-set scanMode 5
+set savedMode scanMode
+set scanMode 4
 jump scan_gates always 0 0
-c2v_switch_checked:
-set scanMode 3
-jump c2v_pop notEqual blocked 0
+switch_checked:
+set scanMode savedMode
+jump request_invalid notEqual blocked 0
 validate_request:
 # Both routes may have crossed ticks or queued this request. The original
 # gate must still be enabled, selected for this cargo and on our team.
@@ -867,8 +804,11 @@ sensor removed bestV @dead
 jump request_invalid notEqual removed 0
 sensor ownerTeam bestV @team
 jump request_invalid notEqual ownerTeam ti
-set allowed 200
+sensor liveCap bestV @itemCapacity
+jump request_invalid notEqual liveCap bestCap
+set allowed bestCap
 set markSample 0
+jump validate_item greaterThan bestCap vaultSize
 jump validate_item notEqual configNow null
 set probeVault bestV
 set probeItem bestItem
@@ -879,132 +819,57 @@ jump probe_limit always 0 0
 set allowed probeLimit
 jump request_invalid lessThan allowed 1
 validate_item:
-jump a2v_deliver_ok equal scanMode 2
-sensor removed bestCore @dead
-jump c2v_pop notEqual removed 0
-sensor ownerTeam bestCore @team
-jump c2v_pop notEqual ownerTeam ti
+# All routes debit the receiver. Only a merged sender also pays for export.
+sensor avail port bestItem
+jump check_stock equal scanMode 3
+jump request_invalid lessThanEq avail sendThreshold
+check_stock:
 sensor bestStock bestV bestItem
-jump c2v_pop greaterThanEq bestStock receiveThreshold
+select threshold greaterThan bestCap vaultSize bestCap receiveThreshold
+jump request_invalid greaterThanEq bestStock threshold
 sensor bestOps bestV @dp-entangle-operator
-sensor bestCAvail bestCore bestItem
-sensor coreOps bestCore @dp-entangle-operator
-op sub freeCoreOps coreOps coreOpReserve
-sensor bestCap bestV @itemCapacity
+select reserve greaterThan bestCap vaultSize coreOpReserve 0
+op sub freeOps bestOps reserve
 op sub vSpace bestCap bestStock
-op min xfer vSpace bestOps
-op min xfer xfer freeCoreOps
-op min xfer xfer bestCAvail
+op min xfer vSpace freeOps
+op min xfer xfer avail
 op min xfer xfer allowed
-jump c2v_pop lessThan xfer 1
+jump amount_ready equal scanMode 2
+sensor coreOps port @dp-entangle-operator
+op sub freeCoreOps coreOps coreOpReserve
+op min xfer xfer freeCoreOps
 op sub coreOps coreOps xfer
-op sub newCAvail bestCAvail xfer
+amount_ready:
+jump request_invalid lessThan xfer 1
+op sub newAvail avail xfer
 op sub newOps bestOps xfer
 op add newCur bestStock xfer
+jump export_commit equal scanMode 3
+jump transfer equal commitTick @tick
+jump a2v_deliver always 0 0
+export_commit:
 jump c2v_apply notEqual commitTick @tick
-setprop @dp-entangle-operator bestCore coreOps
-setprop bestItem bestCore newCAvail
+setprop @dp-entangle-operator port coreOps
+transfer:
+setprop bestItem port newAvail
 setprop @dp-entangle-operator bestV newOps
 setprop bestItem bestV newCur
 op add postReturn @counter 1
 jump finish_delivery always 0 0
-sensor ax bestCore @x
-sensor ay bestCore @y
+sensor ax port @x
+sensor ay port @y
 sensor bestVx bestV @x
 sensor bestVy bestV @y
-effect wave ax ay 2.8 %ff8a479c
+select radius equal scanMode 2 1.8 2.8
+effect wave ax ay radius %ff8a479c
 effect wave bestVx bestVy 2.4 %b67dff9c
 op add resumeLink @counter 1
 jump link_effect always 0 0
+jump a2v_resume equal scanMode 2
 jump c2v_pop always 0 0
 # ------------------------------------------------------------------------------
-# Stage 3 (Priority #3): Remaining Anchors -> Nearest Core Auto-Return
-#   - Uses leftover Core ops above `coreOpReserve=30`; Anchor needs 0 ops!
-#   - Triggers at >30 and drains max possible `min(avail, freeCoreOps, cSpace)`.
-# ------------------------------------------------------------------------------
-stage3_return:
-jump frame_wait lessThanEq missCount 0
-jump frame_wait strictEqual core null
-sensor coreCap core @itemCapacity
-set readSlot 0
-s3_next:
-jump frame_wait greaterThanEq readSlot missCount
-sensor coreOps core @dp-entangle-operator
-jump frame_wait lessThanEq coreOps coreOpReserve
-set scanMode 4
-op mul skip readSlot 3
-op add readSlot readSlot 1
-jump miss_dispatch always 0 0
-s3_read:
-read anc @this sourceName
-read retItem @this itemName
-s3_have_item:
-sensor ax anc @x
-sensor ay anc @y
-sensor cCur core retItem
-op sub cSpace coreCap cCur
-jump s3_next lessThan cSpace 1
-set vx ax
-set vy ay
-op add resumeCore @counter 1
-jump nearest_core always 0 0
-s3_core_done:
-wait 0
-set commitTick @tick
-# A closed, same-team edge switch forbids core return, never direct delivery.
-set dir 0
-return_switch:
-op mul angle dir 90
-op cos nx angle 0
-op sin ny angle 0
-op add nx ax nx
-op add ny ay ny
-getblock building toggle nx ny
-sensor kind toggle @type
-jump return_next notEqual kind @switch
-sensor ownerTeam toggle @team
-jump return_next notEqual ownerTeam ti
-sensor switchOn toggle @enabled
-jump s3_next notEqual switchOn 1
-return_next:
-op add dir dir 1
-jump return_switch lessThan dir 4
-sensor active anc @enabled
-jump s3_next notEqual active 1
-sensor selfTeam @this @team
-jump frame_wait notEqual selfTeam ti
-sensor removed anc @dead
-jump s3_next notEqual removed 0
-sensor ownerTeam anc @team
-jump s3_next notEqual ownerTeam ti
-sensor removed vNearCore @dead
-jump s3_next notEqual removed 0
-sensor ownerTeam vNearCore @team
-jump s3_next notEqual ownerTeam ti
-sensor avail anc retItem
-jump s3_next lessThanEq avail sendThreshold
-sensor cCur vNearCore retItem
-op sub cSpace coreCap cCur
-sensor coreOps vNearCore @dp-entangle-operator
-op sub freeCoreOps coreOps coreOpReserve
-jump frame_wait lessThan freeCoreOps 1
-op min xfer avail freeCoreOps
-op min xfer xfer cSpace
-jump s3_next lessThan xfer 1
-sensor bestVx vNearCore @x
-sensor bestVy vNearCore @y
-op sub avail avail xfer
-op sub coreOps coreOps xfer
-op add cCur cCur xfer
-jump s3_have_item notEqual commitTick @tick
-setprop retItem anc avail
-setprop @dp-entangle-operator vNearCore coreOps
-setprop retItem vNearCore cCur
-effect wave ax ay 1.8 %ff8a479c
-effect wave bestVx bestVy 2.8 %b67dff9c
-op add resumeLink @counter 1
-jump link_effect always 0 0
-jump s3_next always 0 0
+dispatch_done:
+jump frame_wait always 0 0
 # Wildcard protocol shared by direct and core transfers. Each vault has
 # a building tag and an exactly representable word (26 probe + 26 active
 # bits). Upper slots 416..511 carry the vault index through the refill heap.
@@ -1079,34 +944,103 @@ jump a2v_mix_test lessThan dpIdx 2
 select candIt equal dpIdx 2 @dp-einsteinium @dp-myriad-alloy
 a2v_mix_test:
 set @counter resumeItem
-nearest_core:
-set vNearCore core
-op sub cdx originX vx
-op sub cdy originY vy
-op mul vCoreD2 cdx cdx
-op mul cdy2 cdy cdy
-op add vCoreD2 vCoreD2 cdy2
-jump c2v_cdone equal cCnt 1
-set ci 1
-c2v_cloop:
-jump c2v_cdone greaterThanEq ci cCnt
-fetch core cCand ti ci 0
-jump c2v_cnext strictEqual cCand null
-sensor ccx cCand @x
-sensor ccy cCand @y
+# Source selection is per item. A single unfiltered port skips the search.
+nearest_port:
+set chosen null
+set chosenD2 10000000000
+jump port_search notEqual portCount 1
+set port stockPort
+jump port_rank notEqual singleOpen 0
+jump consider_port always 0 0
+port_search:
+set ci 0
+port_loop:
+jump port_done greaterThanEq ci aCount
+fetch build port ti ci @dp-entangle-anchor
+op add ci ci 1
+sensor liveCap port @itemCapacity
+jump port_loop lessThanEq liveCap anchorSize
+consider_port:
+op add portReturn @counter 1
+jump inspect_port always 0 0
+jump port_skip equal portOK 0
+port_rank:
+sensor ccx port @x
+sensor ccy port @y
 op sub cdx ccx vx
 op sub cdy ccy vy
 op mul cd2 cdx cdx
 op mul cdy2 cdy cdy
 op add cd2 cd2 cdy2
-jump c2v_cnext greaterThanEq cd2 vCoreD2
-set vCoreD2 cd2
-set vNearCore cCand
-c2v_cnext:
-op add ci ci 1
-jump c2v_cloop always 0 0
-c2v_cdone:
-set @counter resumeCore
+jump port_skip greaterThanEq cd2 chosenD2
+set chosenD2 cd2
+set chosen port
+port_skip:
+jump port_loop greaterThan portCount 1
+port_done:
+set @counter resumePort
+# Check all four edges. Allied Unloaders on a merged sender form an
+# allow-list. With no Unloader allow all, with only disabled ones allow none.
+# A normal sender returning cargo checks switches only.
+inspect_port:
+set portOK 0
+sensor pEnabled port @enabled
+jump port_exit notEqual pEnabled 1
+sensor pDead port @dead
+jump port_exit notEqual pDead 0
+sensor pTeam port @team
+jump port_exit notEqual pTeam ti
+jump port_scan notEqual scanMode 2
+jump port_scan notEqual bestCap vaultSize
+set portOK 1
+jump port_exit always 0 0
+port_scan:
+sensor px port @x
+sensor py port @y
+set hasFilter 0
+set accepts 0
+op add edge px 1
+getblock building neighbor edge py
+op add edgeReturn @counter 1
+jump port_edge notEqual neighbor null
+op sub edge px 1
+getblock building neighbor edge py
+op add edgeReturn @counter 1
+jump port_edge notEqual neighbor null
+op add edge py 1
+getblock building neighbor px edge
+op add edgeReturn @counter 1
+jump port_edge notEqual neighbor null
+op sub edge py 1
+getblock building neighbor px edge
+op add edgeReturn @counter 1
+jump port_edge notEqual neighbor null
+select portOK equal hasFilter 0 1 accepts
+port_exit:
+set @counter portReturn
+port_edge:
+sensor edgeType neighbor @type
+jump port_switch equal edgeType @switch
+jump edge_done notEqual edgeType @unloader
+jump edge_done equal scanMode 2
+sensor pTeam neighbor @team
+jump edge_done notEqual pTeam ti
+set hasFilter 1
+sensor pEnabled neighbor @enabled
+jump edge_done notEqual pEnabled 1
+sensor filter neighbor @config
+jump port_accept strictEqual filter null
+jump edge_done notEqual filter portItem
+port_accept:
+set accepts 1
+edge_done:
+set @counter edgeReturn
+port_switch:
+sensor pTeam neighbor @team
+jump edge_done notEqual pTeam ti
+sensor pEnabled neighbor @enabled
+jump port_exit notEqual pEnabled 1
+jump edge_done always 0 0
 # Link markers use (ax, ay) -> (bestVx, bestVy) in all three directions.
 link_effect:
 op add mid lineBase linkHead
