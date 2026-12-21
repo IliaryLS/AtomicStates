@@ -6,7 +6,10 @@ import arc.util.Time;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Liquids;
+import mindustry.content.UnitTypes;
 import mindustry.core.*;
+import mindustry.entities.abilities.ForceFieldAbility;
+import mindustry.entities.abilities.RegenAbility;
 import mindustry.entities.abilities.RepairFieldAbility;
 import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.entities.abilities.ShieldRegenFieldAbility;
@@ -235,30 +238,44 @@ public class WpMapCheck implements ApplicationListener {
                 var type = content.unit(id);
                 var token = logicVars.get("@" + id, true);
                 require(type != null && token != null && token.obj() == type, "unresolved miner " + id);
+                require(type.abilities.contains(a -> a instanceof RegenAbility f && f.amount > 0),
+                    "missing passive repair " + id);
             }
             // A mixed map can resolve all units but lose an upgrade to a later CP.
             var factories = List.of(content.block("dp-spcific-reconstructor"), Blocks.additiveReconstructor,
                 Blocks.multiplicativeReconstructor, Blocks.exponentialReconstructor, Blocks.tetrativeReconstructor);
             var line = List.of("mono", "dp-plantago", "dp-centaurea", "dp-lilium", "dp-nelumbo", "dp-lycoris");
+            var reference = List.of(UnitTypes.mono, UnitTypes.poly, UnitTypes.mega, UnitTypes.quad, UnitTypes.oct);
+            int[] armor = {0, 0, 1, 3, 5};
             for (int i = 0; i < factories.size(); i++) {
                 var machine = (Reconstructor)factories.get(i);
                 var in = content.unit(line.get(i));
                 var out = content.unit(line.get(i + 1));
                 require(machine.upgrades.count(row -> row[0] == in) == 1 &&
                     machine.upgrades.contains(row -> row[0] == in && row[1] == out), "bad miner upgrade " + in);
+                require(out.health == 2 * reference.get(i).health && out.armor == armor[i],
+                    "wrong health or armor " + out);
+                if (i < 3) {
+                    boolean centaurea = out == content.unit("dp-centaurea");
+                    require(out.mineHardnessScaling == !centaurea && out.mineRange == (centaurea ? 160 : 70),
+                        "wrong mining profile " + out);
+                }
             }
             require(content.unit("dp-plantago").mineTier == 2, "outdated Plantago");
             var nelumbo = content.unit("dp-nelumbo");
             var lycoris = content.unit("dp-lycoris");
             var bulbil = content.unit("dp-bulbil");
             var overdrive = content.statusEffect("dp-nelumbo-overdrive");
-            require(overdrive != null && overdrive.damage == -0.75f && overdrive.speedMultiplier == 1.15f &&
-                overdrive.reloadMultiplier == 1.25f && overdrive.buildSpeedMultiplier == 1.3f &&
+            require(overdrive != null && overdrive.damage == -1.5f && overdrive.speedMultiplier == 2 &&
+                overdrive.reloadMultiplier == 2 && overdrive.buildSpeedMultiplier == 2 &&
                 nelumbo.abilities.contains(a -> a instanceof StatusFieldAbility f && f.effect == overdrive &&
                     f.range == 112 && f.reload == 90 && f.duration == 105 && overdrive.effectChance == 0.02f) &&
                 !nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility) &&
                 lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
-                lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
+                lycoris.abilities.contains(a -> a instanceof ForceFieldAbility f && f.max == 14000 &&
+                    f.radius == 80 && f.regen == 4 && f.cooldown == 480 && f.sides == 8) &&
+                lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f &&
+                    f.amount == 480 && f.max == 4500 && f.reload == 120 && f.range == 144),
                 "missing support fields");
             require(lycoris.abilities.count(a -> a instanceof SuppressionFieldAbility f && f.active &&
                 f.range == 144 && f.reload == 120 && f.maxDelay == 120 && f.layer == 116) == 1,
@@ -268,7 +285,8 @@ public class WpMapCheck implements ApplicationListener {
                 !lycoris.commands.contains(mindustry.ai.UnitCommand.mineCommand), "mining support unit");
             require(lycoris.abilities.count(a -> a instanceof UnitSpawnAbility f &&
                 f.unit == bulbil && f.spawnTime == 1800) == 1, "missing native Bulbil deployment");
-            require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
+            require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings &&
+                beam.repairSpeed == 1.35f && beam.bullet.healAmount == 1.35f) &&
                 bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
             // UnitSpawnAbility follows build speed. TimedKillUnit counts unscaled game ticks.
             // The drone definition is shared, so the fastest team sets the limit.

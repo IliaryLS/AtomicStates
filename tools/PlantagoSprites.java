@@ -217,7 +217,13 @@ public final class PlantagoSprites {
     // Amber palette and translucent ground shadow match ore-un1..3.
     static final class Ore {
         final BufferedImage image = image(32, 32);
+        final boolean groundShadow;
         int x, y;
+
+        Ore(boolean groundShadow) {
+            this.groundShadow = groundShadow;
+        }
+
         void facet(int argb, int... points) {
             for (int i = 0; i < points.length; i += 2) {
                 points[i] += x;
@@ -234,8 +240,10 @@ public final class PlantagoSprites {
         void crystal(int left, int top, int cut, int length) {
             int a = cut, b = 2*a, s = b+length;
             x = left;
-            y = top + Math.min(3, a);
-            facet(0x66b9781b, 0,a, a,0, b,0, s,length, s,s-a, s-a,s, length,s, 0,b);
+            if (groundShadow) {
+                y = top + Math.min(3, a);
+                facet(0x66b9781b, 0,a, a,0, b,0, s,length, s,s-a, s-a,s, length,s, 0,b);
+            }
             y = top;
             facet(0xffb8791c, 0,a, a,0, b,0, s,length, s,s-a, s-a,s, length,s, 0,b);
             facet(0xffd19e33, 1,a, a,1, b,1, s,length+1, s,s-a, s-a,s, length+2,s, 1,b-1);
@@ -255,17 +263,28 @@ public final class PlantagoSprites {
         };
         for (int k = 0; k < stages.length; k++) {
             for (int v = 0; v < 3; v++) {
-                var tile = new Ore();
+                // OreBlock creates its own shadow on the numbered icon sources.
+                // Keep the shaded floor variants on the environment page under distinct names.
+                var icon = new Ore(false);
+                var tile = new Ore(true);
                 var row = shards[k][v];
                 for (int i = 0; i < row.length; i += 4) {
+                    icon.crystal(row[i], row[i+1], row[i+2], row[i+3]);
                     tile.crystal(row[i], row[i+1], row[i+2], row[i+3]);
                 }
-                write(tile.image, out, "ore-doralia-" + stages[k] + (v+1));
+                String base = "ore-doralia-" + stages[k];
+                if (v == 0) write(icon.image, out, base);
+                write(icon.image, out, base + (v+1));
+                write(tile.image, out, "ore-un-" + stages[k] + (v+1));
             }
         }
     }
 
     public static void main(String[] args) throws IOException {
+        if (args.length == 2 && args[0].equals("--ores")) {
+            ores(Files.createDirectories(Path.of(args[1], "blocks/environment")));
+            return;
+        }
         if (args.length != 1) throw new IllegalArgumentException("Specify the output sprites directory");
         Path dir = Files.createDirectories(Path.of(args[0]));
         plantago(dir);

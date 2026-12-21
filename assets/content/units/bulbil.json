@@ -43,7 +43,7 @@
       "noAttack": true,
       "targetBuildings": true,
       "targetUnits": false,
-      "repairSpeed": 0.45,
+      "repairSpeed": 1.35,
       "recentDamageMultiplier": 1,
       "beamWidth": 0.7,
       "pulseRadius": 3,
@@ -54,7 +54,7 @@
         "type": "BulletType",
         "rangeOverride": 96,
         "damage": 0,
-        "healAmount": 0.45,
+        "healAmount": 1.35,
         "collides": false
       }
     }

@@ -67,7 +67,40 @@ public class PlantagoSpriteCheck {
             axis, diagonal, other);
     }
 
-    public static void main(String[] args) {
+    static void checkOres(Path dir) throws IOException {
+        for (String stage : new String[]{"normal", "poor", "trace"}) {
+            String name = "ore-doralia-" + stage;
+            var base = read(dir.resolve(name + ".png"));
+            for (int i = 1; i <= 3; i++) {
+                var icon = read(dir.resolve(name + i + ".png"));
+                var floor = read(dir.resolve("ore-un-" + stage + i + ".png"));
+                for (var image : new BufferedImage[]{base, icon, floor}) {
+                    if (image.getWidth() != 32 || image.getHeight() != 32)
+                        throw new IllegalArgumentException(name + i + " expected a 32x32 tile");
+                }
+                int shadows = 0, crystals = 0;
+                for (int y = 0; y < 32; y++) {
+                    for (int x = 0; x < 32; x++) {
+                        int src = icon.getRGB(x, y), tile = floor.getRGB(x, y);
+                        if (i == 1 && src != base.getRGB(x, y))
+                            throw new IllegalArgumentException(name + " base differs from first icon");
+                        if (src == 0 && tile == 0x66b9781b) {
+                            shadows++;
+                        } else if (src != tile || (src != 0 && src >>> 24 != 255)) {
+                            throw new IllegalArgumentException(name + i + " invalid shadow or facet at " + x + "," + y);
+                        } else if (src != 0) {
+                            crystals++;
+                        }
+                    }
+                }
+                if (shadows == 0 || crystals == 0)
+                    throw new IllegalArgumentException(name + i + " missing shadow or crystal");
+            }
+        }
+        System.out.println("PASS Doralia: 3 base icons, 9 unshaded icon sources and 9 shaded terrain variants");
+    }
+
+    public static void main(String[] args) throws IOException {
         Path sprites = Path.of(args.length == 0 ? "assets" : args[0], "sprites");
         int failed = 0;
         for (String id : ids) {
@@ -79,5 +112,6 @@ public class PlantagoSpriteCheck {
             }
         }
         if (failed != 0) throw new AssertionError(failed + " sprite pair(s) failed");
+        checkOres(sprites.resolve("blocks/environment"));
     }
 }

@@ -197,7 +197,7 @@ jump check.mine strictEqual old @dp-ore-doralia-normal
 jump check.mine strictEqual old @dp-ore-doralia-poor
 jump sample notEqual old @dp-ore-doralia-trace
 check.mine:
-# All teams, including manually commanded miners. Lilium can mine at up to 24 tiles.
+# Include manual mining orders from every team. Check the actual target before regrowth.
 set observed @tick
 getblock block cover rx ry
 jump sample notEqual cover @air
