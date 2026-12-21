@@ -9,6 +9,7 @@ import java.util.Arrays;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
+import mindustry.entities.bullet.LaserBulletType;
 import mindustry.entities.effect.MultiEffect;
 import mindustry.entities.effect.ParticleEffect;
 import mindustry.entities.part.RegionPart;
@@ -21,6 +22,7 @@ import mindustry.world.Build;
 import mindustry.world.blocks.ConstructBlock;
 import mindustry.world.blocks.power.ImpactReactor;
 import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
+import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.draw.DrawGlowRegion;
 import mindustry.world.draw.DrawMulti;
 import static mindustry.Vars.*;
@@ -97,6 +99,11 @@ public class ParadoxCheck extends Logic {
             "reactor construction requires Myriad Alloy");
         var collapse = reactor.destroyBullet;
         check(collapse != null && collapse.lifetime == 120, "collapse duration");
+        int radius = ((PowerGenerator)Blocks.thoriumReactor).explosionRadius * tilesize;
+        check(collapse.splashDamageRadius == radius, "blast radius differs from thorium reactor");
+        var pull = collapse.intervalBullet;
+        check(pull.fragBullet instanceof LaserBulletType ray && pull.fragOffsetMin == pull.fragOffsetMax
+            && pull.fragOffsetMax + ray.length == radius, "pull rays do not reach blast edge");
         check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
             * collapse.intervalBullet.fragBullets == 96, "unexpected pull ray count");
         checkLights(assets.child("sprites"));
@@ -257,10 +264,10 @@ public class ParadoxCheck extends Logic {
         var left = spawn(UnitTypes.mace, ally, -32, 0);
         var right = spawn(UnitTypes.mace, enemy, 32, 0);
         var air = spawn(UnitTypes.flare, ally, 24, 24);
-        var far = spawn(UnitTypes.flare, enemy, 0, -72);
+        var far = spawn(UnitTypes.flare, enemy, 0, -176);
         var blueWall = place(0, 2, Blocks.thoriumWall, ally);
         var redWall = place(0, -2, Blocks.thoriumWall, enemy);
-        var farWall = place(9, 0, Blocks.thoriumWall, enemy);
+        var farWall = place(22, 0, Blocks.thoriumWall, enemy);
         ticks(3);
         core.damage(core.maxHealth * 2);
         check(!core.isValid() && Groups.bullet.count(b -> b.type == reactor.destroyBullet && b.team == Team.derelict) == 1,
@@ -273,7 +280,7 @@ public class ParadoxCheck extends Logic {
         ticks(25);
         check(blueWall.health < blueBefore && redWall.health < redBefore
             && left.health < leftBefore && right.health < rightBefore, "missing delayed damage to either team");
-        check(farWall.health == farWall.maxHealth && far.health == far.maxHealth && Mathf.equal(far.dst(core), 72, .01f),
+        check(farWall.health == farWall.maxHealth && far.health == far.maxHealth && Mathf.equal(far.dst(core), 176, .01f),
             "collapse reached distant target");
         check(Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 0, "field never expired");
         System.out.printf("PASS destruction hot=%b reactorExplosions=%b, delayed damage ally/enemy "
@@ -286,14 +293,21 @@ public class ParadoxCheck extends Logic {
         core.damage(core.maxHealth * 2);
         // Introduce fresh identical targets just before detonation to isolate the blast from the pull.
         ticks((int)reactor.destroyBullet.lifetime - 2);
-        var inner = spawn(UnitTypes.dagger, ally, 8, 0);
-        var middle = spawn(UnitTypes.dagger, ally, 0, 20);
-        var outer = spawn(UnitTypes.dagger, ally, -34, 0);
+        var inner = spawn(UnitTypes.dagger, ally, 30, 0);
+        var middle = spawn(UnitTypes.dagger, ally, 0, 76);
+        var outer = spawn(UnitTypes.dagger, ally, -129, 0);
+        var inside = spawn(UnitTypes.dagger, enemy, 151, 0);
+        var outside = spawn(UnitTypes.dagger, enemy, 0, -160);
+        var nearWall = place(0, 18, Blocks.thoriumWall, enemy);
+        var farWall = place(-20, 0, Blocks.thoriumWall, enemy);
         // Keep all three alive through each damage layer, including overkill on the innermost target.
         for (var u : new Unit[]{inner, middle, outer}) u.health = u.maxHealth = 10000;
         ticks(12);
         float a = inner.maxHealth - inner.health, b = middle.maxHealth - middle.health, c = outer.maxHealth - outer.health;
-        System.out.printf("Damage at 8/20/34 world units: %.1f / %.1f / %.1f%n", a, b, c);
+        System.out.printf("Damage at 30/76/129 world units: %.1f / %.1f / %.1f%n", a, b, c);
+        check(inside.health < inside.maxHealth && outside.health == outside.maxHealth
+            && nearWall.health < nearWall.maxHealth && farWall.health == farWall.maxHealth,
+            "19-tile blast boundary for units and buildings");
         // A single splash already has distance falloff. Require a clear step between each pair.
         check(a > 2 * b && b > 2 * c && c > 1, "expected three distinct blast damage tiers");
     }
