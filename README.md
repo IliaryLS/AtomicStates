@@ -50,6 +50,23 @@ Compress-Archive -Path .\assets\* -DestinationPath .\dist\AtomicStatesAssets.zip
 python tools/prepare_bulbil_pack.py dist/AtomicStatesAssets.zip dist/AtomicStatesAssets-2x.zip
 ```
 
+### 地图站压缩版
+
+先生成上面的标准包和双倍包，再把准备发布的地图副本和对应资源包一起传给工具。输出目录里的文件沿用原名，遇到同名文件会停止。请为每次打包选择新目录。
+
+```powershell
+python -m pip install Pillow zopfli
+python tools/compact_pack.py --strong --output-dir dist/compact `
+  dist/AtomicStatesAssets.zip dist/AtomicStatesAssets-2x.zip `
+  "maps/辐射病-原子物态4队PvP.msav"
+```
+
+命令末尾可追加多张 `.msav`，也可以只传资源 ZIP。日常试包可去掉 `--strong`，只需 Pillow。强压模式额外尝试 Zopfli，游戏端无需安装依赖。
+
+- 使用完整 RGBA 颜色表，最多 256 色的贴图可选用 8 位索引 PNG。更多颜色的贴图保持 RGBA。逐张比较尺寸和像素，包含透明像素的 RGB。原图更小时保留原图。
+- 地图只重编码与所给 ZIP **路径、原始字节都一致**的 PNG。原有 JSON、生成缓存路径、补丁、地图规则和世处保持不变。旧地图需要先单独更新内容。机械推进混合图仍按 [同步约定](AGENTS.md) 处理。
+- 上传时选输出目录里的 `.msav`。工具按每张图 800,000 字节检查，超限时保留文件并返回退出码 1，可用 `--limit` 调整。游戏或编辑器另存可能改变压缩率，发布前请核对最终文件大小。
+
 ## 开发流程
 
 先创建或认领 GitHub Issue，再从最新的 `main` 创建独立分支，例如 `issue-12-crystal-production`。通过 Pull Request 提交变更，正文写入 `Closes #12` 并记录验证情况。具体约定见 [AGENTS.md](AGENTS.md)。
