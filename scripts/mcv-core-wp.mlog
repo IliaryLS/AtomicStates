@@ -1,4 +1,4 @@
-# Atomic States MCV mobile cores v2.5 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.6 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
 # keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
@@ -363,6 +363,9 @@ mcv_control:
 sensor ctrl MCV @controlled
 jump next_mcv_unit equal ctrl 0
 sensor owner MCV @controller
+deploy_aim:
+set committing 0
+deploy_target:
 sensor sx MCV @shootX
 sensor sy MCV @shootY
 sensor x MCV @x
@@ -392,6 +395,14 @@ op round tile.y y 0
 set x.effect tile.x
 set y.effect tile.y
 deploy_bounds:
+# After the preflight yield, the same aim rule must still select this footprint.
+# A remote aim selects the tile beneath the vehicle, even with weapons disabled.
+jump deploy_preview equal committing 0
+jump deploy_denied notEqual tile.x locked.x
+jump deploy_denied notEqual tile.y locked.y
+jump deploy_denied notEqual displaymod locked.mode
+jump deploy_scan always 0 0
+deploy_preview:
 set available 0
 op div radius size 2
 op sub x0 x.effect radius
@@ -404,7 +415,6 @@ jump next_mcv_unit lessThan x0 0
 jump next_mcv_unit lessThan y0 0
 jump next_mcv_unit greaterThan xm @mapw
 jump next_mcv_unit greaterThan ym @maph
-set committing 0
 op mul Crush.damage dual crush.damage(/tiles*ms)
 deploy_scan:
 set x.check x0
@@ -413,12 +423,13 @@ set available 1
 deploy_tile_loop:
 getblock block b x.check y.check
 jump deploy_test_tile equal committing 1
-# Crushing is still damage. Occupied tiles cannot be erased by setblock.
+# Crushing is a separate damage pulse, only during preview.
 sensor size.b b @size
 jump deploy_test_tile greaterThan size.b crush.size.limit
 explosion i.team x.check y.check 1 Crush.damage crushAir? crushGround? false 0
 deploy_test_tile:
-jump deploy_mark_blocked notEqual b @air
+sensor solid.b b @solid
+jump deploy_mark_blocked notEqual solid.b 0
 getblock floor ground x.check y.check
 jump deploy_mark_blocked strictEqual ground null
 jump deploy_mark_blocked equal ground @space
@@ -484,8 +495,8 @@ set starttime @time
 write starttime cell1 start.slot
 deploy_progress:
 write frame cell1 seen.slot
-setprop @x MCV x
-setprop @y MCV y
+# Unit.aim extends very short vectors. Moving the car to that point would
+# reverse the next aim and restart the hold even with a stationary cursor.
 op sub progress @time starttime
 op div progress progress 1000
 jump deploy_preflight greaterThanEq progress 1
@@ -504,8 +515,11 @@ jump deploy_denied notEqual ready.cell cell1
 read locked cell1 deploy.slot
 write null cell1 deploy.slot
 jump deploy_denied notEqual locked MCV
+set locked.x tile.x
+set locked.y tile.y
+set locked.mode displaymod
 set committing 1
-jump deploy_scan always 0 0
+jump deploy_target always 0 0
 
 deploy_commit:
 sensor hp MCV @health
@@ -522,12 +536,6 @@ sensor control.now MCV @controlled
 jump deploy_denied notEqual control.now ctrl
 sensor current.owner MCV @controller
 jump deploy_denied notEqual current.owner owner
-sensor actual.x MCV @x
-sensor actual.y MCV @y
-op sub dx actual.x x.effect
-op sub dy actual.y y.effect
-op len separation dx dy
-jump deploy_denied greaterThan separation 1
 getblock block pad cachex cachey
 jump deploy_denied notEqual pad @air
 jump deploy_denied notEqual commit.tick @tick

@@ -585,7 +585,7 @@ public class GlintGameplay extends Logic {
         var first = add.upgrades.copy();
         var second = mult.upgrades.copy();
         loadDefinitions();
-        check(add.upgrades.size == first.size + 1 && mult.upgrades.size == second.size + 1, "upgrade counts");
+        check(add.upgrades.size == first.size + 2 && mult.upgrades.size == second.size + 2, "upgrade counts");
         for (var r : first) check(add.upgrades.contains(r, true), "lost additive upgrade");
         for (var r : second) check(mult.upgrades.contains(r, true), "lost multiplicative upgrade");
         arena();
