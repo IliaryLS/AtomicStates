@@ -1,0 +1,309 @@
+# Atomic States - Entangle Operator Synthesizer (World Processor v1.0)
+# One unlinked copy per participating team. Only the owner is served.
+# Install alongside the separate v0.14 logistics processor. Remove v0.13
+# combined processors before enabling this script to prevent double payouts.
+# Passive generation uses logarithmic compute and overdrive. Adjacent cells
+# keep the v0.13 public target, seed, answer and 61-slot table unchanged.
+setrate 1000
+# Avoid a null filter in fetch build when the DP is missing.
+jump missing_dp strictEqual @dp-operator-synthesizer null
+jump missing_dp strictEqual @dp-entangle-operator null
+jump init always 0 0
+missing_dp:
+stop
+init:
+set loopDelay 0.05
+set logScale 40
+set rateDiv 120
+set blockReward 8
+set frameCnt 0
+
+frame_start:
+# Refresh ownership at every pass, including after save/load.
+sensor ti @this @team
+jump frame_wait lessThanEq ti 0
+op mod msgMod frameCnt 40
+fetch buildCount synCount ti 0 @dp-operator-synthesizer
+# Stable perimeter order, even if a synthesizer is full, unpowered or already paid.
+set miner -1
+set si 0
+syn_loop:
+jump frame_wait greaterThanEq si synCount
+fetch build syn ti si @dp-operator-synthesizer
+jump syn_next equal syn null
+sensor synCap syn @itemCapacity
+sensor synEff syn @efficiency
+sensor sx syn @x
+sensor sy syn @y
+set rawCompute 0
+set prevAdj null
+set powDone 0
+set pi 0
+perim_loop:
+jump perim_done greaterThanEq pi 12
+jump p_top lessThan pi 3
+jump p_right lessThan pi 6
+jump p_bot lessThan pi 9
+# Left edge: pi = 9..11 -> dx = -2, dy = -1..1
+set dx -2
+op sub dy pi 10
+jump p_check always 0 0
+p_top:
+op sub dx pi 1
+set dy 2
+jump p_check always 0 0
+p_right:
+set dx 2
+op sub dy 4 pi
+jump p_check always 0 0
+p_bot:
+op sub dx 7 pi
+set dy -2
+p_check:
+op add tx sx dx
+op add ty sy dy
+getblock building adj tx ty
+jump p_next_clear strictEqual adj null
+jump p_next equal adj prevAdj
+set prevAdj adj
+sensor ateam adj @team
+jump p_next notEqual ateam ti
+sensor atype adj @type
+jump p_msg equal atype @message
+jump p_msg equal atype @world-message
+jump p_cell equal atype @memory-cell
+set pWeight 2
+jump p_add_proc equal atype @micro-processor
+set pWeight 8
+jump p_add_proc equal atype @logic-processor
+set pWeight 25
+jump p_add_proc equal atype @hyper-processor
+set pWeight 60
+jump p_next notEqual atype @dp-quantum-processor
+p_add_proc:
+control enabled adj 0 0 0 0
+op add rawCompute rawCompute pWeight
+jump p_next always 0 0
+# --- Adjacent Message Board Guide (per-client localeprint via Core.bundle fallback) ---
+p_msg:
+jump p_next notEqual msgMod 0
+localeprint "dp.entangle.guide"
+printflush adj
+jump p_next always 0 0
+# --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
+p_cell:
+# A shared cell has exactly one owner. Check any earlier sides (S,W,N,E)
+# in that order so two synthesizers cannot keep restoring different jobs.
+op idiv side pi 3
+set dir 0
+cell_owner:
+jump cell_owned greaterThanEq dir side
+op mul angle dir 90
+op sin nx angle 0
+op cos ny angle 0
+op sub nx tx nx
+op sub ny ty ny
+getblock building neighbor nx ny
+op add dir dir 1
+sensor nearType neighbor @type
+jump cell_owner notEqual nearType @dp-operator-synthesizer
+sensor nearTeam neighbor @team
+jump p_next equal nearTeam ti
+jump cell_owner always 0 0
+cell_owned:
+op add miner miner 1
+jump p_next greaterThanEq miner 128
+jump p_next lessThanEq synEff 0
+jump p_next equal powDone 1
+sensor curOps syn @dp-entangle-operator
+jump p_next greaterThanEq curOps synCap
+# @this stores only the public (seed,target) pairs in scan order, four 12-bit
+# slots per word. Two words per dispatch row. The always operands declare
+# the named registers in LAssembler. No dependence on player-writable memory.
+op mod lane miner 4
+op pow scale 4096 lane
+op idiv row miner 8
+op mod half miner 8
+op mul skip row 2
+op add @counter @counter skip
+select bankName lessThan half 4 "jobs0" "jobs1"
+jump cell_load always jobs0 jobs1
+select bankName lessThan half 4 "jobs2" "jobs3"
+jump cell_load always jobs2 jobs3
+select bankName lessThan half 4 "jobs4" "jobs5"
+jump cell_load always jobs4 jobs5
+select bankName lessThan half 4 "jobs6" "jobs7"
+jump cell_load always jobs6 jobs7
+select bankName lessThan half 4 "jobs8" "jobs9"
+jump cell_load always jobs8 jobs9
+select bankName lessThan half 4 "jobs10" "jobs11"
+jump cell_load always jobs10 jobs11
+select bankName lessThan half 4 "jobs12" "jobs13"
+jump cell_load always jobs12 jobs13
+select bankName lessThan half 4 "jobs14" "jobs15"
+jump cell_load always jobs14 jobs15
+select bankName lessThan half 4 "jobs16" "jobs17"
+jump cell_load always jobs16 jobs17
+select bankName lessThan half 4 "jobs18" "jobs19"
+jump cell_load always jobs18 jobs19
+select bankName lessThan half 4 "jobs20" "jobs21"
+jump cell_load always jobs20 jobs21
+select bankName lessThan half 4 "jobs22" "jobs23"
+jump cell_load always jobs22 jobs23
+select bankName lessThan half 4 "jobs24" "jobs25"
+jump cell_load always jobs24 jobs25
+select bankName lessThan half 4 "jobs26" "jobs27"
+jump cell_load always jobs26 jobs27
+select bankName lessThan half 4 "jobs28" "jobs29"
+jump cell_load always jobs28 jobs29
+select bankName lessThan half 4 "jobs30" "jobs31"
+jump cell_load always jobs30 jobs31
+cell_load:
+read bank @this bankName
+op idiv ticket bank scale
+op mod ticket ticket 4096
+op idiv seed ticket 64
+op mod expected ticket 64
+jump cell_init_tbl equal ticket 0
+read initFlag adj 63
+jump cell_init_tbl notEqual initFlag 36
+read target adj 0
+read shownSeed adj 1
+jump cell_restore notEqual target expected
+jump cell_restore notEqual shownSeed seed
+read submitted adj 2
+jump p_next equal submitted 0
+# Verify against the issued pair, never the contents of the public table.
+jump cell_restore lessThan submitted 1
+op floor integral submitted 0
+jump cell_restore notEqual integral submitted
+op mod k submitted 61
+op add ht k seed
+op mul ht ht k
+op mul hv ht 37
+op add hv hv 11
+op mod hv hv 61
+op add hv hv 1
+jump cell_restore notEqual hv expected
+set pay 1
+jump cell_commit always 0 0
+cell_init_tbl:
+set tbi 0
+tbl_loop:
+op mul tv tbi 37
+op add tv tv 11
+op mod tv tv 61
+op add tv tv 1
+op add tidx tbi 3
+write tv adj tidx
+op add tbi tbi 1
+jump tbl_loop lessThan tbi 61
+set pay 0
+cell_commit:
+# Yield BEFORE drawing. At 1000 IPT this wait reserves at least 120 steps
+# even at reduced delta. The random-to-zero section has no jumps or yields.
+wait 0.002
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
+sensor removed adj @dead
+jump p_next notEqual removed 0
+sensor ownerTeam adj @team
+jump p_next notEqual ownerTeam ti
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
+jump cell_issue equal pay 0
+# Reject a submission that changed while waiting for the next tick.
+read target adj 0
+read shownSeed adj 1
+jump cell_restore notEqual target expected
+jump cell_restore notEqual shownSeed seed
+read checkK adj 2
+jump cell_restore notEqual checkK submitted
+op add curOps curOps blockReward
+op min curOps curOps synCap
+setprop @dp-entangle-operator syn curOps
+effect spark sx sy 0 %b67dffb0
+effect wave sx sy 2.8 %b67dffa8
+cell_issue:
+# Step past the last seed so old miners can detect consecutive challenges.
+op mod seed seed 60
+op add seed seed 1
+# A fresh random witness for each puzzle. Clear both numeric temporaries
+# before any branch, memory write or yield. Only public values survive.
+op rand salt 60 0
+op floor salt salt 0
+op add salt salt 1
+op add ht salt seed
+op mul ht ht salt
+op mul expected ht 37
+op add expected expected 11
+op mod expected expected 61
+op add expected expected 1
+set salt 0
+set ht 0
+op mul pair seed 64
+op add pair pair expected
+op sub deltaPair pair ticket
+op mul deltaPair deltaPair scale
+op add bank bank deltaPair
+write bank @this bankName
+cell_restore:
+write expected adj 0
+write seed adj 1
+write 0 adj 2
+set powDone 1
+jump p_next always 0 0
+p_next_clear:
+set prevAdj null
+p_next:
+op add pi pi 1
+jump perim_loop always 0 0
+# --- Apply Track A Logarithmic Compute Production ---
+perim_done:
+jump syn_next lessThanEq synEff 0
+jump syn_next lessThanEq rawCompute 0
+op add c1 rawCompute 1
+op log logVal c1 0
+op mul effCompute logVal logScale
+sensor synTs syn @timescale
+op mul effCompute effCompute synTs
+op floor effCompute effCompute 0
+jump syn_next lessThanEq effCompute 0
+op idiv grant effCompute rateDiv
+op mod rem effCompute rateDiv
+op mul ph frameCnt 17
+op mul ph2 si 13
+op add ph ph ph2
+op mul ph3 ti 7
+op add ph ph ph3
+op mod ph ph rateDiv
+jump p_no_extra greaterThanEq ph rem
+op add grant grant 1
+p_no_extra:
+jump syn_next lessThanEq grant 0
+sensor removed syn @dead
+jump syn_next notEqual removed 0
+sensor ownerTeam syn @team
+jump syn_next notEqual ownerTeam ti
+sensor synEff syn @efficiency
+jump syn_next lessThanEq synEff 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
+op add curOps curOps grant
+op min curOps curOps synCap
+setprop @dp-entangle-operator syn curOps
+effect spark sx sy 0 %b67dff96
+syn_next:
+op add si si 1
+jump syn_loop always 0 0
+
+frame_wait:
+op add frameCnt frameCnt 1
+wait loopDelay
+jump frame_start always 0 0
