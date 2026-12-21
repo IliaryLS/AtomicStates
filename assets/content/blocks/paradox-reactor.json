@@ -97,18 +97,18 @@
     "effects": [
       {
         "type": "WaveEffect",
-        "clip": 120,
-        "lifetime": 18,
-        "sizeFrom": 3,
-        "sizeTo": 19,
-        "strokeFrom": 2.5,
-        "strokeTo": 0,
-        "colorFrom": "ffce96ff",
-        "colorTo": "ff773500",
-        "lightOpacity": 0.6,
-        "interp": "pow2Out",
-        "lightColor": "ff8a47",
-        "lightScl": 1.5,
+        "clip": 440,
+        "lifetime": 26,
+        "sizeFrom": 152,
+        "sizeTo": 2,
+        "strokeFrom": 0.5,
+        "strokeTo": 2.6,
+        "colorFrom": "af98ff48",
+        "colorTo": "fff1ffff",
+        "lightOpacity": 0.24,
+        "interp": "pow3In",
+        "lightColor": "b67dff",
+        "lightScl": 1,
         "layer": 99
       },
       {
@@ -116,10 +116,10 @@
         "clip": 120,
         "layer": 99,
         "startDelay": 0,
-        "lifetime": 18,
-        "particles": 11,
+        "lifetime": 12,
+        "particles": 8,
         "baseLength": 5,
-        "length": 17,
+        "length": 10,
         "randLength": true,
         "line": true,
         "lenFrom": 3.4,
@@ -136,18 +136,18 @@
         "clip": 440,
         "layer": 99,
         "startDelay": 0,
-        "lifetime": 46,
-        "particles": 16,
+        "lifetime": 27,
+        "particles": 26,
         "baseLength": 152,
-        "length": -148,
+        "length": -150,
         "randLength": false,
         "line": true,
-        "lenFrom": 6.8,
-        "lenTo": 1.3,
-        "strokeFrom": 0.75,
-        "strokeTo": 0.25,
+        "lenFrom": 2,
+        "lenTo": 13,
+        "strokeFrom": 0.35,
+        "strokeTo": 1.15,
         "interp": "pow2In",
-        "colorFrom": "824dff18",
+        "colorFrom": "c7adff68",
         "colorTo": "fce5ffff",
         "lightOpacity": 0
       },
@@ -155,19 +155,19 @@
         "type": "ParticleEffect",
         "clip": 440,
         "layer": 99,
-        "startDelay": 34,
-        "lifetime": 47,
-        "particles": 13,
+        "startDelay": 22,
+        "lifetime": 45,
+        "particles": 18,
         "baseLength": 152,
-        "length": -149,
+        "length": -150,
         "randLength": false,
         "line": true,
-        "lenFrom": 6.8,
-        "lenTo": 1.3,
-        "strokeFrom": 0.75,
-        "strokeTo": 0.25,
+        "lenFrom": 2,
+        "lenTo": 13,
+        "strokeFrom": 0.35,
+        "strokeTo": 1.15,
         "interp": "pow2In",
-        "colorFrom": "ffc97922",
+        "colorFrom": "ffba7752",
         "colorTo": "ffb76fff",
         "lightOpacity": 0
       },
@@ -176,35 +176,119 @@
         "clip": 440,
         "layer": 99,
         "startDelay": 68,
-        "lifetime": 49,
-        "particles": 21,
+        "lifetime": 46,
+        "particles": 28,
         "baseLength": 152,
-        "length": -151,
+        "length": -150,
         "randLength": false,
         "line": true,
-        "lenFrom": 4,
-        "lenTo": 12,
-        "strokeFrom": 0.25,
-        "strokeTo": 0.95,
+        "lenFrom": 2,
+        "lenTo": 13,
+        "strokeFrom": 0.35,
+        "strokeTo": 1.15,
         "interp": "pow2In",
-        "colorFrom": "ab7dff24",
+        "colorFrom": "bf82ff70",
         "colorTo": "f9edffff",
         "lightOpacity": 0
       },
       {
         "type": "WaveEffect",
         "clip": 440,
-        "lifetime": 21,
+        "lifetime": 27,
         "sizeFrom": 152,
         "sizeTo": 1,
-        "strokeFrom": 0.3,
-        "strokeTo": 1.2,
-        "colorFrom": "b985ff24",
-        "colorTo": "ffffffbd",
+        "strokeFrom": 0.55,
+        "strokeTo": 2.1,
+        "colorFrom": "cb9dfa5c",
+        "colorTo": "fff3faff",
         "lightOpacity": 0,
-        "startDelay": 98,
+        "startDelay": 88,
         "interp": "pow2In",
         "layer": 99
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-spiral",
+        "clip": 440,
+        "layer": 101,
+        "startDelay": 0,
+        "lifetime": 27,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "spin": 2.6,
+        "sizeFrom": 148,
+        "sizeTo": 1,
+        "interp": "pow3In",
+        "colorFrom": "fcab72b0",
+        "colorTo": "fffafffb",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-spiral",
+        "clip": 440,
+        "layer": 101,
+        "startDelay": 85,
+        "lifetime": 31,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "spin": 4.8,
+        "sizeFrom": 222,
+        "sizeTo": 1,
+        "interp": "pow3In",
+        "colorFrom": "ffddffa0",
+        "colorTo": "fffafffb",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-flare",
+        "clip": 440,
+        "layer": 106,
+        "startDelay": 23,
+        "lifetime": 12,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "offset": 15,
+        "sizeFrom": 40,
+        "sizeTo": 0,
+        "interp": "pow2In",
+        "colorFrom": "fff6fffc",
+        "colorTo": "fffaffff",
+        "lightOpacity": 0.45,
+        "lightColor": "f7e6ff",
+        "lightScl": 1.4
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-flare",
+        "clip": 440,
+        "layer": 106,
+        "startDelay": 111,
+        "lifetime": 10,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "offset": 15,
+        "sizeFrom": 60,
+        "sizeTo": 0,
+        "interp": "pow2In",
+        "colorFrom": "fff6fffc",
+        "colorTo": "fffaffff",
+        "lightOpacity": 0.45,
+        "lightColor": "f7e6ff",
+        "lightScl": 1.4
       }
     ]
   },
@@ -339,17 +423,17 @@
         "blending": "normal",
         "progress": "life",
         "rotation": 150,
-        "moveRot": 212,
+        "moveRot": 180,
         "color": "e1d7ffff",
-        "xScl": 1.14,
-        "yScl": 1.14,
+        "xScl": 13,
+        "yScl": 13,
         "growProgress": {
           "type": "life",
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.24
+              "start": 0.0,
+              "end": 0.39
             },
             {
               "op": "curve",
@@ -357,8 +441,8 @@
             }
           ]
         },
-        "growX": 9.804,
-        "growY": 9.804,
+        "growX": -3.6,
+        "growY": -3.6,
         "moves": [
           {
             "progress": {
@@ -366,17 +450,18 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.75,
-                  "end": 1
+                  "start": 0.54,
+                  "end": 0.965
                 },
                 {
                   "op": "curve",
-                  "interp": "pow2In"
+                  "interp": "pow3In"
                 }
               ]
             },
-            "gx": -10.944,
-            "gy": -10.944
+            "gx": -9.4,
+            "gy": -9.4,
+            "rot": 142
           }
         ]
       },
@@ -388,17 +473,17 @@
         "blending": "additive",
         "progress": "life",
         "rotation": 90,
-        "moveRot": 425,
+        "moveRot": 285,
         "color": "e3c0ffff",
-        "xScl": 1.14,
-        "yScl": 1.14,
+        "xScl": 9.8,
+        "yScl": 9.8,
         "growProgress": {
           "type": "life",
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.24
+              "start": 0.0,
+              "end": 0.39
             },
             {
               "op": "curve",
@@ -406,8 +491,8 @@
             }
           ]
         },
-        "growX": 7.676,
-        "growY": 7.676,
+        "growX": -2.5,
+        "growY": -2.5,
         "moves": [
           {
             "progress": {
@@ -415,17 +500,18 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.75,
-                  "end": 1
+                  "start": 0.54,
+                  "end": 0.965
                 },
                 {
                   "op": "curve",
-                  "interp": "pow2In"
+                  "interp": "pow3In"
                 }
               ]
             },
-            "gx": -8.816,
-            "gy": -8.816
+            "gx": -7.3,
+            "gy": -7.3,
+            "rot": 232
           }
         ]
       },
@@ -437,17 +523,17 @@
         "blending": "normal",
         "progress": "life",
         "rotation": 94,
-        "moveRot": 17,
+        "moveRot": 12,
         "color": "ffffffff",
-        "xScl": 1.14,
-        "yScl": 1.14,
+        "xScl": 0.06,
+        "yScl": 0.06,
         "growProgress": {
           "type": "life",
           "ops": [
             {
               "op": "compress",
-              "start": 0,
-              "end": 0.24
+              "start": 0.145,
+              "end": 0.35
             },
             {
               "op": "curve",
@@ -455,8 +541,8 @@
             }
           ]
         },
-        "growX": 6.156,
-        "growY": 6.156,
+        "growX": 6.74,
+        "growY": 6.74,
         "moves": [
           {
             "progress": {
@@ -464,22 +550,23 @@
               "ops": [
                 {
                   "op": "compress",
-                  "start": 0.75,
-                  "end": 1
+                  "start": 0.54,
+                  "end": 0.965
                 },
                 {
                   "op": "curve",
-                  "interp": "pow2In"
+                  "interp": "pow3In"
                 }
               ]
             },
-            "gx": -7.296,
-            "gy": -7.296
+            "gx": -6.8,
+            "gy": -6.8,
+            "rot": 18
           }
         ]
       }
     ],
-    "bulletInterval": 10,
+    "bulletInterval": 5,
     "intervalBullets": 1,
     "intervalRandomSpread": 360,
     "intervalBullet": {
@@ -498,19 +585,19 @@
       "despawnEffect": "none",
       "fragOnHit": false,
       "fragOnDespawn": true,
-      "fragBullets": 8,
-      "fragSpread": 45,
+      "fragBullets": 20,
+      "fragSpread": 18,
       "fragRandomSpread": 0,
-      "fragOffsetMin": 4,
-      "fragOffsetMax": 4,
+      "fragOffsetMin": 20,
+      "fragOffsetMax": 20,
       "fragBullet": {
         "type": "LaserBulletType",
-        "length": 148,
-        "lifetime": 2,
+        "length": 132,
+        "lifetime": 1,
         "width": 0,
-        "damage": 0.01,
-        "knockback": -0.32,
-        "impact": false,
+        "damage": 4,
+        "knockback": -6.5,
+        "impact": true,
         "pierce": true,
         "pierceCap": -1,
         "pierceDamageFactor": 0,
@@ -533,55 +620,13 @@
         "laserAbsorb": false,
         "colors": [
           "00000000"
-        ]
+        ],
+        "buildingDamageMultiplier": 0
       }
     },
     "despawnHit": true,
-    "splashDamage": 90,
+    "splashDamage": 5000,
     "splashDamageRadius": 152,
-    "fragOnHit": false,
-    "fragOnDespawn": true,
-    "fragBullets": 1,
-    "fragOffsetMin": 0,
-    "fragOffsetMax": 0,
-    "fragBullet": {
-      "type": "BasicBulletType",
-      "speed": 0,
-      "damage": 0,
-      "lifetime": 1,
-      "width": 0,
-      "height": 0,
-      "collides": false,
-      "hittable": false,
-      "absorbable": false,
-      "reflectable": false,
-      "lightOpacity": 0,
-      "hitEffect": "none",
-      "despawnEffect": "none",
-      "despawnHit": true,
-      "splashDamage": 520,
-      "splashDamageRadius": 95,
-      "spawnBullets": [
-        {
-          "type": "BasicBulletType",
-          "speed": 0,
-          "damage": 0,
-          "lifetime": 1,
-          "width": 0,
-          "height": 0,
-          "collides": false,
-          "hittable": false,
-          "absorbable": false,
-          "reflectable": false,
-          "lightOpacity": 0,
-          "hitEffect": "none",
-          "despawnEffect": "none",
-          "despawnHit": true,
-          "splashDamage": 1800,
-          "splashDamageRadius": 53.2
-        }
-      ]
-    },
     "despawnShake": 4,
     "despawnSound": "explosionReactor2",
     "ignoreSpawnAngle": true,

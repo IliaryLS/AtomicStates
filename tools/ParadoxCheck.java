@@ -3,6 +3,7 @@ import arc.Core;
 import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
 import arc.math.Mathf;
+import arc.math.geom.Geometry;
 import arc.struct.Seq;
 import arc.util.Time;
 import java.util.Arrays;
@@ -22,6 +23,7 @@ import mindustry.world.Build;
 import mindustry.world.blocks.ConstructBlock;
 import mindustry.world.blocks.power.ImpactReactor;
 import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
+import mindustry.world.blocks.power.NuclearReactor.NuclearReactorBuild;
 import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.draw.DrawGlowRegion;
 import mindustry.world.draw.DrawMulti;
@@ -101,11 +103,15 @@ public class ParadoxCheck extends Logic {
         check(collapse != null && collapse.lifetime == 120, "collapse duration");
         int radius = ((PowerGenerator)Blocks.thoriumReactor).explosionRadius * tilesize;
         check(collapse.splashDamageRadius == radius, "blast radius differs from thorium reactor");
+        check(collapse.splashDamage == ((PowerGenerator)Blocks.thoriumReactor).explosionDamage,
+            "base damage differs from thorium reactor");
         var pull = collapse.intervalBullet;
         check(pull.fragBullet instanceof LaserBulletType ray && pull.fragOffsetMin == pull.fragOffsetMax
             && pull.fragOffsetMax + ray.length == radius, "pull rays do not reach blast edge");
+        check(pull.fragBullet.impact && pull.fragBullet.knockback < 0 && pull.fragBullet.damage > 0
+            && pull.fragBullet.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
         check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
-            * collapse.intervalBullet.fragBullets == 96, "unexpected pull ray count");
+            * collapse.intervalBullet.fragBullets == 480, "unexpected pull ray count");
         checkLights(assets.child("sprites"));
         System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
         generation();
@@ -116,7 +122,9 @@ public class ParadoxCheck extends Logic {
         destroy(false, true);
         destroy(true, true);
         destroy(true, false);
-        gradient();
+        pullField();
+        compareBlasts();
+        blastBoundary();
         System.out.println("PASS paradox reactor");
     }
 
@@ -288,27 +296,103 @@ public class ParadoxCheck extends Logic {
             rightBefore - right.health, blueBefore - blueWall.health, redBefore - redWall.health);
     }
 
-    void gradient() {
+    // Stationary targets from both teams. Measure before the final blast.
+    void pullField() {
+        for (var type : new UnitType[]{UnitTypes.flare, UnitTypes.mace, UnitTypes.fortress}) {
+            float distance = 0, damage = 0;
+            int count = 0;
+            for (int seed = 42; seed < 46; seed++) {
+                reset(false);
+                Mathf.rand.setSeed(seed);
+                Unit[] ring = new Unit[16];
+                for (int i = 0; i < ring.length; i++) {
+                    float angle = (i + .113f) * 360 / ring.length;
+                    ring[i] = spawn(type, i % 2 == 0 ? ally : enemy,
+                        Mathf.cosDeg(angle) * 16 * tilesize, Mathf.sinDeg(angle) * 16 * tilesize);
+                    ring[i].health = ring[i].maxHealth = 10000;
+                }
+                ticks(3);
+                core.damage(core.maxHealth * 2);
+                ticks((int)reactor.destroyBullet.lifetime - 3);
+                for (var unit : ring) {
+                    float dst = unit.dst(core) / tilesize;
+                    check(dst < 16 && unit.health < unit.maxHealth, "missed pull or ejected " + type + " at " + dst);
+                    distance += dst;
+                    damage += unit.maxHealth - unit.health;
+                    count++;
+                }
+            }
+            System.out.printf("Pull %s at 16 tiles: mean distance %.2f, mean damage %.2f (n=%d)%n",
+                type.name, distance / count, damage / count, count);
+            check(distance / count < (type == UnitTypes.fortress ? 12 : 7), "weak pull: " + type);
+        }
+    }
+
+    void blastBoundary() {
         reset(false);
         core.damage(core.maxHealth * 2);
-        // Introduce fresh identical targets just before detonation to isolate the blast from the pull.
-        ticks((int)reactor.destroyBullet.lifetime - 2);
-        var inner = spawn(UnitTypes.dagger, ally, 30, 0);
-        var middle = spawn(UnitTypes.dagger, ally, 0, 76);
-        var outer = spawn(UnitTypes.dagger, ally, -129, 0);
+        ticks((int)reactor.destroyBullet.lifetime - 1);
         var inside = spawn(UnitTypes.dagger, enemy, 151, 0);
         var outside = spawn(UnitTypes.dagger, enemy, 0, -160);
-        var nearWall = place(0, 18, Blocks.thoriumWall, enemy);
-        var farWall = place(-20, 0, Blocks.thoriumWall, enemy);
-        // Keep all three alive through each damage layer, including overkill on the innermost target.
-        for (var u : new Unit[]{inner, middle, outer}) u.health = u.maxHealth = 10000;
         ticks(12);
-        float a = inner.maxHealth - inner.health, b = middle.maxHealth - middle.health, c = outer.maxHealth - outer.health;
-        System.out.printf("Damage at 30/76/129 world units: %.1f / %.1f / %.1f%n", a, b, c);
-        check(inside.health < inside.maxHealth && outside.health == outside.maxHealth
-            && nearWall.health < nearWall.maxHealth && farWall.health == farWall.maxHealth,
-            "19-tile blast boundary for units and buildings");
-        // A single splash already has distance falloff. Require a clear step between each pair.
-        check(a > 2 * b && b > 2 * c && c > 1, "expected three distinct blast damage tiers");
+        check(inside.health < inside.maxHealth && outside.health == outside.maxHealth, "19-tile blast boundary");
+    }
+
+    // Suppress only fire and fireballs in the reference to isolate the primary blast.
+    void compareBlasts() {
+        var thorium = (PowerGenerator)Blocks.thoriumReactor;
+        float ignition = thorium.explosionIgnitionChance;
+        int fireballs = thorium.explosionFireballs;
+        try {
+            thorium.explosionIgnitionChance = 0;
+            thorium.explosionFireballs = 0;
+            float[] reference = blastDamage(true);
+            float[] actual = blastDamage(false);
+            System.out.println("Thorium / paradox at 3, 10, 18, 20 tiles (units, then walls): "
+                + Arrays.toString(reference) + " / " + Arrays.toString(actual));
+            for (int i = 0; i < actual.length; i++) {
+                check(Mathf.equal(reference[i], actual[i], 0.01f * reference[i] + .01f), "primary blast mismatch at " + i);
+                check(i % 4 == 3 ? actual[i] == 0 : actual[i] > 0, "blast boundary at " + i);
+            }
+        } finally {
+            thorium.explosionIgnitionChance = ignition;
+            thorium.explosionFireballs = fireballs;
+        }
+    }
+
+    float[] blastDamage(boolean reference) {
+        reset(false);
+        if (!reference) {
+            core.damage(core.maxHealth * 2);
+            // Add the targets after the last pull and before the blast.
+            ticks((int)reactor.destroyBullet.lifetime - 1);
+        }
+        int[] radii = {3, 10, 18, 20};
+        Unit[] units = new Unit[radii.length];
+        Building[] walls = new Building[radii.length];
+        for (int i = 0; i < radii.length; i++) {
+            // Separate rays so that the nearer walls cannot shield the outer ones.
+            int dx = Geometry.d4x(i) * radii[i];
+            int dy = Geometry.d4y(i) * radii[i];
+            Team team = i < 2 ? ally : enemy;
+            units[i] = spawn(UnitTypes.flare, team, dx * tilesize, dy * tilesize);
+            walls[i] = place(dx, dy, Blocks.thoriumWall, team);
+            units[i].health = units[i].maxHealth = 10000;
+            walls[i].health = walls[i].maxHealth = 10000;
+        }
+        if (reference) {
+            ticks(2); // Register the new units in their teams' spatial indexes before detonation.
+            var nuke = (NuclearReactorBuild)place(0, 0, Blocks.thoriumReactor, ally);
+            nuke.heat = .75f;
+            check(nuke.shouldExplode(), "cold reference");
+            nuke.damage(nuke.maxHealth * 2);
+        }
+        ticks(12);
+        float[] damage = new float[radii.length * 2];
+        for (int i = 0; i < radii.length; i++) {
+            damage[i] = units[i].maxHealth - units[i].health;
+            damage[i + radii.length] = walls[i].maxHealth - walls[i].health;
+        }
+        return damage;
     }
 }
