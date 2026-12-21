@@ -2,12 +2,14 @@ import arc.ApplicationListener;
 import arc.Core;
 import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
+import arc.util.Time;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.core.*;
 import mindustry.game.Team;
 import mindustry.io.SaveIO;
 import mindustry.logic.LExecutor;
+import mindustry.logic.LogicOp;
 import mindustry.logic.LVar;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
@@ -25,6 +27,8 @@ public class WpEntangleCheck implements ApplicationListener {
     private static final Team team = Team.get(6);
     private LExecutor exec;
     private int waitPc;
+    private LVar salt;
+    private int saltDraws;
 
     public static void main(String[] args) throws Exception {
         var inputs = new ArrayList<>(List.of(args));
@@ -101,9 +105,12 @@ public class WpEntangleCheck implements ApplicationListener {
             && exec.links[0].team==team : exec.links.length==0, "unexpected processor links");
         waitPc = exec.instructions.length - 2;
         check(source.lines().count() == waitPc + 2 && source.split("\n")[waitPc].startsWith("wait "), "frame layout");
+        salt = exec.optionalVar("salt");
+        check(salt != null, "missing per-challenge salt");
         testWithoutCore();
         testLogistics();
         testMining();
+        testNativeMining(processor);
         embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
             "test grid overwrote a map processor or world cell at " + build.tile));
         System.out.println("PASS " + exec.instructions.length + " instructions, perTeam=" + perTeam + ", cell=" + useCell);
@@ -114,8 +121,19 @@ public class WpEntangleCheck implements ApplicationListener {
         if (!ok) throw new AssertionError(msg);
     }
 
-    // Count one pass, omitting the scheduler wait. This is not a TPS benchmark.
+    void checkTickEnd() {
+        // Assigning null to an LVar can leave its numeric field intact.
+        if (saltDraws > 0) check(!salt.isobj && salt.numval == 0,
+            "salt survived tick " + state.tick + " at pc " + exec.counter.numval);
+    }
+
     int runFrame() {
+        return runFrame(null);
+    }
+
+    // Count one pass, omitting the scheduler wait. This is not a TPS benchmark.
+    int runFrame(Runnable duringCommit) {
+        Time.delta=1f; // Positive wait instructions accumulate Time.delta / 60 per yield.
         state.teams.updateTeamStats();
         exec.team=exec.build.team;
         if (exec.counter.numval == waitPc) {
@@ -125,8 +143,17 @@ public class WpEntangleCheck implements ApplicationListener {
         int steps = 0;
         int inTick = 0;
         while (exec.counter.numval != waitPc && steps++ < 500000) {
+            var instruction=exec.instructions[(int)exec.counter.numval];
+            if (instruction instanceof LExecutor.OpI op && op.op==LogicOp.rand && op.dest==salt)
+                saltDraws++;
             exec.runOnce();
             if (++inTick==1000 || exec.yield) {
+                checkTickEnd();
+                if (duringCommit!=null && exec.yield && instruction instanceof LExecutor.WaitI wait
+                    && wait.value.num()>0 && exec.optionalVar("pay").num()==1) {
+                    duringCommit.run();
+                    duringCommit=null;
+                }
                 exec.yield=false;
                 inTick=0;
                 state.tick++;
@@ -134,6 +161,8 @@ public class WpEntangleCheck implements ApplicationListener {
             }
         }
         check(steps < 500000, "step limit");
+        check(duringCommit==null, "did not reach the payment wait");
+        checkTickEnd();
         return steps;
     }
 
@@ -307,25 +336,204 @@ public class WpEntangleCheck implements ApplicationListener {
         cell.write(at,value);
     }
 
-    void testMining() {
-        var fuel = content.item("dp-entangle-operator");
-        world.tile(70,70).setBlock(content.block("dp-operator-synthesizer"),team);
-        world.tile(70,72).setBlock(Blocks.memoryCell,team);
-        var syn = world.tile(70,70).build;
-        var cell = (MemoryBuild)world.tile(70,72).build;
+    static MemoryBuild placeMiner(int x) {
+        for (int dx=-2; dx<=2; dx++) for (int dy=-2; dy<=2; dy++)
+            check(world.build(x+dx,70+dy)==null, "occupied miner test site near " + x);
+        world.tile(x,70).setBlock(content.block("dp-operator-synthesizer"),team);
+        world.tile(x,72).setBlock(Blocks.memoryCell,team);
+        var syn = world.build(x,70);
         syn.items.set(Items.phaseFabric,50);
         syn.efficiency = 1;
+        return (MemoryBuild)world.build(x,72);
+    }
+
+    // An old miner needs only slots 0..63. It never reads processor variables.
+    record Puzzle(int target, int seed) {
+        int entry(MemoryBuild cell, int k) {
+            return (int)read(cell,3+((k+seed)*k)%61);
+        }
+
+        int solve(MemoryBuild cell) {
+            for (int k=1; k<=60; k++) if (entry(cell,k)==target) return k;
+            return 0;
+        }
+    }
+
+    static Puzzle pending(MemoryBuild cell) {
+        double target=read(cell,0), seed=read(cell,1);
+        check(target==(int)target && target>=1 && target<=61, "invalid target " + target);
+        check(seed==(int)seed && seed>=1 && seed<=60, "invalid seed " + seed);
+        check(read(cell,2)==0, "submission slot still occupied at " + cell.tile);
+        for (int i=0; i<61; i++)
+            check(read(cell,3+i)==(i*37+11)%61+1, "legacy table changed at " + i);
+        var puzzle=new Puzzle((int)target,(int)seed);
+        check(puzzle.solve(cell)!=0, "no legacy solution for " + puzzle);
+        return puzzle;
+    }
+
+    void reject(MemoryBuild cell, Puzzle issued, double submission, String reason) {
+        var fuel=content.item("dp-entangle-operator");
+        var syn=world.build(cell.tileX(),cell.tileY()-2);
+        int before=syn.items.get(fuel);
+        write(cell,2,submission);
+        runFrame();
+        check(syn.items.get(fuel)==before, "awarded " + reason);
+        check(pending(cell).equals(issued), "did not restore puzzle after " + reason);
+    }
+
+    void testMining() {
+        var fuel = content.item("dp-entangle-operator");
+        var cell=placeMiner(70);
+        var syn=world.build(70,70);
         for (int i: new int[]{0,1,2,5,63}) write(cell,i,1);
         runFrame();
         check(syn.items.get(fuel)==0, "forged table was accepted");
+        pending(cell); // The first issue must rebuild even a nonzero stale table.
+
+        var other=placeMiner(76);
+        var second=world.build(76,70);
         write(cell,63,0);
+        int before=saltDraws;
         runFrame();
-        int target = (int)read(cell,0), seed = (int)read(cell,1);
-        int k = 1;
-        while (k <= 60 && read(cell,3+((k+seed)*k)%61)!=target) k++;
-        check(k<=60, "no solution");
-        write(cell,2,k);
+        check(saltDraws>=before+2, "missing independent salt draws on initialization");
+        var first=pending(cell);
+        var waiting=pending(other);
+        int wrong=1;
+        while (first.entry(cell,wrong)==first.target()) wrong++;
+        reject(cell,first,wrong,"wrong answer");
+        reject(cell,first,first.solve(cell)+0.5,"fractional answer");
+        reject(cell,first,-1,"negative answer");
+
+        // Change one field at a time and submit a solution valid for that altered display.
+        write(cell,0,first.entry(cell,wrong));
+        reject(cell,first,wrong,"changed target");
+        int alternate=0;
+        for (int seed=1; seed<=60; seed++) {
+            if (seed==first.seed()) continue;
+            alternate=new Puzzle(first.target(),seed).solve(cell);
+            if (alternate!=0) {
+                write(cell,1,seed);
+                break;
+            }
+        }
+        check(alternate!=0, "missing alternate seed for test");
+        reject(cell,first,alternate,"changed seed");
+        write(cell,2,first.solve(cell));
+        runFrame(() -> write(cell,2,0));
+        check(syn.items.get(fuel)==0 && pending(cell).equals(first),
+            "paid or replaced a submission withdrawn during the wait");
+        check(pending(other).equals(waiting), "unrelated pending puzzle changed");
+
+        write(cell,2,first.solve(cell));
+        write(other,2,waiting.solve(other));
+        before=saltDraws;
         runFrame();
-        check(syn.items.get(fuel)==8 && read(cell,2)==0, "valid solution reward");
+        check(syn.items.get(fuel)==8 && second.items.get(fuel)==8, "concurrent +8 rewards");
+        check(saltDraws>=before+2, "missing independent salt draws after rewards");
+        var next=pending(cell);
+        check(next.seed()!=first.seed() && pending(other).seed()!=waiting.seed(),
+            "legacy miners must see a new seed after payment");
+        waiting=pending(other);
+        runFrame();
+        check(syn.items.get(fuel)==8 && second.items.get(fuel)==8, "duplicate rewards");
+        check(pending(cell).equals(next) && pending(other).equals(waiting), "idle puzzles changed");
+
+        write(cell,0,first.target());
+        write(cell,1,first.seed());
+        reject(cell,next,first.solve(cell),"replayed puzzle");
+
+        syn.efficiency=0;
+        write(cell,2,pending(cell).solve(cell));
+        runFrame();
+        check(syn.items.get(fuel)==8, "reward without supply");
+        syn.efficiency=1;
+        runFrame();
+        if (syn.items.get(fuel)==8) {
+            write(cell,2,pending(cell).solve(cell));
+            runFrame();
+        }
+        check(syn.items.get(fuel)==16 && second.items.get(fuel)==8, "recovery after supply resumed");
+        pending(cell);
+        check(pending(other).equals(waiting), "second miner changed during recovery");
+        System.out.println("PASS legacy mining, per-issue salt, invalid submissions, replay, two miners and supply");
+        testSharedSynthesizer(other);
+    }
+
+    void testSharedSynthesizer(MemoryBuild center) {
+        // Perimeter scan order is foreign, center, right. Only one payout per pass.
+        var syn=world.build(76,70);
+        var fuel=content.item("dp-entangle-operator");
+        int before=syn.items.get(fuel);
+        world.tile(75,72).setBlock(Blocks.memoryCell,Team.get(4));
+        world.tile(77,72).setBlock(Blocks.memoryCell,team);
+        var foreign=(MemoryBuild)world.build(75,72);
+        var right=(MemoryBuild)world.build(77,72);
+        write(foreign,2,17);
+        var current=pending(center);
+        runFrame();
+        var extra=pending(right);
+        check(pending(center).equals(current), "adding a neighbor replaced the pending puzzle");
+        write(center,2,current.solve(center));
+        write(right,2,extra.solve(right));
+        runFrame();
+        check(syn.items.get(fuel)==before+8 && pending(center).seed()!=current.seed(),
+            "expected one payment for the first cell");
+        check(read(right,2)==extra.solve(right), "lost the second submission");
+        runFrame();
+        check(syn.items.get(fuel)==before+16 && pending(right).seed()!=extra.seed(),
+            "second cell did not receive its own payment");
+        for (int i=0; i<64; i++)
+            check(read(foreign,i)==(i==2 ? 17 : 0), "wrote foreign cell slot " + i);
+        System.out.println("PASS shared synthesizer, one reward per pass and foreign cell untouched");
+    }
+
+    void testNativeMining(LogicBuild processor) {
+        // The same cell is on the north edge of one synthesizer and the south
+        // edge of another. Only the southern building may issue or collect.
+        var fuel=content.item("dp-entangle-operator");
+        var cell=(MemoryBuild)world.build(70,72);
+        var first=world.build(70,70);
+        var current=pending(cell);
+        for (int x=69; x<=71; x++) for (int y=73; y<=75; y++)
+            check(world.build(x,y)==null, "occupied shared miner site");
+        world.tile(70,74).setBlock(content.block("dp-operator-synthesizer"),team);
+        var other=world.build(70,74);
+        other.items.set(Items.phaseFabric,50);
+        other.efficiency=1;
+        runFrame();
+        check(pending(cell).equals(current), "shared cell has competing issuers");
+
+        // Observe the actual LogicBuild instruction accumulator, including a
+        // delta small enough to force the pre-draw wait across many updates.
+        processor.enabled=true;
+        processor.efficiency=1; // Standalone updateTile skips updateConsumption.
+        int[] draws={0};
+        for (int i=0; i<exec.instructions.length; i++) {
+            if (exec.instructions[i] instanceof LExecutor.OpI op && op.op==LogicOp.rand && op.dest==salt) {
+                exec.instructions[i]=executor -> { draws[0]++; op.run(executor); };
+            }
+        }
+        var intermediate=exec.optionalVar("ht");
+        for (float delta: new float[]{1f,0.01f,0.25f,1f}) {
+            int before=first.items.get(fuel), start=draws[0];
+            write(cell,2,current.solve(cell));
+            for (int tick=0; tick<5000 && draws[0]==start; tick++) {
+                Time.delta=delta;
+                state.tick+=delta;
+                logicVars.update();
+                processor.updateTile();
+                check(processor.executor==exec, "native executor replaced");
+                checkTickEnd();
+                if (draws[0]>start) check(!intermediate.isobj && intermediate.numval==0,
+                    "uncleared intermediate at delta " + delta);
+            }
+            check(draws[0]==start+1 && first.items.get(fuel)==before+8 && other.items.get(fuel)==0,
+                "shared cell issue/reward at delta " + delta + ", draws=" + draws[0] + ", pc="
+                    + exec.counter.numval + ", fuel=" + first.items.get(fuel) + "/" + other.items.get(fuel));
+            var next=pending(cell);
+            check(next.seed()!=current.seed(),"missing seed advance");
+            current=next;
+        }
+        System.out.println("PASS native tick cleanup, shared cell owner, delta 1/0.01/0.25");
     }
 }
