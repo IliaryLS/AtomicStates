@@ -1,0 +1,417 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import arc.math.Mathf;
+import arc.math.geom.Geometry;
+import arc.struct.Seq;
+import arc.util.Time;
+import java.util.Arrays;
+import mindustry.ai.types.NoAI;
+import mindustry.content.*;
+import mindustry.core.*;
+import mindustry.entities.bullet.ShrapnelBulletType;
+import mindustry.entities.effect.MultiEffect;
+import mindustry.entities.effect.ParticleEffect;
+import mindustry.entities.part.RegionPart;
+import mindustry.game.Team;
+import mindustry.game.Teams;
+import mindustry.gen.*;
+import mindustry.mod.data.*;
+import mindustry.type.*;
+import mindustry.world.Build;
+import mindustry.world.blocks.ConstructBlock;
+import mindustry.world.blocks.power.ImpactReactor;
+import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
+import mindustry.world.blocks.power.NuclearReactor.NuclearReactorBuild;
+import mindustry.world.blocks.power.PowerGenerator;
+import mindustry.world.draw.DrawGlowRegion;
+import mindustry.world.draw.DrawMulti;
+import static mindustry.Vars.*;
+
+/**
+ * JDK 17, v160.7/8. No map, processors, or live server required.
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/ParadoxCheck.java [path/to/assets]
+ */
+public class ParadoxCheck extends Logic {
+    static final int center = 40;
+    static final Team ally = Team.sharded, enemy = Team.crux;
+    ImpactReactor reactor;
+    ImpactReactorBuild core;
+    Item operator;
+    Liquid steam;
+
+    public static void main(String[] args) {
+        platform = new Platform(){};
+        net = new mindustry.net.Net(platform.getNet());
+        new HeadlessApplication(new ApplicationListener() {
+            @Override public void init() {
+                Core.settings.setDataDirectory(Core.files.local("dist/paradox-test/" + System.nanoTime()));
+                loadLocales = false;
+                headless = true;
+                loadSettings();
+                mindustry.Vars.init();
+                UI.loadColors();
+                mindustry.ui.Fonts.loadContentIconsHeadless();
+                content.createBaseContent();
+                content.createModContent();
+                content.init();
+                mods.loadModPatches();
+                var test = new ParadoxCheck();
+                logic = test;
+                netServer = new NetServer();
+                test.run(new Fi(args.length == 0 ? "assets" : args[0]));
+                System.exit(0);
+            }
+        }, e -> { e.printStackTrace(); System.exit(1); });
+    }
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    void run(Fi assets) {
+        var defs = new Seq<DataAsset>();
+        for (var type : ContentAsset.loadableContent) {
+            String folder = switch (type) {
+                case status -> "statuses";
+                case weather -> "weather";
+                default -> type.name() + "s";
+            };
+            for (var f : assets.child("content").child(folder).list(".json")) {
+                defs.add(new ContentAsset(f.name(), type, f.readString("UTF-8")));
+            }
+        }
+        for (var f : assets.child("patches").list(".json")) {
+            var patch = new PatchAsset(f.readString("UTF-8"));
+            patch.setPath(f.name());
+            defs.add(patch);
+        }
+        state.data.load(defs);
+        for (var a : state.data.getContent()) check(!a.errored && a.warnings.isEmpty(), a.name + " " + a.warnings);
+        for (var p : state.data.getPatches()) check(!p.error && p.warnings.isEmpty(), p.name + " " + p.warnings);
+        reactor = (ImpactReactor)content.block("dp-paradox-reactor");
+        operator = content.item("dp-entangle-operator");
+        steam = content.liquid("dp-steam-water");
+        check(reactor != null && operator != null && steam != null, "missing reactor or fuel definitions");
+        check(reactor.size == 3 && !reactor.canOverdrive && reactor.itemCapacity == 15
+            && reactor.liquidCapacity == 180 && reactor.itemDuration == 6, "reactor size, overdrive or buffers");
+        var alloy = content.item("dp-myriad-alloy");
+        check(alloy != null && Arrays.stream(reactor.requirements).anyMatch(s -> s.item == alloy && s.amount > 0),
+            "reactor construction requires Myriad Alloy");
+        var collapse = reactor.destroyBullet;
+        check(collapse != null && collapse.lifetime == 120, "collapse duration");
+        int radius = ((PowerGenerator)Blocks.thoriumReactor).explosionRadius * tilesize;
+        check(collapse.splashDamageRadius == radius, "blast radius differs from thorium reactor");
+        check(collapse.splashDamage == ((PowerGenerator)Blocks.thoriumReactor).explosionDamage,
+            "base damage differs from thorium reactor");
+        var pull = collapse.intervalBullet;
+        // LaserBulletType draws a line before applying its colors. Shrapnel uses the same collision path.
+        check(pull.fragBullet instanceof ShrapnelBulletType, "expected invisible shrapnel");
+        var ray = (ShrapnelBulletType)pull.fragBullet;
+        check(pull.fragOffsetMin == pull.fragOffsetMax && pull.fragOffsetMax + ray.length == radius,
+            "pull rays do not reach blast edge");
+        check(ray.width == 0 && ray.serrations == 0 && ray.fromColor.a == 0 && ray.toColor.a == 0
+            && ray.lightOpacity == 0 && ray.hitEffect == Fx.none && ray.despawnEffect == Fx.none,
+            "visible pull rays or impact effects");
+        check(!ray.hitLarge && ray.impact && ray.knockback == -6.5f && ray.damage == 4
+            && ray.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
+        check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
+            * collapse.intervalBullet.fragBullets == 480, "unexpected pull ray count");
+        checkLights(assets.child("sprites"));
+        System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
+        generation();
+        cutoff(true);
+        cutoff(false);
+        dismantle(false);
+        dismantle(true);
+        destroy(false, true);
+        destroy(true, true);
+        destroy(true, false);
+        pullField();
+        compareBlasts();
+        blastBoundary();
+        System.out.println("PASS paradox reactor");
+    }
+
+    // The headless atlas does not flag missing textures in effects and parts.
+    void checkLights(Fi sprites) {
+        int forward = 0, reverse = 0;
+        for (var layer : ((DrawMulti)reactor.drawer).drawers) {
+            if (!(layer instanceof DrawGlowRegion glow)) continue;
+            check(sprites.child("paradox-reactor" + glow.suffix + ".png").exists(), "missing " + glow.suffix);
+            if (glow.rotateSpeed > 0) forward++;
+            if (glow.rotateSpeed < 0) reverse++;
+        }
+        check(forward == 2 && reverse == 1, "counter-rotating light tracks");
+        var field = reactor.destroyBullet;
+        for (var part : field.parts) {
+            if (part instanceof RegionPart region) checkSprite(sprites, region.name);
+        }
+        for (var effect : ((MultiEffect)field.despawnEffect).effects) {
+            if (effect instanceof ParticleEffect p && p.region.startsWith("dp-")) checkSprite(sprites, p.region);
+        }
+    }
+
+    static void checkSprite(Fi sprites, String name) {
+        check(name.startsWith("dp-") && sprites.child(name.substring(3) + ".png").exists(), "missing " + name);
+    }
+
+    void reset(boolean hot) {
+        Time.clear();
+        Time.time = 0;
+        Time.setDeltaProvider(() -> 1f);
+        Time.delta = 1;
+        state.tick = 0;
+        Groups.clear();
+        Mathf.rand.setSeed(42L);
+        state.teams = new Teams();
+        state.rules.canGameOver = false;
+        state.rules.reactorExplosions = true;
+        state.rules.unitCap = 100;
+        world.beginMapLoad();
+        world.resize(80, 80).fill();
+        for (var tile : world.tiles) tile.setFloor(Blocks.stone.asFloor());
+        world.endMapLoad();
+        world.tile(center, center).setBlock(reactor, ally);
+        core = (ImpactReactorBuild)world.build(center, center);
+        if (hot) {
+            // Skip the already tested startup for independent destruction and supply cases.
+            core.warmup = core.productionEfficiency = core.power.status = 1f;
+            fill();
+        }
+    }
+
+    void fill() {
+        core.items.set(operator, reactor.itemCapacity);
+        core.liquids.set(steam, reactor.liquidCapacity);
+    }
+
+    void ticks(int count) {
+        for (int i = 0; i < count; i++) {
+            state.tick++;
+            Time.update();
+            state.teams.updateTeamStats();
+            updateEntities();
+        }
+    }
+
+    Building place(int dx, int dy, mindustry.world.Block block, Team team) {
+        var tile = world.tile(center + dx, center + dy);
+        tile.setBlock(block, team);
+        return tile.build;
+    }
+
+    void generation() {
+        reset(false);
+        check(core.acceptItem(core, operator) && !core.acceptItem(core, Items.blastCompound)
+            && core.acceptLiquid(core, steam) && !core.acceptLiquid(core, Liquids.water), "fuel filters");
+        place(3, 0, Blocks.batteryLarge, ally).power.status = 1;
+        for (int i = 0; i < 1200; i++) {
+            fill();
+            ticks(1);
+        }
+        check(core.isValid() && core.power.graph.getBatteryStored() < 1 && core.warmup < .01f
+            && Groups.bullet.isEmpty(), "single battery should run flat without collapse");
+
+        reset(false);
+        place(3, 0, Blocks.batteryLarge, ally).power.status = 1;
+        place(-3, 0, Blocks.batteryLarge, ally).power.status = 1;
+        int firstNet = 0, full = 0;
+        for (int i = 1; i <= 7200; i++) {
+            fill();
+            ticks(1);
+            if (firstNet == 0 && core.getPowerProduction() > reactor.consPower.usage) firstNet = i;
+            if (core.warmup == 1) {
+                full = i;
+                break;
+            }
+        }
+        check(firstNet > 0 && firstNet < full, "two batteries failed to reach full output");
+        fill();
+        // The item buffer holds less than a second of fuel. Feed at the rated throughput.
+        int delivered = 0;
+        for (int i = 0; i < 60; i++) {
+            ticks(1);
+            check(core.warmup == 1, "reactor cooled despite a steady fuel supply");
+            if (core.acceptItem(core, operator)) {
+                core.handleItem(core, operator);
+                delivered++;
+            }
+        }
+        int usedItems = reactor.itemCapacity + delivered - core.items.get(operator);
+        float usedSteam = reactor.liquidCapacity - core.liquids.get(steam);
+        check(usedItems == 60 && usedSteam == 120, "expected 60 operators and 120 steam/s");
+        check(core.getPowerProduction() == 525 && reactor.consPower.requestedPower(core) == 105
+            && Mathf.equal(core.power.graph.getPowerBalance(), 420, .01f), "expected 25200 net power/s");
+        System.out.printf("PASS startup: one battery depleted, two net positive at %.2fs, full at %.2fs, "
+            + "%d operators + %.0f steam/s, net %.0f/s%n", firstNet / 60f, full / 60f,
+            usedItems, usedSteam, core.power.graph.getPowerBalance() * 60);
+    }
+
+    void cutoff(boolean cutSteam) {
+        reset(true);
+        if (cutSteam) core.liquids.set(steam, 0);
+        else core.items.set(operator, 0);
+        ticks(1);
+        check(core.warmup < 1 && core.warmup > .9f, "lost supply should cool gradually");
+        ticks(299);
+        check(core.isValid() && core.health == core.maxHealth && core.warmup < .05f
+            && core.getPowerProduction() < .01f && Groups.bullet.isEmpty(), "cutoff caused damage or kept generating");
+        System.out.println("PASS safe cooldown after loss of " + (cutSteam ? "steam" : "operators"));
+    }
+
+    Unit spawn(UnitType type, Team team, float dx, float dy) {
+        var u = type.spawn(team, core.x + dx, core.y + dy);
+        u.controller(new NoAI());
+        return u;
+    }
+
+    void dismantle(boolean hot) {
+        reset(hot);
+        var builder = spawn(UnitTypes.alpha, ally, 0, 72);
+        var guard = spawn(UnitTypes.mace, ally, -32, 0);
+        var wall = place(2, 0, Blocks.thoriumWall, ally);
+        ticks(3);
+        Build.beginBreak(builder, ally, center, center);
+        check(world.build(center, center) instanceof ConstructBlock.ConstructBuild, "did not start dismantling");
+        ConstructBlock.deconstructFinish(world.tile(center, center), reactor, builder);
+        check(world.build(center, center) == null && Groups.bullet.isEmpty(), "dismantling triggered a bullet");
+        ticks((int)reactor.destroyBullet.lifetime + 20);
+        check(wall.health == wall.maxHealth && guard.health == guard.maxHealth
+            && Mathf.equal(guard.x, core.x - 32, .01f), "dismantling triggered a collapse");
+        System.out.println("PASS safe dismantling, hot=" + hot);
+    }
+
+    void destroy(boolean hot, boolean explosions) {
+        reset(hot);
+        state.rules.reactorExplosions = explosions;
+        var left = spawn(UnitTypes.mace, ally, -32, 0);
+        var right = spawn(UnitTypes.mace, enemy, 32, 0);
+        var air = spawn(UnitTypes.flare, ally, 24, 24);
+        // Keep the target alive through the pull. A destroyed flare can drift before detonation.
+        air.maxHealth = air.health = 10000;
+        var far = spawn(UnitTypes.flare, enemy, 0, -176);
+        var blueWall = place(0, 2, Blocks.thoriumWall, ally);
+        var redWall = place(0, -2, Blocks.thoriumWall, enemy);
+        var farWall = place(22, 0, Blocks.thoriumWall, enemy);
+        ticks(3);
+        core.damage(core.maxHealth * 2);
+        check(!core.isValid() && Groups.bullet.count(b -> b.type == reactor.destroyBullet && b.team == Team.derelict) == 1,
+            "expected a single neutral collapse field");
+        ticks((int)reactor.destroyBullet.lifetime - 3);
+        check(left.dst(core) < 32 && right.dst(core) < 32 && air.isValid() && air.dst(core) < 33,
+            "field did not pull both teams, ground and air");
+        float blueBefore = blueWall.health, redBefore = redWall.health;
+        float leftBefore = left.health, rightBefore = right.health;
+        ticks(25);
+        check(blueWall.health < blueBefore && redWall.health < redBefore
+            && left.health < leftBefore && right.health < rightBefore, "missing delayed damage to either team");
+        check(farWall.health == farWall.maxHealth && far.health == far.maxHealth && Mathf.equal(far.dst(core), 176, .01f),
+            "collapse reached distant target");
+        check(Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 0, "field never expired");
+        System.out.printf("PASS destruction hot=%b reactorExplosions=%b, delayed damage ally/enemy "
+            + "units=%.1f/%.1f walls=%.1f/%.1f%n", hot, explosions, leftBefore - left.health,
+            rightBefore - right.health, blueBefore - blueWall.health, redBefore - redWall.health);
+    }
+
+    // Stationary targets from both teams. Measure before the final blast.
+    void pullField() {
+        for (var type : new UnitType[]{UnitTypes.flare, UnitTypes.mace, UnitTypes.fortress}) {
+            float distance = 0, damage = 0;
+            int count = 0;
+            for (int seed = 42; seed < 46; seed++) {
+                reset(false);
+                Mathf.rand.setSeed(seed);
+                Unit[] ring = new Unit[16];
+                for (int i = 0; i < ring.length; i++) {
+                    float angle = (i + .113f) * 360 / ring.length;
+                    ring[i] = spawn(type, i % 2 == 0 ? ally : enemy,
+                        Mathf.cosDeg(angle) * 16 * tilesize, Mathf.sinDeg(angle) * 16 * tilesize);
+                    ring[i].health = ring[i].maxHealth = 10000;
+                }
+                ticks(3);
+                core.damage(core.maxHealth * 2);
+                ticks((int)reactor.destroyBullet.lifetime - 3);
+                for (var unit : ring) {
+                    float dst = unit.dst(core) / tilesize;
+                    check(dst < 16 && unit.health < unit.maxHealth, "missed pull or ejected " + type + " at " + dst);
+                    distance += dst;
+                    damage += unit.maxHealth - unit.health;
+                    count++;
+                }
+            }
+            System.out.printf("Pull %s at 16 tiles: mean distance %.2f, mean damage %.2f (n=%d)%n",
+                type.name, distance / count, damage / count, count);
+            check(distance / count < (type == UnitTypes.fortress ? 12 : 7), "weak pull: " + type);
+        }
+    }
+
+    void blastBoundary() {
+        reset(false);
+        core.damage(core.maxHealth * 2);
+        ticks((int)reactor.destroyBullet.lifetime - 1);
+        var inside = spawn(UnitTypes.dagger, enemy, 151, 0);
+        var outside = spawn(UnitTypes.dagger, enemy, 0, -160);
+        ticks(12);
+        check(inside.health < inside.maxHealth && outside.health == outside.maxHealth, "19-tile blast boundary");
+    }
+
+    // Suppress only fire and fireballs in the reference to isolate the primary blast.
+    void compareBlasts() {
+        var thorium = (PowerGenerator)Blocks.thoriumReactor;
+        float ignition = thorium.explosionIgnitionChance;
+        int fireballs = thorium.explosionFireballs;
+        try {
+            thorium.explosionIgnitionChance = 0;
+            thorium.explosionFireballs = 0;
+            float[] reference = blastDamage(true);
+            float[] actual = blastDamage(false);
+            System.out.println("Thorium / paradox at 3, 10, 18, 20 tiles (units, then walls): "
+                + Arrays.toString(reference) + " / " + Arrays.toString(actual));
+            for (int i = 0; i < actual.length; i++) {
+                check(Mathf.equal(reference[i], actual[i], 0.01f * reference[i] + .01f), "primary blast mismatch at " + i);
+                check(i % 4 == 3 ? actual[i] == 0 : actual[i] > 0, "blast boundary at " + i);
+            }
+        } finally {
+            thorium.explosionIgnitionChance = ignition;
+            thorium.explosionFireballs = fireballs;
+        }
+    }
+
+    float[] blastDamage(boolean reference) {
+        reset(false);
+        if (!reference) {
+            core.damage(core.maxHealth * 2);
+            // Add the targets after the last pull and before the blast.
+            ticks((int)reactor.destroyBullet.lifetime - 1);
+        }
+        int[] radii = {3, 10, 18, 20};
+        Unit[] units = new Unit[radii.length];
+        Building[] walls = new Building[radii.length];
+        for (int i = 0; i < radii.length; i++) {
+            // Separate rays so that the nearer walls cannot shield the outer ones.
+            int dx = Geometry.d4x(i) * radii[i];
+            int dy = Geometry.d4y(i) * radii[i];
+            Team team = i < 2 ? ally : enemy;
+            units[i] = spawn(UnitTypes.flare, team, dx * tilesize, dy * tilesize);
+            walls[i] = place(dx, dy, Blocks.thoriumWall, team);
+            units[i].health = units[i].maxHealth = 10000;
+            walls[i].health = walls[i].maxHealth = 10000;
+        }
+        if (reference) {
+            ticks(2); // Register the new units in their teams' spatial indexes before detonation.
+            var nuke = (NuclearReactorBuild)place(0, 0, Blocks.thoriumReactor, ally);
+            nuke.heat = .75f;
+            check(nuke.shouldExplode(), "cold reference");
+            nuke.damage(nuke.maxHealth * 2);
+        }
+        ticks(12);
+        float[] damage = new float[radii.length * 2];
+        for (int i = 0; i < radii.length; i++) {
+            damage[i] = units[i].maxHealth - units[i].health;
+            damage[i + radii.length] = walls[i].maxHealth - walls[i].health;
+        }
+        return damage;
+    }
+}
