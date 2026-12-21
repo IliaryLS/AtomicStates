@@ -9,6 +9,9 @@ import java.util.Arrays;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
+import mindustry.entities.effect.MultiEffect;
+import mindustry.entities.effect.ParticleEffect;
+import mindustry.entities.part.RegionPart;
 import mindustry.game.Team;
 import mindustry.game.Teams;
 import mindustry.gen.*;
@@ -18,6 +21,8 @@ import mindustry.world.Build;
 import mindustry.world.blocks.ConstructBlock;
 import mindustry.world.blocks.power.ImpactReactor;
 import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
+import mindustry.world.draw.DrawGlowRegion;
+import mindustry.world.draw.DrawMulti;
 import static mindustry.Vars.*;
 
 /**
@@ -90,7 +95,11 @@ public class ParadoxCheck extends Logic {
         var alloy = content.item("dp-myriad-alloy");
         check(alloy != null && Arrays.stream(reactor.requirements).anyMatch(s -> s.item == alloy && s.amount > 0),
             "reactor construction requires Myriad Alloy");
-        check(reactor.destroyBullet != null && reactor.destroyBullet.lifetime == 40, "collapse duration");
+        var collapse = reactor.destroyBullet;
+        check(collapse != null && collapse.lifetime == 120, "collapse duration");
+        check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
+            * collapse.intervalBullet.fragBullets == 96, "unexpected pull ray count");
+        checkLights(assets.child("sprites"));
         System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
         generation();
         cutoff(true);
@@ -102,6 +111,29 @@ public class ParadoxCheck extends Logic {
         destroy(true, false);
         gradient();
         System.out.println("PASS paradox reactor");
+    }
+
+    // The headless atlas does not flag missing textures in effects and parts.
+    void checkLights(Fi sprites) {
+        int forward = 0, reverse = 0;
+        for (var layer : ((DrawMulti)reactor.drawer).drawers) {
+            if (!(layer instanceof DrawGlowRegion glow)) continue;
+            check(sprites.child("paradox-reactor" + glow.suffix + ".png").exists(), "missing " + glow.suffix);
+            if (glow.rotateSpeed > 0) forward++;
+            if (glow.rotateSpeed < 0) reverse++;
+        }
+        check(forward == 2 && reverse == 1, "counter-rotating light tracks");
+        var field = reactor.destroyBullet;
+        for (var part : field.parts) {
+            if (part instanceof RegionPart region) checkSprite(sprites, region.name);
+        }
+        for (var effect : ((MultiEffect)field.despawnEffect).effects) {
+            if (effect instanceof ParticleEffect p && p.region.startsWith("dp-")) checkSprite(sprites, p.region);
+        }
+    }
+
+    static void checkSprite(Fi sprites, String name) {
+        check(name.startsWith("dp-") && sprites.child(name.substring(3) + ".png").exists(), "missing " + name);
     }
 
     void reset(boolean hot) {
@@ -213,7 +245,7 @@ public class ParadoxCheck extends Logic {
         check(world.build(center, center) instanceof ConstructBlock.ConstructBuild, "did not start dismantling");
         ConstructBlock.deconstructFinish(world.tile(center, center), reactor, builder);
         check(world.build(center, center) == null && Groups.bullet.isEmpty(), "dismantling triggered a bullet");
-        ticks(60);
+        ticks((int)reactor.destroyBullet.lifetime + 20);
         check(wall.health == wall.maxHealth && guard.health == guard.maxHealth
             && Mathf.equal(guard.x, core.x - 32, .01f), "dismantling triggered a collapse");
         System.out.println("PASS safe dismantling, hot=" + hot);
