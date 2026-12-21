@@ -7,14 +7,21 @@ import mindustry.content.Blocks;
 import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.core.*;
+import mindustry.entities.abilities.RepairFieldAbility;
+import mindustry.entities.abilities.UnitSpawnAbility;
+import mindustry.entities.abilities.ShieldRegenFieldAbility;
+import mindustry.entities.abilities.StatusFieldAbility;
+import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.io.*;
 import mindustry.logic.LAssembler;
 import mindustry.logic.LExecutor;
 import mindustry.logic.MessageType;
+import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.units.Reconstructor;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -24,9 +31,11 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe|--miners]
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
+ * --miners [scripts] compares the two miner-related programs on P, C or A
+ * and runs the actual map without replacing any code or adding test devices.
  * Other simulation modes are for the 360x360 Radiation Sickness map.
  * The optional third argument is a directory of source scripts for a strict comparison.
  */
@@ -34,8 +43,11 @@ public class WpMapCheck implements ApplicationListener {
     private static final String IMPACT = "as-radiation-impact-v1";
     private static final String FLAG = "as-radiation-outbreak-v1";
     private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
-        "doralia-ecology", "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
+        "doralia-ecology", "doralia-mining",
+        "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
         "entangle-logistics-3", "entangle-logistics-5");
+    private static final Map<String, String> MINER_PROGRESS = Map.of(
+        "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
     private static final Pattern DP = Pattern.compile("@(?:status-)?dp-[a-zA-Z0-9-]+");
     private final Map<String, LogicBuild> processors = new TreeMap<>();
@@ -97,7 +109,11 @@ public class WpMapCheck implements ApplicationListener {
                 checkLastCore();
             } else {
                 inventory();
-                if (argv.length > 1) exercise(argv[1]);
+                if (argv.length > 1 && argv[1].equals("--miners")) {
+                    logic.play();
+                    Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
+                    advanceMiners();
+                } else if (argv.length > 1) exercise(argv[1]);
             }
             System.exit(0);
         } catch (Exception e) {
@@ -109,6 +125,9 @@ public class WpMapCheck implements ApplicationListener {
         if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
         if (code.contains("@scathe-missile") && code.contains("@titanium")) return "scathe-antimissile";
+        // Mining also references doralia.team and the activated crystal.
+        if (code.contains("@status-dp-lilium-dwell") && code.contains("@dp-ore-doralia-trace")) return "doralia-mining";
+        if (code.contains("@dp-bulbil") && code.contains("@dp-entangle-operator")) return "plantago-logistics";
         if (code.contains("set doralia.team ") && code.contains("@dp-activated-doralia")) return "doralia-ecology";
         if (code.contains("outbreakSec") && code.contains("@dp-activated-doralia")) return "radiation-sickness";
         return null;
@@ -125,6 +144,7 @@ public class WpMapCheck implements ApplicationListener {
 
     private void inventory() throws Exception {
         int total = 0;
+        boolean minersOnly = argv.length > 1 && argv[1].equals("--miners");
         var missing = new TreeSet<String>();
         String logisticsCode = null;
         var src = Path.of(argv.length > 2 ? argv[2] : "scripts");
@@ -132,7 +152,12 @@ public class WpMapCheck implements ApplicationListener {
             if (!(b instanceof LogicBuild l) || !b.block.privileged) continue;
             total++;
             String name = identify(l.code);
-            if (name == null) continue;
+            if ("plantago-logistics".equals(name)) {
+                require(argv.length == 1, "obsolete drone processor at " + b.tileX() + "," + b.tileY());
+                System.out.println("Obsolete drone processor at " + b.tileX() + "," + b.tileY());
+                continue;
+            }
+            if (name == null || (minersOnly && !MINER_PROGRESS.containsKey(name))) continue;
             var source = Files.readString(src.resolve(name + "-wp.mlog"));
             var raw = normalize(l.code);
             if (name.equals("mcv-core") && raw.contains("set manage.gameover 1"))
@@ -153,7 +178,7 @@ public class WpMapCheck implements ApplicationListener {
             if (name.equals("entangle-logistics"))
                 raw.lines().filter(s -> s.startsWith("set logScale ") || s.startsWith("set blockReward ")
                     || s.startsWith("sensor synEff ")).distinct().forEach(s -> System.out.println("  " + s));
-            if (argv.length > 2) require(raw.equals(ref), "script mismatch " + name);
+            if (minersOnly || argv.length > 2) require(raw.equals(ref), "script mismatch " + name);
             if (name.equals("entangle-logistics")) {
                 if (argv.length > 1) require(logisticsCode == null || logisticsCode.equals(raw),
                     "per-team logistics programs differ");
@@ -163,13 +188,105 @@ public class WpMapCheck implements ApplicationListener {
             if (processors.put(name, l) != null && argv.length > 1)
                 throw new IllegalStateException("duplicate processor " + name);
         }
-        var absent = new TreeSet<>(SUITE);
+        var absent = new TreeSet<>(minersOnly ? MINER_PROGRESS.keySet() : SUITE);
         absent.removeAll(processors.keySet());
         System.out.printf("privileged=%d missingScripts=%s missingDP=%s%n", total, absent, missing);
         if (argv.length > 1) {
             require(missing.isEmpty(), "unresolved DP references " + missing);
-            require(total == SUITE.size(), "unexpected processor count " + total);
+            require(absent.isEmpty(), "missing processors " + absent);
+            if (!minersOnly) require(total == SUITE.size(), "unexpected processor count " + total);
+            require(!state.rules.disableWorldProcessors, "map disables world processors");
+            for (String suffix : List.of("plantago", "centaurea", "lilium", "nelumbo", "lycoris", "bulbil")) {
+                String id = "dp-" + suffix;
+                var type = content.unit(id);
+                var token = logicVars.get("@" + id, true);
+                require(type != null && token != null && token.obj() == type, "unresolved miner " + id);
+            }
+            // A mixed map can resolve all units but lose an upgrade to a later CP.
+            var factories = List.of(content.block("dp-spcific-reconstructor"), Blocks.additiveReconstructor,
+                Blocks.multiplicativeReconstructor, Blocks.exponentialReconstructor, Blocks.tetrativeReconstructor);
+            var line = List.of("mono", "dp-plantago", "dp-centaurea", "dp-lilium", "dp-nelumbo", "dp-lycoris");
+            for (int i = 0; i < factories.size(); i++) {
+                var machine = (Reconstructor)factories.get(i);
+                var in = content.unit(line.get(i));
+                var out = content.unit(line.get(i + 1));
+                require(machine.upgrades.count(row -> row[0] == in) == 1 &&
+                    machine.upgrades.contains(row -> row[0] == in && row[1] == out), "bad miner upgrade " + in);
+            }
+            require(content.unit("dp-plantago").mineTier == 2, "outdated Plantago");
+            var nelumbo = content.unit("dp-nelumbo");
+            var lycoris = content.unit("dp-lycoris");
+            var bulbil = content.unit("dp-bulbil");
+            var overdrive = content.statusEffect("dp-nelumbo-overdrive");
+            require(overdrive != null && overdrive.damage == -0.75f && overdrive.speedMultiplier == 1.15f &&
+                overdrive.reloadMultiplier == 1.25f && overdrive.buildSpeedMultiplier == 1.3f &&
+                nelumbo.abilities.contains(a -> a instanceof StatusFieldAbility f && f.effect == overdrive &&
+                    f.range == 112 && f.reload == 90 && f.duration == 105 && overdrive.effectChance == 0.02f) &&
+                !nelumbo.abilities.contains(a -> a instanceof RepairFieldAbility) &&
+                lycoris.abilities.contains(a -> a instanceof RepairFieldAbility f && f.amount == 135) &&
+                lycoris.abilities.contains(a -> a instanceof ShieldRegenFieldAbility f && f.max == 300),
+                "missing support fields");
+            require(lycoris.abilities.count(a -> a instanceof SuppressionFieldAbility f && f.active &&
+                f.range == 144 && f.reload == 120 && f.maxDelay == 120 && f.layer == 116) == 1,
+                "missing Lycoris repair suppression");
+            require(nelumbo.mineTier < 0 && lycoris.mineTier < 0 &&
+                !nelumbo.commands.contains(mindustry.ai.UnitCommand.mineCommand) &&
+                !lycoris.commands.contains(mindustry.ai.UnitCommand.mineCommand), "mining support unit");
+            require(lycoris.abilities.count(a -> a instanceof UnitSpawnAbility f &&
+                f.unit == bulbil && f.spawnTime == 1800) == 1, "missing native Bulbil deployment");
+            require(bulbil.weapons.contains(w -> w instanceof RepairBeamWeapon beam && beam.targetBuildings) &&
+                bulbil.defaultCommand == mindustry.ai.UnitCommand.repairCommand, "outdated Bulbil");
+            // UnitSpawnAbility follows build speed. TimedKillUnit counts unscaled game ticks.
+            // The drone definition is shared, so the fastest team sets the limit.
+            float fastest = 0;
+            for (int id : PLAYERS) fastest = Math.max(fastest, state.rules.unitBuildSpeed(Team.get(id)));
+            require(fastest > 0, "no player can build units");
+            float expected = (float)Math.floor(3600d / fastest) - 5;
+            var drone = bulbil.create(state.rules.defaultTeam);
+            require(expected > 0 && drone instanceof mindustry.gen.TimedKillc timer && timer.lifetime() == expected &&
+                drone.controller() instanceof mindustry.ai.types.RepairAI,
+                "Bulbil at " + fastest + "x needs RepairAI and lifetime " + expected + ", found " + bulbil.lifetime);
+            System.out.println("Bulbil lifetime " + bulbil.lifetime + " matches " + fastest + "x build speed");
+            System.out.println("PASS embedded Plantago upgrades, support fields, suppression and maintenance drones");
+            for (String name : MINER_PROGRESS.keySet()) checkMinerWiring(name);
         }
+    }
+
+    // Resolve the live building again after SaveIO.load. An enabled but stalled
+    // processor can retain a non-zero program counter from the saved game.
+    private LogicBuild checkMinerWiring(String name) {
+        var original = processors.get(name);
+        var current = world.build(original.tileX(), original.tileY());
+        require(current instanceof LogicBuild && current.block == Blocks.worldProcessor &&
+            current.team == Team.sharded && current.enabled, "bad miner processor " + name);
+        var wp = (LogicBuild)current;
+        require(wp.links.isEmpty() && wp.executor.privileged && wp.executor.instructions.length > 0 &&
+            wp.executor.instructions.length <= 1000 && !wp.executor.stop, "inactive or linked " + name);
+        return wp;
+    }
+
+    private Map<String, Double> minerProgress() {
+        var progress = new TreeMap<String, Double>();
+        for (var entry : MINER_PROGRESS.entrySet()) {
+            String name = entry.getKey();
+            var wp = checkMinerWiring(name);
+            var counter = wp.executor.optionalVar(entry.getValue());
+            require(wp.ipt == 1000 && counter != null, "not initialized " + name);
+            require(wp.executor.optionalVar("doralia.team").numi() == 4 &&
+                wp.executor.optionalVar("max.team").numi() == 6, "wrong team settings " + name);
+            progress.put(name, counter.num());
+        }
+        return progress;
+    }
+
+    private void advanceMiners() {
+        for (int i = 0; i < 60; i++) tick();
+        var before = minerProgress();
+        for (int i = 0; i < 120; i++) tick();
+        var after = minerProgress();
+        for (String name : MINER_PROGRESS.keySet())
+            require(after.get(name) > before.get(name), "stalled " + name + " " + before + " -> " + after);
+        System.out.println("PASS embedded miner processors advanced " + before + " -> " + after);
     }
 
     private static void require(boolean ok, String why) {
@@ -625,7 +742,7 @@ public class WpMapCheck implements ApplicationListener {
         var sealed = mode.equals("--sealed");
         logic.play();
         Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
-        for (int i=0; i<180; i++) tick();
+        advanceMiners();
         for (var entry : processors.entrySet()) {
             var wp = entry.getValue();
             System.out.printf("running %s counter=%d ipt=%d%n", entry.getKey(), wp.executor.counter.numi(), wp.ipt);
@@ -695,7 +812,7 @@ public class WpMapCheck implements ApplicationListener {
         for (int id : PLAYERS) oldFrames.put(id, liveLogistics(id).executor.optionalVar("frameCnt").num());
         double savedTick = state.tick;
         state.set(GameState.State.playing);
-        for (int i=0; i<180; i++) tick();
+        advanceMiners();
         require(state.tick > savedTick, "world did not resume after reload");
         for (int id : PLAYERS)
             require(liveLogistics(id).executor.optionalVar("frameCnt").num() > oldFrames.get(id),
@@ -707,7 +824,7 @@ public class WpMapCheck implements ApplicationListener {
                 "not active after reload " + loaded);
         }
         checkLogisticsCells();
-        System.out.println("PASS all eight enabled after reload, seven continuing");
+        System.out.printf("PASS all %d enabled after reload, %d continuing%n", SUITE.size(), SUITE.size()-1);
         checkReloadedRefill();
         if (mode.equals("--full")) {
             SaveIO.load(copy);

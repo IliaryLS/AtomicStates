@@ -14,21 +14,21 @@
   "lockRotation": true,
   "quickRotate": false,
   "canOverdrive": false,
-  "heatRequirement": 1,
+  "heatRequirement": 10,
   "overheatScale": 1,
-  "maxEfficiency": 400,
+  "maxEfficiency": 40,
   "liquidCapacity": 600,
   "ignoreLiquidFullness": false,
   "dumpExtraLiquid": false,
   "consumes": {
     "liquid": {
       "liquid": "water",
-      "amount": 0.05
+      "amount": 0.5
     }
   },
   "outputLiquid": {
     "liquid": "dp-steam-water",
-    "amount": 0.05
+    "amount": 0.5
   },
   "updateEffectChance": 0,
   "drawer": {

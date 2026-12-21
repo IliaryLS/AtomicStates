@@ -1,0 +1,73 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "type": "missile",
+  "lifetime": 3595,
+  "createScorch": false,
+  "deathExplosionEffect": "none",
+  "deathSoundVolume": 0,
+  "deathShake": 0,
+  "flying": true,
+  "canAttack": false,
+  "isEnemy": false,
+  "defaultCommand": "repair",
+  "controller": "RepairAI",
+  "targetAir": false,
+  "targetGround": false,
+  "controlSelectGlobal": false,
+  "logicControllable": false,
+  "playerControllable": false,
+  "allowedInPayloads": false,
+  "createWreck": false,
+  "crashDamageMultiplier": 0,
+  "useUnitCap": true,
+  "health": 150,
+  "armor": 0,
+  "hitSize": 8,
+  "speed": 2.9,
+  "accel": 0.12,
+  "drag": 0.06,
+  "rotateSpeed": 11,
+  "itemCapacity": 0,
+  "range": 96,
+  "weapons": [
+    {
+      "type": "RepairBeamWeapon",
+      "x": 0,
+      "y": 2,
+      "mirror": false,
+      "noAttack": true,
+      "targetBuildings": true,
+      "targetUnits": false,
+      "repairSpeed": 0.45,
+      "recentDamageMultiplier": 1,
+      "beamWidth": 0.7,
+      "pulseRadius": 3,
+      "pulseStroke": 1,
+      "laserColor": "ffaaa1ff",
+      "healColor": "ffaaa1ff",
+      "bullet": {
+        "type": "BulletType",
+        "rangeOverride": 96,
+        "damage": 0,
+        "healAmount": 0.45,
+        "collides": false
+      }
+    }
+  ],
+  "abilities": [
+    {
+      "type": "RegenAbility",
+      "amount": 0.08
+    }
+  ],
+  "healColor": "f57b77ff",
+  "outlineColor": "565666ff",
+  "outlineRadius": 3,
+  "engineOffset": 4,
+  "engineSize": 1.8
+}

@@ -1,0 +1,227 @@
+# One host-side processor per map, no links. Keep team numbers in sync with ecology.
+setrate 1000
+set doralia.team 4
+set max.team 6
+set recover.seconds 180
+set settle.speed 0.25
+jump disabled equal @client 1
+# A missing fetch filter selects *all* units. Do not process incomplete content.
+jump disabled strictEqual @dp-lilium null
+jump disabled strictEqual @dp-nelumbo null
+jump disabled strictEqual @dp-lycoris null
+jump disabled strictEqual @status-dp-lilium-dwell null
+jump disabled strictEqual @dp-activated-doralia null
+jump disabled strictEqual @dp-ore-doralia null
+jump disabled strictEqual @dp-ore-doralia-normal null
+jump disabled strictEqual @dp-ore-doralia-poor null
+jump disabled strictEqual @dp-ore-doralia-trace null
+jump disabled strictEqual @stone-wall null
+set next.round @tick
+set last.sample @tick
+set credit 0
+op mul area @mapw @maph
+op mul interval recover.seconds 60
+op div samples area interval
+set warmup 1
+
+schedule:
+jump recovery lessThan @tick next.round
+op add next.round @tick 30
+set team 1
+teams:
+jump next.team equal team doralia.team
+set tier 3
+types:
+set kind @dp-lilium
+jump fetch.units equal tier 3
+select kind equal tier 4 @dp-nelumbo @dp-lycoris
+fetch.units:
+fetch unitCount count team 0 kind
+set idx 0
+units:
+jump next.type greaterThanEq idx count
+fetch unit miner team idx kind
+op add idx idx 1
+jump units strictEqual miner null
+sensor owner miner @team
+jump units notEqual owner team
+sensor actual miner @type
+jump units notEqual actual kind
+sensor dead miner @dead
+jump units equal dead 1
+
+# Harvest the actual target, even if the miner is moving. Only Doralia grades count.
+sensor mining miner @mining
+jump hover equal mining 0
+sensor mx miner @mineX
+sensor my miner @mineY
+getblock ore grade mx my
+jump deplete strictEqual grade @dp-ore-doralia
+jump deplete strictEqual grade @dp-ore-doralia-normal
+jump deplete strictEqual grade @dp-ore-doralia-poor
+jump hover notEqual grade @dp-ore-doralia-trace
+deplete:
+op rand roll 16 0
+jump hover greaterThanEq roll 1
+# Start a fresh instruction budget before touching the block layer.
+wait 0
+sensor dead miner @dead
+jump units equal dead 1
+sensor actual miner @type
+jump units notEqual actual kind
+sensor owner miner @team
+jump units notEqual owner team
+sensor tx miner @mineX
+jump hover notEqual tx mx
+sensor ty miner @mineY
+jump hover notEqual ty my
+getblock block cover mx my
+jump hover notEqual cover @air
+getblock ore live.grade mx my
+jump hover notEqual live.grade grade
+jump exhausted strictEqual grade @dp-ore-doralia-trace
+select lower strictEqual grade @dp-ore-doralia @dp-ore-doralia-normal @dp-ore-doralia-poor
+select lower strictEqual grade @dp-ore-doralia-poor @dp-ore-doralia-trace lower
+setblock ore lower mx my 0 0
+jump hover always 0 0
+exhausted:
+# v160.8 indexes ore on block events only. Unindex the OLD drop while it still
+# exists, then expose the unchanged floor. Only ever do this on a vacant tile.
+setblock block @stone-wall mx my 0 0
+setblock ore @air mx my 0 0
+setblock block @air mx my 0 0
+
+hover:
+# Two stationary observations in range, one round apart. Units carry their own
+# short-lived marker so deaths/reordering cannot transfer progress between them.
+sensor vx miner @velocityX
+sensor vy miner @velocityY
+op len speed vx vy
+jump moving greaterThan speed settle.speed
+sensor x miner @x
+sensor y miner @y
+query circle building doralia.team x y 5 0
+sensor n @queries @size
+set i 0
+set nearest null
+set best 26
+nearby:
+jump selected greaterThanEq i n
+read candidate @queries i
+op add i i 1
+sensor btype candidate @type
+jump nearby notEqual btype @dp-activated-doralia
+sensor bx candidate @x
+sensor by candidate @y
+op sub dx bx x
+op sub dy by y
+op mul d2 dx dx
+op mul yy dy dy
+op add d2 d2 yy
+# query also counts hitbox edges. This explicit center distance includes 5.0.
+jump nearby greaterThan d2 25
+jump nearby greaterThanEq d2 best
+set nearest candidate
+set nx bx
+set ny by
+set best d2
+jump nearby always 0 0
+selected:
+jump moving strictEqual nearest null
+sensor previous miner @status-dp-lilium-dwell
+status false @status-dp-lilium-dwell miner 0.9
+jump units equal warmup 1
+jump units lessThanEq previous 0
+jump units greaterThan previous 0.7
+# One roll per miner, independent of the number of nearby crystals.
+op rand dissolve 8 0
+jump units greaterThanEq dissolve 1
+wait 0
+sensor dead miner @dead
+jump units equal dead 1
+sensor actual miner @type
+jump units notEqual actual kind
+sensor owner miner @team
+jump units notEqual owner team
+sensor vx miner @velocityX
+sensor vy miner @velocityY
+op len speed vx vy
+jump moving greaterThan speed settle.speed
+sensor x miner @x
+sensor y miner @y
+op sub dx nx x
+op sub dy ny y
+op len distance dx dy
+jump moving greaterThan distance 5
+getblock building live nx ny
+jump units notEqual live nearest
+sensor owner live @team
+jump units notEqual owner doralia.team
+sensor btype live @type
+jump units notEqual btype @dp-activated-doralia
+setblock ore @dp-ore-doralia nx ny 0 0
+setblock block @air nx ny 0 0
+effect lightBlock nx ny 1.1 %f8ff86
+jump units always 0 0
+moving:
+status true @status-dp-lilium-dwell miner 0
+jump units always 0 0
+next.type:
+op add tier tier 1
+jump types lessThanEq tier 5
+next.team:
+op add team team 1
+jump teams lessThanEq team max.team
+set warmup 0
+
+# Independent uniform samples with replacement. The fractional accumulator
+# scales with map area and game time, not the number of miners or crystals.
+recovery:
+op sub elapsed @tick last.sample
+set last.sample @tick
+op mul earned elapsed samples
+op add credit credit earned
+op min credit credit 4096
+set probes 0
+sample:
+jump sleep lessThan credit 1
+jump sleep greaterThanEq probes 64
+op add probes probes 1
+op sub credit credit 1
+op rand rx @mapw 0
+op rand ry @maph 0
+op floor rx rx 0
+op floor ry ry 0
+getblock ore old rx ry
+jump check.mine strictEqual old @dp-ore-doralia-normal
+jump check.mine strictEqual old @dp-ore-doralia-poor
+jump sample notEqual old @dp-ore-doralia-trace
+check.mine:
+# All teams, including manually commanded miners. Lilium can mine at up to 24 tiles.
+set observed @tick
+getblock block cover rx ry
+jump sample notEqual cover @air
+query circle unit null rx ry 32 0
+sensor n @queries @size
+set i 0
+observers:
+jump repair greaterThanEq i n
+read observer @queries i
+op add i i 1
+sensor tx observer @mineX
+jump observers notEqual tx rx
+sensor ty observer @mineY
+jump sample equal ty ry
+jump observers always 0 0
+repair:
+select higher strictEqual old @dp-ore-doralia-trace @dp-ore-doralia-poor @dp-ore-doralia-normal
+select higher strictEqual old @dp-ore-doralia-normal @dp-ore-doralia higher
+# A long query may span ticks. Reject stale observations instead of writing.
+jump sample notEqual observed @tick
+setblock ore higher rx ry 0 0
+jump sample always 0 0
+sleep:
+wait 0
+jump schedule always 0 0
+disabled:
+stop

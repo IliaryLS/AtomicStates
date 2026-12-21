@@ -1,0 +1,92 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "unit-air",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "alwaysUnlocked": true,
+  "flying": true,
+  "canAttack": false,
+  "isEnemy": false,
+  "defaultCommand": "move",
+  "controlSelectGlobal": false,
+  "logicControllable": false,
+  "allowedInPayloads": false,
+  "health": 7200,
+  "armor": 11,
+  "hitSize": 52,
+  "speed": 1.1,
+  "accel": 0.04,
+  "drag": 0.018,
+  "rotateSpeed": 1.5,
+  "itemCapacity": 140,
+  "mineTier": -1,
+  "mineItems": [],
+  "mineSpeed": 0,
+  "mineWalls": false,
+  "immunities": [
+    "dp-assimtherizing",
+    "corroded"
+  ],
+  "abilities": [
+    {
+      "type": "RegenAbility",
+      "amount": 0.6
+    },
+    {
+      "type": "RepairFieldAbility",
+      "range": 144,
+      "reload": 120,
+      "amount": 135,
+      "maxTargets": 12,
+      "sameTypeHealMult": 0.25
+    },
+    {
+      "type": "ShieldRegenFieldAbility",
+      "range": 144,
+      "reload": 120,
+      "amount": 60,
+      "max": 300
+    },
+    {
+      "type": "SuppressionFieldAbility",
+      "range": 144,
+      "reload": 120,
+      "maxDelay": 120,
+      "layer": 116,
+      "orbRadius": 4,
+      "orbSinMag": 0.6,
+      "particles": 12,
+      "particleSize": 2,
+      "particleLen": 6,
+      "color": "cf425eff",
+      "particleColor": "ff9b92ff",
+      "effectColor": "ff5979ff"
+    },
+    {
+      "type": "UnitSpawnAbility",
+      "unit": "dp-bulbil",
+      "spawnTime": 1800,
+      "spawnY": -27
+    }
+  ],
+  "healColor": "f57b77ff",
+  "outlineColor": "565666ff",
+  "outlineRadius": 4,
+  "engineSize": 0,
+  "engines": [
+    {
+      "x": -14,
+      "y": -26,
+      "rotation": -90,
+      "radius": 6.5
+    },
+    {
+      "x": 14,
+      "y": -26,
+      "rotation": -90,
+      "radius": 6.5
+    }
+  ],
+  "mineFloor": false
+}

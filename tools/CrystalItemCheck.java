@@ -15,6 +15,7 @@ import arc.util.Time;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
+import java.util.Set;
 import mindustry.ClientLauncher;
 import mindustry.game.EventType.Trigger;
 import mindustry.type.Item;
@@ -154,6 +155,7 @@ public class CrystalItemCheck extends ClientLauncher {
             P1Gameplay.check(image.width == 32 && image.height == 32, id + " source size");
             image.each((x, y) -> {
                 if (image.getA(x, y) == 0) return;
+                P1Gameplay.check(image.getA(x, y) == 255, id + " translucent pixel at " + x + "," + y);
                 mask.set(y * 32 + x);
                 pixels[y * 32 + x] = image.get(x, y);
                 colors.add(pixels[y * 32 + x] >>> 8);
@@ -162,10 +164,12 @@ public class CrystalItemCheck extends ClientLauncher {
             image.dispose();
         }
         P1Gameplay.check(!mask.isEmpty(), "blank sprite " + id);
-        if (alloy) {
-            P1Gameplay.check(colors.size() == 3 && colors.contains(0xffb87c) && colors.contains(0xff8a47)
-                && colors.contains(0xb83b2c), id + " palette " + colors);
-        }
+        var palette = alloy ? Set.of(0xffb87c, 0xff8a47, 0xb83b2c) : switch (id) {
+            case "dp-doralia" -> Set.of(0xb57523, 0xeac34f, 0xffeda9);
+            case "dp-crystal-thorium" -> Set.of(0x985173, 0xff88c1, 0xffdbec);
+            default -> throw new AssertionError("Unexpected item " + id);
+        };
+        P1Gameplay.check(colors.equals(palette), id + " palette " + colors);
         return new Sprite(mask, pixels);
     }
 
