@@ -2,9 +2,9 @@
   "type": "OreBlock",
   "itemDrop": "dp-doralia",
   "variantRegions": [
-    "dp-ore-doralia-trace1",
-    "dp-ore-doralia-trace2",
-    "dp-ore-doralia-trace3"
+    "dp-ore-un-trace1",
+    "dp-ore-un-trace2",
+    "dp-ore-un-trace3"
   ],
   "buildVisibility": "editorOnly",
   "hasShadow": false,
