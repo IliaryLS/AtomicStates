@@ -151,7 +151,7 @@
   "explosionPuddleAmount": 350.0,
   "explosionShakeDuration": 30.0,
   "explosionShake": 30.0,
-  "powerProduction": 189.0,
+  "powerProduction": 105.6666667,
   "buildTime": 1578.75,
   "liquidCapacity": 1000.0,
   "alwaysUnlocked": true,
@@ -221,7 +221,7 @@
     "serpulo"
   ],
   "buildVisibility": "shown",
-  "heatOutput": 30.0,
+  "heatOutput": 188.23542,
   "placeOverlapRange": 35.0,
   "explosionRadius": 25.6,
   "heatConsumeRate": 5.0,
