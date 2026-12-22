@@ -38,7 +38,8 @@ import static mindustry.Vars.*;
 
 /**
  * JDK 17, Mindustry headless v160.8. Run once per map, from the repository root.
- * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe|--miners|--entangle]
+ * java -Dfile.encoding=UTF-8 -cp server-release.jar tools/WpMapCheck.java MAP [--quick|--full|--corners|--blocked|--sealed|--mcv|--mcv-mobile|--mcv-stock|--mcv-deploy|--scathe|--miners|--entangle]
+ * --corners checks the current Radiation Sickness layout. Keep old maps usable in other modes.
  * No mode = inventory only. --mcv tests the embedded MCV on a copy in memory.
  * --scathe checks the embedded interceptor independently of other map scripts.
  * --miners [scripts] compares the two miner-related programs on P, C or A
@@ -131,7 +132,9 @@ public class WpMapCheck implements ApplicationListener {
                 checkMergedPorts();
             } else {
                 inventory(null);
-                if (argv.length > 1 && argv[1].equals("--miners")) {
+                if (argv.length > 1 && argv[1].equals("--corners")) {
+                    checkCorners();
+                } else if (argv.length > 1 && argv[1].equals("--miners")) {
                     logic.play();
                     Core.graphics = new arc.mock.MockGraphics(){ public float getDeltaTime(){ return 1f/60f; }};
                     advanceMiners();
@@ -771,6 +774,40 @@ public class WpMapCheck implements ApplicationListener {
             System.out.printf("PASS meteor tick=%.0f, one global sound + PvP alert, %d char, %d slag retained%n",
                 impactTick, center.cardinality(), slag.cardinality()-center.cardinality());
         }
+    }
+
+    private void checkCorners() {
+        require(world.width() == 360 && world.height() == 360 && state.rules.pvp, "not Radiation Sickness");
+        var mining = processors.get("doralia-mining");
+        require(mining == world.build(2,2) && mining.team.id == 1 && mining.links.isEmpty(), "mining processor");
+        require(world.tile(2,0).block() == Blocks.air, "MCV staging tile obstructed");
+        int cells = 0;
+        for (var tile : world.tiles) if (tile.block() == Blocks.worldCell) cells++;
+        require(cells == 9, "unexpected world cell count " + cells);
+        checkVacated(4, 4);
+        for (int id : PLAYERS) {
+            int dx = id == 2 || id == 3 ? -1 : 1;
+            int dy = id == 2 || id == 5 ? -1 : 1;
+            int x = dx < 0 ? world.width() - 1 : 0;
+            int y = dy < 0 ? world.height() - 1 : 0;
+            var op = processors.get("entangle-operator-" + id);
+            var logistics = processors.get("entangle-logistics-" + id);
+            var cell = world.build(x + 4*dx, y);
+            require(op == world.build(x + 3*dx, y) && op.links.isEmpty(), "operator location for " + id);
+            require(cell != null && cell.block == Blocks.worldCell && cell.team.id == id &&
+                logistics.links.contains(l -> l.name.equals("cell2") && l.x == cell.tileX() && l.y == cell.tileY()),
+                "cell2 location or link for " + id);
+            checkVacated(x + 5*dx, y + 4*dy);
+            checkVacated(x + 6*dx, y + 4*dy);
+        }
+        System.out.println("PASS all nine sites free, four mirrored operators and private cell2 links in the walls");
+    }
+
+    private static void checkVacated(int x, int y) {
+        // Processor ownership is independent of the core that controls this corner.
+        require(world.tile(x,y).block() == Blocks.air &&
+            Arrays.stream(PLAYERS).anyMatch(id -> mindustry.world.Build.validPlace(Blocks.copperWall, Team.get(id), x, y, 0)),
+            "old site unavailable at " + x + "," + y);
     }
 
     private void exercise(String mode) {
