@@ -23,6 +23,7 @@ import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.logic.MessageBlock.MessageBuild;
 
 import java.util.*;
 
@@ -437,12 +438,14 @@ public class EverlastingCityDraft extends ClientLauncher {
         // 7. Place Natural Geology-Driven Ores & Oil Pools
         placeGeologicalResources();
 
-        // 8. Place Derelict Vanilla Facilities & Gameplay Markers
+        // 8. Place Derelict Vanilla Facilities, Interior Micro-Details, Offshore Ruins & Gameplay Markers
+        enrichInteriorDecks();
         placeDerelictFacilities();
         placeGameplayMarkers();
 
-        // 9. Build Low-Tide Mineral Sandbars, collect RLE Tidal Zones & install Tide World Processor
+        // 9. Build Low-Tide Mineral Sandbars, Tide Buoys, Offshore Drowned Ruins & Tide World Processor
         buildTidalSandbarsAndZones();
+        placeOffshoreRuinsAndBuoys();
         installTideController();
     }
 
@@ -1070,25 +1073,261 @@ public class EverlastingCityDraft extends ClientLauncher {
         paintOreVein(SE_X + 12, SE_Y - 16, 11, 10, "ore-copper",   595, 0.37);
     }
 
+    void enrichInteriorDecks() {
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m3 = fl("metal-tiles-3"), m10 = fl("metal-tiles-10");
+        Floor mf5 = fl("metal-floor-5"), dmg = fl("metal-floor-damaged");
+        Floor dp3 = fl("dark-panel-3"), dp4 = fl("dark-panel-4"), cf = fl("colored-floor");
+        Block mw1 = blk("metal-wall-1"), mw2 = blk("metal-wall-2"), dm = blk("dark-metal");
+
+        // 1. Central Concourse: recessed inspection grates in all 4 diagonal quadrants + hazard gate thresholds
+        for (int sx : new int[]{-1, 1}) {
+            for (int sy : new int[]{-1, 1}) {
+                int qx = CX + sx * 13, qy = CY + sy * 13;
+                for (int dx = -3; dx <= 3; dx++) {
+                    for (int dy = -3; dy <= 3; dy++) {
+                        boolean rim = Math.abs(dx) == 3 || Math.abs(dy) == 3;
+                        setArchFloor(qx + dx, qy + dy, rim ? m1 : dp3, 0);
+                    }
+                }
+                setArchFloor(qx, qy, m3, 0);
+            }
+        }
+        // Subtle hazard threshold bars flanking cardinal approaches (echoing 《退潮以后》)
+        for (int d = -4; d <= 4; d++) {
+            if (Math.abs(d) <= 1) continue;
+            setArchFloor(CX + d, CY - 19, mf5, 0);
+            setArchFloor(CX + d, CY + 19, mf5, 0);
+            setArchFloor(CX - 19, CY + d, mf5, 0);
+            setArchFloor(CX + 19, CY + d, mf5, 0);
+        }
+
+        // 2. Main Island N/W/E Service Aprons: recessed machinery bays + subtle expansion joints
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                if (Math.abs(dx) == 6 || Math.abs(dy) == 3) setArchFloor(CX + dx, CY + 42 + dy, m1, 0);
+                else if (Math.abs(dx) <= 4 && Math.abs(dy) <= 1) setArchFloor(CX + dx, CY + 42 + dy, dp3, 0);
+            }
+        }
+        for (int sx : new int[]{-1, 1}) {
+            int ax = CX + sx * 44;
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dy = -5; dy <= 5; dy++) {
+                    if (Math.abs(dx) == 4 || Math.abs(dy) == 5) setArchFloor(ax + dx, CY + dy, m1, 0);
+                    else if (Math.abs(dx) <= 2 && Math.abs(dy) <= 3) setArchFloor(ax + dx, CY + dy, dp3, 0);
+                }
+            }
+            setArchFloor(ax, CY, cf, sx < 0 ? TINT_PINK : TINT_BLUE);
+        }
+
+        // 3. South Breakwater Pier: hazard berth trim + weathered deck plates
+        for (int dx = -5; dx <= 5; dx++) {
+            setArchFloor(PIER_X + dx, PIER_Y - 6, mf5, 0);
+            setArchFloor(PIER_X + dx, PIER_Y + 7, mf5, 0);
+        }
+        for (int dx : new int[]{-9, -8, 8, 9}) {
+            setArchFloor(PIER_X + dx, PIER_Y - 5, m1, 0);
+            setArchFloor(PIER_X + dx, PIER_Y + 5, m1, 0);
+        }
+
+        // 4. SW Submerged Drydock: crane rail tracks along E/W quays + hazard slipway lip
+        for (int dy = -12; dy <= 10; dy++) {
+            setArchFloor(SW_X - 14, SW_Y + dy, dp4, 0);
+            setArchFloor(SW_X + 14, SW_Y + dy, dp4, 0);
+        }
+        for (int dx = -8; dx <= 8; dx++) {
+            setArchFloor(SW_X + dx, SW_Y + 5, mf5, 0);
+        }
+        // Sunken rubble slabs off the collapsed eastern jetty tip
+        for (int dx = 8; dx <= 12; dx++) {
+            for (int dy = -26; dy <= -22; dy++) {
+                if ((dx + dy) % 2 == 0) setArchFloor(SW_X + dx, SW_Y + dy, dmg, 0);
+            }
+        }
+
+        // 5. NE Silent Warp Gate: 4 radial energy bus channels + outer inspection grates
+        for (int d = 6; d <= 13; d++) {
+            setArchFloor(NE_X + d, NE_Y, m1, 0);
+            setArchFloor(NE_X - d, NE_Y, m1, 0);
+            setArchFloor(NE_X, NE_Y + d, m1, 0);
+            setArchFloor(NE_X, NE_Y - d, m1, 0);
+        }
+
+        // 6. E Operator Relay: server-bay hazard border + recessed dark data channel
+        for (int dy = -11; dy <= 11; dy += 4) {
+            setArchFloor(E_X - 5, E_Y + dy, dp3, 0);
+            setArchFloor(E_X - 4, E_Y + dy, m1, 0);
+            setArchFloor(E_X + 5, E_Y + dy, dp3, 0);
+            setArchFloor(E_X + 4, E_Y + dy, m1, 0);
+        }
+
+        // 7. SE Bastion: reinforced inner firing deck + hazard recoil trim
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dy = -5; dy <= 5; dy++) {
+                if (Math.abs(dx) == 5 || Math.abs(dy) == 5) setArchFloor(SE_X + dx, SE_Y + dy, mf5, 0);
+            }
+        }
+        // Collapsed bridge rubble islets flanking the broken western piers
+        for (int[] r : new int[][]{{SE_X - 26, SE_Y - 5}, {SE_X - 27, SE_Y + 4}, {SE_X - 19, SE_Y + 5}}) {
+            setArchFloor(r[0], r[1], dmg, 0);
+            setArchFloor(r[0] + 1, r[1], m10, 0);
+            if (!keepClear[r[0]][r[1]]) world.tile(r[0], r[1]).setBlock((r[0] % 2 == 0) ? mw2 : dm);
+        }
+        // Subtle decorative corner pilaster on N/S service yards (never blocking gates)
+        world.tile(CX - 11, CY + 48).setBlock(mw1);
+        world.tile(CX + 11, CY + 48).setBlock(mw1);
+    }
+
     void placeDerelictFacilities() {
+        // --- Central Concourse & Main Island Service Yards (abandoned streetlamps + broken logistics stubs) ---
+        placeDerelict(CX - 13, CY - 13, "illuminator", 0);
+        placeDerelict(CX + 13, CY - 13, "illuminator", 0);
+        placeDerelict(CX - 13, CY + 13, "illuminator", 0);
+        placeDerelict(CX + 13, CY + 13, "illuminator", 0);
+
+        // North Service Apron: broken conveyor loading bay
+        placeDerelict(CX - 7, CY + 42, "container", 0);
+        placeDerelict(CX + 7, CY + 42, "power-node", 0);
+        placeDerelict(CX - 5, CY + 42, "titanium-conveyor", 0);
+        placeDerelict(CX - 4, CY + 42, "titanium-conveyor", 0);
+        placeDerelict(CX - 3, CY + 42, "router", 0);
+        placeDerelict(CX - 1, CY + 42, "titanium-conveyor", 0);
+        placeDerelict(CX + 3, CY + 45, "solar-panel", 0);
+
+        // West & East Service Aprons: derelict logistics & barricades
+        placeDerelict(CX - 44, CY + 6, "container", 0);
+        placeDerelict(CX - 48, CY - 4, "solar-panel", 0);
+        placeDerelict(CX - 40, CY - 6, "power-node", 0);
+        placeDerelict(CX + 44, CY + 6, "container", 0);
+        placeDerelict(CX + 48, CY - 4, "solar-panel", 0);
+        placeDerelict(CX + 40, CY - 6, "power-node", 0);
+
+        // South Breakwater Pier & Grand Amber Causeway: harbor beacons + Watchkeeper dock log plaque
+        placeDerelict(PIER_X - 9, PIER_Y - 5, "illuminator", 0);
+        placeDerelict(PIER_X + 9, PIER_Y - 5, "illuminator", 0);
+        placeDerelict(PIER_X - 9, PIER_Y + 5, "solar-panel", 0);
+        placeDerelict(PIER_X + 9, PIER_Y + 5, "power-node", 0);
+        for (int y : new int[]{122, 150, 178}) {
+            placeDerelict(PIER_X - 6, y + 1, "illuminator", 0);
+            placeDerelict(PIER_X + 6, y + 1, "illuminator", 0);
+        }
+        // Watchkeeper AI dock log plaque (vanilla message block)
+        Tile plaqueTile = world.tile(PIER_X - 7, PIER_Y + 2);
+        if (plaqueTile.block() == Blocks.air) {
+            plaqueTile.setBlock(Blocks.message, Team.derelict, 0);
+            if (plaqueTile.build instanceof MessageBuild mb) {
+                mb.message = new StringBuilder("[#8abcd1][守望日志 · 南防波堤泊位][]\n居民撤离记录：第 4,192 潮周期。\n能源主轴与潮尺维持最低值守功耗。\n提示：潮间带浅滩与低潮矿洲随潮汐周期性淹没。");
+            }
+            markClearRect(PIER_X - 8, PIER_Y + 1, PIER_X - 6, PIER_Y + 3);
+        }
+
+        // --- NW Old Thermal Station (深炉残站): geothermal generators + broken cooling loop ---
+        placeDerelict(NW_X, NW_Y, "thermal-generator", 0);
         placeDerelict(NW_X - 6, NW_Y + 6, "battery-large", 0);
         placeDerelict(NW_X + 6, NW_Y + 6, "power-node-large", 0);
+        placeDerelict(NW_X - 6, NW_Y - 6, "illuminator", 0);
+        placeDerelict(NW_X + 6, NW_Y - 6, "illuminator", 0);
         placeDerelict(NW_X - 24, NW_Y - 6, "liquid-tank", 0);
+        placeDerelict(NW_X - 19, NW_Y - 6, "pulse-conduit", 0);
+        placeDerelict(NW_X - 18, NW_Y - 6, "pulse-conduit", 0);
+        placeDerelict(NW_X - 16, NW_Y - 6, "liquid-router", 0);
+        placeDerelict(NW_X - 24, NW_Y - 1, "power-node", 0);
 
+        // --- SW Submerged Drydock (向光旧坞): repair bay + gantry tracks + harbor lights ---
         placeDerelict(SW_X - 13, SW_Y + 10, "repair-turret", 0);
         placeDerelict(SW_X + 13, SW_Y + 10, "power-node-large", 0);
         placeDerelict(SW_X, SW_Y + 11, "vault", 0);
+        placeDerelict(SW_X - 14, SW_Y - 2, "illuminator", 0);
+        placeDerelict(SW_X + 14, SW_Y - 2, "illuminator", 0);
+        placeDerelict(SW_X - 14, SW_Y - 10, "repair-point", 0);
+        placeDerelict(SW_X + 14, SW_Y - 10, "container", 0);
+        placeDerelict(SW_X - 6, SW_Y + 11, "titanium-conveyor", 0);
+        placeDerelict(SW_X - 5, SW_Y + 11, "titanium-conveyor", 0);
+        placeDerelict(SW_X + 5, SW_Y + 11, "titanium-conveyor", 2);
 
+        // --- NE Silent Warp Gate (天穹环台): clean 11x11 inner plinth + flanking capacitor/shield relics ---
         placeDerelict(NE_X - 9, NE_Y - 9, "battery-large", 0);
         placeDerelict(NE_X + 9, NE_Y + 9, "power-node-large", 0);
+        placeDerelict(NE_X - 9, NE_Y + 9, "illuminator", 0);
+        placeDerelict(NE_X + 9, NE_Y - 9, "illuminator", 0);
+        placeDerelict(NE_X - 13, NE_Y + 4, "plastanium-wall-large", 0);
+        placeDerelict(NE_X + 13, NE_Y - 4, "plastanium-wall-large", 0);
 
+        // --- E Operator Relay (万机旧廊): derelict Atlantean automation server racks ---
         placeDerelict(E_X + 12, E_Y + 10, "solar-panel-large", 0);
         placeDerelict(E_X - 10, E_Y - 12, "battery-large", 0);
         placeDerelict(E_X + 6, E_Y - 6, "power-node-large", 0);
+        placeDerelict(E_X - 5, E_Y + 8, "micro-processor", 0);
+        placeDerelict(E_X - 5, E_Y + 4, "memory-cell", 0);
+        placeDerelict(E_X - 5, E_Y - 4, "switch", 0);
+        placeDerelict(E_X + 5, E_Y + 8, "illuminator", 0);
+        placeDerelict(E_X + 5, E_Y - 10, "illuminator", 0);
 
+        // --- SE Broken-Bridge Bastion (守望礁垒): artillery + ammo feed + casemate embrasures ---
         placeDerelict(SE_X, SE_Y, "ripple", 0);
         placeDerelict(SE_X - 5, SE_Y + 5, "vault", 0);
         placeDerelict(SE_X + 5, SE_Y + 5, "power-node-large", 0);
+        placeDerelict(SE_X - 3, SE_Y + 3, "titanium-conveyor", 0);
+        placeDerelict(SE_X - 2, SE_Y + 3, "titanium-conveyor", 3);
+        placeDerelict(SE_X - 8, SE_Y - 3, "salvo", 0);
+        placeDerelict(SE_X + 8, SE_Y - 3, "salvo", 0);
+        placeDerelict(SE_X - 6, SE_Y - 9, "thorium-wall-large", 0);
+        placeDerelict(SE_X + 6, SE_Y - 9, "thorium-wall-large", 0);
+        placeDerelict(SE_X, SE_Y - 10, "illuminator", 0);
+    }
+
+    void placeOffshoreRuinsAndBuoys() {
+        Floor dmg = fl("metal-floor-damaged"), m1 = fl("metal-tiles-1"), m10 = fl("metal-tiles-10");
+        Floor sandW = fl("sand-water"), cf = fl("colored-floor");
+        Block mw1 = blk("metal-wall-1"), mw2 = blk("metal-wall-2"), dm = blk("dark-metal");
+
+        // 1. 4 Tidal Sandbar Warning Buoys (dry 3x3 beacon plinths beside each mineral sandbar)
+        int[][] buoyPos = {
+            {SANDBARS[0][0] + 10, SANDBARS[0][1] - 7},
+            {SANDBARS[1][0] - 9,  SANDBARS[1][1] + 8},
+            {SANDBARS[2][0] - 10, SANDBARS[2][1] + 7},
+            {SANDBARS[3][0] + 9,  SANDBARS[3][1] + 7}
+        };
+        for (int[] bp : buoyPos) {
+            int bx = bp[0], by = bp[1];
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    setArchFloor(bx + dx, by + dy, (dx == 0 && dy == 0) ? cf : m10, (dx == 0 && dy == 0) ? TINT_AMBER : 0);
+                    tideKind[bx + dx][by + dy] = 0; // Permanent dry warning beacon
+                }
+            }
+            placeDerelict(bx, by, "illuminator", 0);
+        }
+
+        // 2. 6 Half-Submerged Offshore Drowned-City Seawall / Pier Relics ("第二次熄灯" atmosphere)
+        int[][] wrecks = {
+            {154, 158, 7, 4}, // SW inner bay drowned seawall
+            {274, 108, 6, 4}, // South bay sunken breakwater stub
+            {168, 366, 8, 4}, // North-west outer drowned pier
+            {286, 368, 7, 4}, // North-east outer drowned pier
+            {296, 294, 6, 5}, // NE inner bay sunken relay pad
+            {142, 266, 6, 4}  // West bay collapsed crane footing
+        };
+        for (int i = 0; i < wrecks.length; i++) {
+            int wx = wrecks[i][0], wy = wrecks[i][1], rw = wrecks[i][2], rh = wrecks[i][3];
+            for (int dx = -rw / 2 - 1; dx <= rw / 2 + 1; dx++) {
+                for (int dy = -rh / 2 - 1; dy <= rh / 2 + 1; dy++) {
+                    int x = wx + dx, y = wy + dy;
+                    if (archMask[x][y] || keepClear[x][y]) continue;
+                    boolean core = Math.abs(dx) <= rw / 2 && Math.abs(dy) <= rh / 2;
+                    if (core) {
+                        if ((dx * 7 + dy * 13 + i) % 5 == 0) continue; // asymmetric missing deck tiles
+                        setArchFloor(x, y, ((dx + dy) % 2 == 0) ? dmg : m1, 0);
+                        tideKind[x][y] = 0;
+                        if (Math.abs(dx) == rw / 2 && dy == -rh / 2) {
+                            world.tile(x, y).setBlock((i % 2 == 0) ? mw2 : dm);
+                        }
+                    } else if (world.tile(x, y).floor() == fl("deep-water")) {
+                        world.tile(x, y).setFloor(sandW);
+                    }
+                }
+            }
+            if (i % 2 == 0) placeDerelict(wx, wy, "illuminator", 0);
+        }
     }
 
     void placeGameplayMarkers() {
@@ -1261,7 +1500,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             }
         }
         check(visited[PIER_X][PIER_Y + 3], "South Pier not reachable from Central Concourse!");
-        check(visited[NW_X][NW_Y], "NW Thermal Station not reachable!");
+        check(visited[NW_X + 4][NW_Y], "NW Thermal Station not reachable!");
         check(visited[SW_X][SW_Y + 7], "SW Drydock quay not reachable!");
         check(visited[NE_X][NE_Y], "NE Warp Gate not reachable!");
         check(visited[E_X][E_Y], "E Operator Relay not reachable!");
