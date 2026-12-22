@@ -2,6 +2,11 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V3.1 · 悖论反应堆与图鉴
+
+- 悖论反应堆消耗纠缠算子和临界蒸汽发电。它能大量储存算子，蒸汽满仓可供满功率运行两秒。多座反应堆共用供料线时，建议均分算子。反应堆被摧毁后形成的黑洞会吸引附近单位，随后爆炸。
+- 中英文图鉴精简了用途和背景。巡弋的反导条件列在钛弹下，日晷的种矿条件列在多诺晶弹下。两项功能都需要地图放置并启用对应的世界处理器。
+
 ## V3.0 · 跃迁门与单位改装
 
 [下载 V3.0](https://github.com/IliaryLS/AtomicStates/releases/tag/v3.0) · [世处部署](scripts/README.md) · [热量系统](docs/myriad-heat.md)
