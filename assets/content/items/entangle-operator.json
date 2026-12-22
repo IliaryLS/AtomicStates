@@ -3,7 +3,7 @@
   "cost": 1.5,
   "hardness": 4,
   "charge": 0.8,
-  "frames": 24,
+  "frames": 27,
   "transitionFrames": 0,
   "frameTime": 4,
   "buildable": false,
