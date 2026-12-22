@@ -1,0 +1,194 @@
+# 《恒存城》潮汐联动刷兵 + 地图站兼容 DP 动态注入 + 90 波终局胜利判定世处
+# 链接：cell1（与潮汐/开场/遗迹世处共享 (4,4) 控制单元）
+#   cell1[1]  tideState      (0=低潮 1=涨潮预警 2=涨潮 3=高潮 4=退潮预警 5=退潮)
+#   cell1[2]  forceState     (写入 3 可在朔望大潮波次强制触发高潮)
+#   cell1[10] openingPhase   (0=待展开, 1=已开波)
+#   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
+#   cell1[14] ruinsMask      (bit2=NE天穹环台, bit3=E万机旧廊)
+#   cell1[16] dpActive       (0=纯原版运行, 1=已检测到原子物态 DP 并完成注入)
+#   cell1[17] lastWaveProc   (最近一次处理的波次号)
+#   cell1[18] tideBonusCount (潮汐联动额外刷兵计数，供自动验收)
+# 地图站零 DP 兼容：静态地图不含任何 dp-*；若运行环境加载了 DP，开局自动注入多诺矿、
+# 遗迹修复后升级跃迁门/算子站，并在中后期波次动态 spawn 浮光系与车前草系敌军。
+setrate 100
+
+jump L_host equal @client 0
+end
+
+L_host:
+jump L_ready equal initDone 1
+set initDone 1
+set dpOreDone 0
+set dpNeDone 0
+set dpEDone 0
+set lastWave 0
+set bossSpawned 0
+set victoryDone 0
+set bonusTotal 0
+write 0 cell1 16
+write 0 cell1 17
+write 0 cell1 18
+
+# 1. 开局检测 DP 内容包并动态注入天然多诺矿脉（静态 .msav 零 DP 矿物）
+jump L_ready strictEqual @dp-ore-doralia null
+write 1 cell1 16
+set dpOreDone 1
+# 东北天穹环台边缘 + 西北深炉外缘注入两处自然多诺矿簇
+setblock ore @dp-ore-doralia 320 348 @derelict 0
+setblock ore @dp-ore-doralia 321 348 @derelict 0
+setblock ore @dp-ore-doralia 322 348 @derelict 0
+setblock ore @dp-ore-doralia 320 349 @derelict 0
+setblock ore @dp-ore-doralia 321 349 @derelict 0
+setblock ore @dp-ore-doralia 321 350 @derelict 0
+setblock ore @dp-ore-doralia 92 344 @derelict 0
+setblock ore @dp-ore-doralia 93 344 @derelict 0
+setblock ore @dp-ore-doralia 94 344 @derelict 0
+setblock ore @dp-ore-doralia 93 345 @derelict 0
+setblock ore @dp-ore-doralia 94 345 @derelict 0
+
+L_ready:
+# =========================================================================
+# 2. 遗迹复燃后的 DP 建筑升级（仅在 DP 已加载时触发，否则保留原版占位）
+# =========================================================================
+read rMask cell1 14
+jump L_chk_e_dp equal dpNeDone 1
+op and neBit rMask 4
+jump L_chk_e_dp equal neBit 0
+set dpNeDone 1
+jump L_chk_e_dp strictEqual @dp-warp-gate null
+setblock block @dp-warp-gate 338 334 @sharded 0
+effect wave 338 334 9 %8abcd1
+
+L_chk_e_dp:
+jump L_chk_waves equal dpEDone 1
+op and eBit rMask 8
+jump L_chk_waves equal eBit 0
+set dpEDone 1
+jump L_chk_waves strictEqual @dp-entangle-anchor null
+setblock block @dp-entangle-anchor 358 214 @sharded 0
+effect wave 358 214 6 %8abcd1
+
+# =========================================================================
+# 3. 波次推进与潮汐联动动态刷兵（含中后期 DP 特色敌军动态 spawn）
+# =========================================================================
+L_chk_waves:
+read openPh cell1 10
+jump L_end equal openPh 0
+jump L_victory_chk equal victoryDone 1
+
+set curWave @waveNumber
+jump L_victory_chk lessThanEq curWave lastWave
+set lastWave curWave
+write curWave cell1 17
+
+# 朔望大潮波次（20 / 40 / 60 / 80 / 90）强制触发高潮
+op mod wMod20 curWave 20
+jump L_force_spring equal wMod20 0
+jump L_check_tide_spawn notEqual curWave 90
+L_force_spring:
+read tNow cell1 1
+jump L_check_tide_spawn equal tNow 2
+jump L_check_tide_spawn equal tNow 3
+write 3 cell1 2
+
+L_check_tide_spawn:
+read tState cell1 1
+# 高潮/涨潮（2或3）或朔望大潮：在外海深水航道加刷海军突袭舰艇
+jump L_high_naval equal tState 2
+jump L_high_naval equal tState 3
+jump L_high_naval equal wMod20 0
+jump L_high_naval equal curWave 90
+
+# 低潮/退潮：在外围礁石浅滩加刷陆军/爬虫两栖压境单位
+set gType @crawler
+jump L_low_spawn lessThan curWave 18
+set gType @atrax
+jump L_low_spawn lessThan curWave 42
+set gType @spiroct
+jump L_low_spawn lessThan curWave 68
+set gType @arkyid
+L_low_spawn:
+op idiv gCnt curWave 16
+op add gCnt gCnt 1
+op min gCnt gCnt 4
+set gi 0
+L_low_loop:
+jump L_dp_wave greaterThanEq gi gCnt
+spawn gType 56 366 0 @crux uOut
+spawn gType 392 376 180 @crux uOut
+op add bonusTotal bonusTotal 2
+op add gi gi 1
+jump L_low_loop always 0 0
+
+L_high_naval:
+set nType @risso
+jump L_naval_spawn lessThan curWave 18
+set nType @minke
+jump L_naval_spawn lessThan curWave 38
+set nType @bryde
+jump L_naval_spawn lessThan curWave 62
+set nType @sei
+jump L_naval_spawn lessThan curWave 85
+set nType @omura
+L_naval_spawn:
+op idiv nCnt curWave 22
+op add nCnt nCnt 1
+op min nCnt nCnt 3
+set ni 0
+L_naval_loop:
+jump L_dp_wave greaterThanEq ni nCnt
+# 南/西/东外海深水区刷海军绕岛突袭
+spawn nType 40 120 45 @crux uOut
+spawn nType 408 120 135 @crux uOut
+op add bonusTotal bonusTotal 2
+op add ni ni 1
+jump L_naval_loop always 0 0
+
+# 中后期（>=35波）原子物态 DP 特色敌军动态 spawn（仅当 DP 已加载时）
+L_dp_wave:
+write bonusTotal cell1 18
+jump L_boss_mark lessThan curWave 35
+jump L_dp_plantago strictEqual @dp-glint null
+op mod gMod curWave 5
+jump L_dp_plantago notEqual gMod 0
+spawn @dp-glint 220 420 270 @crux uOut
+spawn @dp-glint 412 372 225 @crux uOut
+jump L_dp_plantago strictEqual @dp-skim null
+jump L_dp_plantago lessThan curWave 55
+spawn @dp-skim 44 372 315 @crux uOut
+
+L_dp_plantago:
+jump L_boss_mark strictEqual @dp-plantago null
+jump L_boss_mark lessThan curWave 45
+op mod pMod curWave 6
+jump L_boss_mark notEqual pMod 0
+spawn @dp-plantago 50 232 0 @crux uOut
+jump L_boss_mark strictEqual @dp-therap null
+jump L_boss_mark lessThan curWave 65
+spawn @dp-therap 396 152 180 @crux uOut
+
+L_boss_mark:
+jump L_victory_chk lessThan curWave 90
+set bossSpawned 1
+
+# =========================================================================
+# 4. 第 90 波终局 Boss 歼灭与通关尾声（呼应 story-and-staging.md）
+# =========================================================================
+L_victory_chk:
+jump L_end equal victoryDone 1
+jump L_end equal bossSpawned 0
+fetch unitCount cruxLeft @crux 0 0
+jump L_end greaterThan cruxLeft 0
+
+set victoryDone 1
+write 1 cell1 13
+setrule waves false
+# 全城复明庆典灯浪 + 守望-04 终局日志
+effect wave 224 224 14 %c9d9df
+effect wave 224 224 10 %dca659
+playsound false @sfx-wave 1.0 1.25 0 224 224 0
+print "[#c9d9df][守望-04][] 外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。"
+message announce 8 msgOk
+
+L_end:
+end
