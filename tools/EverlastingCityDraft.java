@@ -2,11 +2,13 @@ import arc.Core;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
+import arc.graphics.Color;
 import arc.graphics.Pixmap;
 import arc.graphics.PixmapIO;
 import arc.graphics.g2d.Draw;
 import arc.math.Mathf;
 import arc.struct.IntQueue;
+import arc.struct.Seq;
 import arc.util.ScreenUtils;
 import arc.util.Time;
 import arc.util.noise.Simplex;
@@ -14,7 +16,11 @@ import mindustry.ClientLauncher;
 import mindustry.content.Blocks;
 import mindustry.content.UnitTypes;
 import mindustry.core.GameState;
+import mindustry.game.Rules;
+import mindustry.game.SpawnGroup;
 import mindustry.game.Team;
+import mindustry.gen.Groups;
+import mindustry.io.JsonIO;
 import mindustry.io.MapIO;
 import mindustry.logic.LExecutor;
 import mindustry.world.Block;
@@ -1499,6 +1505,75 @@ public class EverlastingCityDraft extends ClientLauncher {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-ruins-wp.mlog");
         }
         System.out.println("RUINS+LIGHTING WP INSTALLED: ruinsOps=" + ruinsWp.executor.instructions.length);
+
+        // Install Tide-Synced Waves + DP Injection + Wave-90 Victory WP at (8,5) linked to cell1 (4,4)
+        Tile wavesTile = world.tile(WP_X + 4, WP_Y);
+        wavesTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild wavesWp = (LogicBuild)wavesTile.build;
+        wavesWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        Fi wavesScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-waves-wp.mlog");
+        check(wavesScript.exists(), "Missing waves script: " + wavesScript.absolutePath());
+        wavesWp.updateCode(wavesScript.readString("UTF-8"), false, null);
+        check(wavesWp.executor.initialized(), "Failed to compile everlasting-waves-wp.mlog");
+        for (var ins : wavesWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-waves-wp.mlog");
+        }
+        System.out.println("WAVES+DP+VICTORY WP INSTALLED: wavesOps=" + wavesWp.executor.instructions.length);
+    }
+
+    static SpawnGroup sg(mindustry.type.UnitType type, int begin, int end, int spacing, int amount, float scaling) {
+        var g = new SpawnGroup(type);
+        g.begin = begin;
+        g.end = end;
+        g.spacing = spacing;
+        g.unitAmount = amount;
+        g.unitScaling = scaling;
+        return g;
+    }
+
+    static Rules buildSurvivalRules() {
+        var r = new Rules();
+        r.waves = false; // Held until MCV deploys on Central Concourse
+        r.winWave = 90;
+        r.waveSpacing = 120f * 60f; // 2 min per wave
+        r.lighting = true;
+        r.ambientLight = new Color(0.06f, 0.10f, 0.17f, 0.78f);
+        r.dropZoneRadius = 260f;
+        r.spawns = Seq.with(
+            // Act 1: Early probes & coastal raiders (W1-30)
+            sg(UnitTypes.dagger,   1,  28, 1, 2, 1.5f),
+            sg(UnitTypes.crawler,  2,  25, 2, 3, 1.5f),
+            sg(UnitTypes.nova,     5,  32, 2, 2, 2.0f),
+            sg(UnitTypes.flare,    7,  35, 2, 2, 2.0f),
+            sg(UnitTypes.risso,    8,  34, 3, 2, 2.5f),
+            sg(UnitTypes.mace,     14, 48, 2, 2, 2.0f),
+            sg(UnitTypes.atrax,    16, 50, 2, 2, 2.0f),
+            sg(UnitTypes.pulsar,   18, 52, 3, 2, 2.5f),
+            sg(UnitTypes.minke,    20, 56, 3, 2, 3.0f),
+            sg(UnitTypes.horizon,  22, 58, 3, 2, 2.5f),
+            // Act 2: Heavy combined arms & air escalation (W31-65)
+            sg(UnitTypes.fortress, 32, 74, 3, 1, 3.0f),
+            sg(UnitTypes.spiroct,  34, 72, 3, 1, 3.0f),
+            sg(UnitTypes.bryde,    36, 76, 4, 1, 3.5f),
+            sg(UnitTypes.zenith,   40, 82, 3, 2, 3.0f),
+            sg(UnitTypes.quasar,   44, 80, 4, 1, 3.5f),
+            sg(UnitTypes.sei,      50, 88, 5, 1, 4.0f),
+            sg(UnitTypes.antumbra, 54, 88, 4, 1, 4.0f),
+            // Act 3: Late-game siege (W61-89)
+            sg(UnitTypes.scepter,  62, 89, 4, 1, 4.5f),
+            sg(UnitTypes.arkyid,   64, 89, 4, 1, 4.5f),
+            sg(UnitTypes.vela,     68, 89, 5, 1, 5.0f),
+            sg(UnitTypes.eclipse,  74, 89, 5, 1, 5.0f),
+            sg(UnitTypes.omura,    78, 89, 6, 1, 6.0f),
+            sg(UnitTypes.reign,    82, 89, 5, 1, 6.0f),
+            sg(UnitTypes.toxopid,  84, 89, 6, 1, 6.0f),
+            // Wave 90 Final Boss — Spring Tide Reclamation Flagship Fleet
+            sg(UnitTypes.omura,    90, 90, 1, 2, 1f),
+            sg(UnitTypes.eclipse,  90, 90, 1, 2, 1f),
+            sg(UnitTypes.corvus,   90, 90, 1, 2, 1f),
+            sg(UnitTypes.reign,    90, 90, 1, 2, 1f)
+        );
+        return r;
     }
 
     void verifyConnectivityAndCompliance() {
@@ -1586,9 +1661,13 @@ public class EverlastingCityDraft extends ClientLauncher {
         editor.tags.put("genfilters", "[]");
 
         editor.load(() -> buildTerrain());
+        var survivalRules = buildSurvivalRules();
+        state.rules = survivalRules;
+        editor.tags.put("rules", JsonIO.write(survivalRules));
         verifyConnectivityAndCompliance();
 
         var created = editor.createMap(mapOut);
+        created.tags.put("rules", JsonIO.write(survivalRules));
         MapIO.writeMap(mapOut, created, true);
 
         Pixmap preview = MapIO.generatePreview(world.tiles);
@@ -1607,7 +1686,13 @@ public class EverlastingCityDraft extends ClientLauncher {
         state.rules.waves = false;
         check(!world.isInvalidMap(), "Invalid map after round-trip");
         verifyConnectivityAndCompliance();
-        System.out.println("ROUND-TRIP PASS: " + mapOut.absolutePath());
+        // Check static spawns contain zero DP units
+        for (SpawnGroup g : reloaded.rules().spawns) {
+            check(!g.type.name.startsWith("dp-"), "DP unit in static spawns: " + g.type.name);
+        }
+        check(reloaded.rules().winWave == 90 && reloaded.rules().spawns.size == 28 && reloaded.rules().lighting,
+            "Unexpected survival rules/spawns: winWave=" + reloaded.rules().winWave + " lighting=" + reloaded.rules().lighting + " spawns=" + reloaded.rules().spawns.size);
+        System.out.println("ROUND-TRIP PASS: " + mapOut.absolutePath() + " (90 vanilla waves, 28 spawn groups)");
     }
 
     void startPreview() {
@@ -1875,6 +1960,37 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
         ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
         System.out.println("LIVE OPENING+RUINS+LIGHTING PASS: mask=31, litLevel=6, alpha " + darkAlpha + " -> " + litAlpha);
+
+        // 6. Test Tide-Synced Wave Spawning (Wave 20 Spring Tide) & Wave-90 Boss Victory Detection
+        state.wave = 20;
+        for (int i = 0; i < 30; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if ((int)memGet(ctrl, 17) == 20) break;
+        }
+        check((int)memGet(ctrl, 17) == 20, "Waves WP did not process Wave 20, got " + memGet(ctrl, 17));
+        check((int)memGet(ctrl, 18) >= 2, "Expected tide bonus spawns >= 2 on Wave 20, got " + memGet(ctrl, 18));
+
+        state.wave = 90;
+        for (int i = 0; i < 30; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if ((int)memGet(ctrl, 17) == 90) break;
+        }
+        check((int)memGet(ctrl, 17) == 90, "Waves WP did not process Wave 90");
+        // Clear all crux units to simulate defeating the Wave-90 Boss fleet
+        Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
+        for (int i = 0; i < 30; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if ((int)memGet(ctrl, 13) == 1) break;
+        }
+        check((int)memGet(ctrl, 13) == 1, "Victory flag did not trigger after defeating Wave 90!");
+        check(!state.rules.waves, "Expected waves=false after Wave 90 victory");
+        System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + (int)memGet(ctrl, 18) + ", wave90Victory=1");
     }
 
     @Override
