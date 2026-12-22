@@ -2,6 +2,15 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V3.11 · 图鉴与逻辑名称
+
+[下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-compact.zip) · [下载三张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-Maps.zip) · [English names and logic constants](docs/logic-names.md)
+
+- 英文显示名沿用内部标识符的分词，省略前缀，用空格分词。例如 `Spc Thorium Reactor` 对应 `@dp-spc-thorium-reactor`。旧蓝图和逻辑使用的内部名称不变。
+- 图鉴简介精简为用途，背景恢复原有的故事、原理和彩蛋。
+- 超临界钍反应堆满料发电 6340/s，堆温稳定在 85% 时每面输出 160 热量，单格 40。详见[供热与控温](docs/myriad-heat.md#超临界钍反应堆的供热)。
+- 车前草系调整了芙蓉超速和彼岸花的机动与支援能力，珠芽可以维修友军和建筑。详见[车前草系](docs/issue-41/README.md)。
+
 ## V3.1 · 悖论反应堆与图鉴
 
 - 悖论反应堆消耗纠缠算子和临界蒸汽发电。它能大量储存算子，蒸汽满仓可供满功率运行两秒。多座反应堆共用供料线时，建议均分算子。反应堆被摧毁后形成的黑洞会吸引附近单位，随后爆炸。
