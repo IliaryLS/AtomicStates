@@ -77,6 +77,115 @@
         "glowIntensity": 0.24
       },
       {
+        "type": "DrawBlockParts",
+        "parts": [
+          {
+            "type": "HaloPart",
+            "progress": {
+              "type": "time",
+              "ops": [
+                {
+                  "op": "loop",
+                  "time": 36
+                },
+                {
+                  "op": "curve",
+                  "interp": "pow2In"
+                },
+                {
+                  "op": "mul",
+                  "other": "warmup"
+                }
+              ]
+            },
+            "shapes": 3,
+            "tri": true,
+            "haloRotation": 0,
+            "haloRotateSpeed": 0.38,
+            "haloRadius": 13,
+            "haloRadiusTo": 1.5,
+            "radius": 0,
+            "radiusTo": 0.6,
+            "triLength": 0,
+            "triLengthTo": 6.6,
+            "color": "b67dff14",
+            "colorTo": "e0c4ffff"
+          },
+          {
+            "type": "HaloPart",
+            "progress": {
+              "type": "time",
+              "ops": [
+                {
+                  "op": "add",
+                  "amount": 18
+                },
+                {
+                  "op": "loop",
+                  "time": 36
+                },
+                {
+                  "op": "curve",
+                  "interp": "pow2In"
+                },
+                {
+                  "op": "mul",
+                  "other": "warmup"
+                }
+              ]
+            },
+            "shapes": 3,
+            "tri": true,
+            "haloRotation": 60,
+            "haloRotateSpeed": 0.38,
+            "haloRadius": 13,
+            "haloRadiusTo": 1.5,
+            "radius": 0,
+            "radiusTo": 0.6,
+            "triLength": 0,
+            "triLengthTo": 6.6,
+            "color": "b67dff14",
+            "colorTo": "e0c4ffff"
+          },
+          {
+            "type": "HaloPart",
+            "progress": {
+              "type": "time",
+              "ops": [
+                {
+                  "op": "add",
+                  "amount": 10
+                },
+                {
+                  "op": "loop",
+                  "time": 29
+                },
+                {
+                  "op": "curve",
+                  "interp": "pow2In"
+                },
+                {
+                  "op": "mul",
+                  "other": "warmup"
+                }
+              ]
+            },
+            "shapes": 2,
+            "tri": true,
+            "haloRotation": 35,
+            "haloRotateSpeed": -0.65,
+            "haloRadius": 11,
+            "haloRadiusTo": 1.5,
+            "radius": 0,
+            "radiusTo": 0.38,
+            "triLength": 0,
+            "triLengthTo": 4.6,
+            "color": "ff8a470c",
+            "colorTo": "bf8cffd4"
+          }
+        ]
+      },
+      {
         "type": "DrawRegion",
         "suffix": "-top"
       },

@@ -13,6 +13,8 @@ import mindustry.core.*;
 import mindustry.entities.bullet.ShrapnelBulletType;
 import mindustry.entities.effect.MultiEffect;
 import mindustry.entities.effect.ParticleEffect;
+import mindustry.entities.part.DrawPart;
+import mindustry.entities.part.HaloPart;
 import mindustry.entities.part.RegionPart;
 import mindustry.game.Team;
 import mindustry.game.Teams;
@@ -25,6 +27,7 @@ import mindustry.world.blocks.power.ImpactReactor;
 import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
 import mindustry.world.blocks.power.NuclearReactor.NuclearReactorBuild;
 import mindustry.world.blocks.power.PowerGenerator;
+import mindustry.world.draw.DrawBlockParts;
 import mindustry.world.draw.DrawGlowRegion;
 import mindustry.world.draw.DrawMulti;
 import static mindustry.Vars.*;
@@ -140,13 +143,34 @@ public class ParadoxCheck extends Logic {
 
     // The headless atlas does not flag missing textures in effects and parts.
     void checkLights(Fi sprites) {
-        int forward = 0, reverse = 0;
+        int forward = 0, reverse = 0, inward = 0;
         for (var layer : ((DrawMulti)reactor.drawer).drawers) {
+            if (layer instanceof DrawBlockParts lines) {
+                var params = new DrawPart.PartParams();
+                float saved = Time.time;
+                for (var part : lines.parts) {
+                    if (!(part instanceof HaloPart ray)) continue;
+                    check(ray.tri && ray.haloRadius > ray.haloRadiusTo && ray.radius == 0 && ray.triLength == 0,
+                        "inward streak geometry");
+                    float peak = 0;
+                    for (int t = 0; t < 60; t++) {
+                        Time.time = t;
+                        params.warmup = 0;
+                        check(ray.progress.get(params) == 0, "idle streak visible");
+                        params.warmup = 1;
+                        peak = Math.max(peak, ray.progress.get(params));
+                    }
+                    check(peak > .85f, "missing inward travel");
+                    inward += ray.shapes;
+                }
+                Time.time = saved;
+            }
             if (!(layer instanceof DrawGlowRegion glow)) continue;
             check(sprites.child("paradox-reactor" + glow.suffix + ".png").exists(), "missing " + glow.suffix);
             if (glow.rotateSpeed > 0) forward++;
             if (glow.rotateSpeed < 0) reverse++;
         }
+        check(inward == 8, "missing compression streaks");
         check(forward == 2 && reverse == 1, "counter-rotating light tracks");
         var field = reactor.destroyBullet;
         for (var part : field.parts) {
