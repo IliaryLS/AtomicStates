@@ -1,0 +1,447 @@
+# 《恒存城》开场与双声道剧情世处（守望-04 + 副官喻晓暮）
+# 链接：cell1（与潮汐世处共享 (4,4) 控制单元）
+#   cell1[1]  tideState      (由潮汐世处写入：0=低潮 1=涨潮预警 2=涨潮 3=高潮 4=退潮预警 5=退潮)
+#   cell1[10] openingPhase   (0=南堤待命/未开波, 1=中心广场已展开/正式开波)
+#   cell1[11] firstTideCue   (0=未触发首次涨潮副官提示, 1=已触发)
+#   cell1[12] waveMilestone  (已播报波次节点：0 / 20 / 40 / 60 / 75 / 90)
+#   cell1[13] victoryFlag    (0=进行中, 1=第90波通关)
+# 纯原版静态兼容：不依赖 DP 方块；立绘通过字符串名调用，无 DP 资源时自动隐藏立绘框。
+setrate 600
+
+# 本地标记 ID 空间
+op mul id @thisy @mapw
+op add id id @thisx
+op mul id id 10
+op add id id 5500000
+op add idFrameBg id 1
+op add idFrame id 2
+op add idName id 3
+op add idText id 4
+op add idBoxBg id 5
+op add idPing id 6
+op add idLine id 7
+op add idBerth id 8
+
+set localMode -1
+set hostInit 0
+set openAnnounced 0
+set deployAnnounceAt 0
+set deployFollowDone 0
+
+frame:
+# =========================================================================
+# 1. 主机侧：开局暂停刷波、核心恢复保护、中心泊位展开检测、守望-04 日志
+# =========================================================================
+jump clientSide equal @client 1
+jump hostReady equal hostInit 1
+set hostInit 1
+set hostStart @time
+setrule waves false
+write 0 cell1 10
+write 0 cell1 11
+write 0 cell1 12
+write 0 cell1 13
+
+hostReady:
+read openPhase cell1 10
+jump hostLive equal openPhase 1
+
+# 开局 2 秒播报守望-04 南防波堤泊位日志
+jump checkRecovery equal openAnnounced 1
+op sub openAge @time hostStart
+jump checkRecovery lessThan openAge 2000
+set openAnnounced 1
+playsound false @sfx-uiChat 0.75 1 0 224 92 0
+print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
+message announce 5 msgOk
+
+# 阶段 0：检查核心恢复保护 + 是否已在中心广场 (224,224) 展开
+checkRecovery:
+fetch coreCount cCount @sharded 0 0
+jump scanCores greaterThan cCount 0
+# 核心误毁/丢失保护：南防波堤泊位自动补发初代核心，防止开局死锁
+setblock block @core-shard 224 92 @sharded 0
+effect placeBlock 224 92 2.5 %c9d9df
+jump clientSide always 0 0
+
+scanCores:
+set ci 0
+coreLoop:
+jump clientSide greaterThanEq ci cCount
+fetch core cObj @sharded ci 0
+op add ci ci 1
+jump coreLoop strictEqual cObj null
+sensor cx cObj @x
+sensor cy cObj @y
+op sub cdx cx 224
+op abs cdx cdx 0
+op sub cdy cy 224
+op abs cdy cdy 0
+jump coreLoop greaterThan cdx 14
+jump coreLoop greaterThan cdy 14
+
+# 中心广场泊位已展开！合闸开波 + 四向色灯波浪脉冲
+write 1 cell1 10
+setrule waves true
+set deployAnnounceAt @time
+playsound false @sfx-wave 0.9 1 0 224 224 0
+effect wave 224 224 8 %dca659
+effect lightBlock 224 203 2.0 %dca659
+effect lightBlock 224 245 2.0 %c9d9df
+effect lightBlock 203 224 2.0 %df9eaa
+effect lightBlock 245 224 2.0 %8abcd1
+print "[#8abcd1][守望-04][] 主市政网合闸。距上次用电记录：4,192 潮周期。"
+message announce 5 msgOk
+jump clientSide always 0 0
+
+# 阶段 1：正式开波后的守望-04 关键节点播报
+hostLive:
+jump checkFirstTide equal deployFollowDone 1
+op sub dAge @time deployAnnounceAt
+jump checkFirstTide lessThan dAge 3500
+set deployFollowDone 1
+print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
+message announce 5 msgOk
+
+checkFirstTide:
+read firstCue cell1 11
+jump checkWaves equal firstCue 1
+read tState cell1 1
+jump checkWaves notEqual tState 1
+write 1 cell1 11
+
+checkWaves:
+read lastMs cell1 12
+jump checkW40 greaterThanEq lastMs 20
+jump clientSide lessThan @wave 20
+write 20 cell1 12
+print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
+message announce 5 msgOk
+jump clientSide always 0 0
+
+checkW40:
+jump checkW60 greaterThanEq lastMs 40
+jump clientSide lessThan @wave 40
+write 40 cell1 12
+print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
+message announce 5 msgOk
+jump clientSide always 0 0
+
+checkW60:
+jump checkW75 greaterThanEq lastMs 60
+jump clientSide lessThan @wave 60
+write 60 cell1 12
+print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
+message announce 5 msgOk
+jump clientSide always 0 0
+
+checkW75:
+jump checkW90 greaterThanEq lastMs 75
+jump clientSide lessThan @wave 75
+write 75 cell1 12
+print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
+message announce 5 msgOk
+jump clientSide always 0 0
+
+checkW90:
+jump clientSide greaterThanEq lastMs 90
+jump clientSide lessThan @wave 90
+write 90 cell1 12
+playsound false @sfx-wave 1.0 0.8 0 224 224 0
+print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
+message announce 6 msgOk
+
+# =========================================================================
+# 2. 本机侧：副官喻晓暮 HUD + 中心泊位全息框（每客户端独立渲染）
+# =========================================================================
+clientSide:
+jump sameMode equal localMode @client
+set localMode @client
+set uiX 0.24
+set uiY 0.24
+set ready 0
+set visible 0
+set seenOpen 0
+set seenTide 0
+set seenW40 0
+set seenW60 0
+set seenW90 0
+set cueUntil 0
+set pinX 0
+set pinY 0
+set hasPin 0
+set wasDown 0
+jump clearClient always 0 0
+
+sameMode:
+jump hideClient equal @clientUnit null
+sensor dead @clientUnit @dead
+jump hideClient equal dead 1
+sensor cw @clientUnit @cameraWidth
+sensor ch @clientUnit @cameraHeight
+op min side cw ch
+jump hideClient lessThanEq side 0
+sensor camX @clientUnit @cameraX
+sensor camY @clientUnit @cameraY
+sensor pressing @clientUnit @shooting
+
+jump markersReady equal ready 1
+# 创建本地副官 HUD 与泊位全息框标记
+makemarker shape idFrameBg 0 0 true
+setmarker rotation idFrameBg 45 0 0
+setmarker shape idFrameBg 4 1 0
+setmarker drawLayer idFrameBg 156 0 0
+setmarker color idFrameBg %101c2ae0 0 0
+setmarker outline idFrameBg 0 0 0
+setmarker minimap idFrameBg 0 0 0
+
+makemarker shape idFrame 0 0 true
+setmarker rotation idFrame 45 0 0
+setmarker shape idFrame 4 0 1
+setmarker drawLayer idFrame 156.5 0 0
+setmarker color idFrame %8abcd1 0 0
+setmarker outline idFrame 0 0 0
+setmarker minimap idFrame 0 0 0
+
+makemarker texture id 0 0 true
+setmarker drawLayer id 157 0 0
+setmarker minimap id 0 0 0
+
+makemarker text idName 0 0 true
+setmarker drawLayer idName 157 0 0
+setmarker textAlign idName @bottom 0 0
+setmarker labelFlags idName 1 1 0
+setmarker minimap idName 0 0 0
+
+makemarker quad idBoxBg 0 0 true
+setmarker drawLayer idBoxBg 156 0 0
+setmarker color idBoxBg %0c1622d8 0 0
+setmarker outline idBoxBg 0 0 0
+setmarker minimap idBoxBg 0 0 0
+
+makemarker text idText 0 0 true
+setmarker drawLayer idText 157 0 0
+setmarker labelFlags idText 0 1 0
+setmarker minimap idText 0 0 0
+
+makemarker shape idPing 0 0 true
+setmarker shape idPing 4 0 1
+setmarker rotation idPing 45 0 0
+setmarker color idPing %dca659 0 0
+setmarker drawLayer idPing 154 0 0
+setmarker minimap idPing 0 0 0
+
+makemarker line idLine 0 0 true
+setmarker drawLayer idLine 153 0 0
+setmarker color idLine %8abcd1ad 0 0
+setmarker outline idLine 0 0 0
+setmarker minimap idLine 0 0 0
+
+makemarker shape idBerth 0 0 true
+setmarker rotation idBerth 45 0 0
+setmarker shape idBerth 4 0 1
+setmarker drawLayer idBerth 113 0 0
+setmarker stroke idBerth 0.7 0 0
+setmarker color idBerth %dca659dc 0 0
+setmarker outline idBerth 0 0 0
+setmarker minimap idBerth 0 0 0
+setmarker pos idBerth 224 224 0
+setmarker radius idBerth 7.8 0 0
+
+set english 0
+jump isEn equal @clientLocale "en"
+jump isEn equal @clientLocale "en_US"
+jump isEn equal @clientLocale "en_GB"
+jump setNameZh always 0 0
+isEn:
+set english 1
+print "[#8abcd1]Yu Xiaomu[]"
+jump flushName always 0 0
+setNameZh:
+print "[#8abcd1]喻晓暮[]"
+flushName:
+setmarker flushText idName 0 0 0
+set ready 1
+set localStart @time
+
+markersReady:
+# 阶段 0 显示中心泊位全息框，展开后自动隐藏
+read cOpen cell1 10
+op equal showBerth cOpen 0
+setmarker world idBerth showBerth 0 0
+
+# 检查是否触发新的副官短句
+jump checkCueTide equal seenOpen 1
+op sub cAge @time localStart
+jump checkCueTide lessThan cAge 3200
+set seenOpen 1
+set hasPin 1
+set pinX 224
+set pinY 224
+set faceTex "dp-Yumu"
+jump cueOpenEn equal english 1
+print "堤道上的灯还亮着。\n把车开进中间那块广场展开吧。"
+jump showCue always 0 0
+cueOpenEn:
+print "The causeway lights are still on.\nDrive into the central plaza to deploy."
+jump showCue always 0 0
+
+checkCueTide:
+jump checkCue40 equal seenTide 1
+read cFirstTide cell1 11
+jump checkCue40 notEqual cFirstTide 1
+set seenTide 1
+set hasPin 1
+set pinX 170
+set pinY 304
+set faceTex "dp-Yumu-working"
+jump cueTideEn equal english 1
+print "沙洲要涨水了。\n趁没淹，把上面的钻头先挪走。"
+jump showCue always 0 0
+cueTideEn:
+print "The sandbars are going under.\nPull your drills off before the water hits."
+jump showCue always 0 0
+
+checkCue40:
+read cMs cell1 12
+jump checkCue60 equal seenW40 1
+jump checkCue60 lessThan cMs 40
+set seenW40 1
+set hasPin 0
+set faceTex "dp-Yumu-confused"
+jump cue40En equal english 1
+print "外海那些机器把咱们当成漏电了。\n现在连空军都派出来了。"
+jump showCue always 0 0
+cue40En:
+print "Those offshore units thought we were a leak.\nNow they're sending aircraft."
+jump showCue always 0 0
+
+checkCue60:
+jump checkCue90 equal seenW60 1
+jump checkCue90 lessThan cMs 60
+set seenW60 1
+set hasPin 0
+set faceTex "dp-Yumu"
+jump cue60En equal english 1
+print "四千多回涨退潮。\n这城还真一直留着灯。"
+jump showCue always 0 0
+cue60En:
+print "Over four thousand tides.\nAnd the city still kept the lights on."
+jump showCue always 0 0
+
+checkCue90:
+jump updateHud equal seenW90 1
+jump updateHud lessThan cMs 90
+set seenW90 1
+set hasPin 0
+set faceTex "dp-Yumu-working"
+jump cue90En equal english 1
+print "最后一批了，稳住中心广场。\n别让它把这儿的灯掐了。"
+jump showCue always 0 0
+cue90En:
+print "Last push. Hold the central plaza.\nDon't let it cut the lights."
+
+showCue:
+setmarker flushText idText 0 0 0
+setmarker texture id 0 faceTex 0
+set visible 1
+op add cueUntil @time 11000
+playsound false @sfx-uiChat 0.7 1 0 @thisx @thisy 0
+
+updateHud:
+jump drawHud equal visible 0
+# 超时自动收起，或点击对话窗区域立刻收起
+jump dismissCue greaterThanEq @time cueUntil
+jump drawHud equal pressing 0
+jump drawHud equal wasDown 1
+sensor aimX @clientUnit @shootX
+sensor aimY @clientUnit @shootY
+op sub rx aimX camX
+op div rx rx cw
+op add rx rx 0.5
+op sub ry aimY camY
+op div ry ry ch
+op add ry ry 0.5
+op sub dx rx uiX
+op abs dx dx 0
+op sub dy ry uiY
+op abs dy dy 0
+jump drawHud greaterThan dx 0.22
+jump drawHud greaterThan dy 0.14
+dismissCue:
+set visible 0
+
+drawHud:
+set wasDown pressing
+setmarker world idFrameBg visible 0 0
+setmarker world idFrame visible 0 0
+setmarker world id visible 0 0
+setmarker world idName visible 0 0
+setmarker world idBoxBg visible 0 0
+setmarker world idText visible 0 0
+op land showPin visible hasPin
+setmarker world idPing showPin 0 0
+setmarker world idLine showPin 0 0
+jump frame equal visible 0
+
+# 按当前镜头位置与短边比例排版副官窗
+op sub ox uiX 0.5
+op mul ox ox cw
+op add ax camX ox
+op sub oy uiY 0.5
+op mul oy oy ch
+op add ay camY oy
+
+op mul avRad side 0.048
+op mul avTex side 0.066
+setmarker pos idFrameBg ax ay 0
+setmarker radius idFrameBg avRad 0 0
+setmarker pos idFrame ax ay 0
+setmarker radius idFrame avRad 0 0
+setmarker pos id ax ay 0
+setmarker textureSize id avTex avTex 0
+
+op mul nameOff side 0.054
+op add nameY ay nameOff
+setmarker pos idName ax nameY 0
+op mul nameSc side 0.032
+setmarker fontSize idName nameSc 0 0
+
+op mul boxW side 0.22
+op mul boxH side 0.056
+op mul boxDrop side 0.115
+op sub boxY ay boxDrop
+op sub bx0 ax boxW
+op add bx1 ax boxW
+op sub by0 boxY boxH
+op add by1 boxY boxH
+setmarker posi idBoxBg 0 bx0 by0
+setmarker posi idBoxBg 1 bx0 by1
+setmarker posi idBoxBg 2 bx1 by1
+setmarker posi idBoxBg 3 bx1 by0
+setmarker pos idText ax boxY 0
+op mul textSc side 0.034
+setmarker fontSize idText textSc 0 0
+
+jump frame equal showPin 0
+setmarker pos idPing pinX pinY 0
+op mul pingR side 0.030
+setmarker radius idPing pingR 0 0
+setmarker pos idLine ax ay 0
+setmarker endPos idLine pinX pinY 0
+jump frame always 0 0
+
+hideClient:
+jump frame equal ready 0
+clearClient:
+set visible 0
+setmarker world idFrameBg 0 0 0
+setmarker world idFrame 0 0 0
+setmarker world id 0 0 0
+setmarker world idName 0 0 0
+setmarker world idBoxBg 0 0 0
+setmarker world idText 0 0 0
+setmarker world idPing 0 0 0
+setmarker world idLine 0 0 0
+setmarker world idBerth 0 0 0
+jump frame always 0 0
