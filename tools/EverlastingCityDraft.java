@@ -106,6 +106,9 @@ public class EverlastingCityDraft extends ClientLauncher {
     int shot = 0;
     int shotStart = 0;
     boolean inHighTideCapture = false;
+    int verifyStage = 0;
+    MemoryBuild verifyCtrl = null;
+    float verifyDarkAlpha = 0f;
     int totalTidalTiles = 0;
     int sampleFordX = -1, sampleFordY = -1;
     int sampleBarX = -1, sampleBarY = -1;
@@ -745,6 +748,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         placeSteamVent(NW_X + 18, NW_Y + 18);
         placeSteamVent(NW_X - 18, NW_Y + 20);
         markClearCircle(NW_X, NW_Y, 12);
+        markClearRect(NW_X - 24, NW_Y - 8, NW_X - 15, NW_Y - 4);
     }
 
     void placeSteamVent(int cx, int cy) {
@@ -846,6 +850,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         world.tile(NE_X - 12, NE_Y + 12).setBlock(cw); world.tile(NE_X - 12, NE_Y + 12).extraData = TINT_WHITE;
         world.tile(NE_X + 12, NE_Y - 12).setBlock(cw); world.tile(NE_X + 12, NE_Y - 12).extraData = TINT_BLUE;
         markClearCircle(NE_X, NE_Y, 11);
+        markClearRect(NE_X - 1, NE_Y + 9, NE_X + 2, NE_Y + 12);
     }
 
     void buildEOperatorRelay() {
@@ -878,7 +883,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         world.tile(E_X - 5, E_Y + 16).setBlock(cw); world.tile(E_X - 5, E_Y + 16).extraData = TINT_BLUE;
         world.tile(E_X + 5, E_Y + 16).setBlock(cw); world.tile(E_X + 5, E_Y + 16).extraData = TINT_BLUE;
-        markClearRect(E_X - 8, E_Y - 10, E_X + 8, E_Y + 10);
+        markClearRect(E_X - 8, E_Y - 10, E_X + 8, E_Y + 11);
     }
 
     void buildSEBastion() {
@@ -1229,15 +1234,19 @@ public class EverlastingCityDraft extends ClientLauncher {
             markClearRect(PIER_X - 8, PIER_Y + 1, PIER_X - 6, PIER_Y + 3);
         }
 
-        // --- NW Old Thermal Station (深炉残站): geothermal generators + broken cooling loop ---
+        // --- NW Old Thermal Station (深炉残站): geothermal generators + broken cooling loop (1-tile gap at (95,324)) ---
         placeDerelict(NW_X, NW_Y, "thermal-generator", 0);
         placeDerelict(NW_X - 6, NW_Y + 6, "battery-large", 0);
         placeDerelict(NW_X + 6, NW_Y + 6, "power-node-large", 0);
         placeDerelict(NW_X - 6, NW_Y - 6, "illuminator", 0);
         placeDerelict(NW_X + 6, NW_Y - 6, "illuminator", 0);
         placeDerelict(NW_X - 24, NW_Y - 6, "liquid-tank", 0);
+        placeDerelict(NW_X - 22, NW_Y - 6, "pulse-conduit", 0);
+        placeDerelict(NW_X - 21, NW_Y - 6, "pulse-conduit", 0);
+        placeDerelict(NW_X - 20, NW_Y - 6, "pulse-conduit", 0);
         placeDerelict(NW_X - 19, NW_Y - 6, "pulse-conduit", 0);
         placeDerelict(NW_X - 18, NW_Y - 6, "pulse-conduit", 0);
+        // Intentional 1-tile gap at (NW_X - 17, NW_Y - 6) = (95, 324) facing east!
         placeDerelict(NW_X - 16, NW_Y - 6, "liquid-router", 0);
         placeDerelict(NW_X - 24, NW_Y - 1, "power-node", 0);
 
@@ -1271,12 +1280,15 @@ public class EverlastingCityDraft extends ClientLauncher {
         placeDerelict(E_X + 5, E_Y + 8, "illuminator", 0);
         placeDerelict(E_X + 5, E_Y - 10, "illuminator", 0);
 
-        // --- SE Broken-Bridge Bastion (守望礁垒): artillery + ammo feed + casemate embrasures ---
+        // --- SE Broken-Bridge Bastion (守望礁垒): artillery + broken ammo feed (1-tile gap at (331,112) south into ripple) ---
         placeDerelict(SE_X, SE_Y, "ripple", 0);
         placeDerelict(SE_X - 5, SE_Y + 5, "vault", 0);
         placeDerelict(SE_X + 5, SE_Y + 5, "power-node-large", 0);
-        placeDerelict(SE_X - 3, SE_Y + 3, "titanium-conveyor", 0);
-        placeDerelict(SE_X - 2, SE_Y + 3, "titanium-conveyor", 3);
+        placeDerelict(SE_X - 3, SE_Y + 4, "titanium-conveyor", 0);
+        placeDerelict(SE_X - 2, SE_Y + 4, "titanium-conveyor", 0);
+        placeDerelict(SE_X - 1, SE_Y + 4, "titanium-conveyor", 3);
+        placeDerelict(SE_X - 1, SE_Y + 3, "titanium-conveyor", 3);
+        // Intentional 1-tile gap at (SE_X - 1, SE_Y + 2) = (331, 112) facing south into ripple (331, 111)!
         placeDerelict(SE_X - 8, SE_Y - 3, "salvo", 0);
         placeDerelict(SE_X + 8, SE_Y - 3, "salvo", 0);
         placeDerelict(SE_X - 6, SE_Y - 9, "thorium-wall-large", 0);
@@ -1480,7 +1492,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-title-wp.mlog");
         }
 
-        // Install Opening Story + Adjutant + Watchkeeper WP at (6,5) linked to shared cell1 (4,4)
+        // Install Pure-Client Adjutant HUD + Building Ghost WP at (6,5) linked to shared cell1 (4,4)
         Tile storyTile = world.tile(WP_X + 2, WP_Y);
         storyTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
         LogicBuild storyWp = (LogicBuild)storyTile.build;
@@ -1492,8 +1504,22 @@ public class EverlastingCityDraft extends ClientLauncher {
         for (var ins : storyWp.executor.instructions) {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-story-wp.mlog");
         }
+
+        // Install Dedicated Host Controller + Progressive mapArea + Watchkeeper-04 Announce WP at (9,5) linked to cell1 (4,4)
+        Tile hostTile = world.tile(WP_X + 5, WP_Y);
+        hostTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild hostWp = (LogicBuild)hostTile.build;
+        hostWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        Fi hostScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-host-wp.mlog");
+        check(hostScript.exists(), "Missing host script: " + hostScript.absolutePath());
+        hostWp.updateCode(hostScript.readString("UTF-8"), false, null);
+        check(hostWp.executor.initialized(), "Failed to compile everlasting-host-wp.mlog");
+        for (var ins : hostWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-host-wp.mlog");
+        }
         System.out.println("OPENING WPs INSTALLED: titleOps=" + titleWp.executor.instructions.length +
-            ", storyOps=" + storyWp.executor.instructions.length);
+            ", storyOps=" + storyWp.executor.instructions.length +
+            ", hostOps=" + hostWp.executor.instructions.length);
 
         // Install 5-Ruin Repair Detection + Ambient Lighting WP at (7,5) linked to shared cell1 (4,4)
         Tile ruinsTile = world.tile(WP_X + 3, WP_Y);
@@ -1757,6 +1783,22 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         check(minDeepMargin >= 20, "Deep water border too narrow: " + minDeepMargin);
 
+        // Verify central 3x3 deploy berth + all 5 exact ruin ghost footprints are clear dry tiles!
+        int[][] ghostChecks = {
+            {CX - 1, CY - 1}, {CX, CY}, {CX + 1, CY + 1},
+            {95, 324},
+            {103, 143}, {104, 143}, {103, 144}, {104, 144},
+            {338, 344}, {339, 344}, {338, 345}, {339, 345},
+            {358, 224},
+            {331, 112}
+        };
+        for (int[] gc : ghostChecks) {
+            Tile gt = world.tile(gc[0], gc[1]);
+            check(gt != null && gt.block() == Blocks.air && !gt.floor().isLiquid,
+                "Ghost footprint blocked or wet at (" + gc[0] + "," + gc[1] + "): block=" +
+                (gt == null ? "null" : gt.block().name) + " floor=" + (gt == null ? "null" : gt.floor().name));
+        }
+
         System.out.println("VERIFY PASS: 448x448 vanilla-only, spawns=" + spawnCount +
             ", derelicts=" + derelictCount + ", totalOreTiles=" + oreCount +
             ", ores=" + ores + ", minDeepMargin=" + minDeepMargin);
@@ -1875,7 +1917,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         state.rules.lighting = false;
     }
 
-    void captureStep() {
+    void captureStep() throws Exception {
         View[] active = inHighTideCapture ? highTideViews : views;
         View v = active[shot];
         int elapsed = frame - shotStart;
@@ -1894,6 +1936,11 @@ public class EverlastingCityDraft extends ClientLauncher {
         Core.assets.update();
         state.tick = frame++;
         logic.update();
+        // Keep static terrain overview photographs unmasked and evenly lit
+        if (state.rules.limitMapArea) {
+            LExecutor.setMapArea(0, 0, W, H);
+        }
+        state.rules.lighting = false;
         renderer.draw();
         Draw.flush();
         if (elapsed >= 6) {
@@ -1920,8 +1967,7 @@ public class EverlastingCityDraft extends ClientLauncher {
                     shotStart = frame;
                 } else {
                     verifyReturnToLowTide();
-                    verifyOpeningSequenceLive();
-                    System.exit(0);
+                    verifyStage = 1;
                 }
             }
         }
@@ -1987,220 +2033,312 @@ public class EverlastingCityDraft extends ClientLauncher {
         System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4));
     }
 
-    void verifyOpeningSequenceLive() {
-        MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
-        // 1. In Phase 0, waves must be paused
-        check(memGet(ctrl, 10) == 0, "Expected openingPhase=0 before plaza deploy, got " + memGet(ctrl, 10));
-        check(!state.rules.waves, "Expected waves=false before plaza deploy");
+    static void wirePower(Tile a, Tile b) {
+        a.build.power.links.add(b.build.pos());
+        b.build.power.links.add(a.build.pos());
+        if (a.build.power.graph != b.build.power.graph) {
+            a.build.power.graph.addGraph(b.build.power.graph);
+        }
+    }
 
-        // 1. Capture dark ambient lighting + Central Concourse holographic deploy ghost BEFORE deployment (litLevel=0)
-        state.rules.lighting = true;
-        Core.settings.put("enablelight", true);
-        var unit = player.unit();
-        unit.set((CX - 6f) * 8f, (CY - 6f) * 8f);
-        unit.vel.set(0f, 0f);
-        unit.snapInterpolation();
-        player.set(unit);
-        float zLight = 1.75f;
-        renderer.setScale(zLight);
-        renderer.camerascale = zLight;
-        Core.camera.position.set(CX * 8f, CY * 8f);
-        Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
-        Core.camera.update();
-        for (int i = 0; i < 20; i++) {
+    void stepTicks(int ticks, boolean drawEach) {
+        for (int i = 0; i < ticks; i++) {
             Time.delta = 1f;
             Core.assets.update();
             state.tick = frame++;
             logic.update();
-            renderer.draw();
-            Draw.flush();
-        }
-        float darkAlpha = state.rules.ambientLight.a;
-        check(darkAlpha >= 0.70f, "Expected dark opening ambientLight.a >= 0.70, got " + darkAlpha);
-        ScreenUtils.saveScreenshot(outDir.child("lighting-dark.png"));
-        ScreenUtils.saveScreenshot(outDir.child("guidance-deploy.png"));
-        System.out.println("CAPTURE lighting-dark.png + guidance-deploy.png alpha=" + darkAlpha + " markers=" + state.markers.size());
-
-        // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery after 1.5s
-        world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
-        long t0 = System.currentTimeMillis();
-        for (int i = 0; i < 120; i++) {
-            Time.delta = 1f;
-            state.tick = frame++;
-            logic.update();
-            if (world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard) break;
-            if (System.currentTimeMillis() - t0 < 1650) {
-                try { Thread.sleep(20); } catch (InterruptedException ignored) {}
+            if (drawEach) {
+                renderer.draw();
+                Draw.flush();
             }
         }
-        check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
+    }
 
-        // 3. Test Bridge Title Card + Adjutant HUD visual capture while flying north over South Causeway
-        unit.set(PIER_X * 8f, 126f * 8f);
-        unit.vel.set(0f, 1.5f);
-        unit.snapInterpolation();
-        player.set(unit);
-        float z = 1.65f;
-        renderer.setScale(z);
-        renderer.camerascale = z;
-        Core.camera.position.set(PIER_X * 8f, 134f * 8f);
-        Core.camera.resize(Core.graphics.getWidth() / z, Core.graphics.getHeight() / z);
-        Core.camera.update();
-        // Tick ~38 frames while cruising north on the bridge so title card fades in cleanly (0.45s = 27 ticks)
-        for (int i = 0; i < 38; i++) {
-            unit.set(PIER_X * 8f, (124f + i * 0.45f) * 8f);
-            unit.vel.set(0f, 1.2f);
+    void runVerifyStage() throws Exception {
+        final float zLight = 1.75f;
+        if (verifyStage == 1) {
+            // Reload a 100% pristine map state so we test the REAL tick-0 opening experience
+            logic.reset();
+            var pristine = MapIO.createMap(mapOut, true);
+            world.loadMap(pristine, pristine.rules());
+            state.rules = pristine.rules();
+            state.set(GameState.State.playing);
+            var unit = UnitTypes.alpha.spawn(Team.sharded, PIER_X * 8f, PIER_Y * 8f);
+            player.team(Team.sharded);
+            player.unit(unit);
+            player.set(unit);
+            player.locale = "zh_CN";
+            player.add();
+            Time.setDeltaProvider(() -> 1f);
+            Core.settings.put("bloom", false);
+            Core.settings.put("animatedwater", false);
+            Core.settings.put("fog", false);
+            Core.settings.put("enablelight", true);
+            state.rules.fog = false;
+            state.rules.lighting = true;
+            frame = 1;
+
+            verifyCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+            check(verifyCtrl != null, "Missing control world-cell after pristine reload");
+
+            // 1. Initial South Pier state: restricted mapArea (164,60,120,80), waves paused, dark ambient light
+            renderer.setScale(1.65f);
+            renderer.camerascale = 1.65f;
+            Core.camera.position.set(PIER_X * 8f, PIER_Y * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / 1.65f, Core.graphics.getHeight() / 1.65f);
+            Core.camera.update();
+            stepTicks(12, true);
+            check(memGet(verifyCtrl, 10) == 0, "Expected openingPhase=0 at South Pier, got " + memGet(verifyCtrl, 10));
+            check(!state.rules.waves, "Expected waves=false before plaza deploy");
+            check(state.rules.limitMapArea && state.rules.limitX == 164 && state.rules.limitY == 60 &&
+                  state.rules.limitWidth == 120 && state.rules.limitHeight == 80,
+                  "Expected initial South Pier mapArea (164,60,120,80), got limit=" + state.rules.limitMapArea +
+                  " (" + state.rules.limitX + "," + state.rules.limitY + "," + state.rules.limitWidth + "," + state.rules.limitHeight + ")");
+            verifyDarkAlpha = state.rules.ambientLight.a;
+            check(verifyDarkAlpha >= 0.70f, "Expected dark opening ambientLight.a >= 0.70, got " + verifyDarkAlpha);
+            System.out.println("OPENING MAPAREA INIT PASS: limit=(" + state.rules.limitX + "," + state.rules.limitY + "," +
+                state.rules.limitWidth + "," + state.rules.limitHeight + "), darkAlpha=" + verifyDarkAlpha);
+
+            // Capture opening South Pier restricted mapArea bird's-eye preview
+            renderer.setScale(0.251f);
+            renderer.camerascale = 0.251f;
+            Core.camera.position.set(CX * 8f, CY * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / 0.251f, Core.graphics.getHeight() / 0.251f);
+            Core.camera.update();
+            stepTicks(2, true);
+            int hh = Core.graphics.getHeight();
+            int xOff = (Core.graphics.getWidth() - hh) / 2;
+            Pixmap rawArea = ScreenUtils.getFrameBufferPixmap(xOff, 0, hh, hh);
+            Pixmap flipArea = rawArea.flipY();
+            PixmapIO.writePng(outDir.child("opening-maparea.png"), flipArea);
+            rawArea.dispose();
+            flipArea.dispose();
+            System.out.println("CAPTURE opening-maparea.png");
+            renderer.setScale(1.65f);
+            renderer.camerascale = 1.65f;
+            Core.camera.position.set(PIER_X * 8f, PIER_Y * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / 1.65f, Core.graphics.getHeight() / 1.65f);
+            Core.camera.update();
+
+            // Wait 310 simulated ticks (5.17s of @time) so the 5-second incoming-call animation completes cleanly!
+            stepTicks(300, false);
+            stepTicks(10, true);
+
+            // 2. Test Bridge Crossing: smooth mapArea expansion toward Main Island + trigger Bridge Title Card
+            float zBridge = 1.65f;
+            renderer.setScale(zBridge);
+            renderer.camerascale = zBridge;
+            Core.camera.resize(Core.graphics.getWidth() / zBridge, Core.graphics.getHeight() / zBridge);
+            for (int i = 0; i < 42; i++) {
+                float py = 122f + i * 0.9f;
+                unit.set(PIER_X * 8f, py * 8f);
+                unit.vel.set(0f, 1.2f);
+                unit.snapInterpolation();
+                player.set(unit);
+                Core.camera.position.set(PIER_X * 8f, (py + 8f) * 8f);
+                Core.camera.update();
+                stepTicks(1, true);
+            }
+            check(state.rules.limitWidth > 120 && state.rules.limitWidth < 448,
+                "Expected mapArea smoothly expanding on bridge, got limitWidth=" + state.rules.limitWidth);
+            check(state.markers.size() >= 6, "Expected live title + adjutant markers on screen, got " + state.markers.size());
+            // Return to SDL loop so FreeType incremental font texture updates upload before capturing screenshot!
+            verifyStage = 2;
+            return;
+        }
+
+        if (verifyStage == 2) {
+            stepTicks(2, true);
+            ScreenUtils.saveScreenshot(outDir.child("opening-title.png"));
+            System.out.println("CAPTURE opening-title.png limit=(" + state.rules.limitX + "," + state.rules.limitY + "," +
+                state.rules.limitWidth + "," + state.rules.limitHeight + ") markers=" + state.markers.size());
+
+            // 3. Fly smoothly into Central Concourse BEFORE deploy: verify Main Island mapArea + dark ambient + @core-shard ghost + Adjutant HUD
+            var unit = player.unit();
+            for (int s = 1; s <= 24; s++) {
+                float py = 160f + s * 2.5f;
+                unit.set((CX - 6f) * 8f, py * 8f);
+                unit.vel.set(0f, 1.0f);
+                unit.snapInterpolation();
+                player.set(unit);
+                stepTicks(2, false);
+            }
+            unit.set((CX - 6f) * 8f, (CY - 6f) * 8f);
+            unit.vel.set(0f, 0f);
             unit.snapInterpolation();
             player.set(unit);
-            Core.camera.position.set(PIER_X * 8f, (132f + i * 0.45f) * 8f);
+            renderer.setScale(zLight);
+            renderer.camerascale = zLight;
+            Core.camera.position.set(CX * 8f, CY * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
             Core.camera.update();
-            Time.delta = 1f;
-            Core.assets.update();
-            state.tick = frame++;
-            logic.update();
-            renderer.draw();
-            Draw.flush();
+            // Step 150 simulated ticks (2.5s of @time) so mapArea finishes expanding to Main Island AND Scene 3 typewriter completes!
+            stepTicks(140, false);
+            stepTicks(10, true);
+            check(state.rules.limitWidth >= 220 && state.rules.limitWidth < 448,
+                "Expected Main Island mapArea before deploy, got limitWidth=" + state.rules.limitWidth);
+            verifyDarkAlpha = state.rules.ambientLight.a;
+            check(verifyDarkAlpha >= 0.70f, "Expected ambientLight still dark >= 0.70 before deploy, got " + verifyDarkAlpha);
+            verifyStage = 3;
+            return;
         }
-        check(state.markers.size() >= 3, "Expected live title/adjutant markers on screen, got " + state.markers.size());
-        ScreenUtils.saveScreenshot(outDir.child("opening-title.png"));
-        System.out.println("CAPTURE opening-title.png markers=" + state.markers.size());
 
-        // 4. Test Central Concourse Deployment -> openingPhase=1 & waves=true
-        world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
-        for (int i = 0; i < 30; i++) {
-            Time.delta = 1f;
-            state.tick = frame++;
-            logic.update();
-            if (memGet(ctrl, 10) == 1) break;
-        }
-        check(memGet(ctrl, 10) == 1, "Opening WP did not transition to openingPhase=1 after plaza deploy");
-        check(state.rules.waves, "Waves were not enabled after plaza deploy");
+        if (verifyStage == 3) {
+            stepTicks(2, true);
+            ScreenUtils.saveScreenshot(outDir.child("lighting-dark.png"));
+            ScreenUtils.saveScreenshot(outDir.child("guidance-deploy.png"));
+            System.out.println("CAPTURE lighting-dark.png + guidance-deploy.png alpha=" + verifyDarkAlpha +
+                " limit=(" + state.rules.limitX + "," + state.rules.limitY + "," + state.rules.limitWidth + "," + state.rules.limitHeight +
+                ") markers=" + state.markers.size());
 
-        // 4b. Fly player to unrepaired NW Thermal Station to capture contextual ruin-repair building guidance!
-        unit.set(NW_X * 8f, NW_Y * 8f);
-        unit.vel.set(0f, 0f);
-        unit.snapInterpolation();
-        player.set(unit);
-        renderer.setScale(1.80f);
-        renderer.camerascale = 1.80f;
-        Core.camera.position.set(NW_X * 8f, NW_Y * 8f);
-        Core.camera.resize(Core.graphics.getWidth() / 1.80f, Core.graphics.getHeight() / 1.80f);
-        Core.camera.update();
-        for (int i = 0; i < 24; i++) {
-            Time.delta = 1f;
-            Core.assets.update();
-            state.tick = frame++;
-            logic.update();
-            if (i >= 18) {
-                renderer.draw();
-                Draw.flush();
+            // 4. Test MCV-Safe Core Recovery Guard: remove starter core on South Pier and verify auto-recovery after 1.5s (@time=90 ticks)
+            world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
+            for (int i = 0; i < 140; i++) {
+                stepTicks(1, false);
+                if (world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard) break;
             }
-        }
-        ScreenUtils.saveScreenshot(outDir.child("guidance-nw-ruin.png"));
-        System.out.println("CAPTURE guidance-nw-ruin.png markers=" + state.markers.size());
+            check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
 
-        // 5. Test 5 Outer Ruin Islands Repair Detection + Progressive Ambient Illumination (litLevel 1 -> 6)
-        int[][] ruinProbes = {
-            {118, 336, 118, 339}, // NW Thermal Station
-            {115, 146, 115, 149}, // SW Submerged Drydock
-            {347, 343, 347, 346}, // NE Silent Warp Gate
-            {364, 208, 364, 211}, // E Operator Relay
-            {337, 115, 337, 118}  // SE Broken-Bridge Bastion
-        };
-        for (int[] rp : ruinProbes) {
-            Tile nodeTile = world.tile(rp[0], rp[1]);
-            check(nodeTile.build != null, "Missing derelict power node at " + rp[0] + "," + rp[1]);
-            nodeTile.build.changeTeam(Team.sharded);
-            Tile psTile = world.tile(rp[2], rp[3]);
-            psTile.setBlock(Blocks.powerSource, Team.sharded, 0);
-            // Wire power source directly into the claimed power node
-            psTile.build.power.links.add(nodeTile.build.pos());
-            nodeTile.build.power.links.add(psTile.build.pos());
-            if (psTile.build.power.graph != nodeTile.build.power.graph) {
-                psTile.build.power.graph.addGraph(nodeTile.build.power.graph);
+            // 5. Central Concourse Deploy: MUST FIRST smoothly expand mapArea to 448x448 while STAYING DARK, THEN brighten + enable waves!
+            world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
+            stepTicks(12, true);
+            check(memGet(verifyCtrl, 10) == 1, "Expected openingPhase=1 (EXPANDING_MAP) right after deploy, got " + memGet(verifyCtrl, 10));
+            check(state.rules.limitMapArea && state.rules.limitWidth < 448,
+                "Expected mapArea still smoothly expanding (width<448), got limit=" + state.rules.limitMapArea + " w=" + state.rules.limitWidth);
+            check(!state.rules.waves, "Expected waves=false while mapArea is still expanding");
+            check(memGet(verifyCtrl, 15) == 0 && state.rules.ambientLight.a >= 0.70f,
+                "Expected ambient light to STAY DARK during mapArea expansion! litLevel=" + memGet(verifyCtrl, 15) + " alpha=" + state.rules.ambientLight.a);
+
+            // Step until mapArea finishes smoothly expanding to full 448x448 -> Mindustry automatically sets limitMapArea=false -> openingPhase=2 -> brighten + waves=true!
+            for (int i = 0; i < 200; i++) {
+                stepTicks(1, false);
+                if (memGet(verifyCtrl, 10) == 2) break;
             }
+            check(memGet(verifyCtrl, 10) == 2, "Host WP did not complete full-map reveal (openingPhase=2), got " + memGet(verifyCtrl, 10));
+            check(!state.rules.limitMapArea,
+                "Expected limitMapArea=false (full 448x448 unlocked) at openingPhase=2, got limit=" + state.rules.limitMapArea +
+                " (" + state.rules.limitX + "," + state.rules.limitY + "," + state.rules.limitWidth + "," + state.rules.limitHeight + ")");
+            check((int)memGet(verifyCtrl, 19) == 100, "Expected mapRevealPct=100, got " + memGet(verifyCtrl, 19));
+            check(state.rules.waves, "Waves were not enabled after full-map reveal!");
+            // Step 35 ticks so ambientLight visibly brightens (litLevel=1 -> 0.56) and Scene 20 registers as seen
+            stepTicks(35, true);
+            check((int)memGet(verifyCtrl, 15) == 1, "Expected litLevel=1 after full-map reveal, got " + memGet(verifyCtrl, 15));
+            check(state.rules.ambientLight.a < verifyDarkAlpha - 0.12f,
+                "Ambient light did not brighten after full-map reveal: " + state.rules.ambientLight.a);
+            System.out.println("SMOOTH MAP REVEAL -> LIGHTING PASS: openPhase 0->1->2, limitMapArea=false (full 448x448), litLevel=1, alpha=" +
+                state.rules.ambientLight.a);
+
+            // 6. Fly player to unrepaired NW Thermal Station to capture exact-gap @pulse-conduit holographic ghost + Adjutant HUD!
+            var unit = player.unit();
+            unit.set(103f * 8f, 326f * 8f);
+            unit.vel.set(0f, 0f);
+            unit.snapInterpolation();
+            player.set(unit);
+            float zRuin = 1.95f;
+            renderer.setScale(zRuin);
+            renderer.camerascale = zRuin;
+            Core.camera.position.set(99f * 8f, 321f * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / zRuin, Core.graphics.getHeight() / zRuin);
+            Core.camera.update();
+            // Step 170 simulated ticks (2.83s of @time): 12 ticks debounce + 115 ticks typewriter -> full Chinese line displayed!
+            stepTicks(160, false);
+            stepTicks(10, true);
+            verifyStage = 4;
+            return;
         }
-        // Also power the Central Concourse illuminators for the illuminated screenshot
-        Tile concoursePs = world.tile(CX - 11, CY - 13);
-        concoursePs.setBlock(Blocks.powerSource, Team.sharded, 0);
-        for (int[] lp : new int[][]{{CX - 13, CY - 13}, {CX + 13, CY - 13}, {CX - 13, CY + 13}, {CX + 13, CY + 13}}) {
-            Tile lt = world.tile(lp[0], lp[1]);
-            if (lt.build != null) {
-                lt.build.changeTeam(Team.sharded);
-                concoursePs.build.power.links.add(lt.build.pos());
-                lt.build.power.links.add(concoursePs.build.pos());
-                if (concoursePs.build.power.graph != lt.build.power.graph) {
-                    concoursePs.build.power.graph.addGraph(lt.build.power.graph);
+
+        if (verifyStage == 4) {
+            stepTicks(2, true);
+            ScreenUtils.saveScreenshot(outDir.child("guidance-nw-ruin.png"));
+            System.out.println("CAPTURE guidance-nw-ruin.png markers=" + state.markers.size());
+
+            // 7. Test ALL 5 Outer Ruin Islands via EXACT GAP-FILL REPAIRS + Progressive Ambient Illumination (litLevel 1 -> 6)
+            world.tile(95, 324).setBlock(Blocks.pulseConduit, Team.sharded, 0);
+            Tile swGap = world.tile(103, 143);
+            swGap.setBlock(Blocks.powerNodeLarge, Team.sharded, 0);
+            Tile swPs = world.tile(103, 145);
+            swPs.setBlock(Blocks.powerSource, Team.sharded, 0);
+            wirePower(swPs, swGap);
+            Tile neGap = world.tile(338, 344);
+            neGap.setBlock(Blocks.powerNodeLarge, Team.sharded, 0);
+            Tile nePs = world.tile(338, 347);
+            nePs.setBlock(Blocks.powerSource, Team.sharded, 0);
+            wirePower(nePs, neGap);
+            Tile eGap = world.tile(358, 224);
+            eGap.setBlock(Blocks.powerNode, Team.sharded, 0);
+            Tile ePs = world.tile(358, 226);
+            ePs.setBlock(Blocks.powerSource, Team.sharded, 0);
+            wirePower(ePs, eGap);
+            world.tile(331, 112).setBlock(Blocks.titaniumConveyor, Team.sharded, 3);
+
+            // Also power the Central Concourse illuminators for the illuminated screenshot
+            Tile concoursePs = world.tile(CX - 11, CY - 13);
+            concoursePs.setBlock(Blocks.powerSource, Team.sharded, 0);
+            for (int[] lp : new int[][]{{CX - 13, CY - 13}, {CX + 13, CY - 13}, {CX - 13, CY + 13}, {CX + 13, CY + 13}}) {
+                Tile lt = world.tile(lp[0], lp[1]);
+                if (lt.build != null) {
+                    lt.build.changeTeam(Team.sharded);
+                    wirePower(concoursePs, lt);
                 }
             }
+            renderer.setScale(zLight);
+            renderer.camerascale = zLight;
+            Core.camera.position.set(CX * 8f, CY * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
+            Core.camera.update();
+            stepTicks(110, false);
+            stepTicks(10, true);
+            verifyStage = 5;
+            return;
         }
-        // Step ~120 ticks so all 5 ruins activate and ambientLight smoothly brightens to litLevel=6
-        renderer.setScale(zLight);
-        renderer.camerascale = zLight;
-        Core.camera.position.set(CX * 8f, CY * 8f);
-        Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
-        Core.camera.update();
-        for (int i = 0; i < 120; i++) {
-            Time.delta = 1f;
-            Core.assets.update();
-            state.tick = frame++;
-            logic.update();
-            if (i >= 110) {
-                renderer.draw();
-                Draw.flush();
+
+        if (verifyStage == 5) {
+            stepTicks(2, true);
+            check((int)memGet(verifyCtrl, 14) == 31, "Expected all 5 ruins repaired via exact gaps (mask=31), got " + (int)memGet(verifyCtrl, 14));
+            check((int)memGet(verifyCtrl, 15) == 6, "Expected litLevel=6, got " + (int)memGet(verifyCtrl, 15));
+            boolean dpLoaded = content.block("dp-warp-gate") != null;
+            if (dpLoaded) {
+                check((int)memGet(verifyCtrl, 16) == 1, "Expected dpActive=1 when DP pack is embedded");
+                check(world.tile(NE_X, NE_Y).block() == content.block("dp-warp-gate"),
+                    "Expected NE plinth upgraded to dp-warp-gate, got " + world.tile(NE_X, NE_Y).block().name);
+                check(world.tile(E_X, E_Y).block() == content.block("dp-entangle-anchor"),
+                    "Expected E relay upgraded to dp-entangle-anchor, got " + world.tile(E_X, E_Y).block().name);
+                check(world.tile(320, 348).overlay() == content.block("dp-ore-doralia"),
+                    "Expected dp-ore-doralia dynamically injected at (320,348)");
+                System.out.println("LIVE DP INJECTION PASS: dp-ore-doralia + dp-warp-gate + dp-entangle-anchor + dp-Yumu verified!");
+            } else {
+                check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate vanilla fallback block not injected!");
             }
-        }
-        check((int)memGet(ctrl, 14) == 31, "Expected all 5 ruins repaired (mask=31), got " + (int)memGet(ctrl, 14));
-        check((int)memGet(ctrl, 15) == 6, "Expected litLevel=6, got " + (int)memGet(ctrl, 15));
-        // Wait 1 extra tick after NE ruin repair so waves-wp upgrades plinth to @dp-warp-gate when DP is loaded
-        boolean dpLoaded = content.block("dp-warp-gate") != null;
-        if (dpLoaded) {
-            check((int)memGet(ctrl, 16) == 1, "Expected dpActive=1 when DP pack is embedded");
-            check(world.tile(NE_X, NE_Y).block() == content.block("dp-warp-gate"),
-                "Expected NE plinth upgraded to dp-warp-gate, got " + world.tile(NE_X, NE_Y).block().name);
-            check(world.tile(E_X, E_Y).block() == content.block("dp-entangle-anchor"),
-                "Expected E relay upgraded to dp-entangle-anchor, got " + world.tile(E_X, E_Y).block().name);
-            check(world.tile(320, 348).overlay() == content.block("dp-ore-doralia"),
-                "Expected dp-ore-doralia dynamically injected at (320,348)");
-            System.out.println("LIVE DP INJECTION PASS: dp-ore-doralia + dp-warp-gate + dp-entangle-anchor + dp-Yumu verified!");
-        } else {
-            check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate vanilla fallback block not injected!");
-        }
-        float litAlpha = state.rules.ambientLight.a;
-        check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
-        ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
-        System.out.println("LIVE OPENING+RUINS+LIGHTING PASS: mask=31, litLevel=6, alpha " + darkAlpha + " -> " + litAlpha);
+            float litAlpha = state.rules.ambientLight.a;
+            check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
+            ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
+            System.out.println("LIVE OPENING+RUINS+LIGHTING PASS: mask=31 (all 5 exact gaps), litLevel=6, alpha " + verifyDarkAlpha + " -> " + litAlpha);
 
-        // 6. Test Tide-Synced Wave Spawning (Wave 20 Spring Tide) & Wave-90 Boss Victory Detection
-        state.wave = 20;
-        for (int i = 0; i < 30; i++) {
-            Time.delta = 1f;
-            state.tick = frame++;
-            logic.update();
-            if ((int)memGet(ctrl, 17) == 20) break;
-        }
-        check((int)memGet(ctrl, 17) == 20, "Waves WP did not process Wave 20, got " + memGet(ctrl, 17));
-        check((int)memGet(ctrl, 18) >= 2, "Expected tide bonus spawns >= 2 on Wave 20, got " + memGet(ctrl, 18));
+            // 8. Test Tide-Synced Wave Spawning (Wave 20 Spring Tide) & Wave-90 Boss Victory Detection
+            state.wave = 20;
+            for (int i = 0; i < 30; i++) {
+                stepTicks(1, false);
+                if ((int)memGet(verifyCtrl, 17) == 20) break;
+            }
+            check((int)memGet(verifyCtrl, 17) == 20, "Waves WP did not process Wave 20, got " + memGet(verifyCtrl, 17));
+            check((int)memGet(verifyCtrl, 18) >= 2, "Expected tide bonus spawns >= 2 on Wave 20, got " + memGet(verifyCtrl, 18));
 
-        state.wave = 90;
-        for (int i = 0; i < 30; i++) {
-            Time.delta = 1f;
-            state.tick = frame++;
-            logic.update();
-            if ((int)memGet(ctrl, 17) == 90) break;
+            state.wave = 90;
+            for (int i = 0; i < 30; i++) {
+                stepTicks(1, false);
+                if ((int)memGet(verifyCtrl, 17) == 90) break;
+            }
+            check((int)memGet(verifyCtrl, 17) == 90, "Waves WP did not process Wave 90");
+            Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
+            for (int i = 0; i < 30; i++) {
+                stepTicks(1, false);
+                if ((int)memGet(verifyCtrl, 13) == 1) break;
+            }
+            check((int)memGet(verifyCtrl, 13) == 1, "Victory flag did not trigger after defeating Wave 90!");
+            check(!state.rules.waves, "Expected waves=false after Wave 90 victory");
+            System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + (int)memGet(verifyCtrl, 18) + ", wave90Victory=1");
+            System.exit(0);
         }
-        check((int)memGet(ctrl, 17) == 90, "Waves WP did not process Wave 90");
-        // Clear all crux units to simulate defeating the Wave-90 Boss fleet
-        Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
-        for (int i = 0; i < 30; i++) {
-            Time.delta = 1f;
-            state.tick = frame++;
-            logic.update();
-            if ((int)memGet(ctrl, 13) == 1) break;
-        }
-        check((int)memGet(ctrl, 13) == 1, "Victory flag did not trigger after defeating Wave 90!");
-        check(!state.rules.waves, "Expected waves=false after Wave 90 victory");
-        System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + (int)memGet(ctrl, 18) + ", wave90Victory=1");
     }
 
     @Override
@@ -2220,6 +2358,10 @@ public class EverlastingCityDraft extends ClientLauncher {
                 startPreview();
                 frame = 1;
                 shotStart = 1;
+                return;
+            }
+            if (verifyStage > 0) {
+                runVerifyStage();
                 return;
             }
             captureStep();

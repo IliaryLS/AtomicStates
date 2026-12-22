@@ -1,9 +1,9 @@
 # 《恒存城》五座外围遗迹修复检测 + 暗色环境光逐级点亮世处（纯原版，零 DP）
 # 链接：cell1（与潮汐/开场世处共享 (4,4) 控制单元）
 #   cell1[1]  tideState      (由潮汐世处写入：高潮时略微加深海雾暗度)
-#   cell1[10] openingPhase   (0=开局暗光待合闸, 1=中心广场已合闸)
+#   cell1[10] openingPhase   (0=南堤待命, 1=全图展开中仍保持暗光, 2=全图展开完成->点亮主网环境光)
 #   cell1[14] ruinsMask      (5-bit 位掩码：bit0=NW, bit1=SW, bit2=NE, bit3=E, bit4=SE)
-#   cell1[15] litLevel       (0..6：0=开局暗光, 1=主网合闸, 2..6=已复燃遗迹数+1)
+#   cell1[15] litLevel       (0..6：0=开局暗光, 1=全图展开+主网合闸, 2..6=已复燃遗迹数+1)
 setrate 120
 
 jump L_host equal @client 0
@@ -19,7 +19,6 @@ set rE  0
 set rSE 0
 set curAlpha 0.78
 set targetAlpha 0.78
-set lastApplied -1
 setrule lighting true
 packcolor initAmb 0.06 0.10 0.17 0.78
 setrule ambientLight initAmb
@@ -31,8 +30,17 @@ L_ready:
 # 1. 检测五座外围遗迹岛是否已通电/修复（任意顺序，不锁通关路线）
 # =========================================================================
 
-# --- (1) 西北 · 深炉残站 (112, 330)：检测大节点 (118,336) 或大电池 (106,336) 通电 ---
+# --- (1) 西北 · 深炉残站 (112, 330)：补上冷却管缺口 (95,324) 朝东脉冲导管，或大节点/大电池通电 ---
 jump L_chk_sw equal rNW 1
+getblock building b0 95 324
+jump L_nw_b1 equal b0 null
+sensor t0 b0 @team
+jump L_nw_b1 notEqual t0 @sharded
+sensor tp0 b0 @type
+jump L_nw_b1 notEqual tp0 @pulse-conduit
+sensor rot0 b0 @rotation
+jump L_act_nw equal rot0 0
+L_nw_b1:
 getblock building b1 118 336
 jump L_nw_b2 equal b1 null
 sensor t1 b1 @team
@@ -53,7 +61,7 @@ jump L_chk_sw lessThanEq pSum 0
 
 L_act_nw:
 set rNW 1
-# 移交残站附属设施给 sharded
+# 移交残站附属设施给 sharded（含热力机、冷却槽、管线与电源节点）
 getblock building rb 112 330
 jump L_nw_c1 equal rb null
 setprop @team rb @sharded
@@ -67,8 +75,29 @@ jump L_nw_c3 equal rb null
 setprop @team rb @sharded
 L_nw_c3:
 getblock building rb 118 324
-jump L_nw_fx equal rb null
+jump L_nw_c4 equal rb null
 setprop @team rb @sharded
+L_nw_c4:
+getblock building rb 118 336
+jump L_nw_c5 equal rb null
+setprop @team rb @sharded
+L_nw_c5:
+getblock building rb 106 336
+jump L_nw_c6 equal rb null
+setprop @team rb @sharded
+L_nw_c6:
+getblock building rb 96 324
+jump L_nw_c7 equal rb null
+setprop @team rb @sharded
+L_nw_c7:
+set pxNW 90
+L_nw_pipe:
+getblock building rb pxNW 324
+jump L_nw_pipe_n equal rb null
+setprop @team rb @sharded
+L_nw_pipe_n:
+op add pxNW pxNW 1
+jump L_nw_pipe lessThanEq pxNW 94
 L_nw_fx:
 # 沿西北堤道闪一道晶钍粉灯浪
 effect wave 112 330 7 %df9eaa
@@ -78,10 +107,22 @@ effect lightBlock 190 252 2.2 %df9eaa
 playsound false @sfx-wave 0.85 1.15 0 112 330 0
 print "[#df9eaa][守望-04][] 深炉残站复燃。末次供暖去向：三号保种温室（已空置）。"
 message announce 5 msgOk
+printflush null
 
-# --- (2) 西南 · 向光旧坞 (102, 136)：检测大节点 (115,146) 或维修塔 (89,146) 通电 ---
+# --- (2) 西南 · 向光旧坞 (102, 136)：在虚影 (103,143) 补通电大节点，或原大节点/维修塔通电 ---
 L_chk_sw:
 jump L_chk_ne equal rSW 1
+getblock building b0 103 143
+jump L_sw_b1 equal b0 null
+sensor t0 b0 @team
+jump L_sw_b1 notEqual t0 @sharded
+sensor tp0 b0 @type
+jump L_sw_b1 notEqual tp0 @power-node-large
+sensor p1 b0 @powerNetStored
+sensor p2 b0 @powerNetIn
+op add pSum p1 p2
+jump L_act_sw greaterThan pSum 0
+L_sw_b1:
 getblock building b1 115 146
 jump L_sw_b2 equal b1 null
 sensor t1 b1 @team
@@ -106,18 +147,22 @@ getblock building rb 89 146
 jump L_sw_c1 equal rb null
 setprop @team rb @sharded
 L_sw_c1:
-getblock building rb 102 147
+getblock building rb 115 146
 jump L_sw_c2 equal rb null
 setprop @team rb @sharded
 L_sw_c2:
-getblock building rb 88 134
+getblock building rb 102 147
 jump L_sw_c3 equal rb null
 setprop @team rb @sharded
 L_sw_c3:
-getblock building rb 116 134
+getblock building rb 88 134
 jump L_sw_c4 equal rb null
 setprop @team rb @sharded
 L_sw_c4:
+getblock building rb 116 134
+jump L_sw_c5 equal rb null
+setprop @team rb @sharded
+L_sw_c5:
 getblock building rb 88 126
 jump L_sw_fx equal rb null
 setprop @team rb @sharded
@@ -129,10 +174,22 @@ effect lightBlock 192 198 2.2 %8abcd1
 playsound false @sfx-wave 0.85 1.15 0 102 136 0
 print "[#8abcd1][守望-04][] 向光旧坞龙门通电。末批撤离船由南滑道离港。"
 message announce 5 msgOk
+printflush null
 
-# --- (3) 东北 · 天穹环台 (338, 334)：检测大节点 (347,343) 或大电池 (329,325) 通电 ---
+# --- (3) 东北 · 天穹环台 (338, 334)：在虚影 (338,344) 补通电大节点，或原大节点/大电池通电 ---
 L_chk_ne:
 jump L_chk_e equal rNE 1
+getblock building b0 338 344
+jump L_ne_b1 equal b0 null
+sensor t0 b0 @team
+jump L_ne_b1 notEqual t0 @sharded
+sensor tp0 b0 @type
+jump L_ne_b1 notEqual tp0 @power-node-large
+sensor p1 b0 @powerNetStored
+sensor p2 b0 @powerNetIn
+op add pSum p1 p2
+jump L_act_ne greaterThan pSum 0
+L_ne_b1:
 getblock building b1 347 343
 jump L_ne_b2 equal b1 null
 sensor t1 b1 @team
@@ -161,7 +218,15 @@ getblock building rb 347 325
 jump L_ne_c2 equal rb null
 setprop @team rb @sharded
 L_ne_c2:
-# 在中心 11x11 净空底座注入原版超速投影仪（后续 DP 包接入时可替换为跃迁门）
+getblock building rb 347 343
+jump L_ne_c3 equal rb null
+setprop @team rb @sharded
+L_ne_c3:
+getblock building rb 329 325
+jump L_ne_c4 equal rb null
+setprop @team rb @sharded
+L_ne_c4:
+# 在中心 11x11 净空底座注入原版超速投影仪（后续 DP 包接入时自动替换为跃迁门）
 getblock building centerB 338 334
 jump L_ne_fx notEqual centerB null
 setblock block @overdrive-projector 338 334 @sharded 0
@@ -173,10 +238,24 @@ effect lightBlock 256 252 2.2 %c9d9df
 playsound false @sfx-wave 0.85 1.2 0 338 334 0
 print "[#c9d9df][守望-04][] 天穹环台信标重连。轨道环已断开，近岸跃迁通道可用。"
 message announce 5 msgOk
+printflush null
 
-# --- (4) 东 · 万机旧廊 (358, 214)：检测大节点 (364,208) 或大电池 (348,202) 通电 ---
+# --- (4) 东 · 万机旧廊 (358, 214)：在虚影 (358,224) 补通电节点，或原大节点/大电池通电 ---
 L_chk_e:
 jump L_chk_se equal rE 1
+getblock building b0 358 224
+jump L_e_b1 equal b0 null
+sensor t0 b0 @team
+jump L_e_b1 notEqual t0 @sharded
+sensor tp0 b0 @type
+jump L_e_oknode equal tp0 @power-node
+jump L_e_b1 notEqual tp0 @power-node-large
+L_e_oknode:
+sensor p1 b0 @powerNetStored
+sensor p2 b0 @powerNetIn
+op add pSum p1 p2
+jump L_act_e greaterThan pSum 0
+L_e_b1:
 getblock building b1 364 208
 jump L_e_b2 equal b1 null
 sensor t1 b1 @team
@@ -206,6 +285,14 @@ jump L_e_c2 equal rb null
 setprop @team rb @sharded
 L_e_c2:
 getblock building rb 363 204
+jump L_e_c3 equal rb null
+setprop @team rb @sharded
+L_e_c3:
+getblock building rb 364 208
+jump L_e_c4 equal rb null
+setprop @team rb @sharded
+L_e_c4:
+getblock building rb 348 202
 jump L_e_fx equal rb null
 setprop @team rb @sharded
 L_e_fx:
@@ -216,10 +303,20 @@ effect lightBlock 282 224 2.2 %8abcd1
 playsound false @sfx-wave 0.85 1.15 0 358 214 0
 print "[#8abcd1][守望-04][] 万机旧廊总线恢复。无人期调度日志已开放只读。"
 message announce 5 msgOk
+printflush null
 
-# --- (5) 东南 · 守望礁垒 (332, 110)：检测大节点 (337,115) 通电或仓库 (327,115) 供弹 ---
+# --- (5) 东南 · 守望礁垒 (332, 110)：补上供弹带缺口 (331,112) 朝南钛带，或大节点通电/仓库装弹 ---
 L_chk_se:
 jump L_lighting equal rSE 1
+getblock building b0 331 112
+jump L_se_b1 equal b0 null
+sensor t0 b0 @team
+jump L_se_b1 notEqual t0 @sharded
+sensor tp0 b0 @type
+jump L_se_b1 notEqual tp0 @titanium-conveyor
+sensor rot0 b0 @rotation
+jump L_act_se equal rot0 3
+L_se_b1:
 getblock building b1 337 115
 jump L_se_b2 equal b1 null
 sensor t1 b1 @team
@@ -242,15 +339,39 @@ getblock building rb 332 110
 jump L_se_c1 equal rb null
 setprop @team rb @sharded
 L_se_c1:
-getblock building rb 324 107
+getblock building rb 327 115
 jump L_se_c2 equal rb null
 setprop @team rb @sharded
 L_se_c2:
-getblock building rb 340 107
+getblock building rb 337 115
 jump L_se_c3 equal rb null
 setprop @team rb @sharded
 L_se_c3:
+getblock building rb 324 107
+jump L_se_c4 equal rb null
+setprop @team rb @sharded
+L_se_c4:
+getblock building rb 340 107
+jump L_se_c5 equal rb null
+setprop @team rb @sharded
+L_se_c5:
 getblock building rb 332 100
+jump L_se_c6 equal rb null
+setprop @team rb @sharded
+L_se_c6:
+getblock building rb 329 114
+jump L_se_c7 equal rb null
+setprop @team rb @sharded
+L_se_c7:
+getblock building rb 330 114
+jump L_se_c8 equal rb null
+setprop @team rb @sharded
+L_se_c8:
+getblock building rb 331 114
+jump L_se_c9 equal rb null
+setprop @team rb @sharded
+L_se_c9:
+getblock building rb 331 113
 jump L_se_fx equal rb null
 setprop @team rb @sharded
 L_se_fx:
@@ -261,6 +382,7 @@ effect lightBlock 254 188 2.2 %dca659
 playsound false @sfx-wave 0.85 1.15 0 332 110 0
 print "[#dca659][守望-04][] 守望礁垒火控校准完成。原定用途：驱离风暴漂浮物。"
 message announce 5 msgOk
+printflush null
 
 # =========================================================================
 # 2. 汇总点亮等级 (0..6) 并平滑过渡暗色环境光（暗暮 → 合闸 → 逐座复明）
@@ -277,15 +399,17 @@ op add mask mask mSE
 write mask cell1 14
 
 read openPh cell1 10
-op add lit openPh rNW
+# 仅在全图 448x448 平滑展开完毕 (openPh >= 2) 后才开始主网点亮（展开途中保持深蓝暗暮！）
+op greaterThanEq gridOpen openPh 2
+op add lit gridOpen rNW
 op add lit lit rSW
 op add lit lit rNE
 op add lit lit rE
 op add lit lit rSE
 write lit cell1 15
 
-# 主网合闸瞬间，将中心广场与南堤照明灯柱移交 sharded 以便通电后点亮
-jump L_calc_amb equal openPh 0
+# 全图展开并合闸瞬间，将中心广场照明灯柱移交 sharded 以便通电后点亮
+jump L_calc_amb equal gridOpen 0
 jump L_calc_amb equal plazaLit 1
 set plazaLit 1
 getblock building lp 211 211

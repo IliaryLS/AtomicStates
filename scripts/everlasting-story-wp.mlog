@@ -1,405 +1,296 @@
-# 《恒存城》开场、守望-04 日志与完整副官建筑指引世处（移植《退潮以后》副官架构）
-# 链接：cell1（与潮汐/遗迹/波次世处共享 (4,4) 控制单元）
-#   cell1[1]  tideState      (0=低潮 1=涨潮预警 2=涨潮 3=高潮 4=退潮预警 5=退潮)
-#   cell1[10] openingPhase   (0=南堤待命/未开波, 1=中心广场已展开/正式开波)
-#   cell1[11] firstTideCue   (0=未触发首次涨潮副官提示, 1=已触发)
-#   cell1[12] waveMilestone  (已播报波次节点：0 / 20 / 40 / 60 / 75 / 90)
-#   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
+# 《恒存城》纯本机副官 HUD 与建筑虚影指引世处（1:1 复刻《退潮以后》tutorial-story-wp.mlog 视觉与交互）
+# 链接：cell1（只读 (4,4) 共享状态；本脚本不含任何 announce，彻底杜绝守望-04 日志串框）
+#   cell1[10] openingPhase   (0=南堤待命, 1=合闸展开全图中, 2=全图展开完成+亮灯开波)
+#   cell1[11] firstTideCue   (1=首次涨潮预警)
+#   cell1[12] waveMilestone  (20 / 40 / 60 / 75 / 90)
+#   cell1[13] victoryFlag    (1=第90波通关)
 #   cell1[14] ruinsMask      (5-bit：bit0=NW, bit1=SW, bit2=NE, bit3=E, bit4=SE)
-# 本机功能：喻晓暮立绘+自动眨眼+拖拽移位+点头像呼出/收起+世界坐标遥测连线+建筑施工虚影(id.Ghost/id.Border)
-# 纯原版静态兼容：零 DP 方块；立绘以字符串名加载，无 DP 资源时自动降级。
 setrate 850
 
-# 本地标记 ID 空间（与片头世处 8100000 隔离）
 op mul id @thisy @mapw
 op add id id @thisx
 op mul id id 10
 op add id id 5500000
-op add idFrameBg id 1
-op add idFrame id 2
-op add idName id 3
-op add idText id 4
-op add idBoxBg id 5
-op add idPing id 6
-op add idLine id 7
-op add idGhost id 8
-op add idBorder id 9
+op add id.Frame.button id 1
+op add id.Frame id 2
+op add id.Name id 3
+op add id.Textbox id 4
+op add id.TextboxBackground id 5
+op add id.Pinglocation id 6
+op add id.Line.Pinglocation id 7
+op add id.Ghost id 8
+op add id.Border id 9
 
+set ready 0
 set localMode -1
-set hostInit 0
-set openAnnounced 0
-set deployAnnounceAt 0
-set deployFollowDone 0
-set zeroCoreAt 0
 
 frame:
-# =========================================================================
-# 1. 主机侧：暂停刷波、MCV 安全核心恢复保护、中心泊位展开检测、守望-04 日志
-# =========================================================================
-jump clientSide equal @client 1
-jump hostReady equal hostInit 1
-set hostInit 1
-set hostStart @time
-setrule waves false
-write 0 cell1 10
-write 0 cell1 11
-write 0 cell1 12
-write 0 cell1 13
-
-hostReady:
-read openPhase cell1 10
-jump hostLive equal openPhase 1
-
-jump checkRecovery equal openAnnounced 1
-op sub openAge @time hostStart
-jump checkRecovery lessThan openAge 2000
-set openAnnounced 1
-playsound false @sfx-uiChat 0.75 1 0 224 92 0
-print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
-message announce 5 msgOk
-printflush null
-
-checkRecovery:
-fetch coreCount cCount @sharded 0 0
-jump hasCores greaterThan cCount 0
-jump noMcv strictEqual @dp-aleph null
-fetch unitCount mcvCnt @sharded 0 @dp-aleph
-jump mcvActive greaterThan mcvCnt 0
-fetch unitCount mcvCnt @sharded 0 @dp-bet
-jump mcvActive greaterThan mcvCnt 0
-fetch unitCount mcvCnt @sharded 0 @dp-gimel
-jump mcvActive greaterThan mcvCnt 0
-noMcv:
-jump waitRecover notEqual zeroCoreAt 0
-set zeroCoreAt @time
-jump clientSide always 0 0
-waitRecover:
-op sub zAge @time zeroCoreAt
-jump clientSide lessThan zAge 1500
-set zeroCoreAt 0
-setblock block @core-shard 224 92 @sharded 0
-effect placeBlock 224 92 2.5 %c9d9df
-jump clientSide always 0 0
-mcvActive:
-set zeroCoreAt 0
-jump clientSide always 0 0
-
-hasCores:
-set zeroCoreAt 0
-set ci 0
-coreLoop:
-jump clientSide greaterThanEq ci cCount
-fetch core cObj @sharded ci 0
-op add ci ci 1
-jump coreLoop strictEqual cObj null
-sensor cx cObj @x
-sensor cy cObj @y
-op sub cdx cx 224
-op abs cdx cdx 0
-op sub cdy cy 224
-op abs cdy cdy 0
-jump coreLoop greaterThan cdx 14
-jump coreLoop greaterThan cdy 14
-
-write 1 cell1 10
-setrule waves true
-set deployAnnounceAt @time
-playsound false @sfx-wave 0.9 1 0 224 224 0
-effect wave 224 224 8 %dca659
-effect lightBlock 224 203 2.0 %dca659
-effect lightBlock 224 245 2.0 %c9d9df
-effect lightBlock 203 224 2.0 %df9eaa
-effect lightBlock 245 224 2.0 %8abcd1
-print "[#8abcd1][守望-04][] 主市政网合闸。距上次用电记录：4,192 潮周期。"
-message announce 5 msgOk
-printflush null
-jump clientSide always 0 0
-
-hostLive:
-jump checkFirstTide equal deployFollowDone 1
-op sub dAge @time deployAnnounceAt
-jump checkFirstTide lessThan dAge 3500
-set deployFollowDone 1
-print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
-message announce 5 msgOk
-printflush null
-
-checkFirstTide:
-read firstCue cell1 11
-jump checkWaves equal firstCue 1
-read tState cell1 1
-jump checkWaves notEqual tState 1
-write 1 cell1 11
-
-checkWaves:
-read lastMs cell1 12
-jump checkW40 greaterThanEq lastMs 20
-jump clientSide lessThan @waveNumber 20
-write 20 cell1 12
-print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
-message announce 5 msgOk
-printflush null
-jump clientSide always 0 0
-
-checkW40:
-jump checkW60 greaterThanEq lastMs 40
-jump clientSide lessThan @waveNumber 40
-write 40 cell1 12
-print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
-message announce 5 msgOk
-printflush null
-jump clientSide always 0 0
-
-checkW60:
-jump checkW75 greaterThanEq lastMs 60
-jump clientSide lessThan @waveNumber 60
-write 60 cell1 12
-print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
-message announce 5 msgOk
-printflush null
-jump clientSide always 0 0
-
-checkW75:
-jump checkW90 greaterThanEq lastMs 75
-jump clientSide lessThan @waveNumber 75
-write 75 cell1 12
-print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
-message announce 5 msgOk
-printflush null
-jump clientSide always 0 0
-
-checkW90:
-jump clientSide greaterThanEq lastMs 90
-jump clientSide lessThan @waveNumber 90
-write 90 cell1 12
-playsound false @sfx-wave 1.0 0.8 0 224 224 0
-print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
-message announce 6 msgOk
-printflush null
-
-# =========================================================================
-# 2. 本机侧：移植《退潮以后》副官 HUD（可拖拽、点头像切换、眨眼、施工虚影）
-# =========================================================================
-clientSide:
 jump sameMode equal localMode @client
 set localMode @client
-set uiX 0.245
-set uiY 0.26
+set x.UI.set 0.245
+set y.UI.set 0.26
 set ready 0
 set visible 0
+set connected 0
+set seen 0
+set scene 0
+set beat 0
 set place -1
 set candidate -1
-set seenMask 0
 set pollAt 0
 set held 0
 set dragging 0
 set wasDown 0
-set cueUntil 0
-set hasPin 0
-set pinX 0
-set pinY 0
+set finished 1
+set skip 0
+set last 1
+set letters 0
+set pin 0
+set projection 0
 set ghost null
+set angle 0
+set span 1
 set gx 0
 set gy 0
-set gSpan 3
-set gShowBorder 0
-set baseFace @dp-Yumu
-set nextBlink 0
-set blinkUntil 0
-jump clearClient always 0 0
+jump clear always 0 0
 
 sameMode:
-jump hideClient equal @clientUnit null
+jump absent equal @clientUnit null
 sensor dead @clientUnit @dead
-jump hideClient equal dead 1
+jump absent equal dead 1
 sensor px @clientUnit @x
 sensor py @clientUnit @y
-sensor cw @clientUnit @cameraWidth
-sensor ch @clientUnit @cameraHeight
-op min side cw ch
-jump hideClient lessThanEq side 0
-sensor camX @clientUnit @cameraX
-sensor camY @clientUnit @cameraY
+sensor w.camera @clientUnit @cameraWidth
+sensor h.camera @clientUnit @cameraHeight
+jump absent lessThanEq w.camera 0
+jump absent lessThanEq h.camera 0
+sensor x.camera @clientUnit @cameraX
+sensor y.camera @clientUnit @cameraY
 sensor pressing @clientUnit @shooting
+op min side w.camera h.camera
+jump input equal ready 1
 
-jump inputReady equal ready 1
-# 创建全套副官标记（对齐 tutorial-story-wp.mlog 层级与色系）
+# 1:1 复刻《退潮以后》副官标记结构与层级
 makemarker texture id 0 0 true
 setmarker drawLayer id 157 0 0
 setmarker minimap id 0 0 0
+makemarker shape id.Frame.button 0 0 true
+setmarker rotation id.Frame.button 45 0 0
+setmarker shape id.Frame.button 4 1 0
+setmarker drawLayer id.Frame.button 156 0 0
+setmarker outline id.Frame.button 0 0 0
+setmarker minimap id.Frame.button 0 0 0
+makemarker shape id.Frame 0 0 true
+setmarker rotation id.Frame 45 0 0
+setmarker shape id.Frame 4 0 1
+setmarker drawLayer id.Frame 156.5 0 0
+setmarker color id.Frame %8abcd1 0 0
+setmarker outline id.Frame 0 0 0
+setmarker minimap id.Frame 0 0 0
+makemarker text id.Name 0 0 true
+setmarker drawLayer id.Name 157 0 0
+setmarker textAlign id.Name @bottom 0 0
+setmarker labelFlags id.Name 1 1 0
+setmarker minimap id.Name 0 0 0
+makemarker text id.Textbox 0 0 true
+setmarker drawLayer id.Textbox 157 0 0
+setmarker labelFlags id.Textbox 0 1 0
+setmarker minimap id.Textbox 0 0 0
+makemarker quad id.TextboxBackground 0 0 true
+setmarker drawLayer id.TextboxBackground 156 0 0
+setmarker outline id.TextboxBackground 0 0 0
+setmarker minimap id.TextboxBackground 0 0 0
+makemarker shape id.Pinglocation 0 0 true
+setmarker shape id.Pinglocation 4 0 1
+setmarker color id.Pinglocation %ffd37f 0 0
+setmarker drawLayer id.Pinglocation 154 0 0
+makemarker line id.Line.Pinglocation 0 0 true
+setmarker drawLayer id.Line.Pinglocation 153 0 0
+setmarker color id.Line.Pinglocation %8abcd1ad 0 0
+setmarker outline id.Line.Pinglocation 0 0 0
+setmarker minimap id.Line.Pinglocation 0 0 0
+# 施工投影单独挂在世界坐标，收起对话不影响对位
+makemarker texture id.Ghost 0 0 true
+setmarker drawLayer id.Ghost 112 0 0
+setmarker color id.Ghost %ddfaffb8 0 0
+setmarker minimap id.Ghost 0 0 0
+setmarker world id.Ghost 0 0 0
+makemarker shape id.Border 0 0 true
+setmarker rotation id.Border 45 0 0
+setmarker shape id.Border 4 0 1
+setmarker drawLayer id.Border 113 0 0
+setmarker stroke id.Border 0.65 0 0
+setmarker color id.Border %8ee9ffdc 0 0
+setmarker outline id.Border 0 0 0
+setmarker minimap id.Border 0 0 0
+setmarker world id.Border 0 0 0
 
-makemarker shape idFrameBg 0 0 true
-setmarker rotation idFrameBg 45 0 0
-setmarker shape idFrameBg 4 1 0
-setmarker drawLayer idFrameBg 156 0 0
-setmarker color idFrameBg %101c2ae8 0 0
-setmarker outline idFrameBg 0 0 0
-setmarker minimap idFrameBg 0 0 0
-
-makemarker shape idFrame 0 0 true
-setmarker rotation idFrame 45 0 0
-setmarker shape idFrame 4 0 1
-setmarker drawLayer idFrame 156.5 0 0
-setmarker color idFrame %8abcd1 0 0
-setmarker outline idFrame 0 0 0
-setmarker minimap idFrame 0 0 0
-
-makemarker text idName 0 0 true
-setmarker drawLayer idName 157 0 0
-setmarker textAlign idName @bottom 0 0
-setmarker labelFlags idName 1 1 0
-setmarker minimap idName 0 0 0
-
-makemarker text idText 0 0 true
-setmarker drawLayer idText 157 0 0
-setmarker labelFlags idText 0 1 0
-setmarker minimap idText 0 0 0
-
-makemarker quad idBoxBg 0 0 true
-setmarker drawLayer idBoxBg 156 0 0
-setmarker color idBoxBg %0c1622e0 0 0
-setmarker outline idBoxBg 0 0 0
-setmarker minimap idBoxBg 0 0 0
-
-makemarker shape idPing 0 0 true
-setmarker shape idPing 4 0 1
-setmarker rotation idPing 45 0 0
-setmarker color idPing %ffd37f 0 0
-setmarker drawLayer idPing 154 0 0
-setmarker minimap idPing 0 0 0
-
-makemarker line idLine 0 0 true
-setmarker drawLayer idLine 153 0 0
-setmarker color idLine %8abcd1ad 0 0
-setmarker outline idLine 0 0 0
-setmarker minimap idLine 0 0 0
-
-# 世界空间建筑施工虚影 + 发光边框（drawLayer 112..113，收起对话仍保留对位）
-makemarker texture idGhost 0 0 true
-setmarker drawLayer idGhost 112 0 0
-setmarker color idGhost %ddfaffb8 0 0
-setmarker minimap idGhost 0 0 0
-setmarker world idGhost 0 0 0
-
-makemarker shape idBorder 0 0 true
-setmarker rotation idBorder 45 0 0
-setmarker shape idBorder 4 0 1
-setmarker drawLayer idBorder 113 0 0
-setmarker stroke idBorder 0.65 0 0
-setmarker color idBorder %8ee9ffdc 0 0
-setmarker outline idBorder 0 0 0
-setmarker minimap idBorder 0 0 0
-setmarker world idBorder 0 0 0
-
-set english 0
-jump isEn equal @clientLocale "en"
-jump isEn equal @clientLocale "en_US"
-jump isEn equal @clientLocale "en_GB"
-print "[#8abcd1]喻晓暮[]"
-jump flushNm always 0 0
-isEn:
-set english 1
-print "[#8abcd1]Yu Xiaomu[]"
-flushNm:
-setmarker flushText idName 0 0 0
-op add nextBlink @time 3000
+set place -1
+set candidate -1
+set pollAt 0
+set wasDown pressing
+set held 0
+set dragging 0
 set ready 1
+set visible 0
+op add nextBlink @time 3000
+set blinkUntil 0
+set english 0
+jump setEn equal @clientLocale "en"
+jump setEn equal @clientLocale "en_US"
+jump setEn equal @clientLocale "en_GB"
+printflush null
+print "[#8abcd1]喻晓暮[]"
+jump flushName always 0 0
+setEn:
+set english 1
+printflush null
+print "[#8abcd1]Yu Xiaomu[]"
+flushName:
+setmarker flushText id.Name 0 0 0
+set linkAt @time
+set ringing 0
+set face @dp-Yumu-gracias
+# 中途加入（已合闸）直接跳过开局来电展开动画，并屏蔽此前已触发的遗迹/合闸台词
+read joinPh cell1 10
+jump input equal joinPh 0
+set connected 1
+read joinRMask cell1 14
+op shl joinSeen joinRMask 10
+op or seen seen joinSeen
+jump input lessThan joinPh 2
+op or seen seen 1048576
 
 # =========================================================================
-# 3. 鼠标/触屏交互：拖拽头像移位、点头像呼出/收起、点对话窗关闭
+# 1. 开局「收到通讯请求」展开动画（严格对齐 tutorial-story-wp.mlog 5秒时序）
 # =========================================================================
-inputReady:
-sensor ptrX @clientUnit @shootX
-sensor ptrY @clientUnit @shootY
-op sub ptrX ptrX camX
-op sub ptrY ptrY camY
-op div ptrX ptrX cw
-op div ptrY ptrY ch
-op add ptrX ptrX 0.5
-op add ptrY ptrY 0.5
-op sub dx ptrX uiX
-op sub dy ptrY uiY
-op mul dx dx cw
-op mul dy dy ch
+input:
+jump live equal connected 1
+op sub age @time linkAt
+jump online greaterThanEq age 5000
+set wasDown pressing
+set overAvatar 0
+set overBox 0
+set visible 0
+jump draw lessThan age 800
+set visible 1
+jump draw equal ringing 1
+set ringing 1
+playsound false @sfx-uiChat 0.8 1 0 @thisx @thisy 0
+printflush null
+jump ringEn equal english 1
+print "[accent]〈 收到通讯请求 〉[]\n喻晓暮"
+jump ringFlush always 0 0
+ringEn:
+print "[accent]INCOMING CALL[]\nYu Xiaomu"
+ringFlush:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+
+online:
+set connected 1
+set visible 0
+setmarker color id.Frame %8abcd1 0 0
+
+# =========================================================================
+# 2. 鼠标/触屏交互（悬停检测、头像拖拽、点头像切换、点对话窗快进/翻页）
+# =========================================================================
+live:
+sensor pointerX @clientUnit @shootX
+sensor pointerY @clientUnit @shootY
+op sub pointerX pointerX x.camera
+op sub pointerY pointerY y.camera
+op div pointerX pointerX w.camera
+op div pointerY pointerY h.camera
+op add pointerX pointerX 0.5
+op add pointerY pointerY 0.5
+op sub dx pointerX x.UI.set
+op sub dy pointerY y.UI.set
+op mul dx dx w.camera
+op mul dy dy h.camera
 op div dx dx side
 op div dy dy side
-op abs adx dx 0
-op abs ady dy 0
-op max distAv adx ady
-op lessThan overAvatar distAv 0.054
-op sub bdy dy -0.123
-op abs bdy bdy 0
-op lessThan overBox bdy 0.055
-op lessThan inBoxX adx 0.233
-op land overBox overBox inBoxX
+op abs dx dx 0
+op abs dy dy 0
+op max distance dx dy
+op lessThan overAvatar distance 0.054
+op sub dy dy 0.123
+op abs dy dy 0
+op lessThan overBox dy 0.055
+op lessThan inside dx 0.233
+op land overBox overBox inside
+op lessThan below pointerY y.UI.set
+op land overBox overBox below
 op land overBox overBox visible
 
-set clickedAv 0
-set clickedBox 0
+set clicked 0
+set advance 0
 jump released equal pressing 0
 jump moving equal wasDown 1
 set held 0
 set dragging 0
-jump checkBoxDown equal overAvatar 0
+jump checkBox equal overAvatar 0
 set held 1
-op sub offX uiX ptrX
-op sub offY uiY ptrY
-jump pollScene always 0 0
-checkBoxDown:
-jump pollScene equal overBox 0
+op sub offsetX x.UI.set pointerX
+op sub offsetY y.UI.set pointerY
+jump events always 0 0
+checkBox:
+jump events equal overBox 0
 set held 2
-jump pollScene always 0 0
+jump events always 0 0
 moving:
-jump pollScene notEqual held 1
-jump doDrag equal dragging 1
-op add mvX ptrX offX
-op add mvY ptrY offY
-op sub mvX mvX uiX
-op sub mvY mvY uiY
-op mul mvX mvX cw
-op mul mvY mvY ch
-op len moved mvX mvY
-op mul thresh side 0.009
-jump pollScene lessThan moved thresh
-doDrag:
+jump events notEqual held 1
+jump drag equal dragging 1
+op add moveX pointerX offsetX
+op add moveY pointerY offsetY
+op sub moveX moveX x.UI.set
+op sub moveY moveY y.UI.set
+op mul moveX moveX w.camera
+op mul moveY moveY h.camera
+op len moved moveX moveY
+op mul threshold side 0.009
+jump events lessThan moved threshold
+drag:
 set dragging 1
-op add uiX ptrX offX
-op add uiY ptrY offY
-op max uiX uiX 0.245
-op min uiX uiX 0.755
-op max uiY uiY 0.25
-op min uiY uiY 0.87
-jump pollScene always 0 0
+op add x.UI.set pointerX offsetX
+op add y.UI.set pointerY offsetY
+op max x.UI.set x.UI.set 0.245
+op min x.UI.set x.UI.set 0.755
+op max y.UI.set y.UI.set 0.25
+op min y.UI.set y.UI.set 0.87
+jump events always 0 0
 released:
-jump pollScene equal wasDown 0
-jump resetHeld equal dragging 1
-jump relBox notEqual held 1
-set clickedAv overAvatar
-jump resetHeld always 0 0
-relBox:
-jump resetHeld notEqual held 2
-set clickedBox overBox
-resetHeld:
+jump events equal wasDown 0
+jump resetPress equal dragging 1
+jump releaseBox notEqual held 1
+set clicked overAvatar
+jump resetPress always 0 0
+releaseBox:
+jump resetPress notEqual held 2
+jump resetPress equal overBox 0
+jump more equal finished 1
+set skip 1
+jump resetPress always 0 0
+more:
+set advance 1
+resetPress:
 set held 0
 set dragging 0
 
 # =========================================================================
-# 4. 现场上下文与建筑指引检测（每 6 帧采样，稳定两次切换防闪烁）
+# 3. 每 6 帧现场与建筑指引采样（防抖两次切换 + 精准施工虚影与缺口检测）
 # =========================================================================
-pollScene:
+events:
 set wasDown pressing
-jump handleInput lessThan @tick pollAt
+jump interact lessThan @tick pollAt
 op add pollAt @tick 6
 
 set found 0
 set ghost null
-set gShowBorder 0
-set gSpan 3
-set gx 224
-set gy 224
-set wantPin 0
-set wPinX 0
-set wPinY 0
+set angle 0
+set span 1
+set gx 0
+set gy 0
 
 read cOpen cell1 10
 read cRMask cell1 14
@@ -407,114 +298,130 @@ read cFirstTide cell1 11
 read cMs cell1 12
 read cWin cell1 13
 
-# 优先 1：通关尾声 (scene 13)
-jump chkOpenPhase notEqual cWin 1
-set found 13
-jump debounce always 0 0
+# 优先 1：通关尾声 (scene 19)
+jump chkRelit notEqual cWin 1
+set found 19
+jump stable always 0 0
 
-# 优先 2：开局登岛三步建筑指引（收核 -> 上车 -> 中心泊位虚影展开）
+# 优先 2：刚复燃了某座外围遗迹 -> 播报喻晓暮 1 句简短反应 (scenes 10..14)
+# 直接用个人 seen 位掩码判重（避免防抖两次采样时被过早吞掉）
+chkRelit:
+op and b0 cRMask 1
+jump relitSW equal b0 0
+op and s10 seen 1024
+jump relitSW notEqual s10 0
+set found 10
+jump stable always 0 0
+relitSW:
+op and b1 cRMask 2
+jump relitNE equal b1 0
+op and s11 seen 2048
+jump relitNE notEqual s11 0
+set found 11
+jump stable always 0 0
+relitNE:
+op and b2 cRMask 4
+jump relitE equal b2 0
+op and s12 seen 4096
+jump relitE notEqual s12 0
+set found 12
+jump stable always 0 0
+relitE:
+op and b3 cRMask 8
+jump relitSE equal b3 0
+op and s13 seen 8192
+jump relitSE notEqual s13 0
+set found 13
+jump stable always 0 0
+relitSE:
+op and b4 cRMask 16
+jump chkOpenPhase equal b4 0
+op and s14 seen 16384
+jump chkOpenPhase notEqual s14 0
+set found 14
+jump stable always 0 0
+
+# 优先 3：开局登岛三步建筑指引 (scenes 1..4)
 chkOpenPhase:
-jump chkLiveContext equal cOpen 1
-# 检查是否已有转运中的 MCV
+jump chkGridLit greaterThanEq cOpen 1
+
 set mcvUnit null
-jump chkPierCore strictEqual @dp-aleph null
+jump chkPierStep strictEqual @dp-aleph null
 fetch unit mcvUnit @sharded 0 @dp-aleph
 jump chkMcvStep notEqual mcvUnit null
-chkPierCore:
-# 无 MCV：若仍在南堤附近，提示收核或直接飞中心泊位展开
+chkPierStep:
+# 仍在南堤区域提示收核（保留南堤核心黄菱形）；北飞至主岛附近则投射中心泊位虚影
 set found 1
-set wantPin 1
-set wPinX 224
-set wPinY 92
-set gShowBorder 1
-set gx 224
-set gy 92
-set gSpan 3
-jump chkNearCenter lessThan py 150
-# 玩家已飞到中心广场上方：直接投影中心 @core-shard 施工虚影！
+jump stable lessThan py 160
 set found 3
-set wPinX 224
-set wPinY 224
 set ghost @core-shard
 set gx 224
 set gy 224
-set gSpan 3
-jump debounce always 0 0
+set span 3
+set angle 0
+jump stable always 0 0
 
 chkMcvStep:
-sensor myUnitType @clientUnit @type
-jump chkMcvDeploy equal myUnitType @dp-aleph
-# 未驾驶 MCV：遥测线直接钉住移动中的 MCV
+sensor myType @clientUnit @type
+jump chkPilot equal myType @dp-aleph
+# 未驾驶 MCV：检查是否队友已在开
+sensor mcvCtrl mcvUnit @controlled
+jump chkTeammate equal mcvCtrl @ctrlPlayer
 set found 2
-set wantPin 1
-sensor wPinX mcvUnit @x
-sensor wPinY mcvUnit @y
-set gShowBorder 1
+jump stable always 0 0
+chkTeammate:
+set found 4
+set ghost @core-shard
 set gx 224
 set gy 224
-set ghost @core-shard
-set gSpan 3
-jump debounce always 0 0
-
-chkMcvDeploy:
-# 正在驾驶 MCV：在中心广场 (224,224) 投影 @core-shard 施工虚影 + 发光框！
+set span 3
+set angle 0
+jump stable always 0 0
+chkPilot:
 set found 3
-set wantPin 1
-set wPinX 224
-set wPinY 224
-set ghost @core-shard
-set gShowBorder 1
-set gx 224
-set gy 224
-set gSpan 3
-jump debounce always 0 0
-
-chkNearCenter:
-# 同时在中心广场预留施工虚影提示落点
 set ghost @core-shard
 set gx 224
 set gy 224
-set gSpan 3
-set gShowBorder 1
-jump debounce always 0 0
+set span 3
+set angle 0
+jump stable always 0 0
 
-# 优先 3：开波后现场上下文（首次涨潮预警 / 5座外围遗迹就近建筑指引 / 波次节点）
-chkLiveContext:
-# 3a. 首次涨潮矿洲提醒 (scene 9)
+# 阶段 1/2：全图展开后亮灯合闸反应 (scene 20)
+chkGridLit:
+jump chkFirstTide notEqual cOpen 2
+op and seenLit seen 1048576
+jump chkFirstTide notEqual seenLit 0
+set found 20
+jump stable always 0 0
+
+# 首次涨潮矿洲提醒 (scene 15)
+chkFirstTide:
 jump chkRuinZones notEqual cFirstTide 1
-op and seen9 seenMask 512
-jump chkRuinZones notEqual seen9 0
-set found 9
-set wantPin 1
-set wPinX 170
-set wPinY 304
-set gShowBorder 1
-set gx 170
-set gy 304
-set gSpan 6
-jump debounce always 0 0
+op and seen15 seen 32768
+jump chkRuinZones notEqual seen15 0
+set found 15
+jump stable always 0 0
 
-# 3b. 五座外围遗迹岛就近建筑指引（玩家飞近未修复遗迹时，直接在关键接电点投影发光框 + 虚影）
+# 5 座外围遗迹岛就近精准施工虚影指引 (scenes 5..9)
 chkRuinZones:
-# NW 深炉残站 (112, 330) -> 接电点 (118, 336)
+# (1) NW 深炉残站 (112,330)：冷却管缺口 (95,324) 朝东 @pulse-conduit
 op and bitNW cRMask 1
 jump chkSW notEqual bitNW 0
 op sub rdx px 112
 op abs rdx rdx 0
 op sub rdy py 330
 op abs rdy rdy 0
-jump chkSW greaterThan rdx 34
-jump chkSW greaterThan rdy 34
-set found 4
-set wantPin 1
-set wPinX 118
-set wPinY 336
-set gShowBorder 1
-set gx 118
-set gy 336
-set gSpan 2
-jump debounce always 0 0
+jump chkSW greaterThan rdx 36
+jump chkSW greaterThan rdy 36
+set found 5
+set gx 95
+set gy 324
+set span 1
+set ghost @pulse-conduit
+set angle 0
+jump stable always 0 0
 
+# (2) SW 向光旧坞 (102,136)：码头正中配电缺口 (103.5, 143.5) @power-node-large (2x2，同时覆及左右维修塔与大节点)
 chkSW:
 op and bitSW cRMask 2
 jump chkNE notEqual bitSW 0
@@ -522,18 +429,17 @@ op sub rdx px 102
 op abs rdx rdx 0
 op sub rdy py 136
 op abs rdy rdy 0
-jump chkNE greaterThan rdx 34
-jump chkNE greaterThan rdy 34
-set found 5
-set wantPin 1
-set wPinX 115
-set wPinY 146
-set gShowBorder 1
-set gx 115
-set gy 146
-set gSpan 2
-jump debounce always 0 0
+jump chkNE greaterThan rdx 36
+jump chkNE greaterThan rdy 36
+set found 6
+set gx 103.5
+set gy 143.5
+set span 2
+set ghost @power-node-large
+set angle 0
+jump stable always 0 0
 
+# (3) NE 天穹环台 (338,334)：北侧供能缺口 (338.5, 344.5) @power-node-large (2x2)
 chkNE:
 op and bitNE cRMask 4
 jump chkE notEqual bitNE 0
@@ -541,18 +447,17 @@ op sub rdx px 338
 op abs rdx rdx 0
 op sub rdy py 334
 op abs rdy rdy 0
-jump chkE greaterThan rdx 34
-jump chkE greaterThan rdy 34
-set found 6
-set wantPin 1
-set wPinX 347
-set wPinY 343
-set gShowBorder 1
-set gx 347
-set gy 343
-set gSpan 2
-jump debounce always 0 0
+jump chkE greaterThan rdx 36
+jump chkE greaterThan rdy 36
+set found 7
+set gx 338.5
+set gy 344.5
+set span 2
+set ghost @power-node-large
+set angle 0
+jump stable always 0 0
 
+# (4) E 万机旧廊 (358,214)：总线北端缺口 (358, 224) @power-node (1x1)
 chkE:
 op and bitE cRMask 8
 jump chkSE notEqual bitE 0
@@ -560,18 +465,17 @@ op sub rdx px 358
 op abs rdx rdx 0
 op sub rdy py 214
 op abs rdy rdy 0
-jump chkSE greaterThan rdx 34
-jump chkSE greaterThan rdy 34
-set found 7
-set wantPin 1
-set wPinX 364
-set wPinY 208
-set gShowBorder 1
-set gx 364
-set gy 208
-set gSpan 2
-jump debounce always 0 0
+jump chkSE greaterThan rdx 36
+jump chkSE greaterThan rdy 36
+set found 8
+set gx 358
+set gy 224
+set span 1
+set ghost @power-node
+set angle 0
+jump stable always 0 0
 
+# (5) SE 守望礁垒 (332,110)：仓库到浪涌炮台供弹带缺口 (331, 112) 朝南 @titanium-conveyor (1x1)
 chkSE:
 op and bitSE cRMask 16
 jump chkWaveCues notEqual bitSE 0
@@ -579,366 +483,464 @@ op sub rdx px 332
 op abs rdx rdx 0
 op sub rdy py 110
 op abs rdy rdy 0
-jump chkWaveCues greaterThan rdx 34
-jump chkWaveCues greaterThan rdy 34
-set found 8
-set wantPin 1
-set wPinX 337
-set wPinY 115
-set gShowBorder 1
-set gx 337
-set gy 115
-set gSpan 2
-jump debounce always 0 0
+jump chkWaveCues greaterThan rdx 36
+jump chkWaveCues greaterThan rdy 36
+set found 9
+set gx 331
+set gy 112
+set span 1
+set ghost @titanium-conveyor
+set angle 270
+jump stable always 0 0
 
 chkWaveCues:
-jump chkW60Cue lessThan cMs 40
-op and seen10 seenMask 1024
-jump chkW60Cue notEqual seen10 0
-set found 10
-jump debounce always 0 0
-chkW60Cue:
-jump chkW90Cue lessThan cMs 60
-op and seen11 seenMask 2048
-jump chkW90Cue notEqual seen11 0
-set found 11
-jump debounce always 0 0
-chkW90Cue:
-jump debounce lessThan cMs 90
-op and seen12 seenMask 4096
-jump debounce notEqual seen12 0
-set found 12
+jump chkW60 lessThan cMs 40
+op and seen16 seen 65536
+jump chkW60 notEqual seen16 0
+set found 16
+jump stable always 0 0
+chkW60:
+jump chkW90 lessThan cMs 60
+op and seen17 seen 131072
+jump chkW90 notEqual seen17 0
+set found 17
+jump stable always 0 0
+chkW90:
+jump stable lessThan cMs 90
+op and seen18 seen 262144
+jump stable notEqual seen18 0
+set found 18
 
 # =========================================================================
-# 5. 施工虚影渲染与场景去重（虚影在占地空闲时亮起；边框常亮提示接电点）
+# 4. 逐格占地净空检测 + 施工虚影渲染（1:1 对齐 tutorial-story-wp.mlog）
 # =========================================================================
-debounce:
-set showGhost 0
-jump applyBorder strictEqual ghost null
-getblock block gChk gx gy
-jump applyBorder notEqual gChk @air
-set showGhost 1
-setmarker texture idGhost 0 ghost 0
-setmarker textureSize idGhost gSpan gSpan 0
-setmarker pos idGhost gx gy 0
-applyBorder:
-setmarker world idGhost showGhost 0 0
-setmarker world idBorder gShowBorder 0 0
-jump checkMatch equal gShowBorder 0
-setmarker pos idBorder gx gy 0
-op mul bRad gSpan 5.657
-setmarker radius idBorder bRad 0 0
-
-checkMatch:
-jump handleInput equal found candidate
+stable:
+set projection 0
+jump project strictEqual ghost null
+op div halfSpan span 2
+op sub left gx halfSpan
+op sub bottom gy halfSpan
+op ceil left left 0
+op ceil bottom bottom 0
+op add right left span
+op add top bottom span
+set iy bottom
+row:
+set ix left
+column:
+getblock block tile ix iy
+jump project notEqual tile @air
+op add ix ix 1
+jump column lessThan ix right
+op add iy iy 1
+jump row lessThan iy top
+set projection 1
+setmarker texture id.Ghost 0 ghost 0
+setmarker textureSize id.Ghost span span 0
+setmarker rotation id.Ghost angle 0 0
+setmarker pos id.Ghost gx gy 0
+setmarker pos id.Border gx gy 0
+op mul borderRad span 5.657
+setmarker radius id.Border borderRad 0 0
+project:
+setmarker world id.Ghost projection 0 0
+setmarker world id.Border projection 0 0
+jump matching equal found candidate
 set candidate found
-jump handleInput always 0 0
-
-# =========================================================================
-# 6. 交互响应：点对话窗收起，点头像切换/重听当前上下文指引
-# =========================================================================
-handleInput:
-jump checkAvClick equal clickedBox 0
-set visible 0
-jump checkAutoScene always 0 0
-
-checkAvClick:
-jump checkAutoScene equal clickedAv 0
-jump hideByAv equal visible 1
-set activeScene candidate
-op max activeScene activeScene 0
-jump emitScene always 0 0
-hideByAv:
-set visible 0
-jump drawAll always 0 0
-
-checkAutoScene:
-jump checkTimeout equal candidate place
+jump interact always 0 0
+matching:
+jump interact equal place candidate
 set place candidate
-jump checkTimeout lessThanEq place 0
-# 场景 1..3（开局登岛操作）切换时总是提示；其余剧情/遗迹指引按 seenMask 去重
-jump triggerScene lessThanEq place 3
-op shl sBit 1 place
-op and wasSeen seenMask sBit
-jump checkTimeout notEqual wasSeen 0
-op or seenMask seenMask sBit
-triggerScene:
-set activeScene place
-jump emitScene always 0 0
-
-checkTimeout:
-jump drawAll equal visible 0
-jump drawAll lessThan @time cueUntil
 set visible 0
-jump drawAll always 0 0
+jump interact equal place 0
+# 开局操作指引 (1..4) 允许反复提醒；其余场景按个人 seen 位掩码去重
+jump begin lessThanEq place 4
+op shl mask 1 place
+op and readAlready seen mask
+jump interact notEqual readAlready 0
+op or seen seen mask
+jump begin always 0 0
 
 # =========================================================================
-# 7. 双语台词分发（严格延续《退潮以后》口语短句风格）
+# 5. 点击交互与逐字打字机播控（完全对齐 tutorial-story-wp.mlog）
 # =========================================================================
-emitScene:
-printflush null
-set hasPin wantPin
-set pinX wPinX
-set pinY wPinY
-jump s1 equal activeScene 1
-jump s2 equal activeScene 2
-jump s3 equal activeScene 3
-jump s4 equal activeScene 4
-jump s5 equal activeScene 5
-jump s6 equal activeScene 6
-jump s7 equal activeScene 7
-jump s8 equal activeScene 8
-jump s9 equal activeScene 9
-jump s10 equal activeScene 10
-jump s11 equal activeScene 11
-jump s12 equal activeScene 12
-jump s13 equal activeScene 13
+interact:
+jump playback equal clicked 0
+jump close equal visible 1
+begin:
+set scene place
+op max scene scene 0
+set beat 0
+jump choose always 0 0
 
-# Scene 0: 空闲点头像
-set baseFace @dp-Yumu-gracias
-set hasPin 0
-jump s0e equal english 1
-print "找我呀？我在呢。\n点对话窗收起，拖头像能挪位置。"
-jump flushCue always 0 0
-s0e:
-print "Need me? I'm here.\nTap the box to close, drag me to move."
-jump flushCue always 0 0
+playback:
+jump draw equal visible 0
+jump proceed equal advance 1
+jump refresh equal finished 0
+jump draw lessThan @time expires
+proceed:
+jump close equal last 1
+op add beat beat 1
+choose:
+set visible 1
+set skip 0
+set finished 0
+set letters 0
+set nextLetter @time
+set pin 0
+set last 1
+set face @dp-Yumu
 
-# Scene 1: 南防波堤收核
-s1:
-set baseFace @dp-Yumu-working
-jump s1e equal english 1
-print "在空地按住射击，准星移到核心上停半秒。\n收成移动核心，沿桥往北开。"
-jump flushCue always 0 0
-s1e:
-print "Fire on empty ground, drag onto the core\nfor 0.5 s to pack an MCV, then head north."
-jump flushCue always 0 0
+# 场景台词与表情/标点分发
+jump sc1 equal scene 1
+jump sc2 equal scene 2
+jump sc3 equal scene 3
+jump sc4 equal scene 4
+jump sc5 equal scene 5
+jump sc6 equal scene 6
+jump sc7 equal scene 7
+jump sc8 equal scene 8
+jump sc9 equal scene 9
+jump sc10 equal scene 10
+jump sc11 equal scene 11
+jump sc12 equal scene 12
+jump sc13 equal scene 13
+jump sc14 equal scene 14
+jump sc15 equal scene 15
+jump sc16 equal scene 16
+jump sc17 equal scene 17
+jump sc18 equal scene 18
+jump sc19 equal scene 19
+jump sc20 equal scene 20
 
-# Scene 2: 接管 MCV
-s2:
-set baseFace @dp-Yumu-working
-jump s2m equal @clientMobile 1
-jump s2e equal english 1
-print "按住 Ctrl 点车，接管 MCV。\n沿琥珀堤道往北开进广场。"
-jump flushCue always 0 0
-s2e:
-print "Ctrl-click the MCV to board.\nDrive north along the amber causeway."
-jump flushCue always 0 0
-s2m:
-jump s2me equal english 1
-print "双击车身就能接管 MCV。\n沿琥珀堤道往北开进广场。"
-jump flushCue always 0 0
-s2me:
-print "Double-tap the MCV to board.\nDrive north along the amber causeway."
-jump flushCue always 0 0
+# Scene 0: 空闲点击头像（2 句可点快进）
+jump sc0b1 equal beat 1
+set last 0
+set face @dp-Yumu-gracias
+select line equal english 1 "Need me?\nI'm here." "找我呀？\n我在呢。"
+jump speak always 0 0
+sc0b1:
+set face @dp-Yumu-working
+select line equal english 1 "Tap to skip ahead.\nIn the way? Drag me aside." "点一下对白就能快进。\n挡住你了？拖我一下。"
+jump speak always 0 0
+
+# Scene 1: 南防波堤收核（2 句）
+sc1:
+set pin 1
+set x.Ping 224
+set y.Ping 92
+set face @dp-Yumu-working
+jump sc1b1 equal beat 1
+set last 0
+select line equal english 1 "Tapping opens storage.\nStart firing on empty ground." "点核心会开物品菜单。\n在空地按住射击，别松手。"
+jump speak always 0 0
+sc1b1:
+select line equal english 1 "Slide onto the core.\nHold for half a second." "准星移到核心上，停半秒。\n收成移动核心再往北开。"
+jump speak always 0 0
+
+# Scene 2: 接管 MCV（电脑/手机自适应，遥测线盯住移动中的 MCV）
+sc2:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 224
+set y.Ping 120
+jump sc2mcv strictEqual @dp-aleph null
+fetch unit trackMcv @sharded 0 @dp-aleph
+jump sc2mcv strictEqual trackMcv null
+sensor x.Ping trackMcv @x
+sensor y.Ping trackMcv @y
+sc2mcv:
+jump sc2mob equal @clientMobile 1
+select line equal english 1 "Ctrl-click the MCV.\nDrive north over the bridge." "按住 Ctrl 点车，接管 MCV。\n沿琥珀长桥往北开。"
+jump speak always 0 0
+sc2mob:
+select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身就能接管 MCV。\n沿琥珀长桥往北开。"
+jump speak always 0 0
 
 # Scene 3: 中心泊位虚影展开
-s3:
-set baseFace @dp-Yumu-working
-jump s3e equal english 1
-print "把车停进中心虚影，瞄准正中间。\n按住射击一秒，展开核心。"
-jump flushCue always 0 0
-s3e:
-print "Park on the centre outline. Aim at\nthe middle and fire for 1 s to deploy."
-jump flushCue always 0 0
+sc3:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 224
+set y.Ping 224
+select line equal english 1 "Park on the outline. Aim at\nthe centre and fire for 1 s." "把车停进虚影，瞄准正中间。\n按住射击一秒，展开核心。"
+jump speak always 0 0
 
-# Scene 4: NW 深炉残站接电指引
-s4:
-set baseFace @dp-Yumu-working
-jump s4e equal english 1
-print "深炉残站就在这儿。\n给标出的大节点通电，热力站就能复燃。"
-jump flushCue always 0 0
-s4e:
-print "That's the Deep Furnace.\nPower the marked node to bring it back online."
-jump flushCue always 0 0
+# Scene 4: 队友正在开 MCV
+sc4:
+set face @dp-Yumu
+set pin 1
+set x.Ping 224
+set y.Ping 224
+select line equal english 1 "Someone's driving the MCV.\nYou can fly ahead to the plaza." "有人开车了。\n你先飞去中心广场吧。"
+jump speak always 0 0
 
-# Scene 5: SW 向光旧坞接电指引
-s5:
-set baseFace @dp-Yumu-working
-jump s5e equal english 1
-print "向光旧坞的龙门还断着电。\n接上这颗大节点，船坞维修塔就能重启。"
-jump flushCue always 0 0
-s5e:
-print "Sunward Drydock is unpowered.\nLink that node to restart the repair bay."
-jump flushCue always 0 0
+# Scene 5: NW 深炉残站精准缺口虚影
+sc5:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 95
+set y.Ping 324
+select line equal english 1 "A Pulse Conduit's missing here.\nFit it facing east, or power the node." "西侧管线缺节脉冲导管，箭头朝东。\n补上它或给大节点通电就能复燃。"
+jump speak always 0 0
 
-# Scene 6: NE 天穹环台接电指引
-s6:
-set baseFace @dp-Yumu-working
-jump s6e equal english 1
-print "天穹环台就差主网供电。\n接通这颗大节点，中间底座就能重新校准。"
-jump flushCue always 0 0
-s6e:
-print "Sky-Ring Platform just needs grid power.\nLink that node to recalibrate the centre plinth."
-jump flushCue always 0 0
+# Scene 6: SW 向光旧坞精准缺口虚影
+sc6:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 103.5
+set y.Ping 143.5
+select line equal english 1 "Sunward Drydock's unpowered.\nDrop a Large Node on the outline." "向光旧坞还断着电呢。\n在虚影补颗大节点，接通维修塔。"
+jump speak always 0 0
 
-# Scene 7: E 万机旧廊接电指引
-s7:
-set baseFace @dp-Yumu-working
-jump s7e equal english 1
-print "万机旧廊的算子总线断着呢。\n给这颗大节点通电，就能接管中继站。"
-jump flushCue always 0 0
-s7e:
-print "Myriad Relay's bus is offline.\nPower the marked node to reclaim the relay."
-jump flushCue always 0 0
+# Scene 7: NE 天穹环台精准缺口虚影
+sc7:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 338.5
+set y.Ping 344.5
+select line equal english 1 "Sky-Ring needs grid power.\nPlace a Large Node on the outline." "天穹环台就差主网供电。\n虚影处补颗大节点，校准中间底座。"
+jump speak always 0 0
 
-# Scene 8: SE 守望礁垒接电/供弹指引
-s8:
-set baseFace @dp-Yumu-working
-jump s8e equal english 1
-print "守望礁垒的火控还留着。\n给大节点通电，或往仓库塞弹药都能重启。"
-jump flushCue always 0 0
-s8e:
-print "Watch Bastion's fire-control is intact.\nPower the node or load the vault to activate."
-jump flushCue always 0 0
+# Scene 8: E 万机旧廊精准缺口虚影
+sc8:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 358
+set y.Ping 224
+select line equal english 1 "Myriad Relay's bus is broken.\nBridge power on the outline." "万机旧廊的算子总线断着。\n虚影这格补颗节点就能接管。"
+jump speak always 0 0
 
-# Scene 9: 首次涨潮预警
-s9:
-set baseFace @dp-Yumu-working
-jump s9e equal english 1
-print "沙洲要涨水了。\n趁没淹，把上面的钻头先挪走。"
-jump flushCue always 0 0
-s9e:
-print "The sandbars are going under.\nPull your drills off before the water hits."
-jump flushCue always 0 0
+# Scene 9: SE 守望礁垒精准缺口虚影
+sc9:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 331
+set y.Ping 112
+select line equal english 1 "Feed belt's missing one tile south.\nFit it or power the node to wake it." "仓库到炮台缺节朝南的钛带。\n补上它，或通电装弹就能重启。"
+jump speak always 0 0
 
-# Scene 10: W40
-s10:
-set baseFace @dp-Yumu-confused
-jump s10e equal english 1
-print "外海那些机器把咱们当成漏电了。\n现在连空军都派出来了。"
-jump flushCue always 0 0
-s10e:
-print "Those offshore units thought we were a leak.\nNow they're sending aircraft."
-jump flushCue always 0 0
+# Scenes 10..14: 五座遗迹复燃时喻晓暮的 1 句简短反应
+sc10:
+set face @dp-Yumu-gracias
+select line equal english 1 "Hear that? The furnace is warm again.\nThe island's getting brighter too." "听，深炉那边热起来了。\n整座岛都跟着亮了些。"
+jump speak always 0 0
+sc11:
+set face @dp-Yumu-gracias
+select line equal english 1 "Drydock gantries are back online.\nShips can hold this flank now." "向光旧坞的龙门亮了。\n南湾这头好守多了。"
+jump speak always 0 0
+sc12:
+set face @dp-Yumu-gracias
+select line equal english 1 "The Sky-Ring plinth locked in.\nWe can route warp lines from here." "天穹环台底座校准好了。\n这下近岸跃迁线也能用了。"
+jump speak always 0 0
+sc13:
+set face @dp-Yumu
+select line equal english 1 "Relay bus is humming.\nIt kept running all these years." "万机旧廊通上了。\n难怪空了这么久还没散架。"
+jump speak always 0 0
+sc14:
+set face @dp-Yumu-gracias
+select line equal english 1 "Bastion turrets are tracking.\nGood timing before the next tide." "守望礁垒的炮口转起来了。\n正好接下一波涨潮。"
+jump speak always 0 0
 
-# Scene 11: W60
-s11:
-set baseFace @dp-Yumu
-jump s11e equal english 1
-print "四千多回涨退潮。\n这城还真一直留着灯。"
-jump flushCue always 0 0
-s11e:
-print "Over four thousand tides.\nAnd the city still kept the lights on."
-jump flushCue always 0 0
+# Scene 15: 首次涨潮预警反应
+sc15:
+set face @dp-Yumu-working
+set pin 1
+set x.Ping 170
+set y.Ping 304
+select line equal english 1 "The sandbars are going under.\nPull your drills off before it floods." "沙洲要涨水了。\n趁没淹，把上面的钻头先挪走。"
+jump speak always 0 0
 
-# Scene 12: W90
-s12:
-set baseFace @dp-Yumu-working
-jump s12e equal english 1
-print "最后一批了，稳住中心广场。\n别让它把这儿的灯掐了。"
-jump flushCue always 0 0
-s12e:
-print "Last push. Hold the central plaza.\nDon't let it cut the lights."
-jump flushCue always 0 0
+# Scenes 16..19: W40 / W60 / W90 / 通关反应
+sc16:
+set face @dp-Yumu-confused
+select line equal english 1 "They thought we were a leak.\nNow they're sending aircraft." "外海那些机器把咱们当成漏电了。\n现在连空军都派出来了。"
+jump speak always 0 0
+sc17:
+set face @dp-Yumu
+select line equal english 1 "Over four thousand tides.\nAnd the city still kept the lights on." "四千多回涨退潮。\n这城还真一直留着灯。"
+jump speak always 0 0
+sc18:
+set face @dp-Yumu-working
+select line equal english 1 "Last push. Hold the plaza.\nDon't let it cut the lights." "最后一批了，稳住中心广场。\n别让它把这儿的灯掐了。"
+jump speak always 0 0
+sc19:
+set face @dp-Yumu-gracias
+select line equal english 1 "Quiet out there now.\nThis time, the lights are ours." "外头安静了。\n这回的灯，算咱们自己点着的。"
+jump speak always 0 0
 
-# Scene 13: 通关
-s13:
-set baseFace @dp-Yumu-gracias
-jump s13e equal english 1
-print "外头安静了。\n这回的灯，算咱们自己点着的。"
-jump flushCue always 0 0
-s13e:
-print "Quiet out there now.\nThis time, the lights are ours."
+# Scene 20: 中心合闸 + 全图展开亮灯后的反应
+sc20:
+set face @dp-Yumu-gracias
+select line equal english 1 "The lights came back on.\nLook—five old islands out in the bay." "灯亮起来了。\n瞧，外海还有五座旧遗迹岛。"
 
-flushCue:
-setmarker flushText idText 0 0 0
-set visible 1
-op add cueUntil @time 12000
-playsound false @sfx-uiChat 0.7 1 0 @thisx @thisy 0
+# 逐字打字机逻辑（严格对齐 tutorial-story-wp.mlog，null 终止不依赖字符串 @size）
+speak:
+set letters 0
+set nextLetter @time
+refresh:
+jump draw equal visible 0
+jump typeAll equal skip 1
+jump draw lessThan @time nextLetter
+select interval equal english 1 32 58
+op add nextLetter @time interval
+op add letters letters 1
+jump slice always 0 0
+typeAll:
+set letters 120
+slice:
+printflush null
+set ci 0
+typeLoop:
+read ch line ci
+jump doneLine strictEqual ch null
+printchar ch
+op add ci ci 1
+jump typeLoop lessThan ci letters
+jump doneLine greaterThanEq ci 120
+jump flushTxt always 0 0
+doneLine:
+set finished 1
+set skip 0
+select hold equal last 1 6500 3200
+op add expires @time hold
+flushTxt:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+
+close:
+set visible 0
 
 # =========================================================================
-# 8. 渲染副官 HUD（含自动眨眼、常驻可点击小头像与遥测连线）
+# 6. 1:1 复刻《退潮以后》几何投影与渲染（像素尺度 radius/stroke + 悬停反馈）
 # =========================================================================
-drawAll:
-# 自动眨眼（每 ~3.2s 眨眼 140ms）；未加载 DP 立绘时自动降级为原版 @alpha，避免 oh no 缺图
-set drawFace baseFace
-jump chkBlinkStart lessThan @time blinkUntil
-set drawFace @dp-Yumu-blinking
-jump setPortrait always 0 0
-chkBlinkStart:
-jump setPortrait lessThan @time nextBlink
-op add blinkUntil @time 140
-op add nextBlink @time 3200
-set drawFace @dp-Yumu-blinking
-setPortrait:
-jump useFallback strictEqual drawFace null
-setmarker texture id 0 drawFace 0
-jump afterPortrait always 0 0
-useFallback:
+draw:
+op sub x x.UI.set 0.5
+op sub y y.UI.set 0.5
+op mul x x w.camera
+op mul y y h.camera
+op add x x x.camera
+op add y y y.camera
+setmarker pos id x y 0
+setmarker pos id.Frame.button x y 0
+setmarker pos id.Frame x y 0
+op mul size side 0.098
+op mul radius side 0.563
+op mul thickness side 0.015
+set avatarH size
+set reveal 1
+jump scaled equal connected 1
+op sub reveal age 4050
+op div reveal reveal 150
+op max reveal reveal 0
+op min reveal reveal 1
+op mul avatarH size reveal
+scaled:
+op greaterThan showFace reveal 0
+setmarker world id showFace 0 0
+setmarker textureSize id size avatarH 0
+setmarker radius id.Frame.button radius 0 0
+setmarker radius id.Frame radius 0 0
+setmarker stroke id.Frame thickness 0 0
+select bg equal overAvatar 1 %415963ff %1a2636ed
+jump baseTint equal connected 1
+op div fade age 800
+op min fade fade 1
+op mul opacity fade 0.8
+packcolor frameTint 0.54 0.63 0.91 opacity
+setmarker color id.Frame frameTint 0 0
+op mul opacity fade 0.4
+packcolor bg 0.10 0.15 0.21 opacity
+baseTint:
+setmarker color id.Frame.button bg 0 0
+select portrait equal visible 1 face @dp-Yumu
+jump show equal connected 0
+jump blink equal overAvatar 0
+jump blink equal visible 1
+set portrait @dp-Yumu-confused
+blink:
+jump eyes lessThan @time nextBlink
+op rand delay 2500 0
+op add delay delay 2600
+op add nextBlink @time delay
+op add blinkUntil @time 110
+eyes:
+jump show greaterThanEq @time blinkUntil
+set portrait @dp-Yumu-blinking
+show:
+jump portraitFallback strictEqual portrait null
+setmarker texture id 0 portrait 0
+jump showNameTag always 0 0
+portraitFallback:
 setmarker texture id 0 @alpha 0
-afterPortrait:
-
-# 头像框常驻可见（方便随时点头像呼出当前建筑指引或拖拽移位）
-setmarker world idFrameBg 1 0 0
-setmarker world idFrame 1 0 0
-setmarker world id 1 0 0
-setmarker world idName 1 0 0
-setmarker world idBoxBg visible 0 0
-setmarker world idText visible 0 0
-op land showPin visible hasPin
-setmarker world idPing showPin 0 0
-setmarker world idLine showPin 0 0
-
-op sub ox uiX 0.5
-op mul ox ox cw
-op add ax camX ox
-op sub oy uiY 0.5
-op mul oy oy ch
-op add ay camY oy
-
-op mul avRad side 0.048
-op mul avTex side 0.066
-setmarker pos idFrameBg ax ay 0
-setmarker radius idFrameBg avRad 0 0
-setmarker pos idFrame ax ay 0
-setmarker radius idFrame avRad 0 0
-setmarker pos id ax ay 0
-setmarker textureSize id avTex avTex 0
-
-op mul nameOff side 0.054
-op add nameY ay nameOff
-setmarker pos idName ax nameY 0
-op mul nameSc side 0.032
-setmarker fontSize idName nameSc 0 0
-
-jump frame equal visible 0
-op mul boxW side 0.23
-op mul boxH side 0.056
-op mul boxDrop side 0.118
-op sub boxY ay boxDrop
-op sub bx0 ax boxW
-op add bx1 ax boxW
-op sub by0 boxY boxH
-op add by1 boxY boxH
-setmarker posi idBoxBg 0 bx0 by0
-setmarker posi idBoxBg 1 bx0 by1
-setmarker posi idBoxBg 2 bx1 by1
-setmarker posi idBoxBg 3 bx1 by0
-setmarker pos idText ax boxY 0
-op mul textSc side 0.034
-setmarker fontSize idText textSc 0 0
-
-jump frame equal showPin 0
-setmarker pos idPing pinX pinY 0
-op mul pingR side 0.030
-setmarker radius idPing pingR 0 0
-setmarker pos idLine ax ay 0
-setmarker endPos idLine pinX pinY 0
+showNameTag:
+op or showName visible overAvatar
+op land showName showName connected
+setmarker world id.Name showName 0 0
+op mul titleY side 0.058
+op add titleY y titleY
+op mul font side 0.043
+setmarker fontSize id.Name font 0 0
+setmarker pos id.Name x titleY 0
+set panelScale 1
+jump panelReady equal connected 1
+op sub panelScale age 800
+op div panelScale panelScale 120
+op min panelScale panelScale 1
+panelReady:
+op greaterThanEq textReady panelScale 1
+op land textReady textReady visible
+setmarker world id.Textbox textReady 0 0
+setmarker world id.TextboxBackground visible 0 0
+op land guide pin visible
+# 虚影已有精确描边，旧菱形只在不重叠虚影时显示；小地图标点始终随指引开启
+op equal noGhost projection 0
+op land diamond guide noGhost
+setmarker world id.Pinglocation diamond 0 0
+setmarker minimap id.Pinglocation guide 0 0
+setmarker world id.Line.Pinglocation guide 0 0
+jump next equal visible 0
+op mul width side 0.233
+op mul width width panelScale
+op sub x0 x width
+op add x1 x width
+op mul height side 0.068
+op sub y1 y height
+op mul height side 0.178
+op sub y0 y height
+op add textY y0 y1
+op mul textY textY 0.5
+setmarker posi id.TextboxBackground 0 x0 y0
+setmarker posi id.TextboxBackground 1 x0 y1
+setmarker posi id.TextboxBackground 2 x1 y1
+setmarker posi id.TextboxBackground 3 x1 y0
+select panel equal overBox 1 %253c4afa %131b28ed
+setmarker color id.TextboxBackground panel 0 0
+setmarker pos id.Textbox x textY 0
+select subtitle equal english 1 0.030 0.042
+op mul font side subtitle
+setmarker fontSize id.Textbox font 0 0
+jump next equal guide 0
+setmarker pos id.Pinglocation x.Ping y.Ping 0
+setmarker radius id.Pinglocation 5.5 0 0
+setmarker stroke id.Pinglocation 1.2 0 0
+setmarker pos id.Line.Pinglocation x y 0
+setmarker posi id.Line.Pinglocation 1 x.Ping y.Ping
+setmarker stroke id.Line.Pinglocation thickness 0 0
+next:
+wait 0
 jump frame always 0 0
 
-hideClient:
-jump frame equal ready 0
-clearClient:
+absent:
+jump waitIdle equal ready 0
+clear:
+set ready 0
 set visible 0
-setmarker world idFrameBg 0 0 0
-setmarker world idFrame 0 0 0
-setmarker world id 0 0 0
-setmarker world idName 0 0 0
-setmarker world idBoxBg 0 0 0
-setmarker world idText 0 0 0
-setmarker world idPing 0 0 0
-setmarker world idLine 0 0 0
-setmarker world idGhost 0 0 0
-setmarker world idBorder 0 0 0
+set i id
+cleanup:
+setmarker remove i 0 0 0
+op add i i 1
+jump cleanup lessThanEq i id.Border
+waitIdle:
+wait 0.066
 jump frame always 0 0

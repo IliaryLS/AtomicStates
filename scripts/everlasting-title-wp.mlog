@@ -81,15 +81,15 @@ set english 1
 makeMarkers:
 set visible 1
 makemarker quad idPanel 0 0 true
-setmarker drawLayer idPanel 135 0 0
+setmarker drawLayer idPanel 156 0 0
 setmarker minimap idPanel 0 0 0
 setmarker outline idPanel 0 0 0
 makemarker text idLabel 0 0 true
-setmarker drawLayer idLabel 137 0 0
+setmarker drawLayer idLabel 157 0 0
 setmarker minimap idLabel 0 0 0
 setmarker labelFlags idLabel 0 1 0
 makemarker text idTitle 0 0 true
-setmarker drawLayer idTitle 137 0 0
+setmarker drawLayer idTitle 157 0 0
 setmarker minimap idTitle 0 0 0
 setmarker labelFlags idTitle 0 1 0
 
@@ -185,6 +185,7 @@ op mul sc1 side 0.036
 op mul sc2 side 0.056
 setmarker fontSize idLabel sc1 0 0
 setmarker fontSize idTitle sc2 0 0
+wait 0
 jump frame always 0 0
 
 finish:
