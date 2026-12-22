@@ -61,12 +61,35 @@
   - **零 DP 动态注入**：开局检测 `@dp-ore-doralia`，若已加载原子物态 DP 内容包则自动在东北天穹环台与西北深炉外缘注入天然多诺矿簇；东北/东遗迹复燃后自动升级为 `@dp-warp-gate` / `@dp-entangle-anchor`；35 波起按周期动态 `spawn` 浮光系（`@dp-glint` / `@dp-skim`）与车前草系（`@dp-plantago` / `@dp-therap`）。未加载 DP 时零警告安全降级。
   - **90 波终局胜利判定**：第 90 波敌军清零后写入 `cell1[13] = 1`、关闭刷波、触发全城庆典灯浪与守望-04 + 副官喻晓暮终局收尾对白。
 
+## 内嵌世界处理器总览（共 11 座，全部归 1 队，纯原版静态兼容）
+
+### 标准原子物态套件（6 座，布局对齐 `scripts/README.md`）
+
+| 坐标 | 脚本 | 指令数 | 链接与说明 |
+| --- | --- | ---: | --- |
+| `(0, 0)` | [mcv-core-wp.mlog](../../scripts/mcv-core-wp.mlog) | 574 | `cell1=(1,0)`、`(2,0)` 留空；按登岛开局要求设为 `set keep.last 0` 允许收起南堤末核 |
+| `(0, 1)` | [entangle-logistics-wp.mlog](../../scripts/entangle-logistics-wp.mlog) | 855 | `cell1=(3,1)`、`cell2=(4,1)`（1 队独占） |
+| `(1, 1)` | [scathe-antimissile-wp.mlog](../../scripts/scathe-antimissile-wp.mlog) | 474 | 无链接 |
+| `(2, 1)` | [doralia-ecology-wp.mlog](../../scripts/doralia-ecology-wp.mlog) | 985 | 无链接 |
+| `(5, 1)` | [entangle-operator-wp.mlog](../../scripts/entangle-operator-wp.mlog) | 256 | 无链接 |
+| `(0, 2)` | [doralia-mining-wp.mlog](../../scripts/doralia-mining-wp.mlog) | 189 | 无链接 |
+
+### 《恒存城》专用套件（5 座，共享 `(4, 4)` `cell1`）
+
+| 坐标 | 脚本 | 指令数 | 职责 |
+| --- | --- | ---: | --- |
+| `(4, 5)` | [everlasting-tide-wp.mlog](../../scripts/everlasting-tide-wp.mlog) | 296 | 动态潮汐（RLE 978 段 / 3,962 格，`cell1`～`cell5`）+ 浸水伤害 + 潮尺 |
+| `(5, 5)` | [everlasting-title-wp.mlog](../../scripts/everlasting-title-wp.mlog) | 157 | 南堤过桥本机片头 + 桥墩灯柱序列 |
+| `(6, 5)` | [everlasting-story-wp.mlog](../../scripts/everlasting-story-wp.mlog) | 376 | 开局暂停刷波、MCV 安全核心恢复保护、中心合闸、守望-04 + 副官喻晓暮 |
+| `(7, 5)` | [everlasting-ruins-wp.mlog](../../scripts/everlasting-ruins-wp.mlog) | 257 | 五座遗迹岛非线性修复检测 + 暗色环境光逐级点亮（`0.78 → 0.11`） |
+| `(8, 5)` | [everlasting-waves-wp.mlog](../../scripts/everlasting-waves-wp.mlog) | 132 | 90 波潮汐联动刷兵 + 零 DP 动态注入 + 第 90 波终局胜利判定 |
+
 ## 验证范围
 
 - **已完成（静态 + Mlogent + v160.8 离屏客户端实机全流程）**：
-  - 全部 5 枚世界处理器（`tide` 296 / `title` 157 / `story` 359 / `ruins` 257 / `waves` 132）均通过 Mlogent `mlog_check`（0 ERR / 0 SUSPECT / 0 WARN，全部可达）且 v160.8 加载零 `NoopI`。
-  - `tools/EverlastingCityDraft.java` 导出 `maps/恒存城-地形初稿.msav` 后回环重载，448 × 448 地块、着色、`winWave = 90`、28 组纯原版波次与 5 枚世界处理器/5 枚内存单元完全一致，原版随机过滤器已清空（`genfilters = []`）。
+  - 全部 11 枚世界处理器（5 枚恒存城专用 + 6 枚标准原子物态套件）均在 v160.8 零 `NoopI` 加载通过，5 枚新建脚本全部通过 Mlogent `mlog_check`（0 ERR / 0 SUSPECT / 0 WARN，全部可达）。
+  - `tools/EverlastingCityDraft.java` 导出 `maps/恒存城-地形初稿.msav` 后回环重载，448 × 448 地块、着色、`winWave = 90`、28 组纯原版波次与全部 11 枚世界处理器 / 8 枚内存单元完全一致，原版随机过滤器已清空（`genfilters = []`），MCV 缓存空格 `(2, 0)` 保持净空。
   - 静态文件含 **0 个** `dp-*` 建筑、矿物与单位；天然矿产 1,935 格 + 两处油池；78 处原版 `derelict` 残破设施；四向陆/浅滩连通与四边 ≥ 35 格深水边界通过。
-  - 实机驱动全链路通过：**低潮 → 高潮 → 低潮**（3,962 格切换 + 矿物保留 + 浸水伤害 `160 → 152 HP`）、**开场全流程**（暗光 `0.78` → 核心恢复 → 过桥片头 + 12 枚本地标记 → 中心合闸开波）、**5 遗迹复燃 + 暗光逐级点亮**（`mask = 31`、`litLevel = 6`、`alpha 0.78 → 0.11`）以及 **波次与终局胜利**（第 20 波朔望大潮加刷通过、第 90 波清零触发 `victoryFlag = 1`）。
-- **待后续阶段完成**：
-  - 地图站实传解析校验、接入标准原子物态全套世处（MCV/纠缠/多诺生态/反导）与加载 DP 包后的联机实机平衡调优。
+  - 实机驱动全链路通过：**低潮 → 高潮 → 低潮**（3,962 格切换 + 矿物保留 + 浸水伤害 `160 → 152 HP`）、**开场全流程**（暗光 `0.78` → MCV 安全核心恢复 → 过桥片头 + 12 枚本地标记 → 中心合闸开波）、**5 遗迹复燃 + 暗光逐级点亮**（`mask = 31`、`litLevel = 6`、`alpha 0.78 → 0.11`）以及 **波次与终局胜利**（第 20 波朔望大潮加刷 `wave20Bonus = 12`、第 90 波清零触发 `victoryFlag = 1`）。
+- **待后续实机/线上验收**：
+  - 地图站实传解析校验、加载 DP 内容包后的多人联机实机通关与波次节奏微调。

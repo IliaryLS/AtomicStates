@@ -1519,6 +1519,59 @@ public class EverlastingCityDraft extends ClientLauncher {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-waves-wp.mlog");
         }
         System.out.println("WAVES+DP+VICTORY WP INSTALLED: wavesOps=" + wavesWp.executor.instructions.length);
+
+        // Install all 6 standard Atomic States WPs at (0..5, 0..2) per scripts/README.md
+        installStandardAtomicStatesWps();
+    }
+
+    LogicBuild installWpAt(int x, int y, String scriptPath, boolean allowLastCorePack, int... cellPairs) {
+        Tile t = world.tile(x, y);
+        check(t.block() == Blocks.air, "Standard WP slot occupied at " + x + "," + y);
+        t.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild wp = (LogicBuild)t.build;
+        for (int i = 0; i < cellPairs.length; i += 2) {
+            int cx = cellPairs[i], cy = cellPairs[i + 1];
+            Tile ct = world.tile(cx, cy);
+            check(ct.block() == Blocks.air, "Standard cell slot occupied at " + cx + "," + cy);
+            ct.setBlock(Blocks.worldCell, Team.sharded, 0);
+            wp.links.add(new LogicLink(cx, cy, "cell" + (i / 2 + 1), true));
+        }
+        Fi fi = new Fi(scriptPath);
+        check(fi.exists(), "Missing standard script: " + fi.absolutePath());
+        String src = fi.readString("UTF-8").replace("\r", "");
+        if (allowLastCorePack) {
+            check(src.contains("set keep.last 1"), "Expected keep.last=1 in mcv-core-wp.mlog");
+            src = src.replace("set keep.last 1", "set keep.last 0");
+        }
+        wp.updateCode(src, false, null);
+        check(wp.executor.initialized(), "Failed to compile " + scriptPath);
+        for (var ins : wp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in " + scriptPath);
+        }
+        return wp;
+    }
+
+    void installStandardAtomicStatesWps() {
+        String base = "d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/";
+        // (0,0) MCV mobile core (keep.last=0 so starter pier core can be packed), cell1=(1,0), (2,0) kept EMPTY!
+        var mcv = installWpAt(0, 0, base + "mcv-core-wp.mlog", true, 1, 0);
+        check(world.tile(2, 0).block() == Blocks.air, "MCV staging tile (2,0) must remain empty!");
+        // (0,1) Entangle Logistics (Team 1), cell1=(3,1), cell2=(4,1)
+        var ent = installWpAt(0, 1, base + "entangle-logistics-wp.mlog", false, 3, 1, 4, 1);
+        // (1,1) Scathe Anti-Missile (no links)
+        var sca = installWpAt(1, 1, base + "scathe-antimissile-wp.mlog", false);
+        // (2,1) Doralia Ecology (no links)
+        var eco = installWpAt(2, 1, base + "doralia-ecology-wp.mlog", false);
+        // (5,1) Entangle Operator (Team 1, no links)
+        var opr = installWpAt(5, 1, base + "entangle-operator-wp.mlog", false);
+        // (0,2) Doralia Mining (no links)
+        var min = installWpAt(0, 2, base + "doralia-mining-wp.mlog", false);
+        System.out.println("STANDARD ATOMIC STATES SUITE INSTALLED: mcv=" + mcv.executor.instructions.length +
+            ", entangle=" + ent.executor.instructions.length +
+            ", scathe=" + sca.executor.instructions.length +
+            ", ecology=" + eco.executor.instructions.length +
+            ", operator=" + opr.executor.instructions.length +
+            ", mining=" + min.executor.instructions.length);
     }
 
     static SpawnGroup sg(mindustry.type.UnitType type, int begin, int end, int spacing, int amount, float scaling) {
@@ -1851,12 +1904,17 @@ public class EverlastingCityDraft extends ClientLauncher {
         ScreenUtils.saveScreenshot(outDir.child("lighting-dark.png"));
         System.out.println("CAPTURE lighting-dark.png alpha=" + darkAlpha);
 
-        // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery
+        // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery after 1.5s
         world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
-        for (int i = 0; i < 30; i++) {
+        long t0 = System.currentTimeMillis();
+        for (int i = 0; i < 120; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
+            if (world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard) break;
+            if (System.currentTimeMillis() - t0 < 1650) {
+                try { Thread.sleep(20); } catch (InterruptedException ignored) {}
+            }
         }
         check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
 

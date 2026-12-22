@@ -27,6 +27,7 @@ set hostInit 0
 set openAnnounced 0
 set deployAnnounceAt 0
 set deployFollowDone 0
+set zeroCoreAt 0
 
 frame:
 # =========================================================================
@@ -55,15 +56,36 @@ playsound false @sfx-uiChat 0.75 1 0 224 92 0
 print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
 message announce 5 msgOk
 
-# 阶段 0：检查核心恢复保护 + 是否已在中心广场 (224,224) 展开
+# 阶段 0：检查核心恢复保护（若玩家正在驾驶 MCV 过桥则不补核）+ 中心广场展开检测
 checkRecovery:
 fetch coreCount cCount @sharded 0 0
-jump scanCores greaterThan cCount 0
-# 核心误毁/丢失保护：南防波堤泊位自动补发初代核心，防止开局死锁
+jump hasCores greaterThan cCount 0
+# 检查是否存在正在转运中的 MCV（@dp-aleph / @dp-bet / @dp-gimel）
+jump noMcv strictEqual @dp-aleph null
+fetch unitCount mcvCnt @sharded 0 @dp-aleph
+jump mcvActive greaterThan mcvCnt 0
+fetch unitCount mcvCnt @sharded 0 @dp-bet
+jump mcvActive greaterThan mcvCnt 0
+fetch unitCount mcvCnt @sharded 0 @dp-gimel
+jump mcvActive greaterThan mcvCnt 0
+noMcv:
+# 无核且无 MCV 持续 1.5 秒后，在南防波堤泊位自动补发初代核心防止死锁
+jump waitRecover notEqual zeroCoreAt 0
+set zeroCoreAt @time
+jump clientSide always 0 0
+waitRecover:
+op sub zAge @time zeroCoreAt
+jump clientSide lessThan zAge 1500
+set zeroCoreAt 0
 setblock block @core-shard 224 92 @sharded 0
 effect placeBlock 224 92 2.5 %c9d9df
 jump clientSide always 0 0
+mcvActive:
+set zeroCoreAt 0
+jump clientSide always 0 0
 
+hasCores:
+set zeroCoreAt 0
 scanCores:
 set ci 0
 coreLoop:
