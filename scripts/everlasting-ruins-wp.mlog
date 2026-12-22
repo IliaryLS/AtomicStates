@@ -4,6 +4,7 @@
 #   cell1[10] openingPhase   (0=南堤待命, 1=全图展开中仍保持暗光, 2=全图展开完成->点亮主网环境光)
 #   cell1[14] ruinsMask      (5-bit 位掩码：bit0=NW, bit1=SW, bit2=NE, bit3=E, bit4=SE)
 #   cell1[15] litLevel       (0..6：0=开局暗光, 1=全图展开+主网合闸, 2..6=已复燃遗迹数+1)
+#   cell1[20] flashSeq       (全城点亮闪白序号：1=合闸初亮全城, 2=五遗迹全复明；由副官本机全屏光幕渲染)
 setrate 120
 
 jump L_host equal @client 0
@@ -19,11 +20,16 @@ set rE  0
 set rSE 0
 set curAlpha 0.78
 set targetAlpha 0.78
+set flash 0
+set flashSeq 0
+set fullLitFlash 0
+set lastAmbTick -1
 setrule lighting true
 packcolor initAmb 0.06 0.10 0.17 0.78
 setrule ambientLight initAmb
 write 0 cell1 14
 write 0 cell1 15
+write 0 cell1 20
 
 L_ready:
 # =========================================================================
@@ -408,10 +414,13 @@ op add lit lit rE
 op add lit lit rSE
 write lit cell1 15
 
-# 全图展开并合闸瞬间，将中心广场照明灯柱移交 sharded 以便通电后点亮
-jump L_calc_amb equal gridOpen 0
-jump L_calc_amb equal plazaLit 1
+# 全图展开并合闸瞬间，将中心广场照明灯柱移交 sharded，并触发全城点亮闪白（环境光瞬时全亮 + cell1[20] 全屏冷白光幕）
+jump L_chk_full_flash equal gridOpen 0
+jump L_chk_full_flash equal plazaLit 1
 set plazaLit 1
+set flash 1
+op add flashSeq flashSeq 1
+write flashSeq cell1 20
 getblock building lp 211 211
 jump L_lp1 equal lp null
 setprop @team lp @sharded
@@ -425,8 +434,17 @@ jump L_lp3 equal lp null
 setprop @team lp @sharded
 L_lp3:
 getblock building lp 237 237
-jump L_calc_amb equal lp null
+jump L_chk_full_flash equal lp null
 setprop @team lp @sharded
+
+L_chk_full_flash:
+# 五座外围遗迹全部复燃、全城彻底复明时再触发一次明亮的全城闪白！
+jump L_calc_amb lessThan lit 6
+jump L_calc_amb equal fullLitFlash 1
+set fullLitFlash 1
+set flash 1
+op add flashSeq flashSeq 1
+write flashSeq cell1 20
 
 L_calc_amb:
 # 目标暗度：lit=0 -> 0.78 (深蓝暗暮), lit=1 -> 0.56 (中心合闸), 每复燃1座遗迹降 0.09, 全亮(6) -> 0.11
@@ -445,11 +463,18 @@ op add targetAlpha targetAlpha 0.05
 op min targetAlpha targetAlpha 0.82
 
 L_smooth:
-# 平滑渐变，避免单帧突变闪烁
+# 每帧最多更新一次环境光，闪白瞬间将环境光暗度瞬间拉至 0（零光源黑圈），再平滑回落到目标亮度
+jump L_end equal @tick lastAmbTick
+set lastAmbTick @tick
+jump L_no_flash equal flash 0
+set flash 0
+set curAlpha 0
+jump L_apply_amb always 0 0
+L_no_flash:
 op sub diff targetAlpha curAlpha
 op abs absDiff diff 0
 jump L_end lessThan absDiff 0.002
-op min step absDiff 0.012
+op min step absDiff 0.015
 jump L_dec lessThan diff 0
 op add curAlpha curAlpha step
 jump L_apply_amb always 0 0
@@ -457,7 +482,7 @@ L_dec:
 op sub curAlpha curAlpha step
 
 L_apply_amb:
-# 暗色偏冷海蓝，随亮灯逐步转为清澈暖灰
+# 暗色偏冷海蓝，随亮灯逐步转为清澈暖灰（绝不把高 alpha ambientLight 设白，杜绝 light.frag 光源黑圈）
 op sub clarity 0.82 curAlpha
 op mul rCol clarity 0.20
 op add rCol rCol 0.06

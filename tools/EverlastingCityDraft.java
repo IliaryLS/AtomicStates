@@ -499,14 +499,19 @@ public class EverlastingCityDraft extends ClientLauncher {
             }
         }
 
-        // Inner corner light ticks framing the 11x11 MCV Berth
+        // Inner corner light ticks framing the 11x11 MCV Berth + 3x3 core-zone pad
         int[][] berthCorners = {{-7,-7},{-7,7},{7,-7},{7,7}};
         for (int[] c : berthCorners) {
             setArchFloor(CX + c[0], CY + c[1], cf, TINT_WHITE);
             setArchFloor(CX + c[0] - Integer.signum(c[0]), CY + c[1], cf, TINT_WHITE);
             setArchFloor(CX + c[0], CY + c[1] - Integer.signum(c[1]), cf, TINT_WHITE);
         }
-        setArchFloor(CX, CY, mf5, 0);
+        Floor cz = fl("core-zone");
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                setArchFloor(CX + dx, CY + dy, cz, 0);
+            }
+        }
         for (int d : new int[]{-3, 3}) {
             setArchFloor(CX + d, CY, cf, TINT_AMBER);
             setArchFloor(CX, CY + d, cf, TINT_AMBER);
@@ -1492,11 +1497,18 @@ public class EverlastingCityDraft extends ClientLauncher {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-title-wp.mlog");
         }
 
-        // Install Pure-Client Adjutant HUD + Building Ghost WP at (6,5) linked to shared cell1 (4,4)
+        // Place shared broadcast world-message (9,4) + EMA memory world-cell (10,4)
+        Tile bMsgTile = world.tile(WP_X + 5, CELL_Y);
+        bMsgTile.setBlock(Blocks.worldMessage, Team.sharded, 0);
+        Tile bCellTile = world.tile(WP_X + 6, CELL_Y);
+        bCellTile.setBlock(Blocks.worldCell, Team.sharded, 0);
+
+        // Install Pure-Client Adjutant HUD + Building Ghost WP at (6,5) linked to cell1 (4,4) + message1 (9,4)
         Tile storyTile = world.tile(WP_X + 2, WP_Y);
         storyTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
         LogicBuild storyWp = (LogicBuild)storyTile.build;
         storyWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        storyWp.links.add(new LogicLink(WP_X + 5, CELL_Y, "message1", true));
         Fi storyScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-story-wp.mlog");
         check(storyScript.exists(), "Missing story script: " + storyScript.absolutePath());
         storyWp.updateCode(storyScript.readString("UTF-8"), false, null);
@@ -1517,9 +1529,26 @@ public class EverlastingCityDraft extends ClientLauncher {
         for (var ins : hostWp.executor.instructions) {
             check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-host-wp.mlog");
         }
+
+        // Install Separate Eclipse-Shoals-Style Tactical Adjutant Broadcast WP at (10,5)
+        Tile bcastTile = world.tile(WP_X + 6, WP_Y);
+        bcastTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild bcastWp = (LogicBuild)bcastTile.build;
+        bcastWp.links.add(new LogicLink(WP_X + 2, WP_Y, "processor1", true));
+        bcastWp.links.add(new LogicLink(WP_X + 5, CELL_Y, "message1", true));
+        bcastWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        bcastWp.links.add(new LogicLink(WP_X + 6, CELL_Y, "cell2", true));
+        Fi bcastScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-broadcast-wp.mlog");
+        check(bcastScript.exists(), "Missing broadcast script: " + bcastScript.absolutePath());
+        bcastWp.updateCode(bcastScript.readString("UTF-8"), false, null);
+        check(bcastWp.executor.initialized(), "Failed to compile everlasting-broadcast-wp.mlog");
+        for (var ins : bcastWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-broadcast-wp.mlog");
+        }
         System.out.println("OPENING WPs INSTALLED: titleOps=" + titleWp.executor.instructions.length +
             ", storyOps=" + storyWp.executor.instructions.length +
-            ", hostOps=" + hostWp.executor.instructions.length);
+            ", hostOps=" + hostWp.executor.instructions.length +
+            ", bcastOps=" + bcastWp.executor.instructions.length);
 
         // Install 5-Ruin Repair Detection + Ambient Lighting WP at (7,5) linked to shared cell1 (4,4)
         Tile ruinsTile = world.tile(WP_X + 3, WP_Y);
@@ -2209,7 +2238,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             check(memGet(verifyCtrl, 15) == 0 && state.rules.ambientLight.a >= 0.70f,
                 "Expected ambient light to STAY DARK during mapArea expansion! litLevel=" + memGet(verifyCtrl, 15) + " alpha=" + state.rules.ambientLight.a);
 
-            // Step until mapArea finishes smoothly expanding to full 448x448 -> Mindustry automatically sets limitMapArea=false -> openingPhase=2 -> brighten + waves=true!
+            // Step until mapArea finishes smoothly expanding to full 448x448 -> Mindustry automatically sets limitMapArea=false -> openingPhase=2 -> WHITE FLASH + brighten + waves=true!
             for (int i = 0; i < 200; i++) {
                 stepTicks(1, false);
                 if (memGet(verifyCtrl, 10) == 2) break;
@@ -2220,13 +2249,24 @@ public class EverlastingCityDraft extends ClientLauncher {
                 " (" + state.rules.limitX + "," + state.rules.limitY + "," + state.rules.limitWidth + "," + state.rules.limitHeight + ")");
             check((int)memGet(verifyCtrl, 19) == 100, "Expected mapRevealPct=100, got " + memGet(verifyCtrl, 19));
             check(state.rules.waves, "Waves were not enabled after full-map reveal!");
-            // Step 35 ticks so ambientLight visibly brightens (litLevel=1 -> 0.56) and Scene 20 registers as seen
-            stepTicks(35, true);
+
+            // Verify immediate bright ambient surge (alpha -> 0, ZERO light black-ring artifact!) + full-viewport cold-white flash quad!
+            stepTicks(2, true);
+            Color flashCol = state.rules.ambientLight.cpy();
+            check((int)memGet(verifyCtrl, 20) == 1 && flashCol.a <= 0.12f,
+                "Expected ambient bright surge (a<=0.12) + flashSeq=1 on town illumination, got seq=" +
+                memGet(verifyCtrl, 20) + " amb=" + flashCol);
+            ScreenUtils.saveScreenshot(outDir.child("lighting-flash.png"));
+            System.out.println("CAPTURE lighting-flash.png flashSeq=" + (int)memGet(verifyCtrl, 20) + " surgeAmb=" + flashCol);
+
+            // Step 70 ticks (~1.16s) so white flash dissolves and ambientLight smoothly settles to litLevel=1 (alpha ~ 0.56)
+            stepTicks(70, false);
+            stepTicks(2, true);
             check((int)memGet(verifyCtrl, 15) == 1, "Expected litLevel=1 after full-map reveal, got " + memGet(verifyCtrl, 15));
-            check(state.rules.ambientLight.a < verifyDarkAlpha - 0.12f,
-                "Ambient light did not brighten after full-map reveal: " + state.rules.ambientLight.a);
-            System.out.println("SMOOTH MAP REVEAL -> LIGHTING PASS: openPhase 0->1->2, limitMapArea=false (full 448x448), litLevel=1, alpha=" +
-                state.rules.ambientLight.a);
+            check(state.rules.ambientLight.r < 0.25f && state.rules.ambientLight.a >= 0.48f && state.rules.ambientLight.a < verifyDarkAlpha - 0.12f,
+                "Ambient light did not settle cleanly to litLevel=1 after white flash: " + state.rules.ambientLight);
+            System.out.println("SMOOTH MAP REVEAL -> WHITE FLASH -> LIGHTING PASS: openPhase 0->1->2, litLevel=1, settledAmb=" +
+                state.rules.ambientLight);
 
             // 6. Fly player to unrepaired NW Thermal Station to capture exact-gap @pulse-conduit holographic ghost + Adjutant HUD!
             var unit = player.unit();
@@ -2286,6 +2326,16 @@ public class EverlastingCityDraft extends ClientLauncher {
             Core.camera.position.set(CX * 8f, CY * 8f);
             Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
             Core.camera.update();
+            // Step up to 10 ticks so all 5 ruins finish activating and trigger the second white flash surge (seq=2)!
+            for (int i = 0; i < 10; i++) {
+                stepTicks(1, false);
+                if ((int)memGet(verifyCtrl, 20) == 2) break;
+            }
+            Color fullFlash = state.rules.ambientLight.cpy();
+            check((int)memGet(verifyCtrl, 20) == 2 && fullFlash.a <= 0.12f,
+                "Expected full-city white flash surge (seq=2, a<=0.12), got seq=" + memGet(verifyCtrl, 20) + " amb=" + fullFlash);
+            System.out.println("FULL-CITY WHITE FLASH SURGE PASS: seq=2 amb=" + fullFlash);
+            // Step 110 ticks so white flash decays completely to crisp bright litLevel=6 (alpha ~ 0.11)
             stepTicks(110, false);
             stepTicks(10, true);
             verifyStage = 5;
@@ -2310,9 +2360,37 @@ public class EverlastingCityDraft extends ClientLauncher {
                 check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate vanilla fallback block not injected!");
             }
             float litAlpha = state.rules.ambientLight.a;
-            check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
+            check(litAlpha <= 0.16f && state.rules.ambientLight.r < 0.30f,
+                "Expected settled bright ambientLight after full illumination, got " + state.rules.ambientLight);
             ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
             System.out.println("LIVE OPENING+RUINS+LIGHTING PASS: mask=31 (all 5 exact gaps), litLevel=6, alpha " + verifyDarkAlpha + " -> " + litAlpha);
+
+            // 7b. Test Separate Eclipse-Shoals-Style Tactical Adjutant Broadcast WP (everlasting-broadcast-wp at (10,5))!
+            // Move player back to Central Concourse and let any ruin-relit reaction finish so HUD is idle
+            var unit = player.unit();
+            unit.set((CX - 8f) * 8f, (CY - 6f) * 8f);
+            unit.vel.set(0f, 0f);
+            unit.snapInterpolation();
+            player.set(unit);
+            stepTicks(600, false); // Wait ~10s of @time so HUD closes cleanly to idle (visible == 0)
+            // Spawn a Crux enemy unit 12 tiles northeast of the Central Core -> triggers Enemy-Near-Core tactical broadcast + live tracking tether!
+            var scout = UnitTypes.flare.spawn(Team.crux, (CX + 10f) * 8f, (CY + 8f) * 8f);
+            scout.vel.set(0f, 0f);
+            stepTicks(160, false); // Let broadcast WP detect enemy & Adjutant HUD type out the full broadcast line!
+            stepTicks(4, true);
+            LogicBuild storyWp = (LogicBuild)world.build(WP_X + 2, WP_Y);
+            check(storyWp != null && storyWp.executor.optionalVar("extMode").num() == 1 && storyWp.executor.optionalVar("visible").num() == 1,
+                "Expected external broadcast active on Adjutant HUD! extMode=" +
+                (storyWp == null ? -1 : storyWp.executor.optionalVar("extMode").num()) +
+                " visible=" + (storyWp == null ? -1 : storyWp.executor.optionalVar("visible").num()));
+            verifyStage = 6;
+            return;
+        }
+
+        if (verifyStage == 6) {
+            stepTicks(2, true);
+            ScreenUtils.saveScreenshot(outDir.child("guidance-broadcast.png"));
+            System.out.println("LIVE ECLIPSE-SHOALS BROADCAST PASS + CAPTURE guidance-broadcast.png");
 
             // 8. Test Tide-Synced Wave Spawning (Wave 20 Spring Tide) & Wave-90 Boss Victory Detection
             state.wave = 20;
