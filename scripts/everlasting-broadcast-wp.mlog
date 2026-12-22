@@ -88,10 +88,10 @@ set bFace @dp-Yumu-working
 set bHold 9500
 printflush null
 jump L_tide_en equal english 1
-print "指挥官，潮水又要涨起来了。\n低潮沙洲上的钻头记得先收一下，海面防线也留意着点。"
+print "涨潮临近。\n沙洲将淹，留意水面航道。"
 jump L_emit always 0 0
 L_tide_en:
-print "Tide's rising again, Commander.\nPull sandbar drills back and watch the sea lanes."
+print "High tide approaching.\nSandbars will flood; watch the sea lanes."
 jump L_emit always 0 0
 L_reset_tide:
 set lastTideWarn 0
@@ -118,10 +118,10 @@ set bHold 11000
 op add cdMeridian @time cdShort
 printflush null
 jump L_m_en equal english 1
-print "指挥官，我方「[highlight]经纬[]」核弹发射井快装填好了。\n随时可以找准机会点名。"
+print "一座我方「经纬」核弹发射井即将装填完成。"
 jump L_emit always 0 0
 L_m_en:
-print "Commander, our [highlight]Meridian[] silo is nearly loaded.\nReady to fire on your mark."
+print "An allied Meridian silo is nearly loaded."
 jump L_emit always 0 0
 L_m_next:
 op add mi mi 1
@@ -149,10 +149,10 @@ set bHold 10500
 op add cdCoreNear @time cdShort
 printflush null
 jump L_c_en equal english 1
-print "指挥官小心！有敌方单位摸到核心附近了。\n我把位置标在图上了。"
+print "敌单位接近核心。"
 jump L_emit always 0 0
 L_c_en:
-print "Heads up, Commander—hostiles near the core!\nMarked them on your screen."
+print "Enemy units approaching core."
 jump L_emit always 0 0
 L_c_next:
 op add ci ci 1
@@ -246,10 +246,10 @@ set bHold 10500
 op add cdItemAlert @time cdMid
 printflush null
 jump L_it_crit_en equal english 1
-print "不好，指挥官！{0} 快见底了。\n余量：{1} / {2}"
+print "资源亏空：{0}\n{1}/{2}"
 jump L_it_fmt always 0 0
 L_it_crit_en:
-print "Commander, we're nearly out of {0}!\nStock: {1} / {2}"
+print "Resource depleted: {0}\n{1}/{2}"
 jump L_it_fmt always 0 0
 
 L_it_chk_warn:
@@ -262,10 +262,10 @@ set bHold 10000
 op add cdItemWarn @time cdLong
 printflush null
 jump L_it_warn_en equal english 1
-print "指挥官，{0} 掉得有点快呢。\n余量：{1} / {2}"
+print "资源亏损：{0}\n{1}/{2}"
 jump L_it_fmt always 0 0
 L_it_warn_en:
-print "Commander, {0} is draining fast.\nStock: {1} / {2}"
+print "Resource deficit: {0}\n{1}/{2}"
 
 L_it_fmt:
 format iconItem
@@ -322,10 +322,10 @@ set bHold 10500
 op add cdPowDeficit @time cdLong
 printflush null
 jump L_pow_def_en equal english 1
-print "电网入不敷出了，差着 {0}/s 呢。\n指挥官快去补点发电吧。"
+print "电网电力亏损。\n{0}/s"
 jump L_pow_def_fmt always 0 0
 L_pow_def_en:
-print "Grid is in deficit ({0}/s), Commander.\nBetter add more power soon."
+print "Grid power deficit.\n{0}/s"
 L_pow_def_fmt:
 format pDelta
 jump L_emit always 0 0
@@ -346,10 +346,10 @@ set bHold 10500
 op add cdPowLow @time cdLong
 printflush null
 jump L_pow_low_en equal english 1
-print "蓄电快掉过半了：{0} / {1}。\n小心待会儿整片断电啊，指挥官。"
+print "电网电力过低。\n{0}/{1}"
 jump L_pow_low_fmt always 0 0
 L_pow_low_en:
-print "Battery reserves below half: {0} / {1}.\nWatch out for a blackout, Commander."
+print "Grid power low.\n{0}/{1}"
 L_pow_low_fmt:
 format pSto
 format pCap
