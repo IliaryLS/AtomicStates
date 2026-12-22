@@ -1,0 +1,294 @@
+# 《恒存城》主机控制与守望-04 播报世处（与本机副官世处完全解耦，彻底杜绝串框）
+# 链接：cell1（与潮汐/副官/遗迹/波次共享 (4,4) 控制单元）
+#   cell1[1]  tideState      (由潮汐世处写入)
+#   cell1[10] openingPhase   (0=南堤待命, 1=合闸后平滑展开全图448x448中, 2=全图展开完成->亮灯并开波!)
+#   cell1[11] firstTideCue   (0=未触发首次涨潮副官提示, 1=已触发)
+#   cell1[12] waveMilestone  (已播报波次节点：0 / 20 / 40 / 60 / 75 / 90)
+#   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
+#   cell1[19] mapRevealPct   (0..100，供测试与外部校验当前 mapArea 展开进度)
+setrate 120
+
+jump L_host equal @client 0
+end
+
+L_host:
+jump L_ready equal initDone 1
+set initDone 1
+set hostStart @time
+set openAnnounced 0
+set deployFollowDone 0
+set deployLitAt 0
+set zeroCoreAt 0
+set lastAreaTick -999
+# 开局初始可见范围：南防波堤与半段南堤长桥（保持神秘感）
+set curX0 164
+set curY0 60
+set curX1 284
+set curY1 140
+set tgtX0 164
+set tgtY0 60
+set tgtX1 284
+set tgtY1 140
+setrule waves false
+setrule mapArea 0 164 60 120 80
+write 0 cell1 10
+write 0 cell1 11
+write 0 cell1 12
+write 0 cell1 13
+write 0 cell1 19
+
+L_ready:
+read openPhase cell1 10
+jump L_phase_expand equal openPhase 1
+jump L_phase_live equal openPhase 2
+
+# =========================================================================
+# 阶段 0：南防波堤待命 -> 过桥平滑扩图至中心主岛 -> 检测中心广场核心展开
+# =========================================================================
+jump L_p0_area equal openAnnounced 1
+op sub openAge @time hostStart
+jump L_p0_area lessThan openAge 2000
+set openAnnounced 1
+playsound false @sfx-uiChat 0.75 1 0 224 92 0
+print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
+message announce 5 msgOk
+printflush null
+
+# 按最前方玩家单位（或 MCV）在南堤上的纵坐标 py (100..210) 计算目标可见框（向主岛展开）
+L_p0_area:
+set maxY 100
+fetch playerCount pCnt @sharded 0 0
+set pi 0
+L_p_loop:
+jump L_chk_mcv_y greaterThanEq pi pCnt
+fetch player pUnit @sharded pi 0
+op add pi pi 1
+jump L_p_loop strictEqual pUnit null
+sensor py pUnit @y
+op max maxY maxY py
+jump L_p_loop always 0 0
+
+L_chk_mcv_y:
+jump L_calc_bridge_area strictEqual @dp-aleph null
+fetch unit mcvU @sharded 0 @dp-aleph
+jump L_calc_bridge_area strictEqual mcvU null
+sensor my mcvU @y
+op max maxY maxY my
+
+L_calc_bridge_area:
+op sub prog maxY 100
+op div prog prog 95
+op max prog prog 0
+op min prog prog 1
+# 从南堤 (164..284, 60..140) 平滑扩展到整座中心主岛 (110..338, 44..326)
+op mul d0 prog 54
+op sub newX0 164 d0
+op min tgtX0 tgtX0 newX0
+op mul d1 prog 16
+op sub newY0 60 d1
+op min tgtY0 tgtY0 newY0
+op mul d2 prog 54
+op add newX1 284 d2
+op max tgtX1 tgtX1 newX1
+op mul d3 prog 186
+op add newY1 140 d3
+op max tgtY1 tgtY1 newY1
+
+# 检测核心恢复保护（MCV 转运期不补核）+ 中心广场展开检测
+fetch coreCount cCount @sharded 0 0
+jump L_has_cores greaterThan cCount 0
+jump L_no_mcv strictEqual @dp-aleph null
+fetch unitCount mcvCnt @sharded 0 @dp-aleph
+jump L_mcv_ok greaterThan mcvCnt 0
+fetch unitCount mcvCnt @sharded 0 @dp-bet
+jump L_mcv_ok greaterThan mcvCnt 0
+fetch unitCount mcvCnt @sharded 0 @dp-gimel
+jump L_mcv_ok greaterThan mcvCnt 0
+L_no_mcv:
+jump L_wait_rec notEqual zeroCoreAt 0
+set zeroCoreAt @time
+jump L_step_area always 0 0
+L_wait_rec:
+op sub zAge @time zeroCoreAt
+jump L_step_area lessThan zAge 1500
+set zeroCoreAt 0
+setblock block @core-shard 224 92 @sharded 0
+effect placeBlock 224 92 2.5 %c9d9df
+jump L_step_area always 0 0
+L_mcv_ok:
+set zeroCoreAt 0
+jump L_step_area always 0 0
+
+L_has_cores:
+set zeroCoreAt 0
+set ci 0
+L_core_loop:
+jump L_step_area greaterThanEq ci cCount
+fetch core cObj @sharded ci 0
+op add ci ci 1
+jump L_core_loop strictEqual cObj null
+sensor cx cObj @x
+sensor cy cObj @y
+op sub cdx cx 224
+op abs cdx cdx 0
+op sub cdy cy 224
+op abs cdy cdy 0
+jump L_core_loop greaterThan cdx 14
+jump L_core_loop greaterThan cdy 14
+
+# 中心广场泊位已展开 -> 进入阶段 1：先平滑展开全图 448x448，展完再亮灯开波！
+set openPhase 1
+write 1 cell1 10
+set tgtX0 0
+set tgtY0 0
+set tgtX1 448
+set tgtY1 448
+playsound false @sfx-uiChat 0.85 0.9 0 224 224 0
+effect wave 224 224 6 %8abcd1
+jump L_step_area always 0 0
+
+# =========================================================================
+# 阶段 1：合闸瞬间平滑展开全图 448x448，展完瞬间点亮环境光并开波！
+# =========================================================================
+L_phase_expand:
+set tgtX0 0
+set tgtY0 0
+set tgtX1 448
+set tgtY1 448
+jump L_step_area greaterThan curX0 0
+jump L_step_area greaterThan curY0 0
+jump L_step_area lessThan curX1 448
+jump L_step_area lessThan curY1 448
+
+# 全图 448x448 已平滑展开完毕 -> 亮灯（everlasting-ruins-wp 读取 cell1[10]==2 开始亮灯）+ 开波！
+write 2 cell1 10
+write 100 cell1 19
+setrule waves true
+set deployLitAt @time
+playsound false @sfx-wave 0.95 1 0 224 224 0
+effect wave 224 224 10 %dca659
+effect lightBlock 224 203 2.2 %dca659
+effect lightBlock 224 245 2.2 %c9d9df
+effect lightBlock 203 224 2.2 %df9eaa
+effect lightBlock 245 224 2.2 %8abcd1
+print "[#8abcd1][守望-04][] 主市政网合闸。距上次用电记录：4,192 潮周期。"
+message announce 5 msgOk
+printflush null
+end
+
+# =========================================================================
+# 分步平滑更新 setrule mapArea（每 6 帧推进一次，避免每帧触发 updateAllDarkness）
+# =========================================================================
+L_step_area:
+op sub dtTick @tick lastAreaTick
+jump L_end lessThan dtTick 6
+set lastAreaTick @tick
+
+# 阶段 0 每步推进 8 格，阶段 1 合闸全图展开每步推进 14 格（约 1.8 秒顺滑揭幕全图）
+select stepSize equal openPhase 1 14 8
+set changed 0
+
+jump L_a_y0 lessThanEq curX0 tgtX0
+op sub curX0 curX0 stepSize
+op max curX0 curX0 tgtX0
+set changed 1
+
+L_a_y0:
+jump L_a_x1 lessThanEq curY0 tgtY0
+op sub curY0 curY0 stepSize
+op max curY0 curY0 tgtY0
+set changed 1
+
+L_a_x1:
+jump L_a_y1 greaterThanEq curX1 tgtX1
+op add curX1 curX1 stepSize
+op min curX1 curX1 tgtX1
+set changed 1
+
+L_a_y1:
+jump L_a_apply greaterThanEq curY1 tgtY1
+op add curY1 curY1 stepSize
+op min curY1 curY1 tgtY1
+set changed 1
+
+L_a_apply:
+jump L_end equal changed 0
+op floor ix0 curX0 0
+op floor iy0 curY0 0
+op floor ix1 curX1 0
+op floor iy1 curY1 0
+op sub iw ix1 ix0
+op sub ih iy1 iy0
+setrule mapArea 0 ix0 iy0 iw ih
+op mul pct iw 100
+op idiv pct pct 448
+write pct cell1 19
+end
+
+# =========================================================================
+# 阶段 2：正式开波后的守望-04 关键节点播报（全程走 announce）
+# =========================================================================
+L_phase_live:
+jump L_chk_first_tide equal deployFollowDone 1
+op sub dAge @time deployLitAt
+jump L_chk_first_tide lessThan dAge 3500
+set deployFollowDone 1
+print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
+message announce 5 msgOk
+printflush null
+
+L_chk_first_tide:
+read firstCue cell1 11
+jump L_chk_waves equal firstCue 1
+read tState cell1 1
+jump L_chk_waves notEqual tState 1
+write 1 cell1 11
+
+L_chk_waves:
+read lastMs cell1 12
+jump L_w40 greaterThanEq lastMs 20
+jump L_end lessThan @waveNumber 20
+write 20 cell1 12
+print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
+message announce 5 msgOk
+printflush null
+end
+
+L_w40:
+jump L_w60 greaterThanEq lastMs 40
+jump L_end lessThan @waveNumber 40
+write 40 cell1 12
+print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
+message announce 5 msgOk
+printflush null
+end
+
+L_w60:
+jump L_w75 greaterThanEq lastMs 60
+jump L_end lessThan @waveNumber 60
+write 60 cell1 12
+print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
+message announce 5 msgOk
+printflush null
+end
+
+L_w75:
+jump L_w90 greaterThanEq lastMs 75
+jump L_end lessThan @waveNumber 75
+write 75 cell1 12
+print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
+message announce 5 msgOk
+printflush null
+end
+
+L_w90:
+jump L_end greaterThanEq lastMs 90
+jump L_end lessThan @waveNumber 90
+write 90 cell1 12
+playsound false @sfx-wave 1.0 0.8 0 224 224 0
+print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
+message announce 6 msgOk
+printflush null
+
+L_end:
+end

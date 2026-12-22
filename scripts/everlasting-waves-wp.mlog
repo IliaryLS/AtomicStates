@@ -2,7 +2,7 @@
 # 链接：cell1（与潮汐/开场/遗迹世处共享 (4,4) 控制单元）
 #   cell1[1]  tideState      (0=低潮 1=涨潮预警 2=涨潮 3=高潮 4=退潮预警 5=退潮)
 #   cell1[2]  forceState     (写入 3 可在朔望大潮波次强制触发高潮)
-#   cell1[10] openingPhase   (0=待展开, 1=已开波)
+#   cell1[10] openingPhase   (0=待展开, 1=全图展开中, 2=全图展开完成+已开波)
 #   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
 #   cell1[14] ruinsMask      (bit2=NE天穹环台, bit3=E万机旧廊)
 #   cell1[16] dpActive       (0=纯原版运行, 1=已检测到原子物态 DP 并完成注入)
@@ -18,7 +18,6 @@ end
 L_host:
 jump L_ready equal initDone 1
 set initDone 1
-set dpOreDone 0
 set dpNeDone 0
 set dpEDone 0
 set lastWave 0
@@ -32,7 +31,6 @@ write 0 cell1 18
 # 1. 开局检测 DP 内容包并动态注入天然多诺矿脉（静态 .msav 零 DP 矿物）
 jump L_ready strictEqual @dp-ore-doralia null
 write 1 cell1 16
-set dpOreDone 1
 # 东北天穹环台边缘 + 西北深炉外缘注入两处自然多诺矿簇
 setblock ore @dp-ore-doralia 320 348 @derelict 0
 setblock ore @dp-ore-doralia 321 348 @derelict 0
@@ -73,7 +71,7 @@ effect wave 358 214 6 %8abcd1
 # =========================================================================
 L_chk_waves:
 read openPh cell1 10
-jump L_end equal openPh 0
+jump L_end lessThan openPh 2
 jump L_victory_chk equal victoryDone 1
 
 set curWave @waveNumber
@@ -189,6 +187,7 @@ effect wave 224 224 10 %dca659
 playsound false @sfx-wave 1.0 1.25 0 224 224 0
 print "[#c9d9df][守望-04][] 外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。"
 message announce 8 msgOk
+printflush null
 
 L_end:
 end
