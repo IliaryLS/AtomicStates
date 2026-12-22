@@ -1,0 +1,102 @@
+# 恒存城 · 环海群岛生存地图
+
+[下载地图](../../maps/恒存城-地形初稿.msav) · [剧情与演出规格](story-and-staging.md) · [任务 #122](https://github.com/IliaryLS/AtomicStates/issues/122)
+
+在 Mindustry v160.8 编辑器中可导入 `maps/恒存城-地形初稿.msav`。本版为 **448 × 448**，地图名「S-原子物态-恒存城（测试）」，采用纯原版静态地块（零 `dp-*` 建筑、矿物与单位），内嵌 V3.11 精简 DP 包并兼容地图站静态预览解析。
+
+![v160.8 客户端载入后的恒存城全图](overview.png)
+
+## 构图与意象
+
+结合《退潮以后》的环海岛礁与潮间带地貌，以及《潮汐纪元（Age of Tides）》亚特兰蒂斯「恒存城」设定——居民已撤离，只余守望维护 AI 仍在照看能源主轴、断桥与残破设施：
+
+- **四面环海与自然潮间带**：四边保持至少 **35 格**连续 `deep-water` 深水航道；岛屿边缘按 `deep-water` → `shallow-water` → `sand-water` / `darksand-water` → `sand-floor` / `darksand` / `shale` 逐层过渡，外围以踏脚礁岛与浅滩衔接敌军刷兵点。
+- **中心灯火主岛与南防波堤**：南端防波堤泊位预置冷白潮尺（东侧残缺一格）与初代核心占位，向北经琥珀引导灯中轴堤道直达中心八角广场（MCV 展开泊位），北、西、东三侧设倒角工业堆场并留足 4～12 人联机建造纵深。
+- **五座非对称半淹没遗迹岛礁**：以正交与 45° 残破堤道连通主岛（中断处保留浅滩涉水通道），每座遗迹岛拥有独立地质与衰败特征，并在接电/接管侧保留净空。
+- **克制的引导色灯**：沿用《退潮以后》色系，仅作航标、潮尺与中轴点缀——冷白 `0xc9d9dfff`、锿蓝 `0x8abcd1ff`、晶钍粉 `0xdf9eaaff`、琥珀 `0xdca659ff`。
+
+## 区块坐标与局部预览
+
+| 区块 | 中心坐标 | 功能与地貌特征 | 局部截图 |
+| --- | --- | --- | --- |
+| 南防波堤 · 登岛泊位 | `(224, 92)` | MCV 开局起手防波堤、双侧冷白潮尺、琥珀中轴堤道 | [south-pier.png](south-pier.png) |
+| 恒存主岛 · 灯火广场 | `(224, 224)` | 八角中心广场与 11×11 MCV 展开泊位，四向敞开闸口与三翼倒角堆场 | [main-core.png](main-core.png) |
+| 西北 · 旧热力站（深炉残站） | `(112, 330)` | 玄武岩/热岩地热岛、圆形汽轮机残厅、蒸汽喷口、富钍与钛脉 | [nw-thermal.png](nw-thermal.png) |
+| 西南 · 沉没干船坞（向光旧坞） | `(102, 136)` | 朝南入海的 U 形淹没船坞、单侧坍塌防波堤、废料与钛脉 | [sw-drydock.png](sw-drydock.png) |
+| 东北 · 沉寂跃迁门（天穹环台） | `(338, 334)` | 芳石/绿柱石高地、暗钢八角环台（中心 11×11 净空供后续注入跃迁门）、富钍脉 | [ne-warpgate.png](ne-warpgate.png) |
+| 东 · 算子中继站（万机旧廊） | `(358, 214)` | 植被与潮沟半侵蚀的阶梯中继廊道、锿蓝中轴、煤矿与油池 | [e-relay.png](e-relay.png) |
+| 东南 · 断桥炮台底座（守望礁垒） | `(332, 110)` | 页岩/英安岩海岬要塞、向西探入海面的断桥桥墩、废料与钛脉 | [se-bastion.png](se-bastion.png) |
+
+外围敌军刷兵点（5 处原版 `spawn` 覆盖层）：北礁 `(220, 398)`、西北浅滩 `(56, 372)`、东北浅滩 `(392, 376)`、西礁 `(50, 232)`、东南浅滩 `(396, 152)`。
+
+## 动态潮汐机制（方案 B 原型）
+
+已集成纯原版世界处理器脚本 [everlasting-tide-wp.mlog](../../scripts/everlasting-tide-wp.mlog)（通过 Mlogent `mlog_check` / `mlog_validate` 零警告校验）与 RLE 潮间带内存表（`cell1`～`cell5`，位于 `(4, 4)`～`(8, 4)`，共 978 段游程 / 3,965 格潮间带）：
+
+- **双态地形切换**：
+  - **低潮（180s）**：5 处断桥缺口与外围礁链浅滩裸露为 `sand-water`（陆军可涉水通行），4 处低潮富矿沙洲（西沙洲 `(150, 212)`、西北湾 `(170, 304)`、东潟湖 `(306, 250)`、东南浅滩 `(286, 152)`）露滩为 `sand-floor` 可采钛/钍/废料/煤。
+  - **涨潮预警（45s）→ 涨潮（分帧波浪推进）→ 高潮（150s）**：断桥缺口与外围浅滩切换为 `deep-water`（打通内海海军航道；若有建筑则降为 `shallow-water` 不强拆），4 处富矿沙洲淹没为 `shallow-water`（矿物覆盖层完整保留），且高潮期对淹没区 `sharded` 建筑施加持续浸水掉血（每轮 `max(8, 4% maxHealth)` 并伴随水花特效）。
+  - **退潮预警（30s）→ 退潮**：分帧回落至低潮状态；南防波堤双侧潮尺随当前潮位实时脉冲亮灯（低潮 1 格、过渡 3 格、高潮 5 格）。
+- **低潮 vs 高潮同机位对比**：
+  - 整图：[低潮 overview.png](overview.png) ↔ [高潮 tide-high-overview.png](tide-high-overview.png)
+  - 西北断桥与富矿沙洲特写：[低潮 tide-low-sandbar.png](tide-low-sandbar.png) ↔ [高潮 tide-high-sandbar.png](tide-high-sandbar.png)
+
+## 开场、渐进扩图与双声道演出脚本（已实装）
+
+已按 [story-and-staging.md](story-and-staging.md) 与 `/grill-me` 对齐方案，将**主机控制 / 守望-04 播报**与**纯本机副官 HUD** 物理拆分为独立世界处理器（全部通过 Mlogent `mlog_check` 0 ERR / 0 SUSPECT / 0 WARN 校验，并与 `everlasting-tide-wp.mlog` 共享 `(4, 4)` `cell1` 状态）：
+
+- **主机控制与渐进扩图世处** [everlasting-host-wp.mlog](../../scripts/everlasting-host-wp.mlog)（215 条指令，链接 `cell1`，纯主机运行）：
+  - **开局受限视野（保持神秘感）→ 过桥平滑扩图 → 合闸先展全图再亮灯开波**：开局以 `setrule mapArea` 锁定南防波堤与半段南堤长桥 `(164, 60, 120, 80)`（实机俯视：[opening-maparea.png](opening-maparea.png)）；玩家或 MCV 沿桥北进时平滑扩展至整座中心主岛 `(110, 44, 228, 282)`；在中心泊位展开核心后先进入 `openingPhase = 1`，**保持深蓝暗光并暂停刷波**，分帧平滑将视野展开至 448 × 448（解除 `limitMapArea`），全部展完瞬间才切入 `openingPhase = 2`、触发主网亮灯并开启波次；
+  - **MCV 安全核心恢复保护与守望-04 播报**：检测 MCV 转运时不误补核，无核且无 MCV 持续 1.5 秒自动在南防波堤补发初代核心防死锁；守望-04 全部市政日志独占本世处 `message announce`，物理杜绝串进副官对话框。
+- **过桥片头世处** [everlasting-title-wp.mlog](../../scripts/everlasting-title-wp.mlog)（180 条指令，零链接，本机渲染，`drawLayer = 156/157` 高于 `Layer.light`）：沿南堤琥珀中轴北行时在镜头上方清晰淡入带 **`@dp-AtomicStates` 原子物态徽标**的片名横幅（零 DP 环境自动隐藏徽标不缺图），并随位置依次点亮桥墩两侧照明灯柱（实机截帧：[opening-title.png](opening-title.png)）。
+- **纯本机副官 HUD 与精准缺口虚影世处** [everlasting-story-wp.mlog](../../scripts/everlasting-story-wp.mlog)（856 条指令，链接 `cell1` + `message1`，1:1 复刻《退潮以后》视觉与交互 + 外接《蚀月沙洲》副官播报协议，零 `announce`）：
+  - **1:1 视觉、交互与鲜活人味对白**：像素尺度蓝框（`radius = side * 0.563`、`stroke = side * 0.015`、`%8abcd1` 边框与 `%1a2636ed ↔ %415963ff` 悬停高亮）、悬停困惑表情（`@dp-Yumu-confused`）、空置时隐藏署名、5 秒来电展开动画（`〈 收到通讯请求 〉`）、随机眨眼（2.6～5.1s）、支持 `[...]` 颜色标签原子输出的逐字打字机、7 句空闲点击轮播闲聊、拖拽移位、点头像开关与点对话窗快进/翻页；未加载 DP 时安全降级 `@alpha`；
+  - **全息施工虚影与 5 遗迹精准缺口指引**：开局在中心 `core-zone` 泊位投影半透明 `@core-shard` 施工虚影 + 发光边框（[guidance-deploy.png](guidance-deploy.png)）；靠近 5 座未修复遗迹岛时，逐格校验净空并在精准缺口投影对应方块与朝向虚影 + 遥测连线 + 小地图标点——西北 `(95, 324)` 朝东 `@pulse-conduit`（[guidance-nw-ruin.png](guidance-nw-ruin.png)）、西南 `(103.5, 143.5)` `@power-node-large`、东北 `(338.5, 344.5)` `@power-node-large`、东 `(358, 224)` `@power-node`、东南 `(331, 112)` 朝南 `@titanium-conveyor`；复燃单座遗迹、全图亮灯合闸、首次涨潮及 W40/W60/W90/通关时给出自然口吻短句反应；
+  - **全城点亮无黑圈冷白闪光光幕**：监听 `cell1[20]` 脉冲，在 `drawLayer 154`（高于光源层消除 `light.frag` 黑圈，低于副官 HUD）触发 0.85 秒二次缓出全屏冷白闪白（[lighting-flash.png](lighting-flash.png)）。
+- **蚀月沙洲同款副官战场态势播报世处** [everlasting-broadcast-wp.mlog](../../scripts/everlasting-broadcast-wp.mlog)（281 条指令，独立部署于 `(10, 5)`，链接 `processor1=(6,5)`、`message1=(9,4)`、`cell1=(4,4)`、`cell2=(10,4)`）：
+  - 全图亮灯开波后自动在空闲间隙推送战术播报（不打断主线/遗迹施工指引），完整复刻《蚀月沙洲》四大监控频道并适配潮汐：我方「经纬」核弹井装填 ≥ 95% 标点提醒、敌军逼近核心 30 格实时动态遥测跟踪（实机截帧：[guidance-broadcast.png](guidance-broadcast.png)）、16 原版 + 3 原子物态核心资源（浓缩钍 / 多诺晶 / 锿）EMA 亏损/亏空预警、电网入不敷出与蓄电跌破 50% 节点标点预警，以及后续周期涨潮战术提醒。
+
+- **遗迹修复检测与暗光逐级点亮世处** [everlasting-ruins-wp.mlog](../../scripts/everlasting-ruins-wp.mlog)（377 条指令，链接 `cell1`）：
+  - **双通道非线性 5 遗迹修复检测**：玩家**既可按虚影补齐 1～2 格精准缺口**（西北朝东脉冲导管、西南/东北大节点通电、东节点通电、东南朝南钛带），**也可直接给各遗迹既有残破电力节点通电/仓库供弹**，任一方式均触发复燃——移交对应 `derelict` 附属设备、沿堤道向中心发射对应色系灯浪、播报守望-04 档案日志，并在东北天穹环台中心底座注入功能建筑（原版零 DP 占位 `overdrive-projector`，DP 接入后自动升级跃迁门），进度写入 `cell1[14]`（5-bit `ruinsMask`）。
+  - **暗色环境光逐级点亮与全城亮灯闪白**：开局及合闸扩图期间（`openingPhase = 0 / 1`）维持深蓝暮色暗光（`ambientLight.a = 0.78`）；全图展开完成（`openingPhase = 2`）与五座遗迹全复燃（`litLevel = 6`）瞬间，将环境光暗度瞬拉至 `0` 并写入 `cell1[20]` 触发全屏冷白闪光（[lighting-flash.png](lighting-flash.png)），随后平滑落定至目标明度（合闸 `0.56`，每座遗迹 `-0.09`，全亮 `0.11`；高潮叠加 `+0.05` 海雾暗度；[开局暗光 lighting-dark.png](lighting-dark.png) ↔ [全城点亮 lighting-lit.png](lighting-lit.png)）。
+
+- **90 波潮汐联动 + 地图站兼容 DP 注入 + 终局胜利世处** [everlasting-waves-wp.mlog](../../scripts/everlasting-waves-wp.mlog)（131 条指令，链接 `cell1`）：
+  - **校准版 90 波纯原版配置（67 组 `SpawnGroup`）**：以《碎月群岛》为下限、《风化海峡》为前中期标杆（`waveSpacing = 120s`，10 分钟 ≈ W05～06 对齐熟练玩家 T3 节奏），全程带递增护盾、明确阶梯退场与支援舰队混编（`retusa→oxynoe→cyerce→aegires`、`mega`、`nova→pulsar→quasar`），并按锯齿节拍在大考波后预留喘息窗口：
+    - `W01` 270 → `W04` 3,670（单架带盾 `zenith` 防空提醒）→ `W05` 4,820 → `W10` 15,915 → `W15` 18,500 → **`W20` 首次大潮 56,340**（`W22` 回落 36,375）→ `W30` 维修舰队 73,110 → **`W40` 空军升级大潮 147,460**（`W42` 回落 88,570）→ **`W60` 归档大潮 T5 先遣 362,560**（`W62` 回落 128,720）→ `W75` 熄灯预警 517,460 → `W87` 决战前喘息 103,400 → **`W90` 终局旗舰总决战 759,500**（叠加 Boss 状态 + 高潮海军加刷 + DP 浮光/车前草编队，等效 95 万+ EHP）。
+  - **潮汐联动刷兵**：每波自动读取 `cell1[1]`，高潮与朔望大潮波次（20/40/60/80/90）在外海深水航道加刷海军突袭编队（并在朔望大潮强制触发高潮）；低潮在外围礁石浅滩加刷陆军/爬虫侧翼单位。
+  - **零 DP 动态注入**：开局检测 `@dp-ore-doralia`，若已加载原子物态 DP 内容包则自动在东北天穹环台与西北深炉外缘注入天然多诺矿簇；东北/东遗迹复燃后自动升级为 `@dp-warp-gate` / `@dp-entangle-anchor`；35 波起按周期动态 `spawn` 浮光系（`@dp-glint` / `@dp-skim`）与车前草系（`@dp-plantago` / `@dp-therap`）。未加载 DP 时零警告安全降级。
+  - **90 波终局胜利判定**：第 90 波敌军清零后写入 `cell1[13] = 1`、关闭刷波、触发全城庆典灯浪与守望-04 + 副官喻晓暮终局收尾对白。
+
+## 内嵌世界处理器总览（共 13 座，全部归 1 队，纯原版静态兼容）
+
+### 标准原子物态套件（6 座，布局对齐 `scripts/README.md`）
+
+| 坐标 | 脚本 | 指令数 | 链接与说明 |
+| --- | --- | ---: | --- |
+| `(0, 0)` | [mcv-core-wp.mlog](../../scripts/mcv-core-wp.mlog) | 574 | `cell1=(1,0)`、`(2,0)` 留空；按登岛开局要求设为 `set keep.last 0` 允许收起南堤末核 |
+| `(0, 1)` | [entangle-logistics-wp.mlog](../../scripts/entangle-logistics-wp.mlog) | 855 | `cell1=(3,1)`、`cell2=(4,1)`（1 队独占） |
+| `(1, 1)` | [scathe-antimissile-wp.mlog](../../scripts/scathe-antimissile-wp.mlog) | 474 | 无链接 |
+| `(2, 1)` | [doralia-ecology-wp.mlog](../../scripts/doralia-ecology-wp.mlog) | 985 | 无链接 |
+| `(5, 1)` | [entangle-operator-wp.mlog](../../scripts/entangle-operator-wp.mlog) | 256 | 无链接 |
+| `(0, 2)` | [doralia-mining-wp.mlog](../../scripts/doralia-mining-wp.mlog) | 189 | 无链接 |
+
+### 《恒存城》专用套件（7 座，共享 `(4, 4)` `cell1` 与 `(9, 4)` `message1`）
+
+| 坐标 | 脚本 | 指令数 | 职责 |
+| --- | --- | ---: | --- |
+| `(4, 5)` | [everlasting-tide-wp.mlog](../../scripts/everlasting-tide-wp.mlog) | 296 | 动态潮汐（RLE 978 段 / 3,962 格，`cell1`～`cell5`）+ 浸水伤害 + 潮尺 |
+| `(5, 5)` | [everlasting-title-wp.mlog](../../scripts/everlasting-title-wp.mlog) | 180 | 南堤过桥本机片头（`@dp-AtomicStates` 徽标 + `drawLayer=156/157`）+ 桥墩灯柱序列 |
+| `(6, 5)` | [everlasting-story-wp.mlog](../../scripts/everlasting-story-wp.mlog) | 856 | 纯本机 1:1 副官 HUD（蓝框/悬停/眨眼/来电动画/颜色标签打字机/7 句空闲闲聊/全屏冷白闪光）+ 5 遗迹精准缺口施工虚影 |
+| `(7, 5)` | [everlasting-ruins-wp.mlog](../../scripts/everlasting-ruins-wp.mlog) | 377 | 五座遗迹岛双通道修复检测（精准缺口 / 电力节点）+ 全图展开后暗光逐级点亮与全城亮灯闪白触发（`0.78 → 0 → 0.56 → 0.11`） |
+| `(8, 5)` | [everlasting-waves-wp.mlog](../../scripts/everlasting-waves-wp.mlog) | 131 | 90 波潮汐联动刷兵 + 零 DP 动态注入 + 第 90 波终局胜利判定 |
+| `(9, 5)` | [everlasting-host-wp.mlog](../../scripts/everlasting-host-wp.mlog) | 215 | 主机控制：开局受限 `mapArea` → 过桥平滑扩图 → 合闸先展全图再亮灯开波 + MCV 安全核心恢复 + 守望-04 播报 |
+| `(10, 5)` | [everlasting-broadcast-wp.mlog](../../scripts/everlasting-broadcast-wp.mlog) | 281 | 蚀月沙洲同款独立副官态势播报（经纬核弹井 / 敌近核心动态追踪 / 19 资源 EMA 亏损亏空 / 电网亏电低电 / 周期涨潮提醒，`cell2=(10,4)`） |
+
+## 验证范围
+
+- **已完成（静态 + Mlogent + v160.8 离屏客户端实机全流程）**：
+  - 全部 13 枚世界处理器（7 枚恒存城专用 + 6 枚标准原子物态套件）均在 v160.8 零 `NoopI` 加载通过，7 枚新建脚本全部通过 Mlogent `mlog_check`（0 ERR / 0 SUSPECT / 0 WARN，全部可达）。
+  - 严格基于作者编辑后的 `maps/恒存城-地形初稿.msav` 原地无损补丁（完整保留 `(223..225, 223..225)` `core-zone` 地面与 824 项内嵌 V3.11 精简 DP 资源，静态三层与 67 组波次表保持 0 个 `dp-*`）。
+  - 实机 DP 态全链路通过：**低潮 → 高潮 → 低潮**（3,962 格切换 + 矿物保留 + 浸水伤害）、**开局渐进扩图与先展后闪白亮灯**（南堤 `(164,60,120,80)` → 过桥带徽标片头 → 中心合闸扩图期维持暗光 `0.78` → 满图解锁触发 `flashSeq = 1` 无黑圈全屏冷白闪光 + `ambientLight.a = 0 → 0.56` 并开波）、**1:1 人味副官 HUD 与精准缺口修复**（全部 5 座遗迹精准缺口补齐触发 `mask = 31`、`litLevel = 6`、二次全城闪白 `flashSeq = 2`、`alpha → 0.11` 与 `dp-ore-doralia` / `dp-warp-gate` / `dp-entangle-anchor` 注入）、**独立副官战术播报**（敌近核心实时触发外接播报渲染于副官 HUD）、**波次与终局胜利**（W20 朔望大潮加刷 + W90 清零通关）。
+- **待后续人工实机/线上验收**：
+  - 地图站实传解析校验、真实客户端多人联机手操（鼠标拖拽/悬停副官蓝框、空闲点击 7 句轮播、资源/电网/经纬核弹井播报实战手感、90 波全程节奏微调）。

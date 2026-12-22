@@ -1,0 +1,398 @@
+# Everlasting City (《恒存城》) Dynamic Tide Controller (Scheme B)
+# Pure vanilla Mindustry v160.8 world-processor script (zero DP dependencies).
+# Links:
+#   cell1: control & shared state
+#     [0] runCount      (number of RLE tidal runs across cell2..cell5, max 2048)
+#     [1] tideState     (0=LOW, 1=RISING_WARN, 2=RISING, 3=HIGH, 4=FALLING_WARN, 5=FALLING)
+#     [2] forceState    (-1=auto, 0=force FALLING->LOW, 3=force RISING->HIGH)
+#     [3] phaseSec      (remaining seconds in current phase)
+#     [4] tilesUpdated  (tiles flipped in last transition)
+#     [5] hazardHits    (submersion damage ticks applied to flooded buildings)
+#   cell2..cell5: RLE runs [0..511], [512..1023], [1024..1535], [1536..2047]
+#   Packed run format: kind(1b) | len(9b)<<1 | xStart(9b)<<10 | y(9b)<<19
+#     kind 0 = tidal channel/ford (sand-water <-> deep-water, or shallow-water if occupied)
+#     kind 1 = low-tide mineral sandbar (sand-floor <-> shallow-water + submersion hazard)
+
+jump L_init equal initialized 1
+set initialized 1
+set state 0
+set phaseStart @time
+set runIdx 0
+set subOffset 0
+set hazIdx 0
+set hazOffset 0
+set lastHazMs @time
+set lastStaffMs @time
+set lastHudMs @time
+write 0 cell1 1
+write -1 cell1 2
+write 0 cell1 4
+write 0 cell1 5
+
+L_init:
+read runCount cell1 0
+jump L_end lessThanEq runCount 0
+
+# External force override (cell1[2]: 0 = force LOW, 3 = force HIGH)
+read forceCmd cell1 2
+jump L_no_force equal forceCmd -1
+write -1 cell1 2
+jump L_force_high equal forceCmd 3
+jump L_force_low equal forceCmd 0
+jump L_no_force always 0 0
+
+L_force_high:
+set state 2
+set runIdx 0
+set subOffset 0
+set tilesDone 0
+write 2 cell1 1
+jump L_state_rising always 0 0
+
+L_force_low:
+set state 5
+set runIdx 0
+set subOffset 0
+set tilesDone 0
+write 5 cell1 1
+jump L_state_falling always 0 0
+
+L_no_force:
+# Periodic Tide-Staff beacon pulse on South Breakwater (x=213,235 y=88..96)
+op sub staffDt @time lastStaffMs
+jump L_skip_staff lessThan staffDt 1200
+set lastStaffMs @time
+set staffBars 1
+jump L_staff_draw equal state 0
+set staffBars 3
+jump L_staff_draw equal state 1
+jump L_staff_draw equal state 2
+jump L_staff_draw equal state 4
+jump L_staff_draw equal state 5
+set staffBars 5
+L_staff_draw:
+set sb 0
+L_staff_loop:
+jump L_skip_staff greaterThanEq sb staffBars
+op mul sy sb 2
+op add sy sy 88
+effect lightBlock 213 sy 0.85 %8abcd1
+jump L_staff_skip_e equal sb 3
+effect lightBlock 235 sy 0.85 %8abcd1
+L_staff_skip_e:
+op add sb sb 1
+jump L_staff_loop always 0 0
+L_skip_staff:
+
+# Dispatch by state
+jump L_state_low equal state 0
+jump L_state_rwarn equal state 1
+jump L_state_rising equal state 2
+jump L_state_high equal state 3
+jump L_state_fwarn equal state 4
+jump L_state_falling equal state 5
+set state 0
+jump L_end always 0 0
+
+# --- STATE 0: LOW TIDE (180s) ---
+L_state_low:
+op sub elapsed @time phaseStart
+op sub remMs 180000 elapsed
+op idiv remSec remMs 1000
+write remSec cell1 3
+jump L_low_hud greaterThan elapsed 180000
+op sub hudDt @time lastHudMs
+jump L_end lessThan hudDt 1000
+set lastHudMs @time
+print "[#8abcd1]潮位：低潮[] · 浅滩与矿洲裸露 ("
+print remSec
+print "s)"
+message mission 0 msgOk
+jump L_end always 0 0
+
+L_low_hud:
+set state 1
+set phaseStart @time
+write 1 cell1 1
+print "[#8abcd1][守望潮汐][] 潮位上升 · 45 秒后进入高潮，外围浅滩将转为深水航道，低潮矿洲将淹没。"
+message announce 5 msgOk
+jump L_end always 0 0
+
+# --- STATE 1: RISING WARNING (45s) ---
+L_state_rwarn:
+op sub elapsed @time phaseStart
+op sub remMs 45000 elapsed
+op idiv remSec remMs 1000
+write remSec cell1 3
+jump L_start_rising greaterThanEq elapsed 45000
+op sub hudDt @time lastHudMs
+jump L_end lessThan hudDt 1000
+set lastHudMs @time
+print "[#dca659]涨潮预警[] · "
+print remSec
+print " 秒后淹没潮间带"
+message mission 0 msgOk
+jump L_end always 0 0
+
+L_start_rising:
+set state 2
+set runIdx 0
+set subOffset 0
+set tilesDone 0
+write 2 cell1 1
+jump L_end always 0 0
+
+# --- STATE 2: RISING WAVEFRONT (hoisted RLE unpack per run) ---
+L_state_rising:
+set budget 64
+L_rise_run:
+jump L_rise_done greaterThanEq runIdx runCount
+jump L_end lessThanEq budget 0
+jump L_rise_c5 greaterThanEq runIdx 1536
+jump L_rise_c4 greaterThanEq runIdx 1024
+jump L_rise_c3 greaterThanEq runIdx 512
+read packed cell2 runIdx
+jump L_rise_unpack always 0 0
+L_rise_c3:
+op sub ci runIdx 512
+read packed cell3 ci
+jump L_rise_unpack always 0 0
+L_rise_c4:
+op sub ci runIdx 1024
+read packed cell4 ci
+jump L_rise_unpack always 0 0
+L_rise_c5:
+op sub ci runIdx 1536
+read packed cell5 ci
+L_rise_unpack:
+op and kind packed 1
+op shr tmp packed 1
+op and rlen tmp 511
+op shr tmp packed 10
+op and x0 tmp 511
+op shr ty packed 19
+op add tx x0 subOffset
+effect wave tx ty 1.6 %8abcd1
+
+L_rise_tile:
+jump L_rise_next_run greaterThanEq subOffset rlen
+jump L_end lessThanEq budget 0
+op add tx x0 subOffset
+getblock ore savedOre tx ty
+set targetFloor @shallow-water
+jump L_rise_apply equal kind 1
+getblock building bld tx ty
+jump L_rise_apply notEqual bld null
+set targetFloor @deep-water
+L_rise_apply:
+setblock floor targetFloor tx ty @derelict 0
+jump L_rise_no_ore equal savedOre @air
+setblock ore savedOre tx ty @derelict 0
+L_rise_no_ore:
+op add tilesDone tilesDone 1
+op sub budget budget 1
+op add subOffset subOffset 1
+jump L_rise_tile always 0 0
+
+L_rise_next_run:
+set subOffset 0
+op add runIdx runIdx 1
+jump L_rise_run always 0 0
+
+L_rise_done:
+write tilesDone cell1 4
+set state 3
+set phaseStart @time
+set hazIdx 0
+set hazOffset 0
+set lastHazMs @time
+write 3 cell1 1
+print "[#8abcd1][守望潮汐][] 高潮已至 · 内海航道贯通，低潮矿洲已淹没。"
+message announce 4 msgOk
+jump L_end always 0 0
+
+# --- STATE 3: HIGH TIDE (150s) + SUBMERSION HAZARD ---
+L_state_high:
+op sub elapsed @time phaseStart
+op sub remMs 150000 elapsed
+op idiv remSec remMs 1000
+write remSec cell1 3
+jump L_start_fwarn greaterThanEq elapsed 150000
+
+op sub hudDt @time lastHudMs
+jump L_high_haz lessThan hudDt 1000
+set lastHudMs @time
+print "[#8abcd1]潮位：高潮[] · 海军航道开放 · 淹没区建筑持续受损 ("
+print remSec
+print "s)"
+message mission 0 msgOk
+
+# Submersion hazard: scan runs with hoisted unpack; damage each flooded sharded building once
+L_high_haz:
+op sub hazDt @time lastHazMs
+jump L_end lessThan hazDt 150
+set lastHazMs @time
+set hBudget 64
+L_haz_run:
+jump L_haz_wrap greaterThanEq hazIdx runCount
+jump L_end lessThanEq hBudget 0
+jump L_haz_c5 greaterThanEq hazIdx 1536
+jump L_haz_c4 greaterThanEq hazIdx 1024
+jump L_haz_c3 greaterThanEq hazIdx 512
+read hPacked cell2 hazIdx
+jump L_haz_unpack always 0 0
+L_haz_c3:
+op sub hci hazIdx 512
+read hPacked cell3 hci
+jump L_haz_unpack always 0 0
+L_haz_c4:
+op sub hci hazIdx 1024
+read hPacked cell4 hci
+jump L_haz_unpack always 0 0
+L_haz_c5:
+op sub hci hazIdx 1536
+read hPacked cell5 hci
+L_haz_unpack:
+op shr hTmp hPacked 1
+op and hLen hTmp 511
+op shr hTmp hPacked 10
+op and hx0 hTmp 511
+op shr hty hPacked 19
+
+L_haz_tile:
+jump L_haz_next_run greaterThanEq hazOffset hLen
+jump L_end lessThanEq hBudget 0
+op add htx hx0 hazOffset
+getblock building hbld htx hty
+jump L_haz_step equal hbld null
+sensor hteam hbld @team
+jump L_haz_step notEqual hteam @sharded
+sensor hbx hbld @x
+sensor hby hbld @y
+op floor hbx hbx 0
+op floor hby hby 0
+jump L_haz_step notEqual htx hbx
+jump L_haz_step notEqual hty hby
+sensor hhp hbld @health
+sensor hmax hbld @maxHealth
+op mul dmg hmax 0.04
+op max dmg dmg 8
+op sub nhp hhp dmg
+op max nhp nhp 0
+setprop @health hbld nhp
+effect wave htx hty 1.5 %8abcd1
+read curHits cell1 5
+op add curHits curHits 1
+write curHits cell1 5
+
+L_haz_step:
+op sub hBudget hBudget 1
+op add hazOffset hazOffset 1
+jump L_haz_tile always 0 0
+
+L_haz_next_run:
+set hazOffset 0
+op add hazIdx hazIdx 1
+jump L_haz_run always 0 0
+
+L_haz_wrap:
+set hazIdx 0
+set hazOffset 0
+jump L_end always 0 0
+
+L_start_fwarn:
+set state 4
+set phaseStart @time
+write 4 cell1 1
+print "[#8abcd1][守望潮汐][] 潮位回落 · 30 秒后退潮，浅滩与低潮矿洲将重新裸露。"
+message announce 4 msgOk
+jump L_end always 0 0
+
+# --- STATE 4: FALLING WARNING (30s) ---
+L_state_fwarn:
+op sub elapsed @time phaseStart
+op sub remMs 30000 elapsed
+op idiv remSec remMs 1000
+write remSec cell1 3
+jump L_start_falling greaterThanEq elapsed 30000
+op sub hudDt @time lastHudMs
+jump L_end lessThan hudDt 1000
+set lastHudMs @time
+print "[#c9d9df]退潮预警[] · "
+print remSec
+print " 秒后露滩"
+message mission 0 msgOk
+jump L_end always 0 0
+
+L_start_falling:
+set state 5
+set runIdx 0
+set subOffset 0
+set tilesDone 0
+write 5 cell1 1
+jump L_end always 0 0
+
+# --- STATE 5: FALLING WAVEFRONT (hoisted RLE unpack per run) ---
+L_state_falling:
+set budget 64
+L_fall_run:
+jump L_fall_done greaterThanEq runIdx runCount
+jump L_end lessThanEq budget 0
+jump L_fall_c5 greaterThanEq runIdx 1536
+jump L_fall_c4 greaterThanEq runIdx 1024
+jump L_fall_c3 greaterThanEq runIdx 512
+read packed cell2 runIdx
+jump L_fall_unpack always 0 0
+L_fall_c3:
+op sub ci runIdx 512
+read packed cell3 ci
+jump L_fall_unpack always 0 0
+L_fall_c4:
+op sub ci runIdx 1024
+read packed cell4 ci
+jump L_fall_unpack always 0 0
+L_fall_c5:
+op sub ci runIdx 1536
+read packed cell5 ci
+L_fall_unpack:
+op and kind packed 1
+op shr tmp packed 1
+op and rlen tmp 511
+op shr tmp packed 10
+op and x0 tmp 511
+op shr ty packed 19
+op add tx x0 subOffset
+effect wave tx ty 1.4 %c9d9df
+set targetFloor @sand-water
+jump L_fall_tile equal kind 0
+set targetFloor @sand-floor
+
+L_fall_tile:
+jump L_fall_next_run greaterThanEq subOffset rlen
+jump L_end lessThanEq budget 0
+op add tx x0 subOffset
+getblock ore savedOre tx ty
+setblock floor targetFloor tx ty @derelict 0
+jump L_fall_no_ore equal savedOre @air
+setblock ore savedOre tx ty @derelict 0
+L_fall_no_ore:
+op add tilesDone tilesDone 1
+op sub budget budget 1
+op add subOffset subOffset 1
+jump L_fall_tile always 0 0
+
+L_fall_next_run:
+set subOffset 0
+op add runIdx runIdx 1
+jump L_fall_run always 0 0
+
+L_fall_done:
+write tilesDone cell1 4
+set state 0
+set phaseStart @time
+write 0 cell1 1
+print "[#c9d9df][守望潮汐][] 退潮完成 · 浅滩涉水通道与低潮矿洲已重新开放。"
+message announce 4 msgOk
+
+L_end:
+end
