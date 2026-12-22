@@ -1,0 +1,1481 @@
+import arc.Core;
+import arc.backend.sdl.SdlApplication;
+import arc.backend.sdl.SdlConfig;
+import arc.files.Fi;
+import arc.graphics.Pixmap;
+import arc.graphics.PixmapIO;
+import arc.graphics.g2d.Draw;
+import arc.math.Mathf;
+import arc.struct.IntQueue;
+import arc.util.ScreenUtils;
+import arc.util.Time;
+import arc.util.noise.Simplex;
+import mindustry.ClientLauncher;
+import mindustry.content.Blocks;
+import mindustry.content.UnitTypes;
+import mindustry.core.GameState;
+import mindustry.game.Team;
+import mindustry.io.MapIO;
+import mindustry.logic.LExecutor;
+import mindustry.world.Block;
+import mindustry.world.Tile;
+import mindustry.world.blocks.environment.Floor;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.LogicBlock.LogicLink;
+import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+
+import java.util.*;
+
+import static mindustry.Vars.*;
+
+/**
+ * Generates the initial vanilla-safe 448x448 terrain draft of 《恒存城》 (Issue #122),
+ * verifies round-trip loading, connectivity, and zero-DP compliance, and captures
+ * bird's-eye overview + ruin close-up screenshots via the real Mindustry v160.8 client.
+ */
+public class EverlastingCityDraft extends ClientLauncher {
+    static final int W = 448;
+    static final int H = 448;
+    static final int SEED = 1220448;
+
+    // Color palette matching 《退潮以后》 (colored-floor & colored-wall)
+    static final int TINT_WHITE = 0xc9d9dfff; // 潮尺 / 泊位
+    static final int TINT_BLUE  = 0x8abcd1ff; // 航道 / 物流 / 算子
+    static final int TINT_PINK  = 0xdf9eaaff; // 热力 / 核能区
+    static final int TINT_AMBER = 0xdca659ff; // 能源主轴 / 登岛指引
+
+    static Fi outDir;
+    static Fi mapOut;
+    static boolean renderPreview;
+
+    // Key landmarks (asymmetric organic placement around 448x448)
+    static final int CX = 224, CY = 224;       // Central Concourse / MCV Berth
+    static final int PIER_X = 224, PIER_Y = 92; // South Breakwater MCV Landing Pier
+    static final int NW_X = 112, NW_Y = 330;    // NW Old Thermal Station (深炉残站)
+    static final int SW_X = 102, SW_Y = 136;    // SW Submerged Drydock (向光旧坞)
+    static final int NE_X = 338, NE_Y = 334;    // NE Silent Warp Gate (天穹环台)
+    static final int E_X  = 358, E_Y  = 214;    // E Operator Relay Station (万机旧廊)
+    static final int SE_X = 332, SE_Y = 110;    // SE Broken-Bridge Bastion (守望礁垒)
+
+    static final int[][] SPAWNS = {
+        {220, 398}, // North reef headland
+        {56,  372}, // NW outer shoal
+        {392, 376}, // NE outer shoal
+        {50,  232}, // West shoal reef
+        {396, 152}  // SE outer shoal
+    };
+
+    // 4 Low-Tide Rich Mineral Sandbars (exposed at LOW_TIDE, flooded at HIGH_TIDE)
+    static final int[][] SANDBARS = {
+        {150, 212, 13, 10}, // West tidal sandbar (titanium + scrap)
+        {170, 304, 12, 10}, // NW cove sandbar (thorium)
+        {306, 250, 13, 10}, // East lagoon sandbar (titanium + coal)
+        {286, 152, 12, 10}  // SE shoal sandbar (thorium + scrap)
+    };
+
+    static final int WP_X = 4, WP_Y = 5;
+    static final int CELL_Y = 4;
+
+    record View(String name, int x, int y, float zoom, boolean squareCrop) {}
+    final View[] views = {
+        new View("overview",    CX, CY, 0.251f, true),
+        new View("main-core",   CX, CY, 1.75f, false),
+        new View("south-pier",  PIER_X, 114, 1.90f, false),
+        new View("nw-thermal",  NW_X, NW_Y, 1.85f, false),
+        new View("sw-drydock",  SW_X, SW_Y, 1.80f, false),
+        new View("ne-warpgate", NE_X, NE_Y, 1.85f, false),
+        new View("e-relay",     E_X, E_Y, 1.85f, false),
+        new View("se-bastion",  SE_X, SE_Y, 1.85f, false),
+        new View("tide-low-sandbar", 160, 294, 1.65f, false)
+    };
+    final View[] highTideViews = {
+        new View("tide-high-overview", CX, CY, 0.251f, true),
+        new View("tide-high-sandbar",  160, 294, 1.65f, false)
+    };
+
+    int frame = 0;
+    int shot = 0;
+    int shotStart = 0;
+    boolean inHighTideCapture = false;
+    int totalTidalTiles = 0;
+    int sampleFordX = -1, sampleFordY = -1;
+    int sampleBarX = -1, sampleBarY = -1;
+
+    boolean[][] keepClear = new boolean[W][H];
+    boolean[][] archMask  = new boolean[W][H];
+    byte[][] tideKind     = new byte[W][H]; // 0=none, 1=channel/ford(sand-water<->deep), 2=sandbar(sand-floor<->shallow)
+    float[][] elev        = new float[W][H];
+    int[][] biomeId       = new int[W][H];
+
+    public static void main(String[] args) {
+        mapOut = new Fi(args[0]);
+        outDir = new Fi(args[1]);
+        renderPreview = args.length > 2 && args[2].equals("--preview");
+        outDir.mkdirs();
+        if (mapOut.parent() != null) mapOut.parent().mkdirs();
+        System.setProperty("mindustry.data.dir", outDir.child("client").absolutePath());
+        var cfg = new SdlConfig();
+        cfg.width = 1440;
+        cfg.height = 900;
+        cfg.disableAudio = true;
+        cfg.initialVisible = cfg.vSyncEnabled = false;
+        new SdlApplication(new EverlastingCityDraft(), cfg);
+    }
+
+    static Floor fl(String id) {
+        Block b = content.block(id);
+        if (!(b instanceof Floor f)) throw new AssertionError("Missing floor: " + id);
+        return f;
+    }
+
+    static Block blk(String id) {
+        Block b = content.block(id);
+        if (b == null) throw new AssertionError("Missing block: " + id);
+        return b;
+    }
+
+    static double memGet(MemoryBuild c, int idx) {
+        var addr = new mindustry.logic.LVar("a"); addr.numval = idx;
+        var out = new mindustry.logic.LVar("o");
+        c.read(addr, out);
+        return out.numval;
+    }
+
+    static void memSet(MemoryBuild c, int idx, double val) {
+        var addr = new mindustry.logic.LVar("a"); addr.numval = idx;
+        var in = new mindustry.logic.LVar("v"); in.numval = val;
+        c.write(addr, in);
+    }
+
+    static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+
+    double fbm(double x, double y, int octaves, double scale, int seedOffset) {
+        return Simplex.noise2d(SEED + seedOffset, octaves, 0.52, 1.0 / scale, x, y);
+    }
+
+    float radialBlob(float x, float y, float cx, float cy, float rx, float ry, float rotRad) {
+        float dx = x - cx, dy = y - cy;
+        float c = (float)Math.cos(rotRad), s = (float)Math.sin(rotRad);
+        float lx = dx * c - dy * s;
+        float ly = dx * s + dy * c;
+        float d = (float)Math.sqrt((lx * lx) / (rx * rx) + (ly * ly) / (ry * ry));
+        return Math.max(0f, 1.0f - d);
+    }
+
+    float segDist(float px, float py, float ax, float ay, float bx, float by) {
+        float vx = bx - ax, vy = by - ay;
+        float wx = px - ax, wy = py - ay;
+        float len2 = vx * vx + vy * vy;
+        float t = len2 < 1e-6f ? 0f : Mathf.clamp((wx * vx + wy * vy) / len2, 0f, 1f);
+        float dx = px - (ax + t * vx);
+        float dy = py - (ay + t * vy);
+        return (float)Math.sqrt(dx * dx + dy * dy);
+    }
+
+    void markClearRect(int x0, int y0, int x1, int y1) {
+        for (int x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
+            for (int y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) {
+                keepClear[x][y] = true;
+            }
+        }
+    }
+
+    void markClearCircle(int cx, int cy, int r) {
+        int r2 = r * r;
+        for (int x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) {
+            for (int y = Math.max(0, cy - r); y <= Math.min(H - 1, cy + r); y++) {
+                int dx = x - cx, dy = y - cy;
+                if (dx * dx + dy * dy <= r2) keepClear[x][y] = true;
+            }
+        }
+    }
+
+    void setArchFloor(int x, int y, Floor floor, int tint) {
+        if (x < 0 || y < 0 || x >= W || y >= H) return;
+        Tile t = world.tile(x, y);
+        t.setFloor(floor);
+        t.setBlock(Blocks.air);
+        t.setOverlay(Blocks.air);
+        t.extraData = tint;
+        archMask[x][y] = true;
+    }
+
+    void placeDerelict(int x, int y, String blockId, int rot) {
+        Block b = blk(blockId);
+        int low = -(b.size - 1) / 2;
+        int high = b.size / 2;
+        for (int dx = low; dx <= high; dx++) {
+            for (int dy = low; dy <= high; dy++) {
+                Tile t = world.tile(x + dx, y + dy);
+                if (t == null || t.floor().isLiquid || t.block() != Blocks.air) return;
+            }
+        }
+        world.tile(x, y).setBlock(b, Team.derelict, rot);
+        markClearRect(x + low - 2, y + low - 2, x + high + 2, y + high + 2);
+    }
+
+    void buildTerrain() {
+        // 1. Domain-warped elevation field + biome assignment
+        for (int x = 0; x < W; x++) {
+            for (int y = 0; y < H; y++) {
+                int edge = Math.min(Math.min(x, W - 1 - x), Math.min(y, H - 1 - y));
+                float edgeMask = Mathf.clamp((edge - 26f) / 30f, 0f, 1f);
+
+                float wx = x + (float)(fbm(x, y, 4, 54.0, 11) - 0.5) * 38f;
+                float wy = y + (float)(fbm(x, y, 4, 54.0, 29) - 0.5) * 38f;
+
+                // Generous, richly sculpted Central Main Island (4-12 player industrial heartland)
+                float hMain = Math.max(
+                    radialBlob(wx, wy, CX, CY + 6, 102, 92, 0.12f),
+                    Math.max(
+                        radialBlob(wx, wy, CX - 52, CY + 24, 62, 54, -0.28f) * 0.94f,
+                        Math.max(
+                            radialBlob(wx, wy, CX + 54, CY + 22, 60, 50, 0.32f) * 0.92f,
+                            Math.max(
+                                radialBlob(wx, wy, CX - 36, CY - 34, 48, 38, -0.2f) * 0.86f,
+                                radialBlob(wx, wy, CX + 38, CY - 32, 48, 36, 0.25f) * 0.86f
+                            )
+                        )
+                    )
+                );
+
+                // Sculpted southern bay framing the MCV causeway (like 《退潮以后》)
+                float southBay = radialBlob(x, y, CX, 134, 60, 38, 0f);
+                hMain -= southBay * 0.46f;
+
+                // South Breakwater Landing Islet (224, 92)
+                float hPier = radialBlob(wx, wy, PIER_X, PIER_Y, 28, 22, 0f) * 0.88f;
+
+                // 5 Outer Ruin Islands with distinct geological massing
+                float hNW = Math.max(
+                    radialBlob(wx, wy, NW_X, NW_Y, 58, 50, -0.35f),
+                    radialBlob(wx, wy, NW_X - 20, NW_Y - 14, 38, 32, 0.2f) * 0.88f
+                ) * 0.96f;
+
+                float hSW = Math.max(
+                    radialBlob(wx, wy, SW_X, SW_Y, 54, 48, 0.25f),
+                    radialBlob(wx, wy, SW_X + 24, SW_Y + 20, 34, 28, -0.2f) * 0.85f
+                ) * 0.94f;
+
+                float hNE = Math.max(
+                    radialBlob(wx, wy, NE_X, NE_Y, 56, 48, 0.38f),
+                    radialBlob(wx, wy, NE_X + 18, NE_Y - 16, 36, 28, -0.15f) * 0.86f
+                ) * 0.95f;
+
+                float hE = Math.max(
+                    radialBlob(wx, wy, E_X, E_Y, 48, 54, -0.16f),
+                    radialBlob(wx, wy, E_X - 14, E_Y + 26, 32, 26, 0.3f) * 0.84f
+                ) * 0.93f;
+
+                float hSE = Math.max(
+                    radialBlob(wx, wy, SE_X, SE_Y, 50, 42, -0.30f),
+                    radialBlob(wx, wy, SE_X + 20, SE_Y + 14, 32, 24, 0.2f) * 0.84f
+                ) * 0.94f;
+
+                // Outer enemy spawn reefs/atolls + stepping-stone reef islets (organic, not thin noodles!)
+                float hSpawns = 0f;
+                for (int[] sp : SPAWNS) {
+                    hSpawns = Math.max(hSpawns, radialBlob(wx, wy, sp[0], sp[1], 30, 26, 0.2f) * 0.84f);
+                }
+                // Stepping-stone tidal islets between spawns and outer ruins
+                float hIslets = 0f;
+                int[][] islets = {
+                    {222, 348, 28, 22}, // North reef bar
+                    {84,  352, 24, 20}, // NW outer reef
+                    {368, 356, 24, 20}, // NE outer reef
+                    {66,  278, 24, 22}, // W-NW skerry
+                    {68,  184, 24, 22}, // W-SW skerry
+                    {374, 178, 24, 22}, // E-SE skerry
+                    {364, 130, 24, 20}, // SE outer skerry
+                    {156, 86,  22, 16}, // South-west offshore reef
+                    {290, 76,  20, 15}  // South-east offshore reef
+                };
+                for (int[] is : islets) {
+                    hIslets = Math.max(hIslets, radialBlob(wx, wy, is[0], is[1], is[2], is[3], 0.1f) * 0.68f);
+                }
+
+                // Broad tidal shoals connecting outer spawns -> stepping-stone islets -> ruin islands
+                float hFord = 0f;
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[0][0], SPAWNS[0][1], CX, CY + 80) / 22f) * 0.43f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[1][0], SPAWNS[1][1], NW_X - 16, NW_Y + 14) / 20f) * 0.44f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[2][0], SPAWNS[2][1], NE_X + 16, NE_Y + 14) / 20f) * 0.44f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[3][0], SPAWNS[3][1], SW_X - 10, SW_Y + 26) / 20f) * 0.42f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[3][0], SPAWNS[3][1], NW_X - 22, NW_Y - 26) / 20f) * 0.42f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[4][0], SPAWNS[4][1], SE_X + 18, SE_Y + 14) / 20f) * 0.44f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[4][0], SPAWNS[4][1], E_X + 14, E_Y - 22) / 20f) * 0.43f);
+
+                float detailNoise = (float)fbm(x, y, 5, 28.0, 73);
+                float microNoise  = (float)fbm(x, y, 3, 11.0, 109);
+                float reefNoise   = (float)fbm(x, y, 4, 34.0, 151);
+
+                float maxIsland = Math.max(hMain, Math.max(hPier, Math.max(hNW, Math.max(hSW, Math.max(hNE, Math.max(hE, Math.max(hSE, Math.max(hSpawns, Math.max(hIslets, hFord)))))))));
+                float h = (maxIsland + (detailNoise - 0.5f) * 0.24f + (microNoise - 0.5f) * 0.08f) * edgeMask;
+
+                // Scattered tiny offshore shale/sand reefs
+                if (edgeMask > 0.65f && maxIsland < 0.14f && reefNoise > 0.77f) {
+                    h = Math.max(h, (reefNoise - 0.71f) * 1.45f);
+                }
+
+                elev[x][y] = h - 0.19f;
+
+                int b = 0;
+                float best = hMain + 0.05f;
+                if (hNW > best) { best = hNW; b = 1; }
+                if (hSW > best) { best = hSW; b = 2; }
+                if (hNE > best) { best = hNE; b = 3; }
+                if (hE  > best) { best = hE;  b = 4; }
+                if (hSE > best) { b = 5; }
+                biomeId[x][y] = b;
+            }
+        }
+
+        // 2. Paint natural seabed, intertidal zone, beaches, rock strata, and vegetation
+        Floor fDeep = fl("deep-water"), fWater = fl("shallow-water"), fSandW = fl("sand-water"), fDarkW = fl("darksand-water");
+        Floor fSand = fl("sand-floor"), fDarkS = fl("darksand"), fShale = fl("shale");
+        Floor fStone = fl("stone"), fCrater = fl("crater-stone"), fDacite = fl("dacite");
+        Floor fBasalt = fl("basalt"), fBeryl = fl("beryllic-stone"), fArky = fl("arkyic-stone");
+        Floor fCarbon = fl("carbon-stone"), fFerric = fl("ferric-stone"), fFerricC = fl("ferric-craters");
+        Floor fRhyo = fl("rough-rhyolite"), fHot = fl("hotrock"), fMagma = fl("magmarock"), fGrass = fl("grass");
+
+        for (int x = 0; x < W; x++) {
+            for (int y = 0; y < H; y++) {
+                float h = elev[x][y];
+                int b = biomeId[x][y];
+                double n1 = fbm(x, y, 3, 22.0, 201);
+                double n2 = fbm(x, y, 3, 14.0, 241);
+                double nVeg = fbm(x, y, 4, 26.0, 281);
+
+                Floor floor;
+                if (h < 0.00f) {
+                    floor = fDeep;
+                } else if (h < 0.10f) {
+                    floor = fWater;
+                } else if (h < 0.18f) {
+                    floor = (b == 2 || b == 4 || n1 < 0.42) ? fDarkW : fSandW;
+                } else if (h < 0.25f) {
+                    if (b == 1) floor = n1 < 0.45 ? fBasalt : fDarkS;
+                    else if (b == 5) floor = n1 < 0.55 ? fShale : fDarkS;
+                    else if (b == 3) floor = n1 < 0.4 ? fShale : fSand;
+                    else floor = n1 < 0.34 ? fDarkS : fSand;
+                } else {
+                    switch (b) {
+                        case 1 -> {
+                            if (h > 0.46f && n2 > 0.68) floor = fMagma;
+                            else if (h > 0.36f && n2 > 0.56) floor = fHot;
+                            else if (n1 > 0.62) floor = fFerric;
+                            else if (n1 > 0.50) floor = fFerricC;
+                            else if (n1 < 0.28) floor = fRhyo;
+                            else floor = fBasalt;
+                        }
+                        case 2 -> {
+                            if (nVeg > 0.68 && h > 0.30f) floor = fGrass;
+                            else if (n1 < 0.38) floor = fShale;
+                            else if (n1 < 0.66) floor = fStone;
+                            else floor = fDacite;
+                        }
+                        case 3 -> {
+                            if (n1 < 0.36) floor = fArky;
+                            else if (n1 < 0.68) floor = fBeryl;
+                            else if (nVeg > 0.66) floor = fGrass;
+                            else floor = fStone;
+                        }
+                        case 4 -> {
+                            if (nVeg > 0.50 && h > 0.27f) floor = fGrass;
+                            else if (n1 < 0.42) floor = fBeryl;
+                            else if (n1 < 0.72) floor = fStone;
+                            else floor = fDacite;
+                        }
+                        case 5 -> {
+                            if (n1 < 0.35) floor = fCarbon;
+                            else if (n1 < 0.65) floor = fDacite;
+                            else floor = fShale;
+                        }
+                        default -> {
+                            boolean westThermal = (x < CX - 40 && y > CY - 10 && y < CY + 50);
+                            if (westThermal && n2 > 0.64) floor = fHot;
+                            else if (westThermal && n1 < 0.45) floor = fBasalt;
+                            else if (nVeg > 0.56 && h > 0.29f && h < 0.53f) floor = fGrass;
+                            else if (n1 < 0.26) floor = fArky;
+                            else if (n1 < 0.48) floor = fBeryl;
+                            else if (n1 < 0.72) floor = fStone;
+                            else if (n1 < 0.85) floor = fDacite;
+                            else floor = fCrater;
+                        }
+                    }
+                }
+                Tile t = world.tile(x, y);
+                t.setFloor(floor);
+                t.setBlock(Blocks.air);
+                t.setOverlay(Blocks.air);
+                t.extraData = 0;
+            }
+        }
+
+        // 3. Reserve clear corridors & build zones
+        markClearCircle(CX, CY, 28);
+        markClearRect(PIER_X - 7, PIER_Y - 5, PIER_X + 7, CY);
+        for (int[] sp : SPAWNS) markClearCircle(sp[0], sp[1], 10);
+
+        // 4. Stamp Architectural Ruins
+        buildCentralConcourse();
+        buildSouthBreakwater();
+        buildNWThermalStation();
+        buildSWDrydock();
+        buildNEWarpGate();
+        buildEOperatorRelay();
+        buildSEBastion();
+        buildCauseways();
+
+        // 5. Place Natural Coastal Cliffs, Outcrops & Vegetation
+        placeNaturalCliffsAndProps();
+
+        // 6. Apply Asymmetric Decay & Tidal Intrusion along Ruin Margins
+        applyRuinDecay();
+
+        // 7. Place Natural Geology-Driven Ores & Oil Pools
+        placeGeologicalResources();
+
+        // 8. Place Derelict Vanilla Facilities & Gameplay Markers
+        placeDerelictFacilities();
+        placeGameplayMarkers();
+
+        // 9. Build Low-Tide Mineral Sandbars, collect RLE Tidal Zones & install Tide World Processor
+        buildTidalSandbarsAndZones();
+        installTideController();
+    }
+
+    // --- Architectural Helpers ---
+
+    void buildCentralConcourse() {
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10");
+        Floor mf = fl("metal-floor"), mf2 = fl("metal-floor-2"), mf3 = fl("metal-floor-3"), mf5 = fl("metal-floor-5");
+        Floor cf = fl("colored-floor");
+        Block mw1 = blk("metal-wall-1"), mw2 = blk("metal-wall-2"), mw3 = blk("metal-wall-3"), dm = blk("dark-metal"), cw = blk("colored-wall");
+
+        for (int dx = -24; dx <= 24; dx++) {
+            for (int dy = -24; dy <= 24; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                int oct = Math.max(Math.max(ax, ay), (ax + ay) * 7 / 10);
+                if (oct > 23) continue;
+                int x = CX + dx, y = CY + dy;
+                Floor f;
+                if (oct >= 21) f = m10;
+                else if (ax <= 5 || ay <= 5) f = m2;
+                else if (oct <= 11) f = mf3;
+                else if ((ax + ay) % 2 == 0) f = mf;
+                else f = mf2;
+                setArchFloor(x, y, f, 0);
+            }
+        }
+
+        for (int dx = -23; dx <= 23; dx++) {
+            for (int dy = -23; dy <= 23; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                int oct = Math.max(Math.max(ax, ay), (ax + ay) * 7 / 10);
+                if (oct != 22 && oct != 23) continue;
+                if (ax <= 6 || ay <= 6) continue;
+                if (Math.abs(ax - ay) <= 3 && ax >= 14) continue;
+                int x = CX + dx, y = CY + dy;
+                Block w = (oct == 23) ? mw3 : ((ax + ay) % 3 == 0 ? dm : mw1);
+                world.tile(x, y).setBlock(w);
+                archMask[x][y] = true;
+            }
+        }
+
+        // Inner corner light ticks framing the 11x11 MCV Berth
+        int[][] berthCorners = {{-7,-7},{-7,7},{7,-7},{7,7}};
+        for (int[] c : berthCorners) {
+            setArchFloor(CX + c[0], CY + c[1], cf, TINT_WHITE);
+            setArchFloor(CX + c[0] - Integer.signum(c[0]), CY + c[1], cf, TINT_WHITE);
+            setArchFloor(CX + c[0], CY + c[1] - Integer.signum(c[1]), cf, TINT_WHITE);
+        }
+        setArchFloor(CX, CY, mf5, 0);
+        for (int d : new int[]{-3, 3}) {
+            setArchFloor(CX + d, CY, cf, TINT_AMBER);
+            setArchFloor(CX, CY + d, cf, TINT_AMBER);
+        }
+
+        // Directional color beacons at the 4 cardinal gateways
+        for (int s : new int[]{-6, 6}) {
+            setArchFloor(CX + s, CY - 21, cf, TINT_AMBER);
+            setArchFloor(CX + s, CY + 21, cf, TINT_WHITE);
+            setArchFloor(CX - 21, CY + s, cf, TINT_PINK);
+            setArchFloor(CX + 21, CY + s, cf, TINT_BLUE);
+        }
+        world.tile(CX - 7, CY - 22).setBlock(cw); world.tile(CX - 7, CY - 22).extraData = TINT_AMBER;
+        world.tile(CX + 7, CY - 22).setBlock(cw); world.tile(CX + 7, CY - 22).extraData = TINT_AMBER;
+        world.tile(CX - 7, CY + 22).setBlock(cw); world.tile(CX - 7, CY + 22).extraData = TINT_WHITE;
+        world.tile(CX + 7, CY + 22).setBlock(cw); world.tile(CX + 7, CY + 22).extraData = TINT_WHITE;
+        world.tile(CX - 22, CY - 7).setBlock(cw); world.tile(CX - 22, CY - 7).extraData = TINT_PINK;
+        world.tile(CX - 22, CY + 7).setBlock(cw); world.tile(CX - 22, CY + 7).extraData = TINT_PINK;
+        world.tile(CX + 22, CY - 7).setBlock(cw); world.tile(CX + 22, CY - 7).extraData = TINT_BLUE;
+        world.tile(CX + 22, CY + 7).setBlock(cw); world.tile(CX + 22, CY + 7).extraData = TINT_BLUE;
+
+        // Chamfered, framed industrial service aprons N/W/E connected by crisp walkways
+        stampChamferedApron(CX, CY + 42, 13, 8, mf3, m10, mw1, TINT_WHITE);
+        stampChamferedApron(CX - 44, CY, 10, 11, mf2, m10, mw1, TINT_PINK);
+        stampChamferedApron(CX + 44, CY, 10, 11, mf2, m10, mw1, TINT_BLUE);
+
+        // Short orthogonal walkways joining Central Concourse to N/W/E aprons
+        buildOrthogonalSpan(CX, CY + 23, CX, CY + 34, 3, -1f, -1f, TINT_WHITE);
+        buildOrthogonalSpan(CX - 23, CY, CX - 34, CY, 3, -1f, -1f, TINT_PINK);
+        buildOrthogonalSpan(CX + 23, CY, CX + 34, CY, 3, -1f, -1f, TINT_BLUE);
+    }
+
+    void stampChamferedApron(int cx, int cy, int hw, int hh, Floor inner, Floor border, Block wall, int tint) {
+        Floor cf = fl("colored-floor");
+        for (int dx = -hw; dx <= hw; dx++) {
+            for (int dy = -hh; dy <= hh; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                if (ax + ay > hw + hh - 3) continue; // Chamfered corners
+                boolean rim = (ax == hw || ay == hh || ax + ay == hw + hh - 3);
+                setArchFloor(cx + dx, cy + dy, rim ? border : inner, 0);
+                // Partial architectural low curbs on corners only
+                if (rim && ax >= hw - 3 && ay >= hh - 3 && (ax + ay) % 2 == 0) {
+                    world.tile(cx + dx, cy + dy).setBlock(wall);
+                }
+            }
+        }
+        setArchFloor(cx, cy, cf, tint);
+        markClearRect(cx - hw + 2, cy - hh + 2, cx + hw - 2, cy + hh - 2);
+    }
+
+    void stampPad(int cx, int cy, int hw, int hh, Floor inner, Floor border) {
+        for (int dx = -hw; dx <= hw; dx++) {
+            for (int dy = -hh; dy <= hh; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                if (ax + ay > hw + hh - 2) continue;
+                boolean edge = ax == hw || ay == hh || ax + ay == hw + hh - 2;
+                setArchFloor(cx + dx, cy + dy, edge ? border : inner, 0);
+            }
+        }
+        markClearRect(cx - hw + 2, cy - hh + 2, cx + hw - 2, cy + hh - 2);
+    }
+
+    void buildSouthBreakwater() {
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10");
+        Floor mf = fl("metal-floor"), mf3 = fl("metal-floor-3"), cf = fl("colored-floor");
+        Block mw2 = blk("metal-wall-2"), mw3 = blk("metal-wall-3"), dm = blk("dark-metal");
+
+        for (int dx = -14; dx <= 14; dx++) {
+            for (int dy = -8; dy <= 9; dy++) {
+                int x = PIER_X + dx, y = PIER_Y + dy;
+                boolean rim = Math.abs(dx) == 14 || dy == -8 || dy == 9;
+                setArchFloor(x, y, rim ? m10 : (Math.abs(dx) <= 4 ? m2 : mf3), 0);
+            }
+        }
+        for (int dx = -28; dx <= -15; dx++) {
+            for (int dy = -6; dy <= -3; dy++) {
+                if (dx < -22 && Math.abs(dy + 4) > 1) continue;
+                setArchFloor(PIER_X + dx, PIER_Y + dy, m1, 0);
+            }
+            if (dx > -25 && dx % 3 != 0) world.tile(PIER_X + dx, PIER_Y - 6).setBlock(mw3);
+        }
+        for (int dx = 15; dx <= 26; dx++) {
+            for (int dy = -6; dy <= -3; dy++) {
+                if (dx > 21 && dy == -3) continue;
+                setArchFloor(PIER_X + dx, PIER_Y + dy, m1, 0);
+            }
+            if (dx < 23 && dx % 4 != 0) world.tile(PIER_X + dx, PIER_Y - 6).setBlock(mw3);
+        }
+        for (int sx : new int[]{-14, 14}) {
+            for (int dy = -8; dy <= 8; dy++) {
+                if (Math.abs(dy) <= 3) continue;
+                world.tile(PIER_X + sx, PIER_Y + dy).setBlock(Math.abs(dy) == 8 ? dm : mw2);
+            }
+        }
+        // Twin Tide-Staffs (冷白潮尺)
+        for (int dy : new int[]{-4, -2, 0, 2, 4}) {
+            setArchFloor(PIER_X - 11, PIER_Y + dy, cf, TINT_WHITE);
+            if (dy != 2) setArchFloor(PIER_X + 11, PIER_Y + dy, cf, TINT_WHITE);
+        }
+
+        // Grand Amber Causeway north to Central Concourse
+        for (int y = PIER_Y + 9; y <= CY - 22; y++) {
+            for (int dx = -5; dx <= 5; dx++) {
+                Floor f = (Math.abs(dx) == 5) ? m10 : (Math.abs(dx) <= 2 ? m2 : mf);
+                setArchFloor(PIER_X + dx, y, f, 0);
+            }
+            if (y >= 108 && y <= 180 && (y - 108) % 14 == 0) {
+                for (int s : new int[]{-6, 6}) {
+                    setArchFloor(PIER_X + s, y, m1, 0);
+                    setArchFloor(PIER_X + s, y + 1, m1, 0);
+                    world.tile(PIER_X + s, y).setBlock(mw2);
+                }
+                setArchFloor(PIER_X, y + 1, cf, TINT_AMBER);
+                setArchFloor(PIER_X - 1, y, cf, TINT_AMBER);
+                setArchFloor(PIER_X + 1, y, cf, TINT_AMBER);
+            }
+        }
+    }
+
+    /** Crisp orthogonal (H/V) or exact 45-degree causeway span with optional collapsed ford gap. */
+    void buildOrthogonalSpan(int x0, int y0, int x1, int y1, int halfW, float breakStart, float breakEnd, int beaconTint) {
+        Floor m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10"), mf = fl("metal-floor"), dmg = fl("metal-floor-damaged");
+        Floor sandW = fl("sand-water"), cf = fl("colored-floor");
+        Block mw2 = blk("metal-wall-2");
+
+        int dxTotal = x1 - x0, dyTotal = y1 - y0;
+        int steps = Math.max(Math.abs(dxTotal), Math.abs(dyTotal));
+        if (steps == 0) return;
+        int sx = Integer.signum(dxTotal), sy = Integer.signum(dyTotal);
+        boolean diag = (sx != 0 && sy != 0);
+
+        for (int i = 0; i <= steps; i++) {
+            float t = i / (float)steps;
+            int cx = x0 + Math.round(dxTotal * t);
+            int cy = y0 + Math.round(dyTotal * t);
+            boolean inBreak = breakStart >= 0 && t > breakStart && t < breakEnd;
+            boolean nearBreak = breakStart >= 0 && !inBreak && (Math.abs(t - breakStart) < 0.08f || Math.abs(t - breakEnd) < 0.08f);
+
+            for (int w = -halfW; w <= halfW; w++) {
+                int tx = diag ? (cx - sy * w) : (sx == 0 ? cx + w : cx);
+                int ty = diag ? (cy + sx * w) : (sy == 0 ? cy + w : cy);
+                // For 45-deg diagonals, fill the 1-tile seam so there are zero checkerboard holes
+                for (int seam = 0; seam <= (diag ? 1 : 0); seam++) {
+                    int px = tx + (seam == 1 ? sx : 0);
+                    int py = ty;
+                    if (px < 2 || py < 2 || px >= W - 2 || py >= H - 2) continue;
+                    markClearRect(px - 1, py - 1, px + 1, py + 1);
+                    if (inBreak) {
+                        Tile tile = world.tile(px, py);
+                        if (tile.floor() == fl("deep-water") || tile.floor() == fl("shallow-water")) {
+                            tile.setFloor(sandW);
+                        }
+                        tile.setBlock(Blocks.air);
+                        if (tile.floor() == sandW) {
+                            tideKind[px][py] = 1; // Tidal channel ford (sand-water <-> deep-water)
+                            if (sampleFordX < 0) { sampleFordX = px; sampleFordY = py; }
+                        }
+                        if (Math.abs(w) == halfW && i % 10 == 0 && seam == 0) {
+                            setArchFloor(px, py, dmg, 0);
+                            tideKind[px][py] = 0;
+                        }
+                    } else {
+                        Floor f;
+                        if (nearBreak && ((px * 31 + py * 17) & 3) == 0) f = dmg;
+                        else if (Math.abs(w) == halfW) f = m10;
+                        else if (Math.abs(w) <= 1) f = m2;
+                        else f = mf;
+                        setArchFloor(px, py, f, 0);
+                    }
+                }
+            }
+            if (!inBreak && !nearBreak && i > 6 && i < steps - 6 && i % 14 == 0) {
+                setArchFloor(cx, cy, cf, beaconTint);
+                int px = diag ? (cx - sy * (halfW + 1)) : (sx == 0 ? cx + halfW + 1 : cx);
+                int py = diag ? (cy + sx * (halfW + 1)) : (sy == 0 ? cy + halfW + 1 : cy);
+                if (px > 2 && py > 2 && px < W - 2 && py < H - 2 && !keepClear[px][py]) {
+                    world.tile(px, py).setBlock(mw2);
+                }
+            }
+        }
+    }
+
+    /** Connects two points cleanly with an orthogonal + exact 45-degree elbow causeway. */
+    void buildSteppedCauseway(int x0, int y0, int x1, int y1, int halfW, float breakStart, float breakEnd, int beaconTint) {
+        int dx = x1 - x0, dy = y1 - y0;
+        int diagLen = Math.min(Math.abs(dx), Math.abs(dy));
+        int mx = x0 + Integer.signum(dx) * diagLen;
+        int my = y0 + Integer.signum(dy) * diagLen;
+        if (diagLen > 0) {
+            buildOrthogonalSpan(x0, y0, mx, my, halfW, breakStart, breakEnd, beaconTint);
+        }
+        if (mx != x1 || my != y1) {
+            // Intact landing stub into the ruin island
+            buildOrthogonalSpan(mx, my, x1, y1, halfW, -1f, -1f, beaconTint);
+        }
+    }
+
+    void buildCauseways() {
+        // Clean orthogonal + exact 45-deg causeways connecting right into every ruin entrance!
+        buildSteppedCauseway(CX - 16, CY + 16, NW_X + 12, NW_Y - 12, 3, 0.44f, 0.62f, TINT_PINK);
+        buildSteppedCauseway(CX - 17, CY - 17, SW_X + 15, SW_Y + 11, 3, 0.48f, 0.68f, TINT_BLUE);
+        buildSteppedCauseway(CX + 16, CY + 16, NE_X - 12, NE_Y - 12, 3, 0.38f, 0.56f, TINT_WHITE);
+        buildSteppedCauseway(CX + 54, CY,      E_X  - 12, E_Y,       3, 0.42f, 0.60f, TINT_BLUE);
+        buildSteppedCauseway(CX + 16, CY - 16, SE_X - 11, SE_Y + 11, 3, 0.42f, 0.64f, TINT_AMBER);
+    }
+
+    void buildNWThermalStation() {
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10");
+        Floor mf = fl("metal-floor"), mf4 = fl("metal-floor-4"), cf = fl("colored-floor");
+        Block mw1 = blk("metal-wall-1"), mw3 = blk("metal-wall-3"), cw = blk("colored-wall");
+
+        for (int dx = -16; dx <= 16; dx++) {
+            for (int dy = -16; dy <= 16; dy++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 > 16 * 16) continue;
+                int x = NW_X + dx, y = NW_Y + dy;
+                Floor f = (d2 > 13 * 13) ? m10 : (Math.abs(dx) <= 2 || Math.abs(dy) <= 2 ? m2 : mf4);
+                setArchFloor(x, y, f, 0);
+                if (d2 >= 14 * 14 && d2 <= 16 * 16 && !(dx > 4 && dy < -4) && !(dx < -5 && dy > 5) && Math.abs(dx) > 3 && Math.abs(dy) > 3) {
+                    world.tile(x, y).setBlock((dx + dy) % 2 == 0 ? mw3 : mw1);
+                }
+            }
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                if (dx * dx + dy * dy <= 10) {
+                    setArchFloor(NW_X + dx, NW_Y + dy, (dx * dx + dy * dy <= 3) ? fl("magmarock") : fl("hotrock"), 0);
+                }
+            }
+        }
+        for (int d : new int[]{-10, 10}) {
+            setArchFloor(NW_X + d, NW_Y, cf, TINT_PINK);
+            setArchFloor(NW_X, NW_Y + d, cf, TINT_PINK);
+        }
+        world.tile(NW_X + 10, NW_Y - 11).setBlock(cw); world.tile(NW_X + 10, NW_Y - 11).extraData = TINT_PINK;
+        world.tile(NW_X + 11, NW_Y - 10).setBlock(cw); world.tile(NW_X + 11, NW_Y - 10).extraData = TINT_PINK;
+        stampPad(NW_X - 24, NW_Y - 6, 8, 7, mf, m10);
+        // Authentic 3x3 basalt steam vents on the volcanic ridge
+        placeSteamVent(NW_X + 18, NW_Y + 18);
+        placeSteamVent(NW_X - 18, NW_Y + 20);
+        markClearCircle(NW_X, NW_Y, 12);
+    }
+
+    void placeSteamVent(int cx, int cy) {
+        Floor vent = fl("basalt-vent");
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                Tile t = world.tile(cx + dx, cy + dy);
+                if (t != null && !t.floor().isLiquid) {
+                    t.setFloor(vent);
+                    t.setBlock(Blocks.air);
+                    t.setOverlay(Blocks.air);
+                    keepClear[cx + dx][cy + dy] = true;
+                }
+            }
+        }
+    }
+
+    void buildSWDrydock() {
+        Floor m1 = fl("metal-tiles-1"), m10 = fl("metal-tiles-10");
+        Floor mf = fl("metal-floor"), mf3 = fl("metal-floor-3"), cf = fl("colored-floor");
+        Floor deep = fl("deep-water"), shallow = fl("shallow-water"), darkW = fl("darksand-water");
+        Block mw1 = blk("metal-wall-1"), mw2 = blk("metal-wall-2"), dm = blk("dark-metal"), cw = blk("colored-wall");
+
+        for (int dx = -18; dx <= 18; dx++) {
+            for (int dy = -18; dy <= 16; dy++) {
+                int x = SW_X + dx, y = SW_Y + dy;
+                boolean inBasin = (dx >= -8 && dx <= 8 && dy <= 4);
+                if (inBasin) {
+                    Floor water = (dy < -10) ? deep : (dy < -2 ? shallow : darkW);
+                    setArchFloor(x, y, water, 0);
+                    markClearRect(x, y, x, y);
+                } else if (dy >= -14) {
+                    boolean rim = Math.abs(dx) == 18 || dy == 16 || dy == -14 || Math.abs(dx) == 9;
+                    setArchFloor(x, y, rim ? m10 : (dy >= 8 ? mf3 : mf), 0);
+                }
+            }
+        }
+        for (int y = SW_Y - 40; y <= SW_Y - 14; y++) {
+            for (int dx = -8; dx <= 8; dx++) {
+                Tile t = world.tile(SW_X + dx, y);
+                if (t != null) {
+                    t.setFloor(Math.abs(dx) <= 6 ? deep : shallow);
+                    t.setBlock(Blocks.air);
+                    keepClear[SW_X + dx][y] = true;
+                }
+            }
+        }
+        for (int y = SW_Y - 26; y <= SW_Y - 14; y++) {
+            for (int sx : new int[]{-10, -9, 9, 10}) {
+                if (sx > 0 && y < SW_Y - 21) continue;
+                setArchFloor(SW_X + sx, y, m1, 0);
+            }
+            if (y % 4 == 0) {
+                world.tile(SW_X - 10, y).setBlock(mw2);
+                if (y >= SW_Y - 20) world.tile(SW_X + 10, y).setBlock(mw2);
+            }
+        }
+        for (int dx = -16; dx <= 16; dx++) {
+            if (Math.abs(dx) <= 4) continue;
+            world.tile(SW_X + dx, SW_Y + 16).setBlock(Math.abs(dx) % 5 == 0 ? dm : mw1);
+        }
+        for (int dy : new int[]{-10, -4, 2, 8}) {
+            setArchFloor(SW_X - 11, SW_Y + dy, cf, TINT_BLUE);
+            setArchFloor(SW_X + 11, SW_Y + dy, cf, TINT_BLUE);
+        }
+        world.tile(SW_X - 10, SW_Y + 15).setBlock(cw); world.tile(SW_X - 10, SW_Y + 15).extraData = TINT_BLUE;
+        world.tile(SW_X + 10, SW_Y + 15).setBlock(cw); world.tile(SW_X + 10, SW_Y + 15).extraData = TINT_BLUE;
+        markClearRect(SW_X - 15, SW_Y + 6, SW_X + 15, SW_Y + 14);
+    }
+
+    void buildNEWarpGate() {
+        Floor dp3 = fl("dark-panel-3"), dp4 = fl("dark-panel-4"), m10 = fl("metal-tiles-10"), m2 = fl("metal-tiles-2");
+        Floor cf = fl("colored-floor");
+        Block mw3 = blk("metal-wall-3"), dm = blk("dark-metal"), cw = blk("colored-wall");
+
+        for (int dx = -17; dx <= 17; dx++) {
+            for (int dy = -17; dy <= 17; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                int oct = Math.max(Math.max(ax, ay), (ax + ay) * 7 / 10);
+                if (oct > 17) continue;
+                int x = NE_X + dx, y = NE_Y + dy;
+                Floor f;
+                if (oct <= 5) f = dp4;
+                else if (oct <= 10) f = dp3;
+                else if (oct <= 14) f = m2;
+                else f = m10;
+                setArchFloor(x, y, f, 0);
+                if (oct == 16 && ((dx < -3 && dy > 3) || (dx > 3 && dy < -3))) {
+                    world.tile(x, y).setBlock((ax + ay) % 3 == 0 ? dm : mw3);
+                }
+            }
+        }
+        for (int d : new int[]{-7, 7}) {
+            setArchFloor(NE_X + d, NE_Y, cf, TINT_WHITE);
+            setArchFloor(NE_X, NE_Y + d, cf, TINT_WHITE);
+            setArchFloor(NE_X + d, NE_Y + d, cf, TINT_BLUE);
+            setArchFloor(NE_X + d, NE_Y - d, cf, TINT_BLUE);
+        }
+        world.tile(NE_X - 12, NE_Y + 12).setBlock(cw); world.tile(NE_X - 12, NE_Y + 12).extraData = TINT_WHITE;
+        world.tile(NE_X + 12, NE_Y - 12).setBlock(cw); world.tile(NE_X + 12, NE_Y - 12).extraData = TINT_BLUE;
+        markClearCircle(NE_X, NE_Y, 11);
+    }
+
+    void buildEOperatorRelay() {
+        // Restrained steel/blue relay corridor (no neon-red metal-tiles-6!)
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10");
+        Floor mf3 = fl("metal-floor-3"), mf4 = fl("metal-floor-4"), dp3 = fl("dark-panel-3");
+        Floor cf = fl("colored-floor");
+        Block mw1 = blk("metal-wall-1"), mw2 = blk("metal-wall-2"), cw = blk("colored-wall");
+
+        stampPad(E_X, E_Y, 12, 16, mf3, m10);
+        stampPad(E_X + 12, E_Y + 10, 7, 7, dp3, m1);
+        stampPad(E_X - 10, E_Y - 12, 7, 6, mf4, m1);
+
+        // Central dark steel operator conduit spine
+        for (int dy = -13; dy <= 13; dy++) {
+            setArchFloor(E_X - 1, E_Y + dy, m2, 0);
+            setArchFloor(E_X,     E_Y + dy, m2, 0);
+            setArchFloor(E_X + 1, E_Y + dy, m2, 0);
+        }
+        for (int dy = -14; dy <= 14; dy++) {
+            if (Math.abs(dy) <= 4) continue;
+            if (dy % 5 != 0) world.tile(E_X + 12, E_Y + dy).setBlock(mw2);
+        }
+        for (int dx = -10; dx <= 10; dx++) {
+            if (Math.abs(dx) <= 3) continue;
+            world.tile(E_X + dx, E_Y + 16).setBlock(mw1);
+        }
+        for (int dy : new int[]{-10, -4, 4, 10}) {
+            setArchFloor(E_X, E_Y + dy, cf, TINT_BLUE);
+        }
+        world.tile(E_X - 5, E_Y + 16).setBlock(cw); world.tile(E_X - 5, E_Y + 16).extraData = TINT_BLUE;
+        world.tile(E_X + 5, E_Y + 16).setBlock(cw); world.tile(E_X + 5, E_Y + 16).extraData = TINT_BLUE;
+        markClearRect(E_X - 8, E_Y - 10, E_X + 8, E_Y + 10);
+    }
+
+    void buildSEBastion() {
+        Floor m1 = fl("metal-tiles-1"), m2 = fl("metal-tiles-2"), m10 = fl("metal-tiles-10");
+        Floor mf = fl("metal-floor"), dmg = fl("metal-floor-damaged"), cf = fl("colored-floor");
+        Block mw2 = blk("metal-wall-2"), mw3 = blk("metal-wall-3"), dm = blk("dark-metal"), cw = blk("colored-wall");
+
+        for (int dx = -15; dx <= 15; dx++) {
+            for (int dy = -13; dy <= 13; dy++) {
+                int ax = Math.abs(dx), ay = Math.abs(dy);
+                if (ax + ay > 22) continue;
+                int x = SE_X + dx, y = SE_Y + dy;
+                boolean rim = (ax == 15 || ay == 13 || ax + ay >= 21);
+                setArchFloor(x, y, rim ? m10 : (ax <= 4 && ay <= 4 ? m1 : mf), 0);
+                if (rim && (dy < -4 || dx > 6) && (dx + dy) % 4 != 0) {
+                    world.tile(x, y).setBlock((ax + ay) % 2 == 0 ? dm : mw3);
+                }
+            }
+        }
+        // Broken bridge piers jutting west toward South Breakwater
+        for (int dx = -34; dx <= -16; dx++) {
+            if (dx < -23 && dx > -30) continue;
+            for (int dy = -2; dy <= 2; dy++) {
+                setArchFloor(SE_X + dx, SE_Y + dy, (dx == -23 || dx == -30) ? dmg : m2, 0);
+            }
+            if (dx == -21 || dx == -32) {
+                world.tile(SE_X + dx, SE_Y - 3).setBlock(mw2);
+                world.tile(SE_X + dx, SE_Y + 3).setBlock(mw2);
+            }
+        }
+        setArchFloor(SE_X + 8, SE_Y - 6, cf, TINT_PINK);
+        setArchFloor(SE_X - 8, SE_Y - 6, cf, TINT_AMBER);
+        setArchFloor(SE_X, SE_Y - 8, cf, TINT_AMBER);
+        world.tile(SE_X + 10, SE_Y - 10).setBlock(cw); world.tile(SE_X + 10, SE_Y - 10).extraData = TINT_PINK;
+        world.tile(SE_X - 10, SE_Y - 10).setBlock(cw); world.tile(SE_X - 10, SE_Y - 10).extraData = TINT_AMBER;
+        markClearCircle(SE_X, SE_Y, 8);
+    }
+
+    void placeNaturalCliffsAndProps() {
+        Block wStone = blk("stone-wall"), wDacite = blk("dacite-wall"), wShale = blk("shale-wall");
+        Block wSand = blk("sand-wall"), wDune = blk("dune-wall"), wRhyo = blk("rhyolite-wall");
+        Block wFerric = blk("ferric-stone-wall"), wArky = blk("arkyic-wall"), wBeryl = blk("beryllic-stone-wall");
+        Block wCarbon = blk("carbon-wall");
+        Block pBoulder = blk("boulder"), pBasaltB = blk("basalt-boulder"), pSandB = blk("sand-boulder");
+        Block pPine = blk("pine"), pShrub = blk("shrubs"), pDead = blk("white-tree-dead");
+
+        for (int x = 2; x < W - 2; x++) {
+            for (int y = 2; y < H - 2; y++) {
+                if (archMask[x][y] || keepClear[x][y]) continue;
+                Tile t = world.tile(x, y);
+                if (t.block() != Blocks.air || t.floor().isLiquid) continue;
+
+                float h = elev[x][y];
+                double ridge = fbm(x, y, 4, 24.0, 311);
+                double propN = fbm(x, y, 2, 7.0, 353);
+                String fn = t.floor().name;
+
+                boolean isRidge = (h > 0.56f && ridge > 0.56) || (h > 0.34f && h < 0.44f && ridge > 0.77);
+                if (isRidge) {
+                    Block wall = switch (fn) {
+                        case "sand-floor" -> wSand;
+                        case "darksand" -> wDune;
+                        case "shale" -> wShale;
+                        case "dacite" -> wDacite;
+                        case "arkyic-stone" -> wArky;
+                        case "beryllic-stone" -> wBeryl;
+                        case "ferric-stone", "ferric-craters" -> wFerric;
+                        case "rough-rhyolite", "basalt", "hotrock", "magmarock" -> wRhyo;
+                        case "carbon-stone" -> wCarbon;
+                        default -> wStone;
+                    };
+                    t.setBlock(wall);
+                } else if (propN > 0.81) {
+                    if (fn.equals("grass")) {
+                        t.setBlock(propN > 0.88 ? pPine : pShrub);
+                    } else if (fn.equals("sand-floor") || fn.equals("darksand")) {
+                        if (propN > 0.87) t.setBlock(pSandB);
+                    } else if (fn.equals("basalt") || fn.equals("ferric-stone")) {
+                        if (propN > 0.86) t.setBlock(pBasaltB);
+                    } else if (fn.equals("arkyic-stone") || fn.equals("beryllic-stone")) {
+                        // Sparse lone dead white trees for poetic accent
+                        if (propN > 0.935 && ((x + y) % 3 == 0)) t.setBlock(pDead);
+                        else if (propN > 0.85) t.setBlock(pBoulder);
+                    } else if (propN > 0.87) {
+                        t.setBlock(pBoulder);
+                    }
+                }
+            }
+        }
+    }
+
+    void applyRuinDecay() {
+        Floor dmg = fl("metal-floor-damaged"), sand = fl("sand-floor"), grass = fl("grass"), darkW = fl("darksand-water");
+        Block shrubs = blk("shrubs");
+
+        for (int x = 2; x < W - 2; x++) {
+            for (int y = 2; y < H - 2; y++) {
+                if (!archMask[x][y] || keepClear[x][y]) continue;
+                Tile t = world.tile(x, y);
+                if (t.block() != Blocks.air || t.floor().isLiquid || t.extraData != 0) continue;
+
+                int nonArch = 0;
+                if (!archMask[x - 1][y]) nonArch++;
+                if (!archMask[x + 1][y]) nonArch++;
+                if (!archMask[x][y - 1]) nonArch++;
+                if (!archMask[x][y + 1]) nonArch++;
+
+                double n = fbm(x, y, 3, 9.0, 409);
+                if (nonArch >= 2 && n > 0.65) {
+                    if (elev[x][y] < 0.16f) t.setFloor(darkW);
+                    else if (biomeId[x][y] == 4 || n > 0.77) {
+                        t.setFloor(grass);
+                        if (n > 0.84) t.setBlock(shrubs);
+                    } else {
+                        t.setFloor(sand);
+                    }
+                } else if (nonArch >= 1 && n > 0.55) {
+                    t.setFloor(dmg);
+                } else if (n > 0.81) {
+                    t.setFloor(dmg);
+                }
+            }
+        }
+    }
+
+    void paintOreVein(int cx, int cy, int rx, int ry, String oreId, int seedOff, double threshold) {
+        Block ore = blk(oreId);
+        for (int x = Math.max(2, cx - rx); x <= Math.min(W - 3, cx + rx); x++) {
+            for (int y = Math.max(2, cy - ry); y <= Math.min(H - 3, cy + ry); y++) {
+                Tile t = world.tile(x, y);
+                if (t.floor().isLiquid || t.block() != Blocks.air || archMask[x][y]) continue;
+                float dx = (x - cx) / (float)rx;
+                float dy = (y - cy) / (float)ry;
+                float d = (float)Math.sqrt(dx * dx + dy * dy);
+                if (d > 1.0f) continue;
+                double n = fbm(x, y, 3, 8.5, seedOff);
+                if (n - d * 0.45 > threshold) {
+                    t.setOverlay(ore);
+                }
+            }
+        }
+    }
+
+    void paintTarPool(int cx, int cy, int r, int seedOff) {
+        Floor tar = fl("tar");
+        for (int x = Math.max(2, cx - r); x <= Math.min(W - 3, cx + r); x++) {
+            for (int y = Math.max(2, cy - r); y <= Math.min(H - 3, cy + r); y++) {
+                Tile t = world.tile(x, y);
+                if (t.floor().isLiquid || t.block() != Blocks.air || archMask[x][y] || keepClear[x][y]) continue;
+                float d = (float)Math.hypot(x - cx, y - cy) / r;
+                double n = fbm(x, y, 3, 7.0, seedOff);
+                if (d < 0.85f && n - d * 0.5 > 0.30) {
+                    t.setFloor(tar);
+                    t.setOverlay(Blocks.air);
+                }
+            }
+        }
+    }
+
+    void placeGeologicalResources() {
+        // Main Island: generous natural veins for 4-12 player survival
+        paintOreVein(CX - 36, CY - 20, 15, 13, "ore-copper",   501, 0.34);
+        paintOreVein(CX + 34, CY - 22, 15, 12, "ore-copper",   503, 0.35);
+        paintOreVein(CX - 30, CY + 42, 15, 12, "ore-copper",   505, 0.35);
+
+        paintOreVein(CX - 54, CY + 24, 14, 13, "ore-lead",     511, 0.35);
+        paintOreVein(CX + 46, CY + 30, 15, 12, "ore-lead",     513, 0.35);
+        paintOreVein(CX + 22, CY - 40, 13, 11, "ore-lead",     515, 0.36);
+
+        paintOreVein(CX - 64, CY - 8,  14, 12, "ore-coal",     521, 0.35);
+        paintOreVein(CX + 18, CY + 62, 15, 12, "ore-coal",     523, 0.35);
+
+        paintOreVein(CX + 62, CY + 38, 13, 11, "ore-titanium", 531, 0.38);
+        paintOreVein(CX - 62, CY + 44, 12, 11, "ore-titanium", 533, 0.39);
+
+        paintTarPool(CX + 56, CY - 26, 9, 541);
+
+        // NW Old Thermal Station
+        paintOreVein(NW_X - 24, NW_Y + 16, 14, 12, "ore-thorium",  551, 0.34);
+        paintOreVein(NW_X + 22, NW_Y + 22, 13, 11, "ore-titanium", 553, 0.36);
+        paintOreVein(NW_X - 26, NW_Y - 20, 12, 10, "ore-coal",     555, 0.37);
+
+        // SW Submerged Drydock
+        paintOreVein(SW_X - 22, SW_Y + 12, 13, 12, "ore-scrap",    561, 0.33);
+        paintOreVein(SW_X + 24, SW_Y + 10, 13, 12, "ore-titanium", 563, 0.35);
+        paintOreVein(SW_X + 18, SW_Y - 12, 11, 10, "ore-lead",     565, 0.37);
+
+        // NE Silent Warp Gate
+        paintOreVein(NE_X + 22, NE_Y + 12, 14, 12, "ore-thorium",  571, 0.35);
+        paintOreVein(NE_X - 22, NE_Y + 18, 12, 11, "ore-titanium", 573, 0.36);
+        paintOreVein(NE_X + 20, NE_Y - 18, 12, 10, "ore-copper",   575, 0.37);
+
+        // E Operator Relay
+        paintOreVein(E_X + 14, E_Y - 16, 13, 12, "ore-coal",       581, 0.35);
+        paintOreVein(E_X - 14, E_Y + 22, 12, 11, "ore-lead",       583, 0.36);
+        paintTarPool(E_X + 18, E_Y - 4, 8, 585);
+
+        // SE Broken-Bridge Bastion
+        paintOreVein(SE_X + 18, SE_Y + 10, 13, 11, "ore-scrap",    591, 0.34);
+        paintOreVein(SE_X - 16, SE_Y - 12, 12, 10, "ore-titanium", 593, 0.37);
+        paintOreVein(SE_X + 12, SE_Y - 16, 11, 10, "ore-copper",   595, 0.37);
+    }
+
+    void placeDerelictFacilities() {
+        placeDerelict(NW_X - 6, NW_Y + 6, "battery-large", 0);
+        placeDerelict(NW_X + 6, NW_Y + 6, "power-node-large", 0);
+        placeDerelict(NW_X - 24, NW_Y - 6, "liquid-tank", 0);
+
+        placeDerelict(SW_X - 13, SW_Y + 10, "repair-turret", 0);
+        placeDerelict(SW_X + 13, SW_Y + 10, "power-node-large", 0);
+        placeDerelict(SW_X, SW_Y + 11, "vault", 0);
+
+        placeDerelict(NE_X - 9, NE_Y - 9, "battery-large", 0);
+        placeDerelict(NE_X + 9, NE_Y + 9, "power-node-large", 0);
+
+        placeDerelict(E_X + 12, E_Y + 10, "solar-panel-large", 0);
+        placeDerelict(E_X - 10, E_Y - 12, "battery-large", 0);
+        placeDerelict(E_X + 6, E_Y - 6, "power-node-large", 0);
+
+        placeDerelict(SE_X, SE_Y, "ripple", 0);
+        placeDerelict(SE_X - 5, SE_Y + 5, "vault", 0);
+        placeDerelict(SE_X + 5, SE_Y + 5, "power-node-large", 0);
+    }
+
+    void placeGameplayMarkers() {
+        world.tile(PIER_X, PIER_Y).setBlock(Blocks.coreShard, Team.sharded, 0);
+        for (int[] sp : SPAWNS) {
+            Tile t = world.tile(sp[0], sp[1]);
+            if (t.floor().isLiquid) t.setFloor(fl("shale"));
+            t.setBlock(Blocks.air);
+            t.setOverlay(Blocks.spawn);
+        }
+    }
+
+    void buildTidalSandbarsAndZones() {
+        Floor fSand = fl("sand-floor"), fSandW = fl("sand-water"), fDarkW = fl("darksand-water");
+        String[] barOresA = {"ore-titanium", "ore-thorium", "ore-titanium", "ore-thorium"};
+        String[] barOresB = {"ore-scrap",    "ore-titanium", "ore-coal",    "ore-scrap"};
+
+        // 1. Sculpt 4 low-tide rich mineral sandbars (exposed sand-floor at LOW_TIDE, shallow-water at HIGH_TIDE)
+        for (int i = 0; i < SANDBARS.length; i++) {
+            int cx = SANDBARS[i][0], cy = SANDBARS[i][1], rx = SANDBARS[i][2], ry = SANDBARS[i][3];
+            Block oreA = blk(barOresA[i]);
+            Block oreB = blk(barOresB[i]);
+            for (int x = cx - rx - 3; x <= cx + rx + 3; x++) {
+                for (int y = cy - ry - 3; y <= cy + ry + 3; y++) {
+                    if (x < 10 || y < 10 || x >= W - 10 || y >= H - 10) continue;
+                    if (archMask[x][y]) continue;
+                    Tile t = world.tile(x, y);
+                    if (t.block() != Blocks.air) continue;
+                    float dx = (x - cx) / (float)rx;
+                    float dy = (y - cy) / (float)ry;
+                    double n = fbm(x, y, 3, 12.0, 701 + i * 17);
+                    float d = (float)Math.sqrt(dx * dx + dy * dy) + (float)(n - 0.5) * 0.45f;
+                    if (d < 0.72f) {
+                        t.setFloor(fSand);
+                        t.setOverlay(Blocks.air);
+                        tideKind[x][y] = 2; // sandbar
+                        if (d < 0.54f && fbm(x, y, 2, 6.5, 811 + i * 13) > 0.46) {
+                            t.setOverlay(d < 0.34f ? oreA : oreB);
+                            if (i == 0 && sampleBarX < 0) { sampleBarX = x; sampleBarY = y; }
+                        }
+                    } else if (d < 0.96f && t.floor().isLiquid) {
+                        t.setFloor(fSandW);
+                        tideKind[x][y] = 1; // outer tidal apron
+                    }
+                }
+            }
+        }
+
+        // 2. Mark strategic outer reef ford necks (along spawn->island ford lines) as tidal channels
+        int[][] fordSegs = {
+            {SPAWNS[0][0], SPAWNS[0][1], CX, CY + 80},
+            {SPAWNS[1][0], SPAWNS[1][1], NW_X - 16, NW_Y + 14},
+            {SPAWNS[2][0], SPAWNS[2][1], NE_X + 16, NE_Y + 14},
+            {SPAWNS[3][0], SPAWNS[3][1], SW_X - 10, SW_Y + 26},
+            {SPAWNS[3][0], SPAWNS[3][1], NW_X - 22, NW_Y - 26},
+            {SPAWNS[4][0], SPAWNS[4][1], SE_X + 18, SE_Y + 14},
+            {SPAWNS[4][0], SPAWNS[4][1], E_X + 14, E_Y - 22}
+        };
+        for (int x = 32; x < W - 32; x++) {
+            for (int y = 32; y < H - 32; y++) {
+                if (tideKind[x][y] != 0 || archMask[x][y]) continue;
+                Tile t = world.tile(x, y);
+                if (t.block() != Blocks.air || t.overlay() == Blocks.spawn) continue;
+                if (t.floor() != fSandW && t.floor() != fDarkW) continue;
+                boolean nearFord = false;
+                for (int[] seg : fordSegs) {
+                    if (segDist(x, y, seg[0], seg[1], seg[2], seg[3]) <= 11f) { nearFord = true; break; }
+                }
+                if (nearFord) {
+                    tideKind[x][y] = 1;
+                    if (sampleFordX < 0) { sampleFordX = x; sampleFordY = y; }
+                }
+            }
+        }
+    }
+
+    void installTideController() {
+        // Compress tideKind[][] into horizontal RLE runs
+        List<Long> runs = new ArrayList<>();
+        totalTidalTiles = 0;
+        for (int y = 0; y < H; y++) {
+            int x = 0;
+            while (x < W) {
+                byte k = tideKind[x][y];
+                if (k == 0) { x++; continue; }
+                int x0 = x;
+                while (x < W && tideKind[x][y] == k && (x - x0) < 511) x++;
+                int len = x - x0;
+                int kindBit = (k == 2) ? 1 : 0;
+                long packed = kindBit | ((long)len << 1) | ((long)x0 << 10) | ((long)y << 19);
+                runs.add(packed);
+                totalTidalTiles += len;
+            }
+        }
+        check(runs.size() > 0 && runs.size() <= 2048, "Tidal RLE run count out of 4-cell bounds: " + runs.size());
+
+        // Place control cell (cell1) + 4 data cells (cell2..cell5) + world-processor in deep ocean corner
+        Tile wpTile = world.tile(WP_X, WP_Y);
+        wpTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild wp = (LogicBuild)wpTile.build;
+
+        MemoryBuild[] cells = new MemoryBuild[5];
+        for (int i = 0; i < 5; i++) {
+            Tile ct = world.tile(WP_X + i, CELL_Y);
+            ct.setBlock(Blocks.worldCell, Team.sharded, 0);
+            cells[i] = (MemoryBuild)ct.build;
+            wp.links.add(new LogicLink(ct.x, ct.y, "cell" + (i + 1), true));
+        }
+
+        // Write RLE runs into cell2..cell5 and metadata into cell1
+        memSet(cells[0], 0, runs.size());
+        memSet(cells[0], 1, 0);  // LOW_TIDE
+        memSet(cells[0], 2, -1); // auto
+        for (int i = 0; i < runs.size(); i++) {
+            int cellIdx = 1 + (i / 512);
+            int slot = i % 512;
+            memSet(cells[cellIdx], slot, (double)runs.get(i));
+        }
+
+        Fi script = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-tide-wp.mlog");
+        check(script.exists(), "Missing tide script: " + script.absolutePath());
+        wp.updateCode(script.readString("UTF-8"), false, null);
+        check(wp.executor.initialized(), "Failed to compile everlasting-tide-wp.mlog");
+        for (var ins : wp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-tide-wp.mlog");
+        }
+        System.out.println("TIDE WP INSTALLED: runs=" + runs.size() + ", tidalTiles=" + totalTidalTiles +
+            ", instructions=" + wp.executor.instructions.length +
+            ", sampleFord=(" + sampleFordX + "," + sampleFordY + ")" +
+            ", sampleBar=(" + sampleBarX + "," + sampleBarY + ")");
+    }
+
+    void verifyConnectivityAndCompliance() {
+        int oreCount = 0, derelictCount = 0, spawnCount = 0;
+        var ores = new TreeMap<String, Integer>();
+        for (Tile t : world.tiles) {
+            check(!t.floor().name.startsWith("dp-"), "DP floor found: " + t.floor().name);
+            check(!t.block().name.startsWith("dp-"), "DP block found: " + t.block().name);
+            check(!t.overlay().name.startsWith("dp-"), "DP overlay found: " + t.overlay().name);
+            if (t.overlay().name.startsWith("ore-")) {
+                oreCount++;
+                ores.merge(t.overlay().name, 1, Integer::sum);
+            }
+            if (t.overlay() == Blocks.spawn) spawnCount++;
+            if (t.build != null && t.build.team == Team.derelict && t.isCenter()) derelictCount++;
+        }
+        check(spawnCount == SPAWNS.length, "Expected " + SPAWNS.length + " spawns, got " + spawnCount);
+        for (String req : new String[]{"ore-copper", "ore-lead", "ore-coal", "ore-titanium", "ore-thorium", "ore-scrap"}) {
+            check(ores.getOrDefault(req, 0) >= 30, "Insufficient ore " + req + ": " + ores.getOrDefault(req, 0));
+        }
+
+        boolean[][] visited = new boolean[W][H];
+        IntQueue q = new IntQueue();
+        visited[CX][CY] = true;
+        q.addLast(CX + CY * W);
+        int[] dx4 = {1, -1, 0, 0};
+        int[] dy4 = {0, 0, 1, -1};
+        while (!q.isEmpty()) {
+            int p = q.removeFirst();
+            int x = p % W, y = p / W;
+            for (int d = 0; d < 4; d++) {
+                int nx = x + dx4[d], ny = y + dy4[d];
+                if (nx < 0 || ny < 0 || nx >= W || ny >= H || visited[nx][ny]) continue;
+                Tile nt = world.tile(nx, ny);
+                boolean walkable = !nt.floor().isDeep() && (nt.block() == Blocks.air || nt.block() == Blocks.coreShard);
+                if (walkable) {
+                    visited[nx][ny] = true;
+                    q.addLast(nx + ny * W);
+                }
+            }
+        }
+        check(visited[PIER_X][PIER_Y + 3], "South Pier not reachable from Central Concourse!");
+        check(visited[NW_X][NW_Y], "NW Thermal Station not reachable!");
+        check(visited[SW_X][SW_Y + 7], "SW Drydock quay not reachable!");
+        check(visited[NE_X][NE_Y], "NE Warp Gate not reachable!");
+        check(visited[E_X][E_Y], "E Operator Relay not reachable!");
+        check(visited[SE_X][SE_Y + 4], "SE Bastion not reachable!");
+        for (int i = 0; i < SPAWNS.length; i++) {
+            check(visited[SPAWNS[i][0]][SPAWNS[i][1]], "Spawn #" + i + " (" + SPAWNS[i][0] + "," + SPAWNS[i][1] + ") not reachable!");
+        }
+
+        int minDeepMargin = 999;
+        for (int i = 0; i < W; i++) {
+            for (int m = 0; m < 40; m++) {
+                if (world.tile(i, m).floor() != fl("deep-water")) { minDeepMargin = Math.min(minDeepMargin, m); break; }
+            }
+            for (int m = 0; m < 40; m++) {
+                if (world.tile(i, H - 1 - m).floor() != fl("deep-water")) { minDeepMargin = Math.min(minDeepMargin, m); break; }
+            }
+        }
+        for (int j = 0; j < H; j++) {
+            for (int m = 0; m < 40; m++) {
+                if (world.tile(m, j).floor() != fl("deep-water")) { minDeepMargin = Math.min(minDeepMargin, m); break; }
+            }
+            for (int m = 0; m < 40; m++) {
+                if (world.tile(W - 1 - m, j).floor() != fl("deep-water")) { minDeepMargin = Math.min(minDeepMargin, m); break; }
+            }
+        }
+        check(minDeepMargin >= 20, "Deep water border too narrow: " + minDeepMargin);
+
+        System.out.println("VERIFY PASS: 448x448 vanilla-only, spawns=" + spawnCount +
+            ", derelicts=" + derelictCount + ", totalOreTiles=" + oreCount +
+            ", ores=" + ores + ", minDeepMargin=" + minDeepMargin);
+    }
+
+    void exportAndVerify() throws Exception {
+        logic.reset();
+        editor.beginEdit(W, H);
+        editor.tags.put("name", "恒存城 · 地形初稿");
+        editor.tags.put("author", "IliaryLS");
+        editor.tags.put("description",
+            "衰败文明遗迹环海生存地图《恒存城》地形初稿（448×448）。\n" +
+            "南防波堤登岛、中心灯火主岛、五座半淹没旧文明遗迹岛礁与残破堤道。\n" +
+            "纯原版静态地块（零 DP 建筑/矿物/单位），兼容地图站预览。");
+        editor.tags.put("genfilters", "[]");
+
+        editor.load(() -> buildTerrain());
+        verifyConnectivityAndCompliance();
+
+        var created = editor.createMap(mapOut);
+        MapIO.writeMap(mapOut, created, true);
+
+        Pixmap preview = MapIO.generatePreview(world.tiles);
+        Pixmap scaled = new Pixmap(W * 2, H * 2);
+        scaled.draw(preview, 0, 0, W, H, 0, 0, W * 2, H * 2, false);
+        PixmapIO.writePng(outDir.child("overview-minimap.png"), scaled);
+        preview.dispose();
+        scaled.dispose();
+
+        logic.reset();
+        var reloaded = MapIO.createMap(mapOut, true);
+        check(reloaded.width == W && reloaded.height == H, "Reload dimensions mismatch");
+        check(reloaded.filters().size == 0, "Expected 0 genfilters");
+        world.loadMap(reloaded, reloaded.rules());
+        state.rules = reloaded.rules();
+        state.rules.waves = false;
+        check(!world.isInvalidMap(), "Invalid map after round-trip");
+        verifyConnectivityAndCompliance();
+        System.out.println("ROUND-TRIP PASS: " + mapOut.absolutePath());
+    }
+
+    void startPreview() {
+        state.set(GameState.State.playing);
+        var unit = UnitTypes.alpha.spawn(Team.sharded, CX * 8, CY * 8);
+        player.team(Team.sharded);
+        player.unit(unit);
+        player.set(unit);
+        player.locale = "zh_CN";
+        player.add();
+        Time.setDeltaProvider(() -> 1f);
+        Core.settings.put("bloom", false);
+        Core.settings.put("animatedwater", false);
+        Core.settings.put("fog", false);
+        state.rules.fog = false;
+        state.rules.lighting = false;
+    }
+
+    void captureStep() {
+        View[] active = inHighTideCapture ? highTideViews : views;
+        View v = active[shot];
+        int elapsed = frame - shotStart;
+        if (elapsed == 0) {
+            player.unit().set(v.x * 8, v.y * 8);
+            player.unit().snapInterpolation();
+            player.set(player.unit());
+        }
+        float z = v.zoom;
+        renderer.setScale(z);
+        renderer.camerascale = z;
+        Core.camera.position.set(v.x * 8, v.y * 8);
+        Core.camera.resize(Core.graphics.getWidth() / z, Core.graphics.getHeight() / z);
+        Core.camera.update();
+        Time.delta = 1f;
+        Core.assets.update();
+        state.tick = frame++;
+        logic.update();
+        renderer.draw();
+        Draw.flush();
+        if (elapsed >= 6) {
+            View cur = v;
+            if (cur.squareCrop) {
+                int h = Core.graphics.getHeight();
+                int xOff = (Core.graphics.getWidth() - h) / 2;
+                Pixmap raw = ScreenUtils.getFrameBufferPixmap(xOff, 0, h, h);
+                Pixmap flipped = raw.flipY();
+                PixmapIO.writePng(outDir.child(cur.name + ".png"), flipped);
+                raw.dispose();
+                flipped.dispose();
+            } else {
+                ScreenUtils.saveScreenshot(outDir.child(cur.name + ".png"));
+            }
+            System.out.println("CAPTURE " + cur.name + ".png");
+            shot++;
+            shotStart = frame;
+            if (shot >= active.length) {
+                if (!inHighTideCapture) {
+                    runLiveTideTransitionToHigh();
+                    inHighTideCapture = true;
+                    shot = 0;
+                    shotStart = frame;
+                } else {
+                    verifyReturnToLowTide();
+                    System.exit(0);
+                }
+            }
+        }
+    }
+
+    void runLiveTideTransitionToHigh() {
+        MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+        check(ctrl != null, "Missing tide control world-cell");
+        check(world.tile(sampleFordX, sampleFordY).floor() == fl("sand-water"), "Expected sand-water at low tide ford");
+        check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Expected sand-floor at low tide sandbar");
+        Block origBarOre = world.tile(sampleBarX, sampleBarY).overlay();
+        check(origBarOre != Blocks.air, "Expected ore on sample sandbar tile");
+
+        // Place a test sharded drill on the sandbar to verify high-tide submersion hazard
+        Tile drillTile = world.tile(SANDBARS[0][0], SANDBARS[0][1]);
+        drillTile.setBlock(Blocks.mechanicalDrill, Team.sharded, 0);
+        float initialHp = drillTile.build.health;
+
+        // Force HIGH_TIDE transition and step the real world processor
+        memSet(ctrl, 2, 3);
+        for (int i = 0; i < 12000; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if (memGet(ctrl, 1) == 3) break;
+        }
+        check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1));
+        check((int)memGet(ctrl, 4) == totalTidalTiles, "Expected " + totalTidalTiles + " updated, got " + memGet(ctrl, 4));
+        check(world.tile(sampleFordX, sampleFordY).floor() == fl("deep-water"), "Ford did not flood to deep-water");
+        check(world.tile(sampleBarX, sampleBarY).floor() == fl("shallow-water"), "Sandbar did not flood to shallow-water");
+        check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during rising tide!");
+
+        // Step extra ticks so submersion hazard scans through and hits the test drill
+        for (int i = 0; i < 6000; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if (memGet(ctrl, 5) >= 1) break;
+        }
+        check(memGet(ctrl, 5) >= 1, "Submersion hazard did not fire during HIGH_TIDE");
+        check(drillTile.build == null || drillTile.build.health < initialHp, "Flooded drill did not take submersion damage");
+        System.out.println("LIVE HIGH_TIDE PASS: tilesUpdated=" + (int)memGet(ctrl, 4) +
+            ", hazardHits=" + (int)memGet(ctrl, 5) +
+            ", drillHp=" + (drillTile.build == null ? 0 : drillTile.build.health) + "/" + initialHp);
+        // Remove test drill before clean high-tide screenshot
+        if (drillTile.build != null) drillTile.setBlock(Blocks.air);
+    }
+
+    void verifyReturnToLowTide() {
+        MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+        Block origBarOre = world.tile(sampleBarX, sampleBarY).overlay();
+        memSet(ctrl, 2, 0);
+        for (int i = 0; i < 12000; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if (memGet(ctrl, 1) == 0) break;
+        }
+        check(memGet(ctrl, 1) == 0, "Tide WP did not return to LOW_TIDE, state=" + memGet(ctrl, 1));
+        check(world.tile(sampleFordX, sampleFordY).floor() == fl("sand-water"), "Ford did not recede to sand-water");
+        check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Sandbar did not recede to sand-floor");
+        check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during falling tide!");
+        System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4));
+    }
+
+    @Override
+    public void update() {
+        if (!clientLoaded) {
+            super.update();
+            return;
+        }
+        try {
+            if (frame == 0) {
+                exportAndVerify();
+                if (!renderPreview) System.exit(0);
+                startPreview();
+                frame = 1;
+                shotStart = 1;
+                return;
+            }
+            captureStep();
+        } catch (Throwable err) {
+            err.printStackTrace();
+            System.exit(1);
+        }
+    }
+}
