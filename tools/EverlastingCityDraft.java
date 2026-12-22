@@ -1458,6 +1458,33 @@ public class EverlastingCityDraft extends ClientLauncher {
             ", instructions=" + wp.executor.instructions.length +
             ", sampleFord=(" + sampleFordX + "," + sampleFordY + ")" +
             ", sampleBar=(" + sampleBarX + "," + sampleBarY + ")");
+
+        // Install Opening Title Card WP at (5,5) (local-only, no links)
+        Tile titleTile = world.tile(WP_X + 1, WP_Y);
+        titleTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild titleWp = (LogicBuild)titleTile.build;
+        Fi titleScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-title-wp.mlog");
+        check(titleScript.exists(), "Missing title script: " + titleScript.absolutePath());
+        titleWp.updateCode(titleScript.readString("UTF-8"), false, null);
+        check(titleWp.executor.initialized(), "Failed to compile everlasting-title-wp.mlog");
+        for (var ins : titleWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-title-wp.mlog");
+        }
+
+        // Install Opening Story + Adjutant + Watchkeeper WP at (6,5) linked to shared cell1 (4,4)
+        Tile storyTile = world.tile(WP_X + 2, WP_Y);
+        storyTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild storyWp = (LogicBuild)storyTile.build;
+        storyWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        Fi storyScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-story-wp.mlog");
+        check(storyScript.exists(), "Missing story script: " + storyScript.absolutePath());
+        storyWp.updateCode(storyScript.readString("UTF-8"), false, null);
+        check(storyWp.executor.initialized(), "Failed to compile everlasting-story-wp.mlog");
+        for (var ins : storyWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-story-wp.mlog");
+        }
+        System.out.println("OPENING WPs INSTALLED: titleOps=" + titleWp.executor.instructions.length +
+            ", storyOps=" + storyWp.executor.instructions.length);
     }
 
     void verifyConnectivityAndCompliance() {
@@ -1630,6 +1657,7 @@ public class EverlastingCityDraft extends ClientLauncher {
                     shotStart = frame;
                 } else {
                     verifyReturnToLowTide();
+                    verifyOpeningSequenceLive();
                     System.exit(0);
                 }
             }
@@ -1694,6 +1722,65 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Sandbar did not recede to sand-floor");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during falling tide!");
         System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4));
+    }
+
+    void verifyOpeningSequenceLive() {
+        MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+        // 1. In Phase 0, waves must be paused
+        check(memGet(ctrl, 10) == 0, "Expected openingPhase=0 before plaza deploy, got " + memGet(ctrl, 10));
+        check(!state.rules.waves, "Expected waves=false before plaza deploy");
+
+        // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery
+        world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
+        for (int i = 0; i < 30; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+        }
+        check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
+
+        // 3. Test Bridge Title Card + Adjutant HUD visual capture while flying north over South Causeway
+        var unit = player.unit();
+        unit.set(PIER_X * 8f, 126f * 8f);
+        unit.vel.set(0f, 1.5f);
+        unit.snapInterpolation();
+        player.set(unit);
+        float z = 1.65f;
+        renderer.setScale(z);
+        renderer.camerascale = z;
+        Core.camera.position.set(PIER_X * 8f, 134f * 8f);
+        Core.camera.resize(Core.graphics.getWidth() / z, Core.graphics.getHeight() / z);
+        Core.camera.update();
+        // Tick ~38 frames while cruising north on the bridge so title card fades in cleanly (0.45s = 27 ticks)
+        for (int i = 0; i < 38; i++) {
+            unit.set(PIER_X * 8f, (124f + i * 0.45f) * 8f);
+            unit.vel.set(0f, 1.2f);
+            unit.snapInterpolation();
+            player.set(unit);
+            Core.camera.position.set(PIER_X * 8f, (132f + i * 0.45f) * 8f);
+            Core.camera.update();
+            Time.delta = 1f;
+            Core.assets.update();
+            state.tick = frame++;
+            logic.update();
+            renderer.draw();
+            Draw.flush();
+        }
+        check(state.markers.size() >= 3, "Expected live title/adjutant markers on screen, got " + state.markers.size());
+        ScreenUtils.saveScreenshot(outDir.child("opening-title.png"));
+        System.out.println("CAPTURE opening-title.png markers=" + state.markers.size());
+
+        // 4. Test Central Concourse Deployment -> openingPhase=1 & waves=true
+        world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
+        for (int i = 0; i < 30; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+            if (memGet(ctrl, 10) == 1) break;
+        }
+        check(memGet(ctrl, 10) == 1, "Opening WP did not transition to openingPhase=1 after plaza deploy");
+        check(state.rules.waves, "Waves were not enabled after plaza deploy");
+        System.out.println("LIVE OPENING PASS: recovery=OK, titleCard=CAPTURED, plazaDeploy->waves=true");
     }
 
     @Override

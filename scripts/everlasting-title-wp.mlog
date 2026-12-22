@@ -1,0 +1,199 @@
+# 《恒存城》南防波堤过桥片头世处（纯原版，零链接，每客户端独立渲染）
+# 玩家沿南堤琥珀中轴（x=218..230, y=110..186）北行时，在镜头上方淡入片名，
+# 并随位置依次点亮桥墩两侧照明灯柱，不锁操作、不干扰其他玩家。
+setrate 320
+
+# 为本世处分配唯一本地标记 ID
+op mul baseId @thisy @mapw
+op add baseId baseId @thisx
+op mul baseId baseId 4
+op add baseId baseId 8100000
+op add idPanel baseId 0
+op add idLabel baseId 1
+op add idTitle baseId 2
+
+set localMode -1
+set stage 0
+set visible 0
+set lastPier -1
+
+frame:
+jump checkUnit equal localMode @client
+set localMode @client
+set stage 0
+set visible 0
+set lastPier -1
+jump clear always 0 0
+
+checkUnit:
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor px @clientUnit @x
+sensor py @clientUnit @y
+op sub dx px 224
+op abs dx dx 0
+
+# 已播完则不再重复播放
+jump absent equal stage 2
+# 离开中轴或到达广场后（仅在已开播时）淡出结束
+jump checkFinish greaterThanEq py 188
+jump absent greaterThanEq dx 7.5
+jump absent lessThan py 106
+jump pierLight always 0 0
+checkFinish:
+jump finish equal stage 1
+jump absent always 0 0
+
+pierLight:
+
+# 经过桥墩时点亮两侧照明灯柱脉冲（y = 122, 136, 150, 164, 178）
+op sub pOff py 115
+jump skipPier lessThan pOff 0
+op idiv pierIdx pOff 14
+jump skipPier greaterThan pierIdx 4
+jump skipPier equal pierIdx lastPier
+set lastPier pierIdx
+op mul pierY pierIdx 14
+op add pierY pierY 123
+effect lightBlock 218 pierY 1.3 %dca659
+effect lightBlock 230 pierY 1.3 %dca659
+skipPier:
+
+# 首次向北进入长桥（y=110..150）触发片头
+jump active equal stage 1
+jump absent lessThan py 110
+jump absent greaterThan py 150
+sensor vy @clientUnit @velocityY
+jump absent lessThanEq vy 0.04
+set stage 1
+set startTick @tick
+op add endTick startTick 300
+set lastByte -1
+set english 0
+jump setEn equal @clientLocale "en"
+jump setEn equal @clientLocale "en_US"
+jump setEn equal @clientLocale "en_GB"
+jump makeMarkers always 0 0
+setEn:
+set english 1
+
+makeMarkers:
+set visible 1
+makemarker quad idPanel 0 0 true
+setmarker drawLayer idPanel 135 0 0
+setmarker minimap idPanel 0 0 0
+setmarker outline idPanel 0 0 0
+makemarker text idLabel 0 0 true
+setmarker drawLayer idLabel 137 0 0
+setmarker minimap idLabel 0 0 0
+setmarker labelFlags idLabel 0 1 0
+makemarker text idTitle 0 0 true
+setmarker drawLayer idTitle 137 0 0
+setmarker minimap idTitle 0 0 0
+setmarker labelFlags idTitle 0 1 0
+
+active:
+jump finish greaterThanEq @tick endTick
+sensor sw @clientUnit @cameraWidth
+sensor sh @clientUnit @cameraHeight
+op min side sw sh
+jump absent lessThanEq side 0
+sensor cx @clientUnit @cameraX
+sensor cy @clientUnit @cameraY
+
+# 0.45 秒平滑淡入，末段 0.5 秒平滑淡出
+op sub elapsed @tick startTick
+op div rise elapsed 27
+op sub fall endTick @tick
+op div fall fall 30
+op sub travel 188 py
+op div travel travel 4
+op min phase rise fall
+op min phase phase travel
+op min phase phase 1
+op max phase phase 0
+op mul f2 phase 2
+op sub f2 3 f2
+op mul fade phase phase
+op mul fade fade f2
+op mul byteA fade 255
+op add byteA byteA 0.5
+op floor byteA byteA 0
+jump layout equal byteA lastByte
+set lastByte byteA
+
+op mul dark fade 0.78
+packcolor ink 0.06275 0.1098 0.1647 dark
+setmarker color idPanel ink 0 0
+
+# 将透明度转为两位十六进制字符
+op idiv hi byteA 16
+op mod lo byteA 16
+select hiOff greaterThan hi 9 87 48
+select loOff greaterThan lo 9 87 48
+op add hi hi hiOff
+op add lo lo loOff
+
+print "[#8abcd1"
+printchar hi
+printchar lo
+print "]原子物态  [#dca659"
+printchar hi
+printchar lo
+print "]·  [#8abcd1"
+printchar hi
+printchar lo
+print "]Atomic States"
+setmarker flushText idLabel 0 0 0
+
+print "[#ffffff"
+printchar hi
+printchar lo
+jump titleEn equal english 1
+print "]恒  存  城"
+jump flushTitle always 0 0
+titleEn:
+print "]EVERLASTING CITY"
+flushTitle:
+setmarker flushText idTitle 0 0 0
+
+layout:
+op min lift elapsed 180
+op mul lift lift 0.00022
+op add lift lift 0.24
+op mul offY side lift
+op add y cy offY
+op mul halfW side 0.30
+op sub x0 cx halfW
+op add x1 cx halfW
+op mul halfH side 0.095
+op sub y0 y halfH
+op add y1 y halfH
+setmarker posi idPanel 0 x0 y0
+setmarker posi idPanel 1 x0 y1
+setmarker posi idPanel 2 x1 y1
+setmarker posi idPanel 3 x1 y0
+
+op mul g1 side 0.040
+op add labelY y g1
+op mul g2 side 0.024
+op sub titleY y g2
+setmarker pos idLabel cx labelY 0
+setmarker pos idTitle cx titleY 0
+op mul sc1 side 0.036
+op mul sc2 side 0.056
+setmarker fontSize idLabel sc1 0 0
+setmarker fontSize idTitle sc2 0 0
+jump frame always 0 0
+
+finish:
+set stage 2
+absent:
+jump frame equal visible 0
+clear:
+set visible 0
+setmarker remove idPanel 0 0 0
+setmarker remove idLabel 0 0 0
+setmarker remove idTitle 0 0 0
+jump frame always 0 0

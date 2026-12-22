@@ -41,13 +41,23 @@
   - 整图：[低潮 overview.png](overview.png) ↔ [高潮 tide-high-overview.png](tide-high-overview.png)
   - 西北断桥与富矿沙洲特写：[低潮 tide-low-sandbar.png](tide-low-sandbar.png) ↔ [高潮 tide-high-sandbar.png](tide-high-sandbar.png)
 
+## 开场与双声道演出脚本（已实装）
+
+已按 [story-and-staging.md](story-and-staging.md) 实装两枚纯原版开场世界处理器（均通过 Mlogent `mlog_check` 零 ERR/WARN 校验，并与 `everlasting-tide-wp.mlog` 共享 `(4, 4)` `cell1` 状态）：
+
+- **过桥片头世处** [everlasting-title-wp.mlog](../../scripts/everlasting-title-wp.mlog)（157 条指令，零链接，本机渲染）：沿南堤琥珀中轴北行时在镜头上方淡入片名横幅，并随位置依次点亮桥墩两侧照明灯柱（实机截帧：[opening-title.png](opening-title.png)）。
+- **开场与双声道剧情世处** [everlasting-story-wp.mlog](../../scripts/everlasting-story-wp.mlog)（347 条指令，链接 `cell1`）：
+  - **开局暂停刷波与核心恢复保护**：展开至中心广场 `(224, 224)` 前暂停刷波（`waves = false`），若南防波堤核心误毁自动补发防死锁；
+  - **中心展开合闸**：检测到玩家核心在中心广场展开后立即写入 `cell1[10] = 1`、开启刷波、触发四向色灯波浪脉冲并播报守望-04 日志；
+  - **副官喻晓暮（本机 HUD）**：复用本机 `makemarker` 架构与中心泊位全息框，响应开局、首次涨潮预警与第 40/60/90 波节点，纯原版静态兼容（无 DP 贴图时自动降级）。
+
 ## 验证范围
 
 - **已完成（静态 + Mlogent + v160.8 离屏客户端实机跑批）**：
-  - `everlasting-tide-wp.mlog` 通过 Mlogent `mlog_check` 与 `mlog_validate` 静态/模拟校验（296 条指令，0 ERR / 0 SUSPECT / 0 WARN / 0 INFO，全部可达）。
-  - `tools/EverlastingCityDraft.java` 导出 `maps/恒存城-地形初稿.msav` 后重新载入，448 × 448 三层地块、着色数据与世界处理器/内存单元回环一致，原版随机过滤器已清空（`genfilters = []`）。
-  - 静态文件含 **0 个** `dp-*` 建筑、矿物与单位；天然矿产共计 1,935 格（铜 406、铅 337、煤 314、钛 498、钍 231、废料 149）外加两处天然油池；预置 78 处原版 `derelict` 残破设施与微叙事点缀（含守望日志标牌、堤道灯柱、干船坞吊机轨、中继站旧服务器机架、炮台残缺弹链、4 座潮汐航标桩与 6 处海中半淹没旧城残垣）。
-  - 实机驱动 `world-processor` 完成完整 **低潮 → 高潮 → 低潮** 回环：3,962 格潮间带全部按预期切换、低潮沙洲矿物覆盖层零丢失、高潮浸水伤害命中沙洲测试钻头（`160 → 152 HP`）。
+  - `everlasting-tide-wp.mlog`、`everlasting-title-wp.mlog`、`everlasting-story-wp.mlog` 全部通过 Mlogent `mlog_check`（0 ERR / 0 SUSPECT / 0 WARN，全部可达）且 v160.8 加载零 `NoopI`。
+  - `tools/EverlastingCityDraft.java` 导出 `maps/恒存城-地形初稿.msav` 后重新载入，448 × 448 三层地块、着色数据与全部世界处理器/内存单元回环一致，原版随机过滤器已清空（`genfilters = []`）。
+  - 静态文件含 **0 个** `dp-*` 建筑、矿物与单位；天然矿产共计 1,935 格（铜 406、铅 337、煤 314、钛 498、钍 231、废料 149）外加两处天然油池；预置 78 处原版 `derelict` 残破设施与微叙事点缀。
+  - 实机驱动完成 **低潮 → 高潮 → 低潮** 回环（3,962 格切换、矿物零丢失、高潮浸水伤害 `160 → 152 HP`）以及 **开场全流程实测**（开局 `waves = false` → 南堤核心丢失自动恢复 → 过桥片头与 12 枚本地标记渲染 → 中心广场展开自动切 `openingPhase = 1` 并开启 `waves = true`）。
   - 四向陆/浅滩连通检查通过，四边连续深水边界最小宽度 35 格。
 - **待后续阶段完成**：
-  - 地图站实传解析校验、MCV 登岛展开与正式开波世处、地图站兼容 DP 替换世处、波次与潮汐状态联动及 80～100 波终局节奏实机测试。
+  - 地图站实传解析校验、外围 5 座遗迹岛修复检测与 DP 替换世处、80～100 波海陆空混合波次与终局 Boss 平衡实机测试。
