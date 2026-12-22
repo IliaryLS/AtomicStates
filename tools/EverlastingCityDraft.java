@@ -55,6 +55,7 @@ public class EverlastingCityDraft extends ClientLauncher {
     static Fi outDir;
     static Fi mapOut;
     static boolean renderPreview;
+    static boolean verifyOnly;
 
     // Key landmarks (asymmetric organic placement around 448x448)
     static final int CX = 224, CY = 224;       // Central Concourse / MCV Berth
@@ -118,7 +119,8 @@ public class EverlastingCityDraft extends ClientLauncher {
     public static void main(String[] args) {
         mapOut = new Fi(args[0]);
         outDir = new Fi(args[1]);
-        renderPreview = args.length > 2 && args[2].equals("--preview");
+        renderPreview = args.length > 2 && (args[2].equals("--preview") || args[2].equals("--verify-dp"));
+        verifyOnly = args.length > 2 && args[2].equals("--verify-dp");
         outDir.mkdirs();
         if (mapOut.parent() != null) mapOut.parent().mkdirs();
         System.setProperty("mindustry.data.dir", outDir.child("client").absolutePath());
@@ -1760,6 +1762,46 @@ public class EverlastingCityDraft extends ClientLauncher {
             ", ores=" + ores + ", minDeepMargin=" + minDeepMargin);
     }
 
+    void loadExistingAndVerify() throws Exception {
+        logic.reset();
+        var reloaded = MapIO.createMap(mapOut, true);
+        check(reloaded.width == W && reloaded.height == H, "Reload dimensions mismatch");
+        world.loadMap(reloaded, reloaded.rules());
+        state.rules = reloaded.rules();
+        state.rules.waves = false;
+        check(!world.isInvalidMap(), "Invalid DP-embedded map");
+        check(state.data.getAllAssets().size > 700 && state.data.getMissingAssets().isEmpty(),
+            "DP assets check failed: size=" + state.data.getAllAssets().size + " missing=" + state.data.getMissingAssets().size);
+        check(content.block("dp-Yumu") != null && content.block("dp-warp-gate") != null && content.unit("dp-aleph") != null,
+            "Expected DP content loaded from embedded pack");
+        // Verify static tiles & spawns STILL have zero DP blocks/ores/units!
+        verifyConnectivityAndCompliance();
+        for (SpawnGroup g : reloaded.rules().spawns) {
+            check(!g.type.name.startsWith("dp-"), "DP unit in static spawns: " + g.type.name);
+        }
+        // Populate sampleFord/sampleBar/totalTidalTiles for live tide assertions
+        MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+        int runCount = (int)memGet(ctrl, 0);
+        totalTidalTiles = 0;
+        for (int i = 0; i < runCount; i++) {
+            MemoryBuild dc = (MemoryBuild)world.build(WP_X + 1 + (i / 512), CELL_Y);
+            long packed = (long)memGet(dc, i % 512);
+            int kind = (int)(packed & 1L);
+            int len = (int)((packed >> 1) & 511L);
+            int x0 = (int)((packed >> 10) & 511L);
+            int y0 = (int)(packed >> 19);
+            totalTidalTiles += len;
+            if (kind == 0 && sampleFordX < 0) { sampleFordX = x0; sampleFordY = y0; }
+            if (kind == 1 && sampleBarX < 0) {
+                for (int dx = 0; dx < len; dx++) {
+                    if (world.tile(x0 + dx, y0).overlay() != Blocks.air) { sampleBarX = x0 + dx; sampleBarY = y0; break; }
+                }
+            }
+        }
+        System.out.println("DP-EMBEDDED LOAD PASS: assets=" + state.data.getAllAssets().size +
+            ", missing=0, staticDP=0, tidalTiles=" + totalTidalTiles);
+    }
+
     void exportAndVerify() throws Exception {
         logic.reset();
         editor.beginEdit(W, H);
@@ -1951,16 +1993,21 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(memGet(ctrl, 10) == 0, "Expected openingPhase=0 before plaza deploy, got " + memGet(ctrl, 10));
         check(!state.rules.waves, "Expected waves=false before plaza deploy");
 
-        // 1. Capture dark ambient lighting on Central Concourse BEFORE deployment (litLevel=0)
+        // 1. Capture dark ambient lighting + Central Concourse holographic deploy ghost BEFORE deployment (litLevel=0)
         state.rules.lighting = true;
         Core.settings.put("enablelight", true);
+        var unit = player.unit();
+        unit.set((CX - 6f) * 8f, (CY - 6f) * 8f);
+        unit.vel.set(0f, 0f);
+        unit.snapInterpolation();
+        player.set(unit);
         float zLight = 1.75f;
         renderer.setScale(zLight);
         renderer.camerascale = zLight;
         Core.camera.position.set(CX * 8f, CY * 8f);
         Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
         Core.camera.update();
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 20; i++) {
             Time.delta = 1f;
             Core.assets.update();
             state.tick = frame++;
@@ -1971,7 +2018,8 @@ public class EverlastingCityDraft extends ClientLauncher {
         float darkAlpha = state.rules.ambientLight.a;
         check(darkAlpha >= 0.70f, "Expected dark opening ambientLight.a >= 0.70, got " + darkAlpha);
         ScreenUtils.saveScreenshot(outDir.child("lighting-dark.png"));
-        System.out.println("CAPTURE lighting-dark.png alpha=" + darkAlpha);
+        ScreenUtils.saveScreenshot(outDir.child("guidance-deploy.png"));
+        System.out.println("CAPTURE lighting-dark.png + guidance-deploy.png alpha=" + darkAlpha + " markers=" + state.markers.size());
 
         // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery after 1.5s
         world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
@@ -1988,7 +2036,6 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
 
         // 3. Test Bridge Title Card + Adjutant HUD visual capture while flying north over South Causeway
-        var unit = player.unit();
         unit.set(PIER_X * 8f, 126f * 8f);
         unit.vel.set(0f, 1.5f);
         unit.snapInterpolation();
@@ -2028,6 +2075,29 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         check(memGet(ctrl, 10) == 1, "Opening WP did not transition to openingPhase=1 after plaza deploy");
         check(state.rules.waves, "Waves were not enabled after plaza deploy");
+
+        // 4b. Fly player to unrepaired NW Thermal Station to capture contextual ruin-repair building guidance!
+        unit.set(NW_X * 8f, NW_Y * 8f);
+        unit.vel.set(0f, 0f);
+        unit.snapInterpolation();
+        player.set(unit);
+        renderer.setScale(1.80f);
+        renderer.camerascale = 1.80f;
+        Core.camera.position.set(NW_X * 8f, NW_Y * 8f);
+        Core.camera.resize(Core.graphics.getWidth() / 1.80f, Core.graphics.getHeight() / 1.80f);
+        Core.camera.update();
+        for (int i = 0; i < 24; i++) {
+            Time.delta = 1f;
+            Core.assets.update();
+            state.tick = frame++;
+            logic.update();
+            if (i >= 18) {
+                renderer.draw();
+                Draw.flush();
+            }
+        }
+        ScreenUtils.saveScreenshot(outDir.child("guidance-nw-ruin.png"));
+        System.out.println("CAPTURE guidance-nw-ruin.png markers=" + state.markers.size());
 
         // 5. Test 5 Outer Ruin Islands Repair Detection + Progressive Ambient Illumination (litLevel 1 -> 6)
         int[][] ruinProbes = {
@@ -2082,7 +2152,20 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         check((int)memGet(ctrl, 14) == 31, "Expected all 5 ruins repaired (mask=31), got " + (int)memGet(ctrl, 14));
         check((int)memGet(ctrl, 15) == 6, "Expected litLevel=6, got " + (int)memGet(ctrl, 15));
-        check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate plinth block not injected!");
+        // Wait 1 extra tick after NE ruin repair so waves-wp upgrades plinth to @dp-warp-gate when DP is loaded
+        boolean dpLoaded = content.block("dp-warp-gate") != null;
+        if (dpLoaded) {
+            check((int)memGet(ctrl, 16) == 1, "Expected dpActive=1 when DP pack is embedded");
+            check(world.tile(NE_X, NE_Y).block() == content.block("dp-warp-gate"),
+                "Expected NE plinth upgraded to dp-warp-gate, got " + world.tile(NE_X, NE_Y).block().name);
+            check(world.tile(E_X, E_Y).block() == content.block("dp-entangle-anchor"),
+                "Expected E relay upgraded to dp-entangle-anchor, got " + world.tile(E_X, E_Y).block().name);
+            check(world.tile(320, 348).overlay() == content.block("dp-ore-doralia"),
+                "Expected dp-ore-doralia dynamically injected at (320,348)");
+            System.out.println("LIVE DP INJECTION PASS: dp-ore-doralia + dp-warp-gate + dp-entangle-anchor + dp-Yumu verified!");
+        } else {
+            check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate vanilla fallback block not injected!");
+        }
         float litAlpha = state.rules.ambientLight.a;
         check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
         ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
@@ -2128,7 +2211,11 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         try {
             if (frame == 0) {
-                exportAndVerify();
+                if (verifyOnly) {
+                    loadExistingAndVerify();
+                } else {
+                    exportAndVerify();
+                }
                 if (!renderPreview) System.exit(0);
                 startPreview();
                 frame = 1;
