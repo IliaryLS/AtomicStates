@@ -57,6 +57,7 @@ set openAnnounced 1
 playsound false @sfx-uiChat 0.75 1 0 224 92 0
 print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
 message announce 5 msgOk
+printflush null
 
 checkRecovery:
 fetch coreCount cCount @sharded 0 0
@@ -111,6 +112,7 @@ effect lightBlock 203 224 2.0 %df9eaa
 effect lightBlock 245 224 2.0 %8abcd1
 print "[#8abcd1][守望-04][] 主市政网合闸。距上次用电记录：4,192 潮周期。"
 message announce 5 msgOk
+printflush null
 jump clientSide always 0 0
 
 hostLive:
@@ -120,6 +122,7 @@ jump checkFirstTide lessThan dAge 3500
 set deployFollowDone 1
 print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
 message announce 5 msgOk
+printflush null
 
 checkFirstTide:
 read firstCue cell1 11
@@ -135,6 +138,7 @@ jump clientSide lessThan @waveNumber 20
 write 20 cell1 12
 print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
 message announce 5 msgOk
+printflush null
 jump clientSide always 0 0
 
 checkW40:
@@ -143,6 +147,7 @@ jump clientSide lessThan @waveNumber 40
 write 40 cell1 12
 print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
 message announce 5 msgOk
+printflush null
 jump clientSide always 0 0
 
 checkW60:
@@ -151,6 +156,7 @@ jump clientSide lessThan @waveNumber 60
 write 60 cell1 12
 print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
 message announce 5 msgOk
+printflush null
 jump clientSide always 0 0
 
 checkW75:
@@ -159,6 +165,7 @@ jump clientSide lessThan @waveNumber 75
 write 75 cell1 12
 print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
 message announce 5 msgOk
+printflush null
 jump clientSide always 0 0
 
 checkW90:
@@ -168,6 +175,7 @@ write 90 cell1 12
 playsound false @sfx-wave 1.0 0.8 0 224 224 0
 print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
 message announce 6 msgOk
+printflush null
 
 # =========================================================================
 # 2. 本机侧：移植《退潮以后》副官 HUD（可拖拽、点头像切换、眨眼、施工虚影）
@@ -668,6 +676,7 @@ jump drawAll always 0 0
 # 7. 双语台词分发（严格延续《退潮以后》口语短句风格）
 # =========================================================================
 emitScene:
+printflush null
 set hasPin wantPin
 set pinX wPinX
 set pinY wPinY
