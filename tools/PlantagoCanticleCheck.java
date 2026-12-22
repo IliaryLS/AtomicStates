@@ -69,17 +69,20 @@ public class PlantagoCanticleCheck extends GlintGameplay {
             check(u.shield == (target == UnitTypes.oct ? 7000 : 14000), target + " spawn shield");
             laser.create(null, red, u.x - 40 * tilesize, u.y, 0f);
             check(u.getDuration(wither) == laser.statusDuration, target + " avoided Wither");
-            float lowestShield = u.shield;
-            for (int t = 0; t < laser.statusDuration; t++) {
+            check(!u.damaged() && u.shield > 0, target + " laser alone broke the shield");
+            int brokenAt = 0;
+            for (int t = 1; t <= laser.statusDuration; t++) {
                 tick();
-                lowestShield = Math.min(lowestShield, u.shield);
+                if (brokenAt == 0 && u.shield <= 0) brokenAt = t;
             }
             check(u.isAdded() && !u.dead && u.getDuration(wither) == 0, target + " Wither result");
-            if (target == UnitTypes.oct) check(u.damaged() && lowestShield <= 0, "Oct shield never broke");
-            else check(!u.damaged() && lowestShield > 0 && lowestShield < 4500,
-                "Lycoris did not sustain its weakened force field during Wither");
-            System.out.printf("PASS one Canticle laser + 3600 ticks, %s HP %.1f/%.0f, usable shield %.0f (min %.0f)%n",
-                target, u.health, u.maxHealth, Math.max(0f, u.shield), Math.max(0f, lowestShield));
+            check(u.damaged() && u.shield <= 0 && brokenAt > 0,
+                target + " expected a depleted shield and hull damage after Wither");
+            // Lycoris can still use its own Bulbils during this minute-long trial.
+            if (target == type("lycoris")) check(u.maxHealth == 32000 && u.health > .9f * u.maxHealth,
+                "unexpected Lycoris laser damage, remaining HP " + u.health);
+            System.out.printf("PASS one Canticle laser + 3600 ticks, %s HP %.1f/%.0f, usable shield %.0f (broke t%d)%n",
+                target, u.health, u.maxHealth, Math.max(0f, u.shield), brokenAt);
         }
     }
 
@@ -129,7 +132,7 @@ public class PlantagoCanticleCheck extends GlintGameplay {
             float boundary = field.radius * arc.math.Mathf.cosDeg(field.rotation);
             if (!active) unit.abilities = Arrays.stream(unit.abilities)
                 .filter(a -> a != field).toArray(Ability[]::new);
-            // Warm up the field. Stop before the first 120-tick support pulse.
+            // Let the force field reach its full radius before firing.
             for (int i = 0; i < 25; i++) tick();
             if (bare) unit.shield = 0;
             check(unit.shield == (bare ? 0 : field.max), "spawn shield " + unit.shield);
@@ -177,15 +180,18 @@ public class PlantagoCanticleCheck extends GlintGameplay {
             System.out.printf("PASS %s t90 hp=%.1f shield=%.1f wither=%.0f hits=%s%n", mode,
                 unit.health, unit.shield, unit.getDuration(wither), Arrays.toString(hits));
             if (active) {
-                float lowest = unit.shield;
-                for (int t = 90; t < laser.statusDuration; t++) {
+                int brokenAt = 0;
+                for (int t = 91; t <= laser.statusDuration; t++) {
                     tick();
-                    lowest = Math.min(lowest, unit.shield);
+                    if (brokenAt == 0 && unit.shield <= 0) brokenAt = t;
                 }
-                check(unit.isAdded() && unit.getDuration(wither) == 0 && !unit.damaged() && lowest > 0,
-                    "a single salvo broke the field during Wither");
-                System.out.printf("PASS full salvo + Wither hp=%.1f shield=%.1f min=%.1f%n",
-                    unit.health, unit.shield, lowest);
+                check(unit.isAdded() && !unit.dead && unit.getDuration(wither) == 0 && unit.shield <= 0 && brokenAt > 90,
+                    mode + " expected survival with a depleted field after Wither");
+                // Absorbing both following rounds drains the field earlier than the laser alone.
+                check(unit.health > .8f * unit.maxHealth && unit.health < .9f * unit.maxHealth,
+                    mode + " unexpected full salvo damage, remaining HP " + unit.health);
+                System.out.printf("PASS full salvo + Wither hp=%.1f usable shield=%.1f broke t%d%n",
+                    unit.health, Math.max(0f, unit.shield), brokenAt);
             }
         }
     }

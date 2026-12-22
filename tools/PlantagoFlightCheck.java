@@ -65,7 +65,7 @@ public class PlantagoFlightCheck extends GlintGameplay {
         compare("centaurea", 3.6f, new Flight(2.95f, .1f, .05f, 12));
         compare("lilium", 2.6f, new Flight(2.45f, .06f, .026f, 5));
         compare("nelumbo", 2.25f, new Flight(1.5f, .05f, .021f, 2.4f));
-        compare("lycoris", 1.85f, new Flight(1.1f, .04f, .018f, 1.5f));
+        compare("lycoris", 1.85f, new Flight(.65f, .02f, .018f, .75f));
         compare("bulbil", 3.25f, new Flight(2.9f, .12f, .06f, 11));
         System.out.println("PASS six flight profiles, release, reversal and right-angle orders");
     }
@@ -154,7 +154,7 @@ public class PlantagoFlightCheck extends GlintGameplay {
             check(u.isAdded() && !u.dead, "lost aircraft " + t);
             u.remove();
         }
-        System.out.printf(Locale.ROOT, "%-8s %-23s %5.2f %5.3f %5.3f %4.1f %5.1f  %3s  %3s %6.2f " +
+        System.out.printf(Locale.ROOT, "%-8s %-23s %5.2f %5.3f %5.3f %4.2f %5.1f  %3s  %3s %6.2f " +
             "%4d %8.2f %3d %6d %6.2f %9.2f %7d %6d %8.2f%n", group, t.name + (override ? "*" : ""),
             t.speed, t.accel, t.drag, t.rotateSpeed, t.hitSize, t.omniMovement ? "yes" : "no",
             t.faceTarget ? "yes" : "no", t.strafePenalty, ramp, coast, release, brake, carry, rate, head, bend, drift);

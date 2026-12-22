@@ -24,7 +24,8 @@ import static mindustry.Vars.*;
 /** Compile with GlintGameplay.java against the v160.8 server. No map or world processor required. */
 public class PlantagoGameplay extends GlintGameplay {
     static final String[] line = {"plantago", "centaurea", "lilium", "nelumbo", "lycoris"};
-    static final int shieldPulse = 480, shieldCap = 4500, fieldCap = 14000;
+    static final int fieldCap = 14000;
+    static final float nelumboReload = 1.75f, nelumboBuild = 1.75f, nelumboSpeed = 1.2f;
 
     public static void main(String[] args) {
         platform = new Platform(){};
@@ -86,7 +87,7 @@ public class PlantagoGameplay extends GlintGameplay {
         crystalMiners();
         survival();
         supportFields();
-        lycorisLimits();
+        lycorisProtection();
         suppression();
         nelumboField();
         supportInFlight();
@@ -275,13 +276,14 @@ public class PlantagoGameplay extends GlintGameplay {
     void survival() {
         var assimilation = content.statusEffect("dp-assimtherizing");
         check(assimilation != null, "missing assimilation");
-        var vanilla = new UnitType[]{UnitTypes.mono, UnitTypes.poly, UnitTypes.mega, UnitTypes.quad, UnitTypes.oct};
+        float[] health = {2 * UnitTypes.mono.health, 2 * UnitTypes.poly.health, 2 * UnitTypes.mega.health,
+            2 * UnitTypes.quad.health, 32000};
         int[] armor = {0, 0, 1, 3, 5};
-        float[] regen = {6f, 6f, 12f, 21f, 36f};
+        float[] regen = {6f, 6f, 12f, 21f, 0f};
         for (int i = 0; i < line.length; i++) {
             fresh();
             var u = launch(line[i]);
-            check(u.maxHealth == 2 * vanilla[i].health && u.armor == armor[i],
+            check(u.maxHealth == health[i] && u.armor == armor[i],
                 u.type + " HP/armor " + u.maxHealth + "/" + u.armor);
             if (!line[i].equals("lycoris")) {
                 for (var ability : u.abilities) {
@@ -304,7 +306,7 @@ public class PlantagoGameplay extends GlintGameplay {
                 }
             }
         }
-        System.out.println("PASS double Mono-Oct HP, armor 0/0/1/3/5, regen 6/6/12/21/36 per second, T3-T5 double immunity");
+        System.out.println("PASS double Mono-Quad HP, Lycoris 32000 HP, armor 0/0/1/3/5, regen 6/6/12/21/0 per second, T3-T5 double immunity");
     }
 
     // Stationary damaged ground units, with no intrinsic healing or weapons fire.
@@ -315,44 +317,29 @@ public class PlantagoGameplay extends GlintGameplay {
         return u;
     }
 
-    static void verifyPatient(Unit u, int repair, int shield, int pulses, String label) {
-        float hp = Math.min(u.maxHealth, 200 + repair * pulses);
-        int protection = Math.min(shieldCap, shield * pulses);
-        check(u.health == hp && u.shield == protection, label + " pulse " + pulses +
-            " hp/shield " + u.health + "/" + u.shield + " expected " + hp + "/" + protection);
+    static void verifyUnaided(Unit u, String label) {
+        check(u.health == 200 && u.shield == 0, label + " unexpected hp/shield " + u.health + "/" + u.shield);
     }
 
     void supportFields() {
         for (int tier : new int[]{3, 5}) {
-            int heal = tier == 5 ? 135 : 0;
-            int shield = tier == 5 ? shieldPulse : 0;
             String name = line[tier - 1];
             for (boolean mining : tier == 3 ? new boolean[]{false, true} : new boolean[]{false}) {
                 fresh();
                 String mode = name + (mining ? " mining" : " idle");
                 var miner = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
-                int heals = 0, shields = 0, barriers = 0;
+                int barriers = 0;
                 for (var ability : miner.abilities) {
-                    check(!(ability instanceof StatusFieldAbility), mode + " unexpected status field");
-                    if (ability instanceof RepairFieldAbility a) {
-                        heals++;
-                        check(a.amount == heal && a.reload == 120 && a.range == 144,
-                            mode + " repair field");
-                    }
+                    check(!(ability instanceof StatusFieldAbility || ability instanceof RepairFieldAbility ||
+                        ability instanceof ShieldRegenFieldAbility), mode + " unexpected allied support field");
                     if (ability instanceof ForceFieldAbility a) {
                         barriers++;
-                        check(shields == 0 && a.max == fieldCap && a.radius == 80 && a.sides == 8 &&
-                            a.regen == 4 && a.cooldown == 480, mode + " force field settings or order");
-                    }
-                    if (ability instanceof ShieldRegenFieldAbility a) {
-                        shields++;
-                        check(a.amount == shield && a.reload == 120 && a.range == 144 && a.max == shieldCap,
-                            mode + " shield field");
+                        check(a.max == fieldCap && a.radius == 80 && a.sides == 8 &&
+                            a.regen == 4 && a.cooldown == 480, mode + " force field settings");
                     }
                 }
-                check(heals == (tier == 5 ? 1 : 0) && shields == heals && barriers == heals, mode + " ability count");
-                // Native range checks include the target hit radius. Leave room for
-                // that radius and idle hover, with a middle witness between 14 and 18.
+                check(barriers == (tier == 5 ? 1 : 0), mode + " force field count");
+                // Probe both inside the barrier and across the former repair field.
                 var near = patient(blue, 72, 78);
                 var middle = patient(blue, 72, 88);
                 var far = patient(blue, 72, 96);
@@ -363,16 +350,16 @@ public class PlantagoGameplay extends GlintGameplay {
                     deposit(72 + (int)(miner.type.mineRange / (2 * tilesize)), 72, content.block("dp-ore-doralia"));
                     miner.command().command(UnitCommand.mineCommand);
                 }
-                // The tenth Lycoris pulse partially fills the last 180 shield. The eleventh must not overflow.
+                // Stay below the first drone launch to isolate the carrier's abilities.
                 int pulses = tier == 5 ? 11 : 6;
                 for (int p = 1; p <= pulses; p++) {
                     ticks(119);
-                    verifyPatient(near, heal, shield, p - 1, mode + " before pulse");
+                    verifyUnaided(near, mode + " before pulse");
                     tick();
-                    verifyPatient(near, heal, shield, p, mode + " near");
-                    verifyPatient(middle, tier == 5 ? heal : 0, shield, p, mode + " middle");
-                    verifyPatient(far, 0, 0, p, mode + " far");
-                    verifyPatient(enemy, 0, 0, p, mode + " enemy");
+                    verifyUnaided(near, mode + " near");
+                    verifyUnaided(middle, mode + " middle");
+                    verifyUnaided(far, mode + " far");
+                    verifyUnaided(enemy, mode + " enemy");
                     if (mining) {
                         check(miner.mining() && miner.item() == content.item("dp-doralia") && miner.hasItem(),
                             mode + " lost mining target on pulse " + p);
@@ -381,45 +368,31 @@ public class PlantagoGameplay extends GlintGameplay {
                             mode + " did not stay idle");
                     }
                 }
-                System.out.printf("PASS %s, %d 120-tick intervals, repair %d shield %d, ally shield %.0f%n",
-                    mode, pulses, heal, shield, near.shield);
+                System.out.printf("PASS %s, no ally repair or shield grants over %d ticks%n", mode, pulses * 120);
             }
         }
     }
 
-    void lycorisLimits() {
+    void lycorisProtection() {
         String name = "lycoris";
-        int heal = 135, limit = 12;
         fresh();
-        type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
+        var emitter = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
+        emitter.health -= 400;
+        emitter.shield -= 600;
         var group = new ArrayList<Unit>();
         for (int x = 66; x <= 78; x += 4) {
             for (int y = 66; y <= 78; y += 4) group.add(patient(blue, x, y));
         }
         ticks(120);
-        int healed = 0;
-        for (var u : group) {
-            if (u.health > 200) healed++;
-            verifyPatient(u, u.health > 200 ? heal : 0, shieldPulse, 1, name + " group");
-        }
-        check(healed == limit, name + " healed " + healed + " of " + group.size());
-
-        fresh();
-        var emitter = type(name).spawn(blue, 72 * tilesize, 72 * tilesize);
-        emitter.health -= 400;
-        ticks(115);
-        // Spawn two equally damaged peers late enough that neither can pulse.
-        // Subtract the out-of-range peer's passive regeneration.
+        for (var u : group) verifyUnaided(u, name + " group");
+        check(emitter.shield == fieldCap - 120, "Lycoris should regenerate only its own barrier");
         var peer = type(name).spawn(blue, 80 * tilesize, 72 * tilesize);
-        var control = type(name).spawn(blue, 105 * tilesize, 72 * tilesize);
-        peer.health = control.health = emitter.health;
-        ticks(5);
-        float sameType = peer.health - control.health;
-        check(Math.abs(sameType - heal * 0.25f) < 0.01f, name + " same type heal " + sameType);
-        check(Math.abs(emitter.health - peer.health) < 0.01f, name + " self field heal");
-        check(emitter.shield == fieldCap, name + " force field capped by ally pulse");
-        System.out.printf("PASS %s healed %d/%d, same type and self bonus %.2f%n",
-            name, healed, group.size(), sameType);
+        peer.health -= 400;
+        ticks(120);
+        check(peer.health == peer.maxHealth - 400 && emitter.health == emitter.maxHealth - 400,
+            "Lycoris repaired itself or another carrier");
+        check(emitter.shield == fieldCap, "Lycoris barrier did not stop at its cap");
+        System.out.println("PASS Lycoris regenerates its barrier without healing itself or nearby carriers");
     }
 
     static Building mender(int x, int y, Team team) {
@@ -443,24 +416,24 @@ public class PlantagoGameplay extends GlintGameplay {
         for (var ability : miner.abilities) {
             if (ability instanceof SuppressionFieldAbility a) {
                 fields++;
-                check(a.active && a.x == 0 && a.y == 0 && a.range == 144 && a.reload == 120 && a.maxDelay == 120,
+                check(a.active && a.x == 0 && a.y == 0 && a.range == 164 && a.reload == 120 && a.maxDelay == 120,
                     mode + " configuration");
             }
         }
         check(fields == 1, mode + " field count");
         // Equal vanilla menders with independent power supplies. For a 1x1
         // building the native search includes its half-tile hit radius.
-        var edge = mender(90, 72, red);
-        var outside = mender(72, 91, red);
+        var edge = mender(92, 72, red);
+        var outside = mender(72, 94, red);
         var ally = mender(66, 72, blue);
         ticks(119);
         check(!edge.isHealSuppressed(), mode + " early pulse");
         tick();
-        check(edge.isHealSuppressed(), mode + " missed 18-tile target");
-        var blocked = damagedWall(88, 72, red);
+        check(edge.isHealSuppressed(), mode + " missed 20-tile target");
+        var blocked = damagedWall(90, 72, red);
         // A normal wall isn't suppressable. Even inside the circle it can be
         // healed by a mender that is outside the circle.
-        var reachable = damagedWall(72, 89, red);
+        var reachable = damagedWall(72, 92, red);
         var friendly = damagedWall(64, 72, blue);
         float initial = blocked.health;
         check(initial == reachable.health && initial == friendly.health && blocked.damaged(), mode + " setup");
@@ -483,7 +456,7 @@ public class PlantagoGameplay extends GlintGameplay {
         check(!edge.isHealSuppressed(), mode + " failed to expire");
         ticks(240);
         check(blocked.health > initial, mode + " mender did not resume");
-        System.out.printf("PASS %s, enemy mender blocked at 18 tiles, active at 19 and allied, " +
+        System.out.printf("PASS %s, enemy mender blocked at 20 tiles, active at 22 and allied, " +
             "expired after 122 ticks, wall %.1f -> %.1f%n", mode, initial, blocked.health);
     }
 
@@ -530,8 +503,8 @@ public class PlantagoGameplay extends GlintGameplay {
             check(ally.health - before == 1.5f && ally.shield == 0, mode + " ally healing at " + i);
             check(Math.abs(miner.health - self - 1.85f) < 0.001f, mode + " passive plus field at " + i);
             check(miner.getDuration(effect) == 105 - i % 90, mode + " field refresh at " + i);
-            multipliers(ally, 2, 2, 2);
-            multipliers(miner, 2, 2, 2);
+            multipliers(ally, nelumboReload, nelumboBuild, nelumboSpeed);
+            multipliers(miner, nelumboReload, nelumboBuild, nelumboSpeed);
             for (var other : new Unit[]{far, enemy}) {
                 check(other.health == 200 && !other.hasEffect(effect), mode + " out of range / enemy");
                 multipliers(other, 1, 1, 1);
@@ -559,11 +532,21 @@ public class PlantagoGameplay extends GlintGameplay {
                 name + " exposed a mine order");
             for (var item : content.items()) check(!plane.canMine(item), name + " can mine " + item);
             var ally = patient(blue, 48, 76);
+            // Starts outside suppression range and comes within reach during the first approach.
+            var target = mender(55, 72, red);
             plane.command().commandPosition(new arc.math.geom.Vec2(120 * tilesize, 72 * tilesize));
             ticks(121);
-            check(plane.x > 40 * tilesize && plane.vel.len() > 0.5f, name + " did not fly");
-            check(ally.health > 200 && (name.equals("nelumbo") ? ally.hasEffect(content.statusEffect("dp-nelumbo-overdrive"))
-                : ally.shield == shieldPulse), name + " missed ally in flight");
+            boolean nelumbo = name.equals("nelumbo");
+            check(plane.x > (nelumbo ? 40 : 36) * tilesize && plane.vel.len() > 0.5f, name + " did not fly");
+            check(target.isHealSuppressed() == !nelumbo, name + " suppression in flight");
+            if (nelumbo) {
+                check(ally.health > 200 && ally.hasEffect(content.statusEffect("dp-nelumbo-overdrive")),
+                    "Nelumbo missed ally in flight");
+            } else {
+                check(plane.type.speed == 0.65f && plane.type.accel == 0.02f && plane.type.rotateSpeed == 0.75f,
+                    "Lycoris flight settings");
+                verifyUnaided(ally, "Lycoris in flight");
+            }
         }
         System.out.println("PASS support while moving, no mine orders or mineable items");
     }
@@ -596,12 +579,12 @@ public class PlantagoGameplay extends GlintGameplay {
         for (var u : group) {
             check(u.health == before + 90 && u.hasEffect(effect) && u.getDuration(effect) <= 105,
                 "group healing or stacking " + u.health);
-            if (u != boosted) multipliers(u, 2, 2, 2);
+            if (u != boosted) multipliers(u, nelumboReload, nelumboBuild, nelumboSpeed);
         }
         check(healthy.health == healthy.maxHealth && healthy.hasEffect(effect), "full-health target");
-        multipliers(healthy, 2, 2, 2);
+        multipliers(healthy, nelumboReload, nelumboBuild, nelumboSpeed);
         check(boosted.hasEffect(StatusEffects.overclock), "vanilla overclock removed");
-        multipliers(boosted, 2 * 1.25f, 2, 2 * 1.15f);
+        multipliers(boosted, nelumboReload * 1.25f, nelumboBuild, nelumboSpeed * 1.15f);
         System.out.println("PASS nelumbo 16/16 plus healthy ally, staggered overlap, same type, vanilla overclock");
     }
 }

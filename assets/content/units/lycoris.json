@@ -12,14 +12,14 @@
   "controlSelectGlobal": false,
   "logicControllable": false,
   "allowedInPayloads": false,
-  "health": 48000,
+  "health": 32000,
   "armor": 5,
   "drawShields": false,
   "hitSize": 52,
-  "speed": 1.1,
-  "accel": 0.04,
+  "speed": 0.65,
+  "accel": 0.02,
   "drag": 0.018,
-  "rotateSpeed": 1.5,
+  "rotateSpeed": 0.75,
   "itemCapacity": 140,
   "mineTier": -1,
   "mineItems": [],
@@ -31,18 +31,6 @@
   ],
   "abilities": [
     {
-      "type": "RegenAbility",
-      "amount": 0.6
-    },
-    {
-      "type": "RepairFieldAbility",
-      "range": 144,
-      "reload": 120,
-      "amount": 135,
-      "maxTargets": 12,
-      "sameTypeHealMult": 0.25
-    },
-    {
       "type": "ForceFieldAbility",
       "radius": 80,
       "regen": 4,
@@ -52,15 +40,8 @@
       "breakSound": "shieldBreak"
     },
     {
-      "type": "ShieldRegenFieldAbility",
-      "range": 144,
-      "reload": 120,
-      "amount": 480,
-      "max": 4500
-    },
-    {
       "type": "SuppressionFieldAbility",
-      "range": 144,
+      "range": 164,
       "reload": 120,
       "maxDelay": 120,
       "layer": 116,
