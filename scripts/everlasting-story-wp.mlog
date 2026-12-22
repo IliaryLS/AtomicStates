@@ -1,15 +1,17 @@
-# 《恒存城》纯本机副官 HUD 与建筑虚影指引世处（1:1 复刻《退潮以后》tutorial-story-wp.mlog 视觉与交互）
-# 链接：cell1（只读 (4,4) 共享状态；本脚本不含任何 announce，彻底杜绝守望-04 日志串框）
+# 《恒存城》纯本机副官 HUD 与建筑虚影指引世处（1:1 复刻《退潮以后》视觉交互 + 兼容《蚀月沙洲》副官播报外接协议）
+# 链接：cell1（只读 (4,4) 共享状态）、message1（(9,4) 供副官播报世处写入动态播报文本）
 #   cell1[10] openingPhase   (0=南堤待命, 1=合闸展开全图中, 2=全图展开完成+亮灯开波)
 #   cell1[11] firstTideCue   (1=首次涨潮预警)
 #   cell1[12] waveMilestone  (20 / 40 / 60 / 75 / 90)
 #   cell1[13] victoryFlag    (1=第90波通关)
 #   cell1[14] ruinsMask      (5-bit：bit0=NW, bit1=SW, bit2=NE, bit3=E, bit4=SE)
+# 外接播报协议（由独立世处 everlasting-broadcast-wp.mlog 写入本世处变量 + message1）：
+#   extPending=1, extFace, extPin, extX, extY, extHold -> 空闲时自动播放并实时跟踪 extX/extY 遥测线
 setrate 850
 
 op mul id @thisy @mapw
 op add id id @thisx
-op mul id id 10
+op mul id id 11
 op add id id 5500000
 op add id.Frame.button id 1
 op add id.Frame id 2
@@ -20,6 +22,7 @@ op add id.Pinglocation id 6
 op add id.Line.Pinglocation id 7
 op add id.Ghost id 8
 op add id.Border id 9
+op add id.Flash id 10
 
 set ready 0
 set localMode -1
@@ -52,6 +55,16 @@ set angle 0
 set span 1
 set gx 0
 set gy 0
+set extPending 0
+set extMode 0
+set extPin 0
+set extX 0
+set extY 0
+set extHold 10000
+set extFace @dp-Yumu-working
+set idleIdx 0
+set flashStart 0
+set lastFlashSeq 0
 jump clear always 0 0
 
 sameMode:
@@ -124,6 +137,14 @@ setmarker color id.Border %8ee9ffdc 0 0
 setmarker outline id.Border 0 0 0
 setmarker minimap id.Border 0 0 0
 setmarker world id.Border 0 0 0
+# 全城点亮冷白闪光光幕（drawLayer 154：高于光源层消除黑圈，低于副官 HUD 保持界面清晰）
+makemarker quad id.Flash 0 0 true
+setmarker drawLayer id.Flash 154 0 0
+setmarker outline id.Flash 0 0 0
+setmarker minimap id.Flash 0 0 0
+setmarker world id.Flash 0 0 0
+read lastFlashSeq cell1 20
+set flashStart 0
 
 set place -1
 set candidate -1
@@ -552,6 +573,7 @@ matching:
 jump interact equal place candidate
 set place candidate
 set visible 0
+set extMode 0
 jump interact equal place 0
 # 开局操作指引 (1..4) 允许反复提醒；其余场景按个人 seen 位掩码去重
 jump begin lessThanEq place 4
@@ -562,19 +584,45 @@ op or seen seen mask
 jump begin always 0 0
 
 # =========================================================================
-# 5. 点击交互与逐字打字机播控（完全对齐 tutorial-story-wp.mlog）
+# 5. 点击交互、外接战术播报接入与逐字打字机播控（支持 [...] 颜色标签原子输出）
 # =========================================================================
 interact:
-jump playback equal clicked 0
+jump chkExt equal clicked 0
 jump close equal visible 1
 begin:
+set extMode 0
 set scene place
 op max scene scene 0
 set beat 0
 jump choose always 0 0
 
+chkExt:
+# 空闲时承接独立副官播报世处 (everlasting-broadcast-wp.mlog) 推送的战场态势播报
+jump playback notEqual extPending 1
+jump playback equal visible 1
+set extPending 0
+set extMode 1
+set visible 1
+set last 1
+set skip 0
+set finished 0
+set letters 0
+set nextLetter @time
+set pin extPin
+set x.Ping extX
+set y.Ping extY
+set face extFace
+playsound false @sfx-uiChat 0.78 1 0 @thisx @thisy 0
+jump refresh always 0 0
+
 playback:
 jump draw equal visible 0
+# 外接战术播报期间实时同步目标坐标（如敌军逼近核心时的动态遥测线跟踪）
+jump pbStep equal extMode 0
+set pin extPin
+set x.Ping extX
+set y.Ping extY
+pbStep:
 jump proceed equal advance 1
 jump refresh equal finished 0
 jump draw lessThan @time expires
@@ -583,6 +631,7 @@ jump close equal last 1
 op add beat beat 1
 choose:
 set visible 1
+set extMode 0
 set skip 0
 set finished 0
 set letters 0
@@ -613,15 +662,41 @@ jump sc18 equal scene 18
 jump sc19 equal scene 19
 jump sc20 equal scene 20
 
-# Scene 0: 空闲点击头像（2 句可点快进）
-jump sc0b1 equal beat 1
-set last 0
-set face @dp-Yumu-gracias
-select line equal english 1 "Need me?\nI'm here." "找我呀？\n我在呢。"
+# Scene 0: 空闲点击头像（7 句轮播闲聊，保留《蚀月沙洲》同款鲜活人味）
+op mod pick idleIdx 7
+op add idleIdx idleIdx 1
+jump sc0i1 equal pick 1
+jump sc0i2 equal pick 2
+jump sc0i3 equal pick 3
+jump sc0i4 equal pick 4
+jump sc0i5 equal pick 5
+jump sc0i6 equal pick 6
+set face @dp-Yumu-confused
+select line equal english 1 "Yes, Commander?\nI'm right here." "怎么了，指挥官？\n我在听着呢。"
 jump speak always 0 0
-sc0b1:
+sc0i1:
 set face @dp-Yumu-working
-select line equal english 1 "Tap to skip ahead.\nIn the way? Drag me aside." "点一下对白就能快进。\n挡住你了？拖我一下。"
+select line equal english 1 "Tap the box to skip or close.\nIn your way? Drag my portrait aside." "点一下消息框就能快进或收起来。\n挡着视线的话，拖我头像挪个地儿。"
+jump speak always 0 0
+sc0i2:
+set face @dp-Yumu
+select line equal english 1 "The sea breeze out here tastes salty…\nAmazing these old lamps still hold." "这片海的风真咸……\n亏得当年的灯柱还能撑这么久。"
+jump speak always 0 0
+sc0i3:
+set face @dp-Yumu-gracias
+select line equal english 1 "Titanium-fed Scathes intercept nukes.\nGood insurance if things heat up." "装填钛的[highlight]巡弋[]能反导核弹。\n局势紧张的话，留几座有备无患嘛。"
+jump speak always 0 0
+sc0i4:
+set face @dp-Yumu
+select line equal english 1 "Watchkeeper-04 sounds stiff, sure,\nbut the lights it kept for us are real." "外海那个守望 AI 嘴上是硬了点，\n不过留给咱们的灯火倒是实打实的。"
+jump speak always 0 0
+sc0i5:
+set face @dp-Yumu-gracias
+select line equal english 1 "Talk less, build more.\n…Ahem. Force of habit, Commander." "空想误国，实干兴邦。\n……咳，顺口背了一句，指挥官。"
+jump speak always 0 0
+sc0i6:
+set face @dp-Yumu-confused
+select line equal english 1 "My birthday? Honestly, I don't know.\nReally—not dodging the question." "我的生日？我也记不清了，指挥官。\n嗯，真不是敷衍你。"
 jump speak always 0 0
 
 # Scene 1: 南防波堤收核（2 句）
@@ -632,15 +707,15 @@ set y.Ping 92
 set face @dp-Yumu-working
 jump sc1b1 equal beat 1
 set last 0
-select line equal english 1 "Tapping opens storage.\nStart firing on empty ground." "点核心会开物品菜单。\n在空地按住射击，别松手。"
+select line equal english 1 "We're docked at the south pier, Commander.\nTapping opens storage—fire on empty ground." "指挥官，咱们先靠在南防波堤这边。\n直接点核心会开仓库，先在空地按住射击。"
 jump speak always 0 0
 sc1b1:
-select line equal english 1 "Slide onto the core.\nHold for half a second." "准星移到核心上，停半秒。\n收成移动核心再往北开。"
+select line equal english 1 "Slide onto the core and hold half a second.\nPack it into an MCV, then head north." "别松手，把准星移到核心上停半秒。\n收成移动核心，咱们就上主岛去。"
 jump speak always 0 0
 
 # Scene 2: 接管 MCV（电脑/手机自适应，遥测线盯住移动中的 MCV）
 sc2:
-set face @dp-Yumu-working
+set face @dp-Yumu-gracias
 set pin 1
 set x.Ping 224
 set y.Ping 120
@@ -651,10 +726,10 @@ sensor x.Ping trackMcv @x
 sensor y.Ping trackMcv @y
 sc2mcv:
 jump sc2mob equal @clientMobile 1
-select line equal english 1 "Ctrl-click the MCV.\nDrive north over the bridge." "按住 Ctrl 点车，接管 MCV。\n沿琥珀长桥往北开。"
+select line equal english 1 "Got it! Ctrl-click the MCV to take over.\nFollow the amber bridge north—mind the fog." "好了！按住 Ctrl 点车身就能接管 MCV。\n沿琥珀灯桥往北开吧，前面雾大，慢慢来。"
 jump speak always 0 0
 sc2mob:
-select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身就能接管 MCV。\n沿琥珀长桥往北开。"
+select line equal english 1 "Got it! Double-tap the MCV to take over.\nFollow the amber bridge north—mind the fog." "好了！双击车身就能接管 MCV。\n沿琥珀灯桥往北开吧，前面雾大，慢慢来。"
 jump speak always 0 0
 
 # Scene 3: 中心泊位虚影展开
@@ -663,16 +738,16 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 224
 set y.Ping 224
-select line equal english 1 "Park on the outline. Aim at\nthe centre and fire for 1 s." "把车停进虚影，瞄准正中间。\n按住射击一秒，展开核心。"
+select line equal english 1 "Right here, Commander—park on the outline.\nAim at the centre and fire 1 s to light the city." "就是这儿了，指挥官——把车停进虚影里。\n瞄准正中间按住射击一秒，把整座城点亮吧。"
 jump speak always 0 0
 
 # Scene 4: 队友正在开 MCV
 sc4:
-set face @dp-Yumu
+set face @dp-Yumu-gracias
 set pin 1
 set x.Ping 224
 set y.Ping 224
-select line equal english 1 "Someone's driving the MCV.\nYou can fly ahead to the plaza." "有人开车了。\n你先飞去中心广场吧。"
+select line equal english 1 "Someone beat you to the wheel!\nFly ahead to the plaza and scout for them." "哈哈，已经有队友把车开走了。\n指挥官你先飞去中心广场接应吧。"
 jump speak always 0 0
 
 # Scene 5: NW 深炉残站精准缺口虚影
@@ -681,7 +756,7 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 95
 set y.Ping 324
-select line equal english 1 "A Pulse Conduit's missing here.\nFit it facing east, or power the node." "西侧管线缺节脉冲导管，箭头朝东。\n补上它或给大节点通电就能复燃。"
+select line equal english 1 "Cooling line's short one east Pulse Conduit.\nFit it—or power the node—to wake the furnace." "西边冷却管差一节朝东的[highlight]脉冲导管[]。\n补上它，或给大节点通电，深炉就能热起来。"
 jump speak always 0 0
 
 # Scene 6: SW 向光旧坞精准缺口虚影
@@ -690,7 +765,7 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 103.5
 set y.Ping 143.5
-select line equal english 1 "Sunward Drydock's unpowered.\nDrop a Large Node on the outline." "向光旧坞还断着电呢。\n在虚影补颗大节点，接通维修塔。"
+select line equal english 1 "Sunward Drydock's still dark, Commander.\nDrop a Large Node on the outline to link it." "向光旧坞这头还黑着呢，指挥官。\n虚影处补颗[highlight]大电力节点[]，把维修塔接上电吧。"
 jump speak always 0 0
 
 # Scene 7: NE 天穹环台精准缺口虚影
@@ -699,7 +774,7 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 338.5
 set y.Ping 344.5
-select line equal english 1 "Sky-Ring needs grid power.\nPlace a Large Node on the outline." "天穹环台就差主网供电。\n虚影处补颗大节点，校准中间底座。"
+select line equal english 1 "Sky-Ring just needs a taste of main power.\nPlace a Large Node here to align the plinth." "天穹环台就差主网那一口电了。\n虚影处补颗[highlight]大电力节点[]，底座就能重新校准。"
 jump speak always 0 0
 
 # Scene 8: E 万机旧廊精准缺口虚影
@@ -708,7 +783,7 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 358
 set y.Ping 224
-select line equal english 1 "Myriad Relay's bus is broken.\nBridge power on the outline." "万机旧廊的算子总线断着。\n虚影这格补颗节点就能接管。"
+select line equal english 1 "Myriad Relay's bus snapped right here.\nBridge a Power Node to take over the hall." "万机旧廊的算子总线断在这儿了。\n虚影这格补颗[highlight]电力节点[]，就能接手旧机房。"
 jump speak always 0 0
 
 # Scene 9: SE 守望礁垒精准缺口虚影
@@ -717,29 +792,29 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 331
 set y.Ping 112
-select line equal english 1 "Feed belt's missing one tile south.\nFit it or power the node to wake it." "仓库到炮台缺节朝南的钛带。\n补上它，或通电装弹就能重启。"
+select line equal english 1 "Ammo belt's missing its last south tile.\nPatch it—or power up—so these guns can help." "弹药库到炮台就差最后那节朝南的[highlight]钛带[]。\n补上它或通电装弹，这几门炮就能帮咱们扛海面。"
 jump speak always 0 0
 
-# Scenes 10..14: 五座遗迹复燃时喻晓暮的 1 句简短反应
+# Scenes 10..14: 五座遗迹复燃时喻晓暮的鲜活短句反应
 sc10:
 set face @dp-Yumu-gracias
-select line equal english 1 "Hear that? The furnace is warm again.\nThe island's getting brighter too." "听，深炉那边热起来了。\n整座岛都跟着亮了些。"
+select line equal english 1 "Hear that? The deep furnace caught again.\nEven the sea wind feels warmer now." "听见没？深炉那边重新烧起来了。\n连带着海风都没刚才那么冷了呢。"
 jump speak always 0 0
 sc11:
 set face @dp-Yumu-gracias
-select line equal english 1 "Drydock gantries are back online.\nShips can hold this flank now." "向光旧坞的龙门亮了。\n南湾这头好守多了。"
+select line equal english 1 "Drydock gantries are lit!\nSouth bay's much easier to hold with a yard." "向光旧坞的龙门灯亮了！\n南湾这侧总算有船坞兜底，好守多了。"
 jump speak always 0 0
 sc12:
 set face @dp-Yumu-gracias
-select line equal english 1 "The Sky-Ring plinth locked in.\nWe can route warp lines from here." "天穹环台底座校准好了。\n这下近岸跃迁线也能用了。"
+select line equal english 1 "Sky-Ring plinth locked in!\nNearshore warp lines are ours—less detouring." "天穹环台锁定完成！\n这下近岸跃迁线也能跑起来了，省得绕远路。"
 jump speak always 0 0
 sc13:
 set face @dp-Yumu
-select line equal english 1 "Relay bus is humming.\nIt kept running all these years." "万机旧廊通上了。\n难怪空了这么久还没散架。"
+select line equal english 1 "Relay bus is humming again.\nHeld itself together all these empty years…" "万机旧廊的总线嗡嗡响起来了。\n空了这么多年还自己撑着，真难为它了。"
 jump speak always 0 0
 sc14:
 set face @dp-Yumu-gracias
-select line equal english 1 "Bastion turrets are tracking.\nGood timing before the next tide." "守望礁垒的炮口转起来了。\n正好接下一波涨潮。"
+select line equal english 1 "Bastion turrets are tracking, Commander.\nJust in time before the next high tide." "守望礁垒的炮口转过来了，指挥官。\n正好赶在下一轮涨潮前架稳防线。"
 jump speak always 0 0
 
 # Scene 15: 首次涨潮预警反应
@@ -748,33 +823,33 @@ set face @dp-Yumu-working
 set pin 1
 set x.Ping 170
 set y.Ping 304
-select line equal english 1 "The sandbars are going under.\nPull your drills off before it floods." "沙洲要涨水了。\n趁没淹，把上面的钻头先挪走。"
+select line equal english 1 "Tide's coming in, Commander!\nPull drills off the sandbars before they flood." "指挥官，潮水涨上来了！\n沙洲马上要漫水，趁没淹赶紧把钻头挪走。"
 jump speak always 0 0
 
 # Scenes 16..19: W40 / W60 / W90 / 通关反应
 sc16:
 set face @dp-Yumu-confused
-select line equal english 1 "They thought we were a leak.\nNow they're sending aircraft." "外海那些机器把咱们当成漏电了。\n现在连空军都派出来了。"
+select line equal english 1 "First they logged us as a leak…\nNow they're sending air wings. Watch the skies!" "外海那些机器先前还当咱们是漏电……\n现在连空军编队都派出来了，注意防空呀指挥官。"
 jump speak always 0 0
 sc17:
 set face @dp-Yumu
-select line equal english 1 "Over four thousand tides.\nAnd the city still kept the lights on." "四千多回涨退潮。\n这城还真一直留着灯。"
+select line equal english 1 "Over four thousand tides gone by.\nEveryone left, yet the city kept the lights on…" "四千多回涨退潮。\n人早就走了，可这城还傻傻地一直留着灯……"
 jump speak always 0 0
 sc18:
 set face @dp-Yumu-working
-select line equal english 1 "Last push. Hold the plaza.\nDon't let it cut the lights." "最后一批了，稳住中心广场。\n别让它把这儿的灯掐了。"
+select line equal english 1 "Final push—hold the plaza, Commander!\nDon't let them cut the lights we just lit." "最后一批了，指挥官，稳住中心广场。\n可不能让它把咱们刚点起来的灯再掐灭了。"
 jump speak always 0 0
 sc19:
 set face @dp-Yumu-gracias
-select line equal english 1 "Quiet out there now.\nThis time, the lights are ours." "外头安静了。\n这回的灯，算咱们自己点着的。"
+select line equal english 1 "Quiet out over the water now…\nWell fought, Commander. These lights are ours." "外海安静下来了……\n辛苦啦，指挥官。这回的灯火，总算真属于咱们了。"
 jump speak always 0 0
 
-# Scene 20: 中心合闸 + 全图展开亮灯后的反应
+# Scene 20: 中心合闸 + 全图展开闪白点亮后的反应
 sc20:
 set face @dp-Yumu-gracias
-select line equal english 1 "The lights came back on.\nLook—five old islands out in the bay." "灯亮起来了。\n瞧，外海还有五座旧遗迹岛。"
+select line equal english 1 "Whoa—the whole city just lit up!\nSee those five old islands out in the bay?" "哇……整座城都亮起来了，指挥官！\n瞧见外海那五座旧遗迹岛没？它们都还连着主网呢。"
 
-# 逐字打字机逻辑（严格对齐 tutorial-story-wp.mlog，null 终止不依赖字符串 @size）
+# 逐字打字机逻辑（null 终止 + [...] 颜色标签原子输出，兼容本机 line 与外接 message1）
 speak:
 set letters 0
 set nextLetter @time
@@ -782,27 +857,54 @@ refresh:
 jump draw equal visible 0
 jump typeAll equal skip 1
 jump draw lessThan @time nextLetter
-select interval equal english 1 32 58
+select interval equal english 1 32 52
 op add nextLetter @time interval
 op add letters letters 1
 jump slice always 0 0
 typeAll:
-set letters 120
+set letters 160
 slice:
 printflush null
 set ci 0
+set printed 0
 typeLoop:
+jump readExt equal extMode 1
 read ch line ci
+jump chkCh always 0 0
+readExt:
+read ch message1 ci
+chkCh:
 jump doneLine strictEqual ch null
+jump copyTag strictEqual ch 91
 printchar ch
 op add ci ci 1
-jump typeLoop lessThan ci letters
-jump doneLine greaterThanEq ci 120
+op add printed printed 1
+jump typeLoop lessThan printed letters
+jump doneLine greaterThanEq ci 180
+jump flushTxt always 0 0
+copyTag:
+printchar ch
+op add ci ci 1
+jump doneLine greaterThanEq ci 180
+jump readTagExt equal extMode 1
+read ch line ci
+jump chkTagEnd always 0 0
+readTagExt:
+read ch message1 ci
+chkTagEnd:
+jump doneLine strictEqual ch null
+jump copyTag notEqual ch 93
+printchar ch
+op add ci ci 1
+jump typeLoop lessThan printed letters
 jump flushTxt always 0 0
 doneLine:
 set finished 1
 set skip 0
-select hold equal last 1 6500 3200
+select hold equal last 1 6800 3400
+jump setExp equal extMode 0
+op max hold extHold 6800
+setExp:
 op add expires @time hold
 flushTxt:
 setmarker flushText id.Textbox 0 0 0
@@ -810,6 +912,7 @@ jump draw always 0 0
 
 close:
 set visible 0
+set extMode 0
 
 # =========================================================================
 # 6. 1:1 复刻《退潮以后》几何投影与渲染（像素尺度 radius/stroke + 悬停反馈）
@@ -928,6 +1031,38 @@ setmarker pos id.Line.Pinglocation x y 0
 setmarker posi id.Line.Pinglocation 1 x.Ping y.Ping
 setmarker stroke id.Line.Pinglocation thickness 0 0
 next:
+# 同步检测 cell1[20] 全城点亮闪白脉冲，以无黑圈全屏冷白光幕二次缓出 0.85 秒
+read curFlashSeq cell1 20
+jump flashDraw lessThanEq curFlashSeq lastFlashSeq
+set lastFlashSeq curFlashSeq
+set flashStart @time
+flashDraw:
+jump flashOff equal flashStart 0
+op sub fElapsed @time flashStart
+jump flashEnd greaterThanEq fElapsed 850
+op div fNorm fElapsed 850
+op sub fRem 1 fNorm
+op mul fEase fRem fRem
+op mul fAlpha fEase 0.78
+packcolor fCol 0.95 0.98 1.00 fAlpha
+op mul fw w.camera 0.56
+op mul fh h.camera 0.56
+op sub fx0 x.camera fw
+op add fx1 x.camera fw
+op sub fy0 y.camera fh
+op add fy1 y.camera fh
+setmarker posi id.Flash 0 fx0 fy0
+setmarker posi id.Flash 1 fx0 fy1
+setmarker posi id.Flash 2 fx1 fy1
+setmarker posi id.Flash 3 fx1 fy0
+setmarker color id.Flash fCol 0 0
+setmarker world id.Flash 1 0 0
+jump endFrame always 0 0
+flashEnd:
+set flashStart 0
+flashOff:
+setmarker world id.Flash 0 0 0
+endFrame:
 wait 0
 jump frame always 0 0
 
@@ -940,7 +1075,7 @@ set i id
 cleanup:
 setmarker remove i 0 0 0
 op add i i 1
-jump cleanup lessThanEq i id.Border
+jump cleanup lessThanEq i id.Flash
 waitIdle:
 wait 0.066
 jump frame always 0 0

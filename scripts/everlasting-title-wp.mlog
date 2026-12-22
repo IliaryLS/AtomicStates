@@ -11,6 +11,7 @@ op add baseId baseId 8100000
 op add idPanel baseId 0
 op add idLabel baseId 1
 op add idTitle baseId 2
+op add idEmblem baseId 3
 
 set localMode -1
 set stage 0
@@ -84,6 +85,15 @@ makemarker quad idPanel 0 0 true
 setmarker drawLayer idPanel 156 0 0
 setmarker minimap idPanel 0 0 0
 setmarker outline idPanel 0 0 0
+makemarker texture idEmblem 0 0 true
+setmarker drawLayer idEmblem 157 0 0
+setmarker minimap idEmblem 0 0 0
+set hasEmblem 0
+jump skipEmbTex strictEqual @dp-AtomicStates null
+set hasEmblem 1
+setmarker texture idEmblem 0 @dp-AtomicStates 0
+skipEmbTex:
+setmarker world idEmblem hasEmblem 0 0
 makemarker text idLabel 0 0 true
 setmarker drawLayer idLabel 157 0 0
 setmarker minimap idLabel 0 0 0
@@ -123,9 +133,11 @@ op floor byteA byteA 0
 jump layout equal byteA lastByte
 set lastByte byteA
 
-op mul dark fade 0.78
+op mul dark fade 0.808
 packcolor ink 0.06275 0.1098 0.1647 dark
 setmarker color idPanel ink 0 0
+packcolor embTint 1 1 1 fade
+setmarker color idEmblem embTint 0 0
 
 # 将透明度转为两位十六进制字符
 op idiv hi byteA 16
@@ -159,15 +171,16 @@ flushTitle:
 setmarker flushText idTitle 0 0 0
 
 layout:
-op min lift elapsed 180
-op mul lift lift 0.00022
-op add lift lift 0.24
+op min lift elapsed 175
+op mul lift lift 0.00025
+op add lift lift 0.236
 op mul offY side lift
 op add y cy offY
-op mul halfW side 0.30
+select spanW equal hasEmblem 1 0.318 0.30
+op mul halfW side spanW
 op sub x0 cx halfW
 op add x1 cx halfW
-op mul halfH side 0.095
+op mul halfH side 0.100
 op sub y0 y halfH
 op add y1 y halfH
 setmarker posi idPanel 0 x0 y0
@@ -175,14 +188,25 @@ setmarker posi idPanel 1 x0 y1
 setmarker posi idPanel 2 x1 y1
 setmarker posi idPanel 3 x1 y0
 
-op mul g1 side 0.040
+set tx cx
+jump layText equal hasEmblem 0
+op mul embOff side 0.209
+op sub iconX cx embOff
+op mul iconSz side 0.150
+setmarker textureSize idEmblem iconSz iconSz 0
+setmarker pos idEmblem iconX y 0
+op mul txtOff side 0.093
+op add tx cx txtOff
+
+layText:
+op mul g1 side 0.045
 op add labelY y g1
-op mul g2 side 0.024
+op mul g2 side 0.023
 op sub titleY y g2
-setmarker pos idLabel cx labelY 0
-setmarker pos idTitle cx titleY 0
-op mul sc1 side 0.036
-op mul sc2 side 0.056
+setmarker pos idLabel tx labelY 0
+setmarker pos idTitle tx titleY 0
+op mul sc1 side 0.041
+op mul sc2 side 0.072
 setmarker fontSize idLabel sc1 0 0
 setmarker fontSize idTitle sc2 0 0
 wait 0
@@ -197,4 +221,5 @@ set visible 0
 setmarker remove idPanel 0 0 0
 setmarker remove idLabel 0 0 0
 setmarker remove idTitle 0 0 0
+setmarker remove idEmblem 0 0 0
 jump frame always 0 0
