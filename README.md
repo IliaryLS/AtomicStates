@@ -2,6 +2,13 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V3.12 · 恒存城与双语图鉴
+
+[下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-compact.zip) · [下载四张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-Maps.zip) · [恒存城说明](docs/issue-122/README.md) · [English names and logic constants](docs/logic-names.md)
+
+- 新增 448×448 环海生存地图[《恒存城》](maps/恒存城-地形初稿.msav)：动态潮汐、渐进扩图、1:1 副官 HUD、5 座可修复遗迹岛与 90 波海陆空生存，采用纯原版静态地块兼容地图站解析。
+- 同步中英文图鉴简介，恢复纠缠算子双奇点旧版背景，勘误多处文案，并为经纬、跃迁门、织星、退火、共振晶塔、量子处理器、掠影与野百合补全或润色冷峻风格的背景文案。
+
 ## V3.11 · 图鉴与逻辑名称
 
 [下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-compact.zip) · [下载三张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-Maps.zip) · [English names and logic constants](docs/logic-names.md)
