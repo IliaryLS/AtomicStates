@@ -315,7 +315,7 @@ public class PlantagoRender extends ClientLauncher {
         Time.setDeltaProvider(() -> 1f);
         Time.delta = 1f;
 
-        // Only the left formation is damaged, so the right formation shows shields in isolation.
+        // The right formation shows the carrier barrier without personal shields on its escorts.
         ally("dp-nelumbo", left, y, 90);
         Unit carrier = ally("dp-lycoris", right, y, 90);
         ally("dp-lilium", left-61, y+24, 70).health = 300;
@@ -334,7 +334,7 @@ public class PlantagoRender extends ClientLauncher {
         var boost = content.statusEffect("dp-nelumbo-overdrive");
         if (boost == null) throw new AssertionError("Missing overdrive status");
         for (int tick = 1; tick <= 368; tick++) {
-            // Two new arrivals receive their first buff on tick 360, during the third shield pulse.
+            // Two new arrivals receive their first buff on tick 360.
             if (tick == 271) {
                 ally("dp-centaurea", left-22, y+68, 70).health = 110;
                 ally("dp-centaurea", left+22, y-68, 110).health = 110;
@@ -346,13 +346,13 @@ public class PlantagoRender extends ClientLauncher {
             int remaining = boosted ? 105 - 1 - tick % 90 : 0;
             if (patient.hasEffect(boost) != boosted || patient.getDuration(boost) != remaining ||
                 patient.health - before != (boosted ? 1.5f : 0f) ||
-                patient.speedMultiplier != (boosted ? 2f : 1f) ||
-                patient.reloadMultiplier != (boosted ? 2f : 1f) ||
-                patient.buildSpeedMultiplier != (boosted ? 2f : 1f))
+                patient.speedMultiplier != (boosted ? 1.2f : 1f) ||
+                patient.reloadMultiplier != (boosted ? 1.75f : 1f) ||
+                patient.buildSpeedMultiplier != (boosted ? 1.75f : 1f))
                 throw new AssertionError("Overdrive tick " + tick + " duration=" + patient.getDuration(boost)
                     + " heal=" + (patient.health-before) + " speed=" + patient.speedMultiplier
                     + " reload=" + patient.reloadMultiplier + " build=" + patient.buildSpeedMultiplier);
-            if (carrier.shield != 14000 || escort.hasEffect(boost) || escort.shield != (tick / 120) * 480)
+            if (carrier.shield != 14000 || escort.hasEffect(boost) || escort.shield != 0)
                 throw new AssertionError("Unexpected support on right at tick " + tick);
         }
         System.out.println("SUPPORT hp=" + patient.health + " speed=" + patient.speedMultiplier
@@ -360,8 +360,8 @@ public class PlantagoRender extends ClientLauncher {
             " shield=" + escort.shield + " barrier=" + carrier.shield);
         if (Groups.effect.count(e -> e.effect == Fx.heal) != 2 ||
             !Groups.effect.contains(e -> e.effect == Fx.overdriveWave) ||
-            !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
-            throw new AssertionError("Missing field effects at capture");
+            Groups.effect.contains(e -> e.effect == Fx.shieldWave))
+            throw new AssertionError("Unexpected field effects at capture");
         frame(w, bg);
         for (var u : Groups.unit) u.draw();
         for (var e : Groups.effect) e.draw();
@@ -385,14 +385,13 @@ public class PlantagoRender extends ClientLauncher {
         wall.damage(wall.maxHealth * 0.65f);
         float initial = wall.health;
         Unit patient = null;
-        // A late RepairAI lock can cost one 40-tick beam scan. Capture the following pulse,
-        // with enough time for the first drone to approach, acquire and warm up on its own.
+        // Keep the damaged witness outside the beam so the drone continues repairing the wall.
         final int arrival = 1801, capture = 2045;
         int firstId = -1, retireAt = -1;
         for (int tick = 1; tick <= 5400; tick++) {
             if (tick == arrival) {
-                // Show unit repair and shields alongside the independently targeted building beam.
-                patient = ally("dp-lilium", 155, 132, 30);
+                // Inside the former support field, outside the repair drone’s route.
+                patient = ally("dp-lilium", 42, 148, 30);
                 patient.health = 200;
                 ally("dp-lilium", 155, 44, -30);
             }
@@ -418,25 +417,19 @@ public class PlantagoRender extends ClientLauncher {
             if (count != expected || (tick <= 1800 && wall.health != initial))
                 throw new AssertionError("Unexpected spawn or wall repair at tick " + tick + ", Bulbils=" + count);
             if (tick >= arrival && tick <= capture) {
-                // RepairFieldAbility stays ready when idle. It fires on arrival, then every
-                // 120 ticks. The shield has its own clock and first reaches Lilium at 1920.
-                int age = tick - arrival + 1;
-                float hp = 200 + age * 0.2f + 135 * (1 + (age - 1) / 120);
-                int shield = 480 * (age / 120);
-                if (Math.abs(patient.health - hp) > 0.05f || patient.shield != shield)
-                    throw new AssertionError("Lycoris support at tick " + tick + ", hp/shield=" +
-                        patient.health + "/" + patient.shield + ", expected " + hp + "/" + shield);
+                float hp = 200 + (tick - arrival + 1) * 0.2f;
+                if (Math.abs(patient.health - hp) > 0.05f || patient.shield != 0)
+                    throw new AssertionError("Unexpected direct support at tick " + tick + ", hp/shield=" +
+                        patient.health + "/" + patient.shield);
             }
             if (tick == capture) {
                 var drone = Groups.unit.find(u -> u.type == type);
                 if (!(drone.mounts[0] instanceof HealBeamMount beam) || beam.target != wall ||
                     !beam.shoot || beam.strength < 0.9f || wall.health <= before || wall.health <= initial)
                     throw new AssertionError("No active repair beam at capture, wall=" + wall.health + " from " + initial);
-                if (!Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
-                    !Groups.effect.contains(e -> e.effect == Fx.shieldWave))
-                    throw new AssertionError("Missing Lycoris support during repair, hp=" + patient.health
-                        + " shield=" + patient.shield + " healWave=" + Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic)
-                        + " shieldWave=" + Groups.effect.contains(e -> e.effect == Fx.shieldWave));
+                if (Groups.effect.contains(e -> e.effect == Fx.healWaveDynamic) ||
+                    Groups.effect.contains(e -> e.effect == Fx.shieldWave))
+                    throw new AssertionError("Unexpected repair or shield wave");
                 System.out.println("BULBIL tick=" + tick + " wall=" + initial + "->" + wall.health +
                     " hp=" + patient.health + " shield=" + patient.shield);
                 frame(w, bg);

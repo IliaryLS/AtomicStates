@@ -15,6 +15,7 @@ import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.gen.*;
 import mindustry.io.SaveIO;
 import mindustry.mod.data.PatchAsset;
+import mindustry.type.weapons.RepairBeamWeapon;
 import mindustry.world.Block;
 
 import static mindustry.Vars.*;
@@ -93,6 +94,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
         support("nelumbo");
         support("lycoris");
         selfRepair();
+        repairPriority();
         repair();
         repairQueue();
         companions();
@@ -140,7 +142,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
             name + " idle support fixture");
         for (var patient : new Unit[]{air, ground}) {
             if (t5) {
-                check(patient.health == 235 && patient.shield == 480, "lost repair/shield " + patient.type);
+                check(patient.health == 100 && patient.shield == 0, "unexpected direct repair/shield " + patient.type);
             } else {
                 check(patient.health > 100 && patient.hasEffect(content.statusEffect("dp-nelumbo-overdrive")),
                     "lost overdrive/healing " + patient.type);
@@ -151,7 +153,8 @@ public class PlantagoDroneCheck extends GlintGameplay {
         ticks(30);
         check(emitter.itemCapacity() == capacity && emitter.stack.amount == capacity && emitter.item() == Items.titanium,
             name + " cannot carry manual cargo");
-        System.out.println("PASS " + name + " air and ground support, no mining, manual cargo " + capacity);
+        System.out.println("PASS " + name + (t5 ? " no direct unit repair or shield recharge" : " air and ground support")
+            + ", no mining, manual cargo " + capacity);
     }
 
     int buds() {
@@ -170,6 +173,8 @@ public class PlantagoDroneCheck extends GlintGameplay {
             !bud.canMine() && bud.mounts.length == 1, "repair drone configuration");
         check(bud.controller() instanceof RepairAI && !bud.type.playerControllable &&
             !bud.type.logicControllable, "automatic repair AI " + bud.controller());
+        check(bud.mounts[0].weapon instanceof RepairBeamWeapon beam && beam.targetUnits && beam.targetBuildings
+            && beam.repairSpeed == 3.85f, "automatic repair beam");
         check(bud instanceof TimedKillc && !bud.type.createWreck && !bud.type.createScorch &&
             bud.type.crashDamageMultiplier == 0 && bud.type.deathShake == 0 && bud.type.deathSoundVolume == 0 &&
             bud.type.deathExplosionEffect == Fx.none && !bud.mounts[0].weapon.shootOnDeath, "destructive expiry");
@@ -194,6 +199,29 @@ public class PlantagoDroneCheck extends GlintGameplay {
         System.out.printf("PASS isolated Bulbil recovers %.2f HP/s to full%n", rate);
     }
 
+    void repairPriority() {
+        fresh();
+        var bud = type("bulbil").spawn(blue, 80 * tilesize, 80 * tilesize);
+        var ally = UnitTypes.zenith.spawn(blue, 87 * tilesize, 80 * tilesize);
+        ally.controller(new NoAI());
+        ally.health -= 300;
+        world.tile(80, 83).setBlock(Blocks.titaniumWallLarge, blue);
+        var wall = world.build(80, 83);
+        wall.damage(200);
+        float initial = wall.health;
+        ticks(60);
+        check(bud.mounts[0].target == ally && ally.health > ally.maxHealth - 300 && wall.health == initial,
+            "expected unit before nearer building " + ally.health + "/" + wall.health);
+        ticks(240);
+        check(!ally.damaged() && !wall.damaged(), "repair beam did not switch back to building");
+        var ground = UnitTypes.fortress.spawn(blue, bud.x + 5 * tilesize, bud.y);
+        ground.controller(new NoAI());
+        ground.health -= 200;
+        ticks(120);
+        check(!ground.damaged(), "did not heal ground unit without a damaged building");
+        System.out.println("PASS repair beam prioritizes air unit over closer wall and repairs ground unit alone");
+    }
+
     void repair() {
         fresh();
         type("lycoris").spawn(blue, 30 * tilesize, 80 * tilesize);
@@ -201,8 +229,8 @@ public class PlantagoDroneCheck extends GlintGameplay {
         world.tile(114, 83).setBlock(Blocks.titaniumWallLarge, red);
         var ally = world.build(118, 80);
         var enemy = world.build(114, 83);
-        // Leave enough missing health for beam warmup and a full second at 81 HP/s.
-        ally.damage(300);
+        // Leave enough missing health for beam warmup and a full second at 231 HP/s.
+        ally.damage(600);
         enemy.damage(180);
         var hostile = UnitTypes.mono.spawn(red, 114 * tilesize, 78 * tilesize);
         hostile.controller(new NoAI());
@@ -235,7 +263,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
             }
             if (approached && i == measuring + 60) {
                 float rate = ally.health - start;
-                check(Math.abs(rate - 81) < 0.05f, "single-beam repair " + rate);
+                check(Math.abs(rate - 231) < 0.05f, "single-beam repair " + rate);
                 System.out.printf("PASS automatic allied building repair %.2f HP/s%n", rate);
             }
             if (!ally.damaged() && finished < 0) finished = i;
@@ -254,19 +282,21 @@ public class PlantagoDroneCheck extends GlintGameplay {
         // stationary beam. The enemy mender witnesses actual suppression pulses.
         world.tile(69, 78).setBlock(Blocks.titaniumWallLarge, blue);
         world.tile(93, 78).setBlock(Blocks.titaniumWallLarge, blue);
-        world.tile(78, 88).setBlock(Blocks.mender, red);
+        // Place it 20 tiles away, beyond the old 18-tile field.
+        world.tile(78, 98).setBlock(Blocks.mender, red);
         var first = world.build(69, 78);
         var second = world.build(93, 78);
-        var witness = world.build(78, 88);
+        var witness = world.build(78, 98);
         first.damage(155);
         second.damage(155);
         float startA = first.health, startB = second.health;
+        // Keep the queue nonempty even at the higher repair rate.
         var queue = new Building[24];
         for (int i = 0; i < queue.length; i++) {
             var tile = world.tile(112 + i % 6 * 5, 66 + i / 6 * 8);
-            tile.setBlock(Blocks.titaniumWallLarge, blue);
+            tile.setBlock(Blocks.thoriumWallLarge, blue);
             queue[i] = tile.build;
-            queue[i].damage(650);
+            queue[i].damage(2400);
         }
 
         // Observe every spawned ID across four release intervals, without
@@ -289,7 +319,7 @@ public class PlantagoDroneCheck extends GlintGameplay {
             check(alive == t / 1800 - expired && seen.size() == t / 1800 && peak <= 2,
                 "spawn cadence or replacement at " + t);
             if (doneB >= 0) continue;
-            check(parent.within(first, 18 * tilesize) && parent.within(second, 18 * tilesize) &&
+            check(parent.within(first, 20.5f * tilesize) && parent.within(second, 20.5f * tilesize) &&
                 !first.isHealSuppressed() && !second.isHealSuppressed(), "ally outside field or suppressed");
             if (first.health == startA && second.health == startB) continue;
             check(alive == 1 && lead != null && lead.isAdded() && witness.isHealSuppressed(),
