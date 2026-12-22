@@ -13,6 +13,8 @@
 
 以[原子物态初始提交](https://github.com/IliaryLS/AtomicStates/tree/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content)各条目的 `details` 为样本。改老条目前先读原文，保留作者的口吻、包袱和段落。背景可以详写，也可以只留一句话。没有合适的内容时留空。
 
+整理旧文案时，逐栏对照初始提交和作者后续修订。保留现有手稿。已被改写的故事、原理和玩笑按作者原文恢复，不把失效的操作说明一起放回。
+
 - [超临界钍反应堆](https://github.com/IliaryLS/AtomicStates/blob/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content/blocks/spc-thorium-reactor.json)用“我们”的口吻介绍钍反狂热者的设计，把增强爆炸效果也列为优点，最后才提石墨控制棒。
 - [洋流发电机](https://github.com/IliaryLS/AtomicStates/blob/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content/blocks/current-generator.json)借 current 的双关开玩笑。[切流](https://github.com/IliaryLS/AtomicStates/blob/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content/blocks/cutstream.json)引一句诗，再接一个关于水刀的问题。
 - [多诺晶](https://github.com/IliaryLS/AtomicStates/blob/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content/items/doralia.json)可以展开写研究经过和发现。[喻晓暮](https://github.com/IliaryLS/AtomicStates/blob/25b1ec9a187a3cfb8efb62ffe1fcf8088c3420de/assets/content/blocks/Yumu.json)则用自己的话讲身世。
@@ -31,6 +33,6 @@
 
 **背景**
 
-> 我们之中的钍反狂热者开发出了这种建筑。发热量大，材料易得，连爆炸效果都增强了。顺便还去掉了无关紧要的自动停堆装置。
+> 我们之中的钍反狂热者开发出了这种建筑，拥有极高的电力密度，良好的材料易得性和增强的爆炸效果，顺便去除了无关紧要的紧急停堆功能。
 >
-> 据说早期实验型的超堆是有这套装置的，可惜控制棒末端是石墨。
+> 据说早期实验型的超堆有自动停堆功能，可惜的是控制棒末端是石墨。
