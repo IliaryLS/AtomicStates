@@ -1,6 +1,6 @@
 # 恒存城 · 环海群岛与遗迹地形初稿
 
-[下载地图](../../maps/恒存城-地形初稿.msav) · [任务 #122](https://github.com/IliaryLS/AtomicStates/issues/122)
+[下载地图](../../maps/恒存城-地形初稿.msav) · [剧情与演出规格](story-and-staging.md) · [任务 #122](https://github.com/IliaryLS/AtomicStates/issues/122)
 
 在 Mindustry v160.8 编辑器中可导入 `maps/恒存城-地形初稿.msav`。本版为 **448 × 448**，地图名「恒存城 · 地形初稿」，采用纯原版静态地块（零 `dp-*` 建筑、矿物与单位），满足地图站预览解析要求。
 
