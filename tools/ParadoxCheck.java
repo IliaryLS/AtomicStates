@@ -94,8 +94,8 @@ public class ParadoxCheck extends Logic {
         operator = content.item("dp-entangle-operator");
         steam = content.liquid("dp-steam-water");
         check(reactor != null && operator != null && steam != null, "missing reactor or fuel definitions");
-        check(reactor.size == 3 && !reactor.canOverdrive && reactor.itemCapacity == 15
-            && reactor.liquidCapacity == 180 && reactor.itemDuration == 6, "reactor size, overdrive or buffers");
+        check(reactor.size == 3 && !reactor.canOverdrive && reactor.itemCapacity == 1_000_000_000
+            && reactor.liquidCapacity == 240 && reactor.itemDuration == 6, "reactor size, overdrive or buffers");
         var alloy = content.item("dp-myriad-alloy");
         check(alloy != null && Arrays.stream(reactor.requirements).anyMatch(s -> s.item == alloy && s.amount > 0),
             "reactor construction requires Myriad Alloy");
@@ -121,6 +121,9 @@ public class ParadoxCheck extends Logic {
         checkLights(assets.child("sprites"));
         System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
         generation();
+        itemBuffer();
+        bufferedSupply(1);
+        bufferedSupply(4);
         cutoff(true);
         cutoff(false);
         dismantle(false);
@@ -128,6 +131,7 @@ public class ParadoxCheck extends Logic {
         destroy(false, true);
         destroy(true, true);
         destroy(true, false);
+        chargedInventory();
         pullField();
         compareBlasts();
         blastBoundary();
@@ -189,7 +193,7 @@ public class ParadoxCheck extends Logic {
 
     void ticks(int count) {
         for (int i = 0; i < count; i++) {
-            state.tick++;
+            state.tick += Time.delta;
             Time.update();
             state.teams.updateTeamStats();
             updateEntities();
@@ -229,7 +233,7 @@ public class ParadoxCheck extends Logic {
         }
         check(firstNet > 0 && firstNet < full, "two batteries failed to reach full output");
         fill();
-        // The item buffer holds less than a second of fuel. Feed at the rated throughput.
+        // Feed at the rated throughput and account for the change in stored fuel.
         int delivered = 0;
         for (int i = 0; i < 60; i++) {
             ticks(1);
@@ -247,6 +251,42 @@ public class ParadoxCheck extends Logic {
         System.out.printf("PASS startup: one battery depleted, two net positive at %.2fs, full at %.2fs, "
             + "%d operators + %.0f steam/s, net %.0f/s%n", firstNet / 60f, full / 60f,
             usedItems, usedSteam, core.power.graph.getPowerBalance() * 60);
+    }
+
+    void itemBuffer() {
+        reset(true);
+        check(!core.acceptItem(core, operator), "full buffer still accepts operators");
+        core.consume();
+        check(core.items.get(operator) == reactor.itemCapacity - 6 && core.acceptItem(core, operator)
+            && core.acceptStack(operator, 12, null) == 6, "wrong free space after consumption");
+        core.handleStack(operator, 6, null);
+        check(core.items.get(operator) == reactor.itemCapacity && core.items.total() == reactor.itemCapacity,
+            "operator count overflow");
+        System.out.println("PASS operator buffer at capacity");
+    }
+
+    void bufferedSupply(int delta) {
+        reset(true);
+        // At 5 FPS a frame spans 12 nominal ticks, but vanilla caps each update at 4.
+        // Test deliveries every 12 simulation ticks at both normal and capped delta.
+        // Use a small working stock, not a prefilled billion-item reactor.
+        int stock = Math.min(120, reactor.itemCapacity);
+        core.items.set(operator, stock);
+        Time.setDeltaProvider(() -> delta);
+        for (int batch = 0; batch < 50; batch++) {
+            for (int t = 0; t < 12; t += delta) {
+                ticks(1);
+                check(core.warmup == 1 && core.getPowerProduction() == 525, "lost output between deliveries");
+            }
+            check(core.liquids.get(steam) == reactor.liquidCapacity - 24, "unexpected steam use per delivery");
+            // Item timers fire at most once per update. Top up only the amount actually used.
+            core.items.add(operator, Math.min(12, stock - core.items.get(operator)));
+            core.liquids.add(steam, 24);
+        }
+        ticks(108 / delta);
+        check(core.warmup == 1 && core.getPowerProduction() == 525 && core.liquids.get(steam) == 24,
+            "lost output during the 108-tick supply gap");
+        System.out.printf("PASS 50 deliveries 12 ticks apart + 108 ticks without fuel delivery, delta=%d%n", delta);
     }
 
     void cutoff(boolean cutSteam) {
@@ -283,8 +323,25 @@ public class ParadoxCheck extends Logic {
         System.out.println("PASS safe dismantling, hot=" + hot);
     }
 
+    void chargedInventory() {
+        reset(true);
+        // Damage from stored charge precedes the delayed blast and scales with actual stock.
+        var target = spawn(UnitTypes.flare, ally, 24, 24);
+        target.maxHealth = target.health = 10000;
+        ticks(3);
+        core.damage(core.maxHealth * 2);
+        ticks(60);
+        check(target.health < 0 && Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 1,
+            "expected lethal discharge before the collapse expires");
+        ticks(90);
+        check(Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 0, "charged field never expired");
+        System.out.println("PASS full inventory discharges before the delayed blast");
+    }
+
     void destroy(boolean hot, boolean explosions) {
         reset(hot);
+        // Keep the original working stock so that the targets survive the initial lightning.
+        if (hot) core.items.set(operator, 15);
         state.rules.reactorExplosions = explosions;
         var left = spawn(UnitTypes.mace, ally, -32, 0);
         var right = spawn(UnitTypes.mace, enemy, 32, 0);
