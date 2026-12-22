@@ -1485,6 +1485,20 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         System.out.println("OPENING WPs INSTALLED: titleOps=" + titleWp.executor.instructions.length +
             ", storyOps=" + storyWp.executor.instructions.length);
+
+        // Install 5-Ruin Repair Detection + Ambient Lighting WP at (7,5) linked to shared cell1 (4,4)
+        Tile ruinsTile = world.tile(WP_X + 3, WP_Y);
+        ruinsTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
+        LogicBuild ruinsWp = (LogicBuild)ruinsTile.build;
+        ruinsWp.links.add(new LogicLink(WP_X, CELL_Y, "cell1", true));
+        Fi ruinsScript = new Fi("d:/Develop/AtomicStates/dist/wp-work/everlasting122/scripts/everlasting-ruins-wp.mlog");
+        check(ruinsScript.exists(), "Missing ruins script: " + ruinsScript.absolutePath());
+        ruinsWp.updateCode(ruinsScript.readString("UTF-8"), false, null);
+        check(ruinsWp.executor.initialized(), "Failed to compile everlasting-ruins-wp.mlog");
+        for (var ins : ruinsWp.executor.instructions) {
+            check(!(ins instanceof LExecutor.NoopI), "Unrecognized mlog instruction in everlasting-ruins-wp.mlog");
+        }
+        System.out.println("RUINS+LIGHTING WP INSTALLED: ruinsOps=" + ruinsWp.executor.instructions.length);
     }
 
     void verifyConnectivityAndCompliance() {
@@ -1730,6 +1744,28 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(memGet(ctrl, 10) == 0, "Expected openingPhase=0 before plaza deploy, got " + memGet(ctrl, 10));
         check(!state.rules.waves, "Expected waves=false before plaza deploy");
 
+        // 1. Capture dark ambient lighting on Central Concourse BEFORE deployment (litLevel=0)
+        state.rules.lighting = true;
+        Core.settings.put("enablelight", true);
+        float zLight = 1.75f;
+        renderer.setScale(zLight);
+        renderer.camerascale = zLight;
+        Core.camera.position.set(CX * 8f, CY * 8f);
+        Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
+        Core.camera.update();
+        for (int i = 0; i < 12; i++) {
+            Time.delta = 1f;
+            Core.assets.update();
+            state.tick = frame++;
+            logic.update();
+            renderer.draw();
+            Draw.flush();
+        }
+        float darkAlpha = state.rules.ambientLight.a;
+        check(darkAlpha >= 0.70f, "Expected dark opening ambientLight.a >= 0.70, got " + darkAlpha);
+        ScreenUtils.saveScreenshot(outDir.child("lighting-dark.png"));
+        System.out.println("CAPTURE lighting-dark.png alpha=" + darkAlpha);
+
         // 2. Test MCV/Core Recovery Guard: remove starter core on South Pier and verify auto-recovery
         world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
         for (int i = 0; i < 30; i++) {
@@ -1780,7 +1816,65 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         check(memGet(ctrl, 10) == 1, "Opening WP did not transition to openingPhase=1 after plaza deploy");
         check(state.rules.waves, "Waves were not enabled after plaza deploy");
-        System.out.println("LIVE OPENING PASS: recovery=OK, titleCard=CAPTURED, plazaDeploy->waves=true");
+
+        // 5. Test 5 Outer Ruin Islands Repair Detection + Progressive Ambient Illumination (litLevel 1 -> 6)
+        int[][] ruinProbes = {
+            {118, 336, 118, 339}, // NW Thermal Station
+            {115, 146, 115, 149}, // SW Submerged Drydock
+            {347, 343, 347, 346}, // NE Silent Warp Gate
+            {364, 208, 364, 211}, // E Operator Relay
+            {337, 115, 337, 118}  // SE Broken-Bridge Bastion
+        };
+        for (int[] rp : ruinProbes) {
+            Tile nodeTile = world.tile(rp[0], rp[1]);
+            check(nodeTile.build != null, "Missing derelict power node at " + rp[0] + "," + rp[1]);
+            nodeTile.build.changeTeam(Team.sharded);
+            Tile psTile = world.tile(rp[2], rp[3]);
+            psTile.setBlock(Blocks.powerSource, Team.sharded, 0);
+            // Wire power source directly into the claimed power node
+            psTile.build.power.links.add(nodeTile.build.pos());
+            nodeTile.build.power.links.add(psTile.build.pos());
+            if (psTile.build.power.graph != nodeTile.build.power.graph) {
+                psTile.build.power.graph.addGraph(nodeTile.build.power.graph);
+            }
+        }
+        // Also power the Central Concourse illuminators for the illuminated screenshot
+        Tile concoursePs = world.tile(CX - 11, CY - 13);
+        concoursePs.setBlock(Blocks.powerSource, Team.sharded, 0);
+        for (int[] lp : new int[][]{{CX - 13, CY - 13}, {CX + 13, CY - 13}, {CX - 13, CY + 13}, {CX + 13, CY + 13}}) {
+            Tile lt = world.tile(lp[0], lp[1]);
+            if (lt.build != null) {
+                lt.build.changeTeam(Team.sharded);
+                concoursePs.build.power.links.add(lt.build.pos());
+                lt.build.power.links.add(concoursePs.build.pos());
+                if (concoursePs.build.power.graph != lt.build.power.graph) {
+                    concoursePs.build.power.graph.addGraph(lt.build.power.graph);
+                }
+            }
+        }
+        // Step ~120 ticks so all 5 ruins activate and ambientLight smoothly brightens to litLevel=6
+        renderer.setScale(zLight);
+        renderer.camerascale = zLight;
+        Core.camera.position.set(CX * 8f, CY * 8f);
+        Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
+        Core.camera.update();
+        for (int i = 0; i < 120; i++) {
+            Time.delta = 1f;
+            Core.assets.update();
+            state.tick = frame++;
+            logic.update();
+            if (i >= 110) {
+                renderer.draw();
+                Draw.flush();
+            }
+        }
+        check((int)memGet(ctrl, 14) == 31, "Expected all 5 ruins repaired (mask=31), got " + (int)memGet(ctrl, 14));
+        check((int)memGet(ctrl, 15) == 6, "Expected litLevel=6, got " + (int)memGet(ctrl, 15));
+        check(world.tile(NE_X, NE_Y).block() == Blocks.overdriveProjector, "NE Warp Gate plinth block not injected!");
+        float litAlpha = state.rules.ambientLight.a;
+        check(litAlpha <= 0.16f, "Expected bright ambientLight.a <= 0.16 after full illumination, got " + litAlpha);
+        ScreenUtils.saveScreenshot(outDir.child("lighting-lit.png"));
+        System.out.println("LIVE OPENING+RUINS+LIGHTING PASS: mask=31, litLevel=6, alpha " + darkAlpha + " -> " + litAlpha);
     }
 
     @Override
