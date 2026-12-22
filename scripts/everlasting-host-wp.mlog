@@ -20,6 +20,10 @@ set deployFollowDone 0
 set deployLitAt 0
 set zeroCoreAt 0
 set lastAreaTick -999
+set mcvPacked 0
+set deployX 224
+set deployY 224
+fetch core startCore @sharded 0 0
 # 开局初始可见范围：南防波堤与半段南堤长桥（保持神秘感）
 set curX0 164
 set curY0 60
@@ -94,7 +98,7 @@ op mul d3 prog 186
 op add newY1 140 d3
 op max tgtY1 tgtY1 newY1
 
-# 检测核心恢复保护（MCV 转运期不补核）+ 中心广场展开检测
+# 检测核心恢复保护（MCV 转运期不补核）+ 任意位置核心放下即触发扩图亮灯（不限中央广场）
 fetch coreCount cCount @sharded 0 0
 jump L_has_cores greaterThan cCount 0
 jump L_no_mcv strictEqual @dp-aleph null
@@ -114,9 +118,13 @@ jump L_step_area lessThan zAge 1500
 set zeroCoreAt 0
 setblock block @core-shard 224 92 @sharded 0
 effect placeBlock 224 92 2.5 %c9d9df
+getblock building startCore 224 92
+set mcvPacked 0
 jump L_step_area always 0 0
 L_mcv_ok:
 set zeroCoreAt 0
+set mcvPacked 1
+set startCore null
 jump L_step_area always 0 0
 
 L_has_cores:
@@ -127,24 +135,21 @@ jump L_step_area greaterThanEq ci cCount
 fetch core cObj @sharded ci 0
 op add ci ci 1
 jump L_core_loop strictEqual cObj null
-sensor cx cObj @x
-sensor cy cObj @y
-op sub cdx cx 224
-op abs cdx cdx 0
-op sub cdy cy 224
-op abs cdy cdy 0
-jump L_core_loop greaterThan cdx 14
-jump L_core_loop greaterThan cdy 14
+jump L_core_deployed equal mcvPacked 1
+jump L_core_loop strictEqual cObj startCore
 
-# 中心广场泊位已展开 -> 进入阶段 1：先平滑展开全图 448x448，展完再亮灯开波！
+L_core_deployed:
+sensor deployX cObj @x
+sensor deployY cObj @y
+# 只要核心放下（无论是否位于中央广场）-> 进入阶段 1：先平滑展开全图 448x448，展完立即亮灯闪白并开波！
 set openPhase 1
 write 1 cell1 10
 set tgtX0 0
 set tgtY0 0
 set tgtX1 448
 set tgtY1 448
-playsound false @sfx-uiChat 0.85 0.9 0 224 224 0
-effect wave 224 224 6 %8abcd1
+playsound false @sfx-uiChat 0.85 0.9 0 deployX deployY 0
+effect wave deployX deployY 6 %8abcd1
 jump L_step_area always 0 0
 
 # =========================================================================
@@ -165,7 +170,8 @@ write 2 cell1 10
 write 100 cell1 19
 setrule waves true
 set deployLitAt @time
-playsound false @sfx-wave 0.95 1 0 224 224 0
+playsound false @sfx-wave 0.95 1 0 deployX deployY 0
+effect wave deployX deployY 10 %dca659
 effect wave 224 224 10 %dca659
 effect lightBlock 224 203 2.2 %dca659
 effect lightBlock 224 245 2.2 %c9d9df

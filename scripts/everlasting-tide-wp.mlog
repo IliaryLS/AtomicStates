@@ -8,11 +8,13 @@
 #     [3] phaseSec      (remaining seconds in current phase)
 #     [4] tilesUpdated  (tiles flipped in last transition)
 #     [5] hazardHits    (submersion damage ticks applied to flooded buildings)
+#     [6] ebbDestroyed  (current-generators destroyed when exposed by falling tide)
 #   cell2..cell5: RLE runs [0..511], [512..1023], [1024..1535], [1536..2047]
 #   Packed run format: kind(1b) | len(9b)<<1 | xStart(9b)<<10 | y(9b)<<19
 #     kind 0 = tidal channel/ford (sand-water <-> deep-water, or shallow-water if occupied)
 #     kind 1 = low-tide mineral sandbar (sand-floor <-> shallow-water + submersion hazard)
 
+setrate 40
 jump L_init equal initialized 1
 set initialized 1
 set state 0
@@ -28,6 +30,7 @@ write 0 cell1 1
 write -1 cell1 2
 write 0 cell1 4
 write 0 cell1 5
+write 0 cell1 6
 
 L_init:
 read runCount cell1 0
@@ -267,6 +270,11 @@ getblock building hbld htx hty
 jump L_haz_step equal hbld null
 sensor hteam hbld @team
 jump L_haz_step notEqual hteam @sharded
+# 洋流发电机在高潮水下正常工作，不吃浸水伤害
+jump L_haz_no_cg strictEqual @dp-current-generator null
+sensor htype hbld @type
+jump L_haz_step equal htype @dp-current-generator
+L_haz_no_cg:
 sensor hbx hbld @x
 sensor hby hbld @y
 op floor hbx hbx 0
@@ -376,6 +384,18 @@ setblock floor targetFloor tx ty @derelict 0
 jump L_fall_no_ore equal savedOre @air
 setblock ore savedOre tx ty @derelict 0
 L_fall_no_ore:
+# 落潮后摧毁裸露在浅水/干滩上的洋流发电机（@dp-current-generator，零 DP 安全）
+jump L_fall_no_cg strictEqual @dp-current-generator null
+getblock building fbld tx ty
+jump L_fall_no_cg strictEqual fbld null
+sensor ftype fbld @type
+jump L_fall_no_cg notEqual ftype @dp-current-generator
+setprop @health fbld 0
+effect wave tx ty 1.8 %c9d9df
+read curEbb cell1 6
+op add curEbb curEbb 1
+write curEbb cell1 6
+L_fall_no_cg:
 op add tilesDone tilesDone 1
 op sub budget budget 1
 op add subOffset subOffset 1

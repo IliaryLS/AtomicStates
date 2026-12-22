@@ -1454,6 +1454,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         Tile wpTile = world.tile(WP_X, WP_Y);
         wpTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
         LogicBuild wp = (LogicBuild)wpTile.build;
+        wp.ipt = 40;
 
         MemoryBuild[] cells = new MemoryBuild[5];
         for (int i = 0; i < 5; i++) {
@@ -2017,20 +2018,23 @@ public class EverlastingCityDraft extends ClientLauncher {
 
         // Force HIGH_TIDE transition and step the real world processor
         memSet(ctrl, 2, 3);
-        for (int i = 0; i < 12000; i++) {
+        int riseTicks = 0;
+        for (int i = 0; i < 4000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
+            riseTicks = i + 1;
             if (memGet(ctrl, 1) == 3) break;
         }
         check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1));
+        check(riseTicks <= 2500, "Rising tide took too long at ipt=40: riseTicks=" + riseTicks);
         check((int)memGet(ctrl, 4) == totalTidalTiles, "Expected " + totalTidalTiles + " updated, got " + memGet(ctrl, 4));
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("deep-water"), "Ford did not flood to deep-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("shallow-water"), "Sandbar did not flood to shallow-water");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during rising tide!");
 
         // Step extra ticks so submersion hazard scans through and hits the test drill
-        for (int i = 0; i < 6000; i++) {
+        for (int i = 0; i < 2000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
@@ -2039,6 +2043,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(memGet(ctrl, 5) >= 1, "Submersion hazard did not fire during HIGH_TIDE");
         check(drillTile.build == null || drillTile.build.health < initialHp, "Flooded drill did not take submersion damage");
         System.out.println("LIVE HIGH_TIDE PASS: tilesUpdated=" + (int)memGet(ctrl, 4) +
+            ", riseTicks=" + riseTicks +
             ", hazardHits=" + (int)memGet(ctrl, 5) +
             ", drillHp=" + (drillTile.build == null ? 0 : drillTile.build.health) + "/" + initialHp);
         // Remove test drill before clean high-tide screenshot
@@ -2048,18 +2053,56 @@ public class EverlastingCityDraft extends ClientLauncher {
     void verifyReturnToLowTide() {
         MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
         Block origBarOre = world.tile(sampleBarX, sampleBarY).overlay();
+        // If DP is loaded, place two @dp-current-generator blocks on flooded high-tide tiles (ford deep-water + sandbar shallow-water)
+        // and verify they survive high-tide submersion hazard (no damage underwater) AND are destroyed on ebb tide!
+        Block curGen = content.block("dp-current-generator");
+        Tile cgFordTile = world.tile(sampleFordX, sampleFordY);
+        Tile cgBarTile = world.tile(sampleBarX, sampleBarY);
+        if (curGen != null) {
+            cgFordTile.setBlock(curGen, Team.sharded, 0);
+            cgBarTile.setBlock(curGen, Team.sharded, 0);
+            float fordHp0 = cgFordTile.build.health;
+            float barHp0 = cgBarTile.build.health;
+            // Step >1 full hazard sweep (~1200 ticks at ipt=40) in HIGH_TIDE so submersion hazard scans past both current-generators without damaging them
+            for (int i = 0; i < 1300; i++) {
+                Time.delta = 1f;
+                state.tick = frame++;
+                logic.update();
+            }
+            check(cgFordTile.build != null && cgFordTile.build.health == fordHp0,
+                "Underwater current-generator on ford took high-tide hazard damage!");
+            check(cgBarTile.build != null && cgBarTile.build.health == barHp0,
+                "Underwater current-generator on sandbar took high-tide hazard damage!");
+        }
         memSet(ctrl, 2, 0);
-        for (int i = 0; i < 12000; i++) {
+        int fallTicks = 0;
+        for (int i = 0; i < 4000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
+            fallTicks = i + 1;
             if (memGet(ctrl, 1) == 0) break;
         }
+        // Step 5 extra ticks so Building.update() finishes killing any zero-HP current-generators
+        for (int i = 0; i < 5; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+        }
         check(memGet(ctrl, 1) == 0, "Tide WP did not return to LOW_TIDE, state=" + memGet(ctrl, 1));
+        check(fallTicks <= 2800, "Falling tide took too long at ipt=40: fallTicks=" + fallTicks);
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("sand-water"), "Ford did not recede to sand-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Sandbar did not recede to sand-floor");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during falling tide!");
-        System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4));
+        if (curGen != null) {
+            check(cgFordTile.block() == Blocks.air && cgFordTile.build == null,
+                "Exposed current-generator on receded ford was NOT destroyed! block=" + cgFordTile.block().name);
+            check(cgBarTile.block() == Blocks.air && cgBarTile.build == null,
+                "Exposed current-generator on receded sandbar was NOT destroyed! block=" + cgBarTile.block().name);
+            check((int)memGet(ctrl, 6) >= 2, "Expected ebbDestroyed >= 2, got " + memGet(ctrl, 6));
+            System.out.println("LIVE EBB CURRENT-GENERATOR DESTROY PASS: ebbDestroyed=" + (int)memGet(ctrl, 6));
+        }
+        System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4) + ", fallTicks=" + fallTicks);
     }
 
     static void wirePower(Tile a, Tile b) {
@@ -2227,6 +2270,8 @@ public class EverlastingCityDraft extends ClientLauncher {
                 if (world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard) break;
             }
             check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
+            stepTicks(10, false);
+            check(memGet(verifyCtrl, 10) == 0, "Core recovery guard must NOT falsely trigger openingPhase! got " + memGet(verifyCtrl, 10));
 
             // 5. Central Concourse Deploy: MUST FIRST smoothly expand mapArea to 448x448 while STAYING DARK, THEN brighten + enable waves!
             world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
@@ -2415,6 +2460,58 @@ public class EverlastingCityDraft extends ClientLauncher {
             check((int)memGet(verifyCtrl, 13) == 1, "Victory flag did not trigger after defeating Wave 90!");
             check(!state.rules.waves, "Expected waves=false after Wave 90 victory");
             System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + (int)memGet(verifyCtrl, 18) + ", wave90Victory=1");
+
+            // 9. Verify Off-Center Core Placement triggers full-map reveal + lighting + white flash (even NOT in central concourse!)
+            logic.reset();
+            var offMap = MapIO.createMap(mapOut, true);
+            world.loadMap(offMap, offMap.rules());
+            state.set(GameState.State.playing);
+            var offCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+            stepTicks(10, false);
+            check(memGet(offCtrl, 10) == 0, "Expected openingPhase=0 before off-center deploy, got " + memGet(offCtrl, 10));
+            // Place a core far off-center (west yard 176, 200 — 54 tiles away from central concourse 224,224)
+            world.tile(176, 200).setBlock(Blocks.coreShard, Team.sharded, 0);
+            stepTicks(12, false);
+            check(memGet(offCtrl, 10) == 1, "Off-center core placement did NOT trigger openingPhase=1! got " + memGet(offCtrl, 10));
+            for (int i = 0; i < 220; i++) {
+                stepTicks(1, false);
+                if (memGet(offCtrl, 10) == 2) break;
+            }
+            check(memGet(offCtrl, 10) == 2, "Off-center core placement did NOT reach openingPhase=2! got " + memGet(offCtrl, 10));
+            stepTicks(10, false);
+            check((int)memGet(offCtrl, 20) == 1 && (int)memGet(offCtrl, 15) == 1,
+                "Off-center core placement did NOT trigger lighting/flash! flashSeq=" + memGet(offCtrl, 20) + " litLevel=" + memGet(offCtrl, 15));
+            System.out.println("LIVE OFF-CENTER CORE LIGHTING PASS: core=(176,200), openPhase=2, flashSeq=1, litLevel=1");
+
+            // 10. Verify MCV Pack + Redeploy right back on South Pier (224, 92) ALSO triggers lighting!
+            var alephType = content.unit("dp-aleph");
+            if (alephType != null) {
+                logic.reset();
+                var mcvMap = MapIO.createMap(mapOut, true);
+                world.loadMap(mcvMap, mcvMap.rules());
+                state.set(GameState.State.playing);
+                var mcvCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+                stepTicks(10, false);
+                // Simulate packing South Pier core into MCV
+                world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
+                var mcvUnit = alephType.spawn(Team.sharded, PIER_X * 8f, PIER_Y * 8f);
+                stepTicks(10, false);
+                check(memGet(mcvCtrl, 10) == 0, "Packing into MCV must keep openingPhase=0, got " + memGet(mcvCtrl, 10));
+                // Now unpack/place the core right back on South Pier (224, 92) (far from center!)
+                mcvUnit.kill();
+                world.tile(PIER_X, PIER_Y).setBlock(Blocks.coreShard, Team.sharded, 0);
+                stepTicks(12, false);
+                check(memGet(mcvCtrl, 10) == 1, "MCV redeploy on South Pier did NOT trigger openingPhase=1! got " + memGet(mcvCtrl, 10));
+                for (int i = 0; i < 220; i++) {
+                    stepTicks(1, false);
+                    if (memGet(mcvCtrl, 10) == 2) break;
+                }
+                check(memGet(mcvCtrl, 10) == 2, "MCV redeploy on South Pier did NOT reach openingPhase=2! got " + memGet(mcvCtrl, 10));
+                stepTicks(10, false);
+                check((int)memGet(mcvCtrl, 20) == 1 && (int)memGet(mcvCtrl, 15) == 1,
+                    "MCV redeploy on South Pier did NOT trigger lighting! flashSeq=" + memGet(mcvCtrl, 20) + " litLevel=" + memGet(mcvCtrl, 15));
+                System.out.println("LIVE MCV-REDEPLOY-ANYWHERE LIGHTING PASS: core=(224,92), openPhase=2, flashSeq=1, litLevel=1");
+            }
             System.exit(0);
         }
     }
