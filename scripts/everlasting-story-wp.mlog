@@ -1,10 +1,6 @@
 # 《恒存城》纯本机副官 HUD 与建筑虚影指引世处（1:1 复刻《退潮以后》视觉交互 + 兼容《蚀月沙洲》副官播报外接协议）
-# 链接：cell1（只读 (4,4) 共享状态）、message1（(9,4) 供副官播报世处写入动态播报文本）
-#   cell1[10] openingPhase   (0=南堤待命, 1=合闸展开全图中, 2=全图展开完成+亮灯开波)
-#   cell1[11] firstTideCue   (1=首次涨潮预警)
-#   cell1[12] waveMilestone  (20 / 40 / 60 / 75 / 90)
-#   cell1[13] victoryFlag    (1=第90波通关)
-#   cell1[14] ruinsMask      (5-bit：bit0=NW, bit1=SW, bit2=NE, bit3=E, bit4=SE)
+# 多人联机同步：全部进度/遗迹/波次/闪白状态改由可靠 TCP 标志（getflag ec_*）读取，彻底脱离不同步的 world-cell！
+# 链接：cell1（保留兼容）、message1（(9,4) 供副官播报世处写入动态播报文本）
 # 外接播报协议（由独立世处 everlasting-broadcast-wp.mlog 写入本世处变量 + message1）：
 #   extPending=1, extFace, extPin, extX, extY, extHold -> 空闲时自动播放并实时跟踪 extX/extY 遥测线
 setrate 850
@@ -143,7 +139,9 @@ setmarker drawLayer id.Flash 154 0 0
 setmarker outline id.Flash 0 0 0
 setmarker minimap id.Flash 0 0 0
 setmarker world id.Flash 0 0 0
-read lastFlashSeq cell1 20
+getflag fl1 "ec_flash1"
+getflag fl2 "ec_flash2"
+op add lastFlashSeq fl1 fl2
 set flashStart 0
 
 set place -1
@@ -172,13 +170,39 @@ setmarker flushText id.Name 0 0 0
 set linkAt @time
 set ringing 0
 set face @dp-Yumu-gracias
-# 中途加入（已合闸）直接跳过开局来电展开动画，并屏蔽此前已触发的遗迹/合闸台词
-read joinPh cell1 10
+# 中途加入（已合闸）直接跳过开局来电展开动画，并屏蔽此前已触发的遗迹/合闸/涨潮/波次台词
+getflag jf1 "ec_open1"
+getflag jf2 "ec_open2"
+select joinPh equal jf2 1 2 jf1
 jump input equal joinPh 0
 set connected 1
-read joinRMask cell1 14
+getflag jb0 "ec_rnw"
+getflag jb1 "ec_rsw"
+getflag jb2 "ec_rne"
+getflag jb3 "ec_re"
+getflag jb4 "ec_rse"
+op mul j1 jb1 2
+op mul j2 jb2 4
+op mul j3 jb3 8
+op mul j4 jb4 16
+op add joinRMask jb0 j1
+op add joinRMask joinRMask j2
+op add joinRMask joinRMask j3
+op add joinRMask joinRMask j4
 op shl joinSeen joinRMask 10
 op or seen seen joinSeen
+getflag jfT "ec_ftide"
+op mul jT jfT 32768
+op or seen seen jT
+getflag jf40 "ec_w40"
+op mul j40 jf40 65536
+op or seen seen j40
+getflag jf60 "ec_w60"
+op mul j60 jf60 131072
+op or seen seen j60
+getflag jf90 "ec_w90"
+op mul j90 jf90 262144
+op or seen seen j90
 jump input lessThan joinPh 2
 op or seen seen 1048576
 
@@ -313,11 +337,16 @@ set span 1
 set gx 0
 set gy 0
 
-read cOpen cell1 10
-read cRMask cell1 14
-read cFirstTide cell1 11
-read cMs cell1 12
-read cWin cell1 13
+getflag fO1 "ec_open1"
+getflag fO2 "ec_open2"
+select cOpen equal fO2 1 2 fO1
+getflag rNW "ec_rnw"
+getflag rSW "ec_rsw"
+getflag rNE "ec_rne"
+getflag rE  "ec_re"
+getflag rSE "ec_rse"
+getflag cFirstTide "ec_ftide"
+getflag cWin "ec_win"
 
 # 优先 1：通关尾声 (scene 19)
 jump chkRelit notEqual cWin 1
@@ -327,36 +356,31 @@ jump stable always 0 0
 # 优先 2：刚复燃了某座外围遗迹 -> 播报喻晓暮 1 句简短反应 (scenes 10..14)
 # 直接用个人 seen 位掩码判重（避免防抖两次采样时被过早吞掉）
 chkRelit:
-op and b0 cRMask 1
-jump relitSW equal b0 0
+jump relitSW equal rNW 0
 op and s10 seen 1024
 jump relitSW notEqual s10 0
 set found 10
 jump stable always 0 0
 relitSW:
-op and b1 cRMask 2
-jump relitNE equal b1 0
+jump relitNE equal rSW 0
 op and s11 seen 2048
 jump relitNE notEqual s11 0
 set found 11
 jump stable always 0 0
 relitNE:
-op and b2 cRMask 4
-jump relitE equal b2 0
+jump relitE equal rNE 0
 op and s12 seen 4096
 jump relitE notEqual s12 0
 set found 12
 jump stable always 0 0
 relitE:
-op and b3 cRMask 8
-jump relitSE equal b3 0
+jump relitSE equal rE 0
 op and s13 seen 8192
 jump relitSE notEqual s13 0
 set found 13
 jump stable always 0 0
 relitSE:
-op and b4 cRMask 16
-jump chkOpenPhase equal b4 0
+jump chkOpenPhase equal rSE 0
 op and s14 seen 16384
 jump chkOpenPhase notEqual s14 0
 set found 14
@@ -426,8 +450,7 @@ jump stable always 0 0
 # 5 座外围遗迹岛就近精准施工虚影指引 (scenes 5..9)
 chkRuinZones:
 # (1) NW 深炉残站 (112,330)：冷却管缺口 (95,324) 朝东 @pulse-conduit
-op and bitNW cRMask 1
-jump chkSW notEqual bitNW 0
+jump chkSW notEqual rNW 0
 op sub rdx px 112
 op abs rdx rdx 0
 op sub rdy py 330
@@ -444,8 +467,7 @@ jump stable always 0 0
 
 # (2) SW 向光旧坞 (102,136)：码头正中配电缺口 (103.5, 143.5) @power-node-large (2x2，同时覆及左右维修塔与大节点)
 chkSW:
-op and bitSW cRMask 2
-jump chkNE notEqual bitSW 0
+jump chkNE notEqual rSW 0
 op sub rdx px 102
 op abs rdx rdx 0
 op sub rdy py 136
@@ -462,8 +484,7 @@ jump stable always 0 0
 
 # (3) NE 天穹环台 (338,334)：北侧供能缺口 (338.5, 344.5) @power-node-large (2x2)
 chkNE:
-op and bitNE cRMask 4
-jump chkE notEqual bitNE 0
+jump chkE notEqual rNE 0
 op sub rdx px 338
 op abs rdx rdx 0
 op sub rdy py 334
@@ -480,8 +501,7 @@ jump stable always 0 0
 
 # (4) E 万机旧廊 (358,214)：总线北端缺口 (358, 224) @power-node (1x1)
 chkE:
-op and bitE cRMask 8
-jump chkSE notEqual bitE 0
+jump chkSE notEqual rE 0
 op sub rdx px 358
 op abs rdx rdx 0
 op sub rdy py 214
@@ -498,8 +518,7 @@ jump stable always 0 0
 
 # (5) SE 守望礁垒 (332,110)：仓库到浪涌炮台供弹带缺口 (331, 112) 朝南 @titanium-conveyor (1x1)
 chkSE:
-op and bitSE cRMask 16
-jump chkWaveCues notEqual bitSE 0
+jump chkWaveCues notEqual rSE 0
 op sub rdx px 332
 op abs rdx rdx 0
 op sub rdy py 110
@@ -515,19 +534,22 @@ set angle 270
 jump stable always 0 0
 
 chkWaveCues:
-jump chkW60 lessThan cMs 40
+getflag fW40 "ec_w40"
+jump chkW60 equal fW40 0
 op and seen16 seen 65536
 jump chkW60 notEqual seen16 0
 set found 16
 jump stable always 0 0
 chkW60:
-jump chkW90 lessThan cMs 60
+getflag fW60 "ec_w60"
+jump chkW90 equal fW60 0
 op and seen17 seen 131072
 jump chkW90 notEqual seen17 0
 set found 17
 jump stable always 0 0
 chkW90:
-jump stable lessThan cMs 90
+getflag fW90 "ec_w90"
+jump stable equal fW90 0
 op and seen18 seen 262144
 jump stable notEqual seen18 0
 set found 18
@@ -1031,8 +1053,10 @@ setmarker pos id.Line.Pinglocation x y 0
 setmarker posi id.Line.Pinglocation 1 x.Ping y.Ping
 setmarker stroke id.Line.Pinglocation thickness 0 0
 next:
-# 同步检测 cell1[20] 全城点亮闪白脉冲，以无黑圈全屏冷白光幕二次缓出 0.85 秒
-read curFlashSeq cell1 20
+# 同步检测 ec_flash1/ec_flash2 全城点亮闪白脉冲，以无黑圈全屏冷白光幕二次缓出 0.85 秒
+getflag fl1 "ec_flash1"
+getflag fl2 "ec_flash2"
+op add curFlashSeq fl1 fl2
 jump flashDraw lessThanEq curFlashSeq lastFlashSeq
 set lastFlashSeq curFlashSeq
 set flashStart @time

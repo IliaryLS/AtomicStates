@@ -1,4 +1,6 @@
 # 《恒存城》五座外围遗迹修复检测 + 暗色环境光逐级点亮世处（纯原版，零 DP）
+# 多人联机同步：主机写入可靠 TCP 标志（ec_rnw..ec_rse / ec_flash1 / ec_flash2），
+# 客户端镜像执行阵营移交 setprop @team、守望-04 播报、灯浪特效与暗色环境光平滑点亮（无需 /sync）。
 # 链接：cell1（与潮汐/开场世处共享 (4,4) 控制单元）
 #   cell1[1]  tideState      (由潮汐世处写入：高潮时略微加深海雾暗度)
 #   cell1[10] openingPhase   (0=南堤待命, 1=全图展开中仍保持暗光, 2=全图展开完成->点亮主网环境光)
@@ -7,10 +9,44 @@
 #   cell1[20] flashSeq       (全城点亮闪白序号：1=合闸初亮全城, 2=五遗迹全复明；由副官本机全屏光幕渲染)
 setrate 120
 
-jump L_host equal @client 0
-end
+jump L_host_init equal @client 0
+jump L_client_init equal cInit 0
+jump L_ready always 0 0
 
-L_host:
+L_client_init:
+# cInit 仅客户端置 1（主机永为 0），中途加入直接对齐当前点亮等级与环境光，不重播旧播报与闪白
+set cInit 1
+getflag rNW "ec_rnw"
+getflag rSW "ec_rsw"
+getflag rNE "ec_rne"
+getflag rE  "ec_re"
+getflag rSE "ec_rse"
+getflag plazaLit "ec_open2"
+getflag fullLitFlash "ec_flash2"
+getflag cHigh "ec_thigh"
+op add initLit plazaLit rNW
+op add initLit initLit rSW
+op add initLit initLit rNE
+op add initLit initLit rE
+op add initLit initLit rSE
+set curAlpha 0.78
+jump L_ci_tide equal initLit 0
+op sub ciExtra initLit 1
+op mul ciDrop ciExtra 0.09
+op sub curAlpha 0.56 ciDrop
+op max curAlpha curAlpha 0.11
+L_ci_tide:
+jump L_ci_apply equal cHigh 0
+op add curAlpha curAlpha 0.05
+op min curAlpha curAlpha 0.82
+L_ci_apply:
+set targetAlpha curAlpha
+set flash 0
+set lastAmbTick -1
+setrule lighting true
+jump L_apply_amb always 0 0
+
+L_host_init:
 jump L_ready equal initDone 1
 set initDone 1
 set rNW 0
@@ -18,6 +54,7 @@ set rSW 0
 set rNE 0
 set rE  0
 set rSE 0
+set plazaLit 0
 set curAlpha 0.78
 set targetAlpha 0.78
 set flash 0
@@ -30,6 +67,13 @@ setrule ambientLight initAmb
 write 0 cell1 14
 write 0 cell1 15
 write 0 cell1 20
+setflag "ec_rnw" false
+setflag "ec_rsw" false
+setflag "ec_rne" false
+setflag "ec_re" false
+setflag "ec_rse" false
+setflag "ec_flash1" false
+setflag "ec_flash2" false
 
 L_ready:
 # =========================================================================
@@ -38,6 +82,11 @@ L_ready:
 
 # --- (1) 西北 · 深炉残站 (112, 330)：补上冷却管缺口 (95,324) 朝东脉冲导管，或大节点/大电池通电 ---
 jump L_chk_sw equal rNW 1
+jump L_nw_host equal @client 0
+getflag fRu "ec_rnw"
+jump L_act_nw equal fRu 1
+jump L_chk_sw always 0 0
+L_nw_host:
 getblock building b0 95 324
 jump L_nw_b1 equal b0 null
 sensor t0 b0 @team
@@ -67,6 +116,9 @@ jump L_chk_sw lessThanEq pSum 0
 
 L_act_nw:
 set rNW 1
+jump L_nw_ho equal @client 1
+setflag "ec_rnw" true
+L_nw_ho:
 # 移交残站附属设施给 sharded（含热力机、冷却槽、管线与电源节点）
 getblock building rb 112 330
 jump L_nw_c1 equal rb null
@@ -118,6 +170,11 @@ printflush null
 # --- (2) 西南 · 向光旧坞 (102, 136)：在虚影 (103,143) 补通电大节点，或原大节点/维修塔通电 ---
 L_chk_sw:
 jump L_chk_ne equal rSW 1
+jump L_sw_host equal @client 0
+getflag fRu "ec_rsw"
+jump L_act_sw equal fRu 1
+jump L_chk_ne always 0 0
+L_sw_host:
 getblock building b0 103 143
 jump L_sw_b1 equal b0 null
 sensor t0 b0 @team
@@ -149,6 +206,9 @@ jump L_chk_ne lessThanEq pSum 0
 
 L_act_sw:
 set rSW 1
+jump L_sw_ho equal @client 1
+setflag "ec_rsw" true
+L_sw_ho:
 getblock building rb 89 146
 jump L_sw_c1 equal rb null
 setprop @team rb @sharded
@@ -185,6 +245,11 @@ printflush null
 # --- (3) 东北 · 天穹环台 (338, 334)：在虚影 (338,344) 补通电大节点，或原大节点/大电池通电 ---
 L_chk_ne:
 jump L_chk_e equal rNE 1
+jump L_ne_host equal @client 0
+getflag fRu "ec_rne"
+jump L_act_ne equal fRu 1
+jump L_chk_e always 0 0
+L_ne_host:
 getblock building b0 338 344
 jump L_ne_b1 equal b0 null
 sensor t0 b0 @team
@@ -216,6 +281,9 @@ jump L_chk_e lessThanEq pSum 0
 
 L_act_ne:
 set rNE 1
+jump L_ne_ho equal @client 1
+setflag "ec_rne" true
+L_ne_ho:
 getblock building rb 329 343
 jump L_ne_c1 equal rb null
 setprop @team rb @sharded
@@ -249,6 +317,11 @@ printflush null
 # --- (4) 东 · 万机旧廊 (358, 214)：在虚影 (358,224) 补通电节点，或原大节点/大电池通电 ---
 L_chk_e:
 jump L_chk_se equal rE 1
+jump L_e_host equal @client 0
+getflag fRu "ec_re"
+jump L_act_e equal fRu 1
+jump L_chk_se always 0 0
+L_e_host:
 getblock building b0 358 224
 jump L_e_b1 equal b0 null
 sensor t0 b0 @team
@@ -282,6 +355,9 @@ jump L_chk_se lessThanEq pSum 0
 
 L_act_e:
 set rE 1
+jump L_e_ho equal @client 1
+setflag "ec_re" true
+L_e_ho:
 getblock building rb 370 224
 jump L_e_c1 equal rb null
 setprop @team rb @sharded
@@ -314,6 +390,11 @@ printflush null
 # --- (5) 东南 · 守望礁垒 (332, 110)：补上供弹带缺口 (331,112) 朝南钛带，或大节点通电/仓库装弹 ---
 L_chk_se:
 jump L_lighting equal rSE 1
+jump L_se_host equal @client 0
+getflag fRu "ec_rse"
+jump L_act_se equal fRu 1
+jump L_lighting always 0 0
+L_se_host:
 getblock building b0 331 112
 jump L_se_b1 equal b0 null
 sensor t0 b0 @team
@@ -341,6 +422,9 @@ jump L_lighting lessThanEq itm 0
 
 L_act_se:
 set rSE 1
+jump L_se_ho equal @client 1
+setflag "ec_rse" true
+L_se_ho:
 getblock building rb 332 110
 jump L_se_c1 equal rb null
 setprop @team rb @sharded
@@ -394,6 +478,7 @@ printflush null
 # 2. 汇总点亮等级 (0..6) 并平滑过渡暗色环境光（暗暮 → 合闸 → 逐座复明）
 # =========================================================================
 L_lighting:
+jump L_lit_client equal @client 1
 op mul mSW rSW 2
 op mul mNE rNE 4
 op mul mE  rE  8
@@ -403,24 +488,32 @@ op add mask mask mNE
 op add mask mask mE
 op add mask mask mSE
 write mask cell1 14
-
 read openPh cell1 10
 # 仅在全图 448x448 平滑展开完毕 (openPh >= 2) 后才开始主网点亮（展开途中保持深蓝暗暮！）
 op greaterThanEq gridOpen openPh 2
+jump L_lit_sum always 0 0
+L_lit_client:
+getflag gridOpen "ec_open2"
+L_lit_sum:
 op add lit gridOpen rNW
 op add lit lit rSW
 op add lit lit rNE
 op add lit lit rE
 op add lit lit rSE
+jump L_lit_plaza equal @client 1
 write lit cell1 15
 
-# 全图展开并合闸瞬间，将中心广场照明灯柱移交 sharded，并触发全城点亮闪白（环境光瞬时全亮 + cell1[20] 全屏冷白光幕）
+L_lit_plaza:
+# 全图展开并合闸瞬间，将中心广场照明灯柱移交 sharded，并触发全城点亮闪白（环境光瞬时全亮 + 全屏冷白光幕）
 jump L_chk_full_flash equal gridOpen 0
 jump L_chk_full_flash equal plazaLit 1
 set plazaLit 1
 set flash 1
+jump L_plaza_lamps equal @client 1
 op add flashSeq flashSeq 1
 write flashSeq cell1 20
+setflag "ec_flash1" true
+L_plaza_lamps:
 getblock building lp 211 211
 jump L_lp1 equal lp null
 setprop @team lp @sharded
@@ -443,8 +536,10 @@ jump L_calc_amb lessThan lit 6
 jump L_calc_amb equal fullLitFlash 1
 set fullLitFlash 1
 set flash 1
+jump L_calc_amb equal @client 1
 op add flashSeq flashSeq 1
 write flashSeq cell1 20
+setflag "ec_flash2" true
 
 L_calc_amb:
 # 目标暗度：lit=0 -> 0.78 (深蓝暗暮), lit=1 -> 0.56 (中心合闸), 每复燃1座遗迹降 0.09, 全亮(6) -> 0.11
@@ -457,8 +552,14 @@ op max targetAlpha targetAlpha 0.11
 
 L_tide_tint:
 # 高潮期略微增加 0.05 海雾暗度，增强潮汐氛围
+jump L_tide_client equal @client 1
 read tSt cell1 1
 jump L_smooth notEqual tSt 3
+jump L_tide_add always 0 0
+L_tide_client:
+getflag cHigh "ec_thigh"
+jump L_smooth equal cHigh 0
+L_tide_add:
 op add targetAlpha targetAlpha 0.05
 op min targetAlpha targetAlpha 0.82
 

@@ -2009,6 +2009,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         Core.settings.put("bloom", false);
         Core.settings.put("animatedwater", false);
         Core.settings.put("fog", false);
+        Core.settings.put("pauseonminimize", false);
         state.rules.fog = false;
         state.rules.lighting = false;
     }
@@ -2092,7 +2093,22 @@ public class EverlastingCityDraft extends ClientLauncher {
             riseTicks = i + 1;
             if (memGet(ctrl, 1) == 3) break;
         }
-        check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1));
+        LogicBuild dbgTideWp = (LogicBuild)world.build(WP_X, WP_Y);
+        int dbgPc = dbgTideWp == null ? -1 : (int)dbgTideWp.executor.counter.num();
+        check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1) +
+            " wpCounter=" + dbgPc +
+            " ins=" + (dbgTideWp != null && dbgPc >= 0 && dbgPc < dbgTideWp.executor.instructions.length ? dbgTideWp.executor.instructions[dbgPc].getClass().getSimpleName() : "?") +
+            " added=" + (dbgTideWp != null && dbgTideWp.isAdded()) +
+            " enabled=" + (dbgTideWp != null && dbgTideWp.enabled) +
+            " eff=" + (dbgTideWp == null ? -1 : dbgTideWp.efficiency) +
+            " acc=" + (dbgTideWp == null ? -1 : dbgTideWp.accumulator) +
+            " ipt=" + (dbgTideWp == null ? -1 : dbgTideWp.ipt) +
+            " allowUpd=" + (dbgTideWp != null && dbgTideWp.allowUpdate()) +
+            " wpInit=" + (dbgTideWp == null ? -1 : dbgTideWp.executor.optionalVar("initialized").num()) +
+            " wpState=" + (dbgTideWp == null ? -1 : dbgTideWp.executor.optionalVar("state").num()) +
+            " c1[2]=" + memGet(ctrl, 2) +
+            " c1[3]=" + memGet(ctrl, 3) +
+            " frame=" + frame);
         check(riseTicks <= 2500, "Rising tide took too long at ipt=40: riseTicks=" + riseTicks);
         check((int)memGet(ctrl, 4) == totalTidalTiles, "Expected " + totalTidalTiles + " updated, got " + memGet(ctrl, 4));
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("deep-water"), "Ford did not flood to deep-water");
@@ -2615,6 +2631,157 @@ public class EverlastingCityDraft extends ClientLauncher {
             for (var u : Groups.unit) if (u.team == Team.crux && u.type == UnitTypes.risso && !u.dead()) w3RissoAlive++;
             check(w3RissoAlive == 4, "Naval Risso died on land after spawn! alive=" + w3RissoAlive + "/4");
             System.out.println("LIVE WAVESPAWNER BOUND+NAVAL PASS: W01=" + w1Crux + " flares, W03=" + w3Total + " total (" + w3RissoAlive + "/4 risso alive on deep water)");
+
+            // 12. LIVE MULTIPLAYER CLIENT SYNC TEST (Zero /sync, Stale/Zeroed cell1, Real @client == 1!)
+            // 12a. Host-side capture: deploy core off-center on host -> verify host emits reliable TCP objectiveFlags & sync vars
+            logic.reset();
+            net.reset();
+            var mpHostMap = MapIO.createMap(mapOut, true);
+            world.loadMap(mpHostMap, mpHostMap.rules());
+            state.rules = mpHostMap.rules();
+            state.set(GameState.State.playing);
+            stepTicks(10, false);
+            check(!state.rules.objectiveFlags.contains("ec_open1") && !state.rules.objectiveFlags.contains("ec_open2"),
+                "Host must start with ec_open1/ec_open2 unset");
+            check(state.rules.objectiveFlags.contains("ec_tlow"), "Host tide WP must set ec_tlow=true at start");
+            world.tile(176, 200).setBlock(Blocks.coreShard, Team.sharded, 0);
+            for (int i = 0; i < 240; i++) {
+                stepTicks(1, false);
+                if (state.rules.objectiveFlags.contains("ec_open2") && state.rules.objectiveFlags.contains("ec_flash1")) break;
+            }
+            check(state.rules.objectiveFlags.contains("ec_open1"), "Host did not emit ec_open1 flag");
+            check(state.rules.objectiveFlags.contains("ec_open2"), "Host did not emit ec_open2 flag");
+            check(state.rules.objectiveFlags.contains("ec_flash1"), "Host did not emit ec_flash1 flag");
+            LogicBuild mpHostWp = (LogicBuild)world.build(9, 5);
+            double syncedDeployPos = mpHostWp.executor.optionalVar("deployPos").num();
+            check((int)syncedDeployPos == ((176 << 10) | 200),
+                "Host deployPos mismatch: expected " + ((176 << 10) | 200) + ", got " + (int)syncedDeployPos);
+
+            // 12b. Connected Multiplayer Client (@client == 1) with STALE/ZEROED cell1 (no /sync!)
+            logic.reset();
+            var mpClientMap = MapIO.createMap(mapOut, true);
+            world.loadMap(mpClientMap, mpClientMap.rules());
+            state.rules = mpClientMap.rules();
+            state.rules.waves = false;
+            state.rules.lighting = true;
+            state.set(GameState.State.playing);
+            var cliUnit = UnitTypes.alpha.spawn(Team.sharded, (CX - 6f) * 8f, (CY - 6f) * 8f);
+            player.team(Team.sharded);
+            player.unit(cliUnit);
+            player.set(cliUnit);
+            player.locale = "zh_CN";
+            player.add();
+            renderer.setScale(zLight);
+            renderer.camerascale = zLight;
+            Core.camera.position.set(CX * 8f, CY * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
+            Core.camera.update();
+            // Switch Vars.net into REAL multiplayer client mode (@client == 1, net.client() == true)!
+            net.setClientConnected();
+            check(net.client() && !net.server(), "Failed to enter multiplayer client mode");
+            MemoryBuild cliCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+            // Zero out shared state slots in client cell1 to simulate completely unsynced world-cell
+            for (int s = 1; s <= 20; s++) memSet(cliCtrl, s, 0);
+            LogicBuild cliStoryWp = (LogicBuild)world.build(6, 5);
+            LogicBuild cliHostWp = (LogicBuild)world.build(9, 5);
+            LogicBuild cliTideWp = (LogicBuild)world.build(4, 5);
+            // Wait for 5s incoming-call intro on client (320 ticks)
+            stepTicks(320, false);
+            check(!state.rules.waves, "Client waves must stay false before ec_open2");
+            check(state.rules.ambientLight.a >= 0.70f, "Client ambientLight must stay dark before ec_open2, got " + state.rules.ambientLight.a);
+            check(world.tile(211, 211).build.team == Team.derelict, "Client plaza illuminator should start derelict");
+            check(cliStoryWp.executor.optionalVar("connected").num() == 1, "Client Adjutant HUD did not finish connecting");
+
+            // Deliver ONLY real server->client packets (SetFlag + SyncVariable) — NEVER touching cell1!
+            LExecutor.syncVariable(cliHostWp, cliHostWp.executor.optionalVar("deployPos").id, syncedDeployPos);
+            LExecutor.setFlag("ec_open1", true);
+            stepTicks(10, false);
+            check(memGet(cliCtrl, 10) == 0, "Sanity: client cell1[10] must remain stale 0");
+            LExecutor.setFlag("ec_open2", true);
+            LExecutor.setFlag("ec_flash1", true);
+            stepTicks(3, false);
+            // Immediate verification: waves=true, ambient flash surge <= 0.12, plaza illuminators -> sharded, story flash triggered!
+            check(state.rules.waves, "Client did NOT enable waves on ec_open2 without /sync!");
+            check(state.rules.ambientLight.a <= 0.15f, "Client did NOT trigger bright ambient flash on ec_open2! a=" + state.rules.ambientLight.a);
+            check(world.tile(211, 211).build.team == Team.sharded && world.tile(237, 237).build.team == Team.sharded,
+                "Client plaza illuminators did NOT flip to @sharded without /sync!");
+            // Step 70 ticks so ambient settles to litLevel=1 (~0.56) and story-wp debounces into Scene 20
+            stepTicks(70, false);
+            check(state.rules.ambientLight.a >= 0.48f && state.rules.ambientLight.a <= 0.62f,
+                "Client ambientLight did not settle to litLevel=1 (~0.56), got " + state.rules.ambientLight.a);
+            check((int)cliStoryWp.executor.optionalVar("lastFlashSeq").num() == 1,
+                "Client story-wp did NOT trigger white flash quad! lastFlashSeq=" + cliStoryWp.executor.optionalVar("lastFlashSeq").num());
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 20,
+                "Client story-wp did NOT trigger Scene 20 (grid lit) without /sync! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+            check(memGet(cliCtrl, 10) == 0 && memGet(cliCtrl, 20) == 0, "Sanity: client cell1 stayed 0 throughout!");
+
+            // Deliver NW ruin repair flag ec_rnw -> client flips NW ruin buildings to @sharded, brightens ambient, triggers Scene 10!
+            check(world.tile(NW_X, NW_Y).build.team == Team.derelict, "Client NW thermal-generator should start derelict");
+            LExecutor.setFlag("ec_rnw", true);
+            stepTicks(30, false);
+            check(world.tile(NW_X, NW_Y).build.team == Team.sharded, "Client NW ruin did NOT flip to @sharded without /sync!");
+            check(state.rules.ambientLight.a < 0.50f, "Client ambientLight did not brighten for litLevel=2, got " + state.rules.ambientLight.a);
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 10,
+                "Client story-wp did NOT trigger Scene 10 (NW ruin relit) without /sync! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+
+            // Deliver synced tideSync (HIGH TIDE state=3, remSec=142 -> (142<<3)|3 = 1139) -> client mission HUD updates!
+            int highTidePacked = (142 << 3) | 3;
+            LExecutor.syncVariable(cliTideWp, cliTideWp.executor.optionalVar("tideSync").id, (double)highTidePacked);
+            LExecutor.setFlag("ec_thigh", true);
+            stepTicks(10, false);
+            check(state.rules.mission != null && state.rules.mission.contains("高潮") && state.rules.mission.contains("142"),
+                "Client tide mission HUD did NOT sync from tideSync! mission=" + state.rules.mission);
+
+            // Verify broadcast-wp activates on client without /sync when an enemy approaches a core!
+            world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
+            stepTicks(500, false); // Let Scene 10 close to idle
+            var cliEnemy = UnitTypes.flare.spawn(Team.crux, (CX + 8f) * 8f, (CY + 8f) * 8f);
+            cliEnemy.vel.set(0f, 0f);
+            stepTicks(60, false);
+            check((int)cliStoryWp.executor.optionalVar("extMode").num() == 1,
+                "Client broadcast-wp did NOT fire without /sync! extMode=" + cliStoryWp.executor.optionalVar("extMode").num());
+
+            // Deliver victory flag ec_win -> client turns waves=false and triggers Scene 19!
+            LExecutor.setFlag("ec_win", true);
+            stepTicks(30, false);
+            check(!state.rules.waves, "Client did NOT disable waves on ec_win!");
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 19,
+                "Client story-wp did NOT trigger Scene 19 (victory)! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+            System.out.println("LIVE MULTIPLAYER CLIENT SYNC PASS (ZERO /sync, STALE cell1): openPhase->waves+flash+lights+Scene20, NW ruin->@sharded+Scene10, tideSync->mission, broadcast->extMode, victory->Scene19!");
+
+            // 12c. MID-GAME LATE-JOINER TEST: client joins AFTER ec_open2 + ec_rnw + ec_ftide + ec_w40 are ALREADY set
+            net.reset();
+            logic.reset();
+            var lateMap = MapIO.createMap(mapOut, true);
+            world.loadMap(lateMap, lateMap.rules());
+            state.rules = lateMap.rules();
+            state.rules.waves = false;
+            state.rules.lighting = true;
+            state.rules.objectiveFlags.add("ec_open1");
+            state.rules.objectiveFlags.add("ec_open2");
+            state.rules.objectiveFlags.add("ec_flash1");
+            state.rules.objectiveFlags.add("ec_rnw");
+            state.rules.objectiveFlags.add("ec_ftide");
+            state.rules.objectiveFlags.add("ec_w40");
+            state.set(GameState.State.playing);
+            var lateUnit = UnitTypes.alpha.spawn(Team.sharded, (CX - 6f) * 8f, (CY - 6f) * 8f);
+            player.team(Team.sharded);
+            player.unit(lateUnit);
+            player.set(lateUnit);
+            player.locale = "zh_CN";
+            player.add();
+            net.setClientConnected();
+            LogicBuild lateStoryWp = (LogicBuild)world.build(6, 5);
+            stepTicks(25, false);
+            check(state.rules.waves, "Late joiner did not sync waves=true");
+            check(state.rules.ambientLight.a >= 0.42f && state.rules.ambientLight.a <= 0.52f,
+                "Late joiner ambientLight should start directly at litLevel=2 (~0.47) without dark flash, got " + state.rules.ambientLight.a);
+            check((int)lateStoryWp.executor.optionalVar("connected").num() == 1, "Late joiner should skip incoming call");
+            check((int)lateStoryWp.executor.optionalVar("visible").num() == 0,
+                "Late joiner should NOT replay stale scenes! scene=" + lateStoryWp.executor.optionalVar("scene").num());
+            check((int)lateStoryWp.executor.optionalVar("lastFlashSeq").num() == 1, "Late joiner should NOT replay old white flash");
+            net.reset();
+            System.out.println("LIVE MULTIPLAYER LATE-JOINER PASS: waves=true, settled litLevel=2 alpha=" + state.rules.ambientLight.a + ", zero stale scene/flash replay!");
             System.exit(0);
         }
     }
