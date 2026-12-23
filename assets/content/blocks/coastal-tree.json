@@ -1,0 +1,13 @@
+{
+  "type": "TreeBlock",
+  "credit": "DP-原子物态",
+  "variants": 2,
+  "solid": true,
+  "clipSize": 120,
+  "shadowOffset": -6,
+  "mapColor": "4c7249",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false
+}
