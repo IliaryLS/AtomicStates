@@ -1,82 +1,127 @@
 {
-  "size": "2",
-  "overheatScale": 1.0,
+  "type": "HeatCrafter",
+  "credit": "DP-原子物态",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "size": 2,
+  "hasItems": true,
+  "hasLiquids": true,
+  "liquidCapacity": 25.0,
+  "craftTime": 160.0,
+  "warmupSpeed": 0.025,
   "heatRequirement": 14.0,
+  "overheatScale": 1.0,
+  "maxEfficiency": 3.2,
+  "ambientSound": "loopSmelter",
+  "ambientSoundVolume": 0.06,
+  "fullOverride": "dp-doralian-melter-full",
+  "consumes": {
+    "items": {
+      "items": [
+        {
+          "item": "dp-doralia",
+          "amount": 3
+        },
+        {
+          "item": "dp-einsteinium",
+          "amount": 1
+        }
+      ]
+    }
+  },
   "outputLiquid": {
     "liquid": "dp-liquid-doralian",
     "amount": 0.3
+  },
+  "updateEffect": {
+    "type": "ParticleEffect",
+    "particles": 2,
+    "length": 6.5,
+    "baseLength": 1.5,
+    "lifetime": 24.0,
+    "interp": "pow2Out",
+    "sizeFrom": 1.6,
+    "sizeTo": 0.2,
+    "colorFrom": "9bff7aee",
+    "colorTo": "2d772600"
+  },
+  "updateEffectChance": 0.04,
+  "updateEffectSpread": 3.0,
+  "craftEffect": {
+    "type": "ParticleEffect",
+    "particles": 5,
+    "length": 9.0,
+    "baseLength": 2.0,
+    "lifetime": 26.0,
+    "interp": "pow2Out",
+    "sizeFrom": 2.0,
+    "sizeTo": 0.25,
+    "colorFrom": "b8ff9aee",
+    "colorTo": "3c9c3400"
   },
   "drawer": {
     "type": "DrawMulti",
     "drawers": [
       {
         "type": "DrawRegion",
-        "region": "dp-doralian-melter-bottom",
-        "name": "dp-doralian-melter-bottom"
+        "suffix": "-bottom1"
       },
       {
-        "type": "DrawLiquidTile",
-        "drawLiquid": "dp-liquid-doralian"
-      },
-      {
-        "type": "DrawHeatRegion",
-        "color": "ff8208ff",
-        "pulseScl": 30.0,
-        "layer": -1.0
+        "type": "DrawPistons",
+        "suffix": "-piston",
+        "sides": 4,
+        "sinMag": 1.6,
+        "sinScl": 5.0,
+        "sinOffset": 0.0,
+        "lenOffset": -1.6,
+        "sideOffset": 0.0
       },
       {
         "type": "DrawRegion",
-        "region": "dp-doralian-melter-top",
-        "name": "dp-doralian-melter-top"
+        "suffix": "-r",
+        "rotateSpeed": 2.4,
+        "spinSprite": true
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-bottom2"
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "dp-liquid-doralian",
+        "padding": 5.8,
+        "alpha": 0.92
+      },
+      {
+        "type": "DrawDefault"
       }
     ]
   },
-  "consumes": {
-    "items": {
-      "items": [
-        {
-          "item": "dp-doralia",
-          "amount": 3.0
-        },
-        {
-          "item": "dp-einsteinium",
-          "amount": 1.0
-        }
-      ]
-    }
-  },
-  "type": "HeatCrafter",
   "requirements": [
     {
       "item": "titanium",
-      "amount": 75.0
+      "amount": 75
     },
     {
       "item": "metaglass",
-      "amount": 75.0
+      "amount": 75
     },
     {
       "item": "silicon",
-      "amount": 65.0
+      "amount": 65
     },
     {
       "item": "phase-fabric",
-      "amount": 15.0
+      "amount": 15
     },
     {
       "item": "dp-doralia",
-      "amount": 85.0
+      "amount": 85
     }
-  ],
-  "category": "crafting",
-  "databaseTag": "crafting",
-  "liquidCapacity": 25.0,
-  "craftTime": 160.0,
-  "maxEfficiency": 3.2,
-  "credit": "DP-原子物态",
-  "hideDetails": false,
-  "shownPlanets": [
-    "serpulo"
-  ],
-  "buildVisibility": "shown"
+  ]
 }
