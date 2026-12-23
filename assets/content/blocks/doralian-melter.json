@@ -72,6 +72,19 @@
         "suffix": "-bottom1"
       },
       {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "dp-liquid-doralian",
+        "padding": 1.75,
+        "alpha": 0.92
+      },
+      {
+        "type": "DrawHeatRegion",
+        "color": "ff8208ff",
+        "pulse": 0.3,
+        "pulseScl": 30.0,
+        "layer": 30.0
+      },
+      {
         "type": "DrawPistons",
         "suffix": "-piston",
         "sides": 4,
