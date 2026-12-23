@@ -1,4 +1,6 @@
 # 《恒存城》主机控制与守望-04 播报世处（与本机副官世处完全解耦，彻底杜绝串框）
+# 多人联机同步：主机通过可靠 TCP `setflag` 广播阶段/波次节点（ec_open1/ec_open2/ec_ftide/ec_w20..90），
+# 并通过 `sync deployPos` 同步核心部署坐标；客户端分支镜像同步 `setrule waves`、守望-04 播报与特效音效。
 # 链接：cell1（与潮汐/副官/遗迹/波次共享 (4,4) 控制单元）
 #   cell1[1]  tideState      (由潮汐世处写入)
 #   cell1[10] openingPhase   (0=南堤待命, 1=合闸后平滑展开全图448x448中, 2=全图展开完成->亮灯并开波!)
@@ -9,7 +11,7 @@
 setrate 120
 
 jump L_host equal @client 0
-end
+jump L_client always 0 0
 
 L_host:
 jump L_ready equal initDone 1
@@ -20,6 +22,11 @@ set deployFollowDone 0
 set deployLitAt 0
 set zeroCoreAt 0
 set lastAreaTick -999
+set mcvPacked 0
+set deployX 224
+set deployY 224
+set deployPos 229600
+fetch core startCore @sharded 0 0
 # 开局初始可见范围：南防波堤与半段南堤长桥（保持神秘感）
 set curX0 164
 set curY0 60
@@ -36,6 +43,14 @@ write 0 cell1 11
 write 0 cell1 12
 write 0 cell1 13
 write 0 cell1 19
+setflag "ec_open1" false
+setflag "ec_open2" false
+setflag "ec_ftide" false
+setflag "ec_w20" false
+setflag "ec_w40" false
+setflag "ec_w60" false
+setflag "ec_w75" false
+setflag "ec_w90" false
 
 L_ready:
 read openPhase cell1 10
@@ -94,7 +109,7 @@ op mul d3 prog 186
 op add newY1 140 d3
 op max tgtY1 tgtY1 newY1
 
-# 检测核心恢复保护（MCV 转运期不补核）+ 中心广场展开检测
+# 检测核心恢复保护（MCV 转运期不补核）+ 任意位置核心放下即触发扩图亮灯（不限中央广场）
 fetch coreCount cCount @sharded 0 0
 jump L_has_cores greaterThan cCount 0
 jump L_no_mcv strictEqual @dp-aleph null
@@ -114,9 +129,13 @@ jump L_step_area lessThan zAge 1500
 set zeroCoreAt 0
 setblock block @core-shard 224 92 @sharded 0
 effect placeBlock 224 92 2.5 %c9d9df
+getblock building startCore 224 92
+set mcvPacked 0
 jump L_step_area always 0 0
 L_mcv_ok:
 set zeroCoreAt 0
+set mcvPacked 1
+set startCore null
 jump L_step_area always 0 0
 
 L_has_cores:
@@ -127,24 +146,27 @@ jump L_step_area greaterThanEq ci cCount
 fetch core cObj @sharded ci 0
 op add ci ci 1
 jump L_core_loop strictEqual cObj null
-sensor cx cObj @x
-sensor cy cObj @y
-op sub cdx cx 224
-op abs cdx cdx 0
-op sub cdy cy 224
-op abs cdy cdy 0
-jump L_core_loop greaterThan cdx 14
-jump L_core_loop greaterThan cdy 14
+jump L_core_deployed equal mcvPacked 1
+jump L_core_loop strictEqual cObj startCore
 
-# 中心广场泊位已展开 -> 进入阶段 1：先平滑展开全图 448x448，展完再亮灯开波！
+L_core_deployed:
+sensor deployX cObj @x
+sensor deployY cObj @y
+op floor dpx deployX 0
+op floor dpy deployY 0
+op shl deployPos dpx 10
+op or deployPos deployPos dpy
+# 只要核心放下（无论是否位于中央广场）-> 进入阶段 1：先平滑展开全图 448x448，展完立即亮灯闪白并开波！
 set openPhase 1
 write 1 cell1 10
+sync deployPos
+setflag "ec_open1" true
 set tgtX0 0
 set tgtY0 0
 set tgtX1 448
 set tgtY1 448
-playsound false @sfx-uiChat 0.85 0.9 0 224 224 0
-effect wave 224 224 6 %8abcd1
+playsound false @sfx-uiChat 0.85 0.9 0 deployX deployY 0
+effect wave deployX deployY 6 %8abcd1
 jump L_step_area always 0 0
 
 # =========================================================================
@@ -155,17 +177,21 @@ set tgtX0 0
 set tgtY0 0
 set tgtX1 448
 set tgtY1 448
+sync deployPos
 jump L_step_area greaterThan curX0 0
 jump L_step_area greaterThan curY0 0
 jump L_step_area lessThan curX1 448
 jump L_step_area lessThan curY1 448
 
-# 全图 448x448 已平滑展开完毕 -> 亮灯（everlasting-ruins-wp 读取 cell1[10]==2 开始亮灯）+ 开波！
+# 全图 448x448 已平滑展开完毕 -> 亮灯（everlasting-ruins-wp 读取 cell1[10]==2 / ec_open2 开始亮灯）+ 开波！
 write 2 cell1 10
 write 100 cell1 19
+sync deployPos
+setflag "ec_open2" true
 setrule waves true
 set deployLitAt @time
-playsound false @sfx-wave 0.95 1 0 224 224 0
+playsound false @sfx-wave 0.95 1 0 deployX deployY 0
+effect wave deployX deployY 10 %dca659
 effect wave 224 224 10 %dca659
 effect lightBlock 224 203 2.2 %dca659
 effect lightBlock 224 245 2.2 %c9d9df
@@ -243,12 +269,14 @@ jump L_chk_waves equal firstCue 1
 read tState cell1 1
 jump L_chk_waves notEqual tState 1
 write 1 cell1 11
+setflag "ec_ftide" true
 
 L_chk_waves:
 read lastMs cell1 12
 jump L_w40 greaterThanEq lastMs 20
 jump L_end lessThan @waveNumber 20
 write 20 cell1 12
+setflag "ec_w20" true
 print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
 message announce 5 msgOk
 printflush null
@@ -258,6 +286,7 @@ L_w40:
 jump L_w60 greaterThanEq lastMs 40
 jump L_end lessThan @waveNumber 40
 write 40 cell1 12
+setflag "ec_w40" true
 print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
 message announce 5 msgOk
 printflush null
@@ -267,6 +296,7 @@ L_w60:
 jump L_w75 greaterThanEq lastMs 60
 jump L_end lessThan @waveNumber 60
 write 60 cell1 12
+setflag "ec_w60" true
 print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
 message announce 5 msgOk
 printflush null
@@ -276,6 +306,7 @@ L_w75:
 jump L_w90 greaterThanEq lastMs 75
 jump L_end lessThan @waveNumber 75
 write 75 cell1 12
+setflag "ec_w75" true
 print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
 message announce 5 msgOk
 printflush null
@@ -285,6 +316,147 @@ L_w90:
 jump L_end greaterThanEq lastMs 90
 jump L_end lessThan @waveNumber 90
 write 90 cell1 12
+setflag "ec_w90" true
+playsound false @sfx-wave 1.0 0.8 0 224 224 0
+print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
+message announce 6 msgOk
+printflush null
+end
+
+# =========================================================================
+# 多人联机客户端镜像分支（@client == 1）：无需 /sync 即时同步开波规则、守望-04 播报与特效
+# 注：cInit 仅在客户端置 1，主机永为 0，故中途加入/重新同步必安全初始化且不重播历史播报
+# =========================================================================
+L_client:
+jump L_c_ready equal cInit 1
+set cInit 1
+set cStart @time
+set cLitAt 0
+getflag cOpen1 "ec_open1"
+getflag cOpen2 "ec_open2"
+getflag cW20 "ec_w20"
+getflag cW40 "ec_w40"
+getflag cW60 "ec_w60"
+getflag cW75 "ec_w75"
+getflag cW90 "ec_w90"
+getflag cWin "ec_win"
+set cOpenAnn cOpen1
+set cFollowAnn cOpen2
+jump L_c_init_off equal cOpen2 0
+jump L_c_init_off equal cWin 1
+setrule waves true
+jump L_c_ready always 0 0
+L_c_init_off:
+setrule waves false
+
+L_c_ready:
+# 阶段 0：南防波堤初始播报（仅未合闸时在加入 2 秒后播一次）
+jump L_c_chk_o1 equal cOpenAnn 1
+jump L_c_chk_o1 equal cOpen1 1
+op sub cAge @time cStart
+jump L_c_chk_o1 lessThan cAge 2000
+set cOpenAnn 1
+playsound false @sfx-uiChat 0.75 1 0 224 92 0
+print "[#8abcd1][守望-04][] 南防波堤泊位：未登记移动核心靠岸。中轴照明已调至 30%。"
+message announce 5 msgOk
+printflush null
+
+L_c_chk_o1:
+jump L_c_chk_o2 equal cOpen1 1
+getflag fO1 "ec_open1"
+jump L_c_chk_o2 equal fO1 0
+set cOpen1 1
+set cOpenAnn 1
+op shr cdx deployPos 10
+op and cdy deployPos 1023
+jump L_c_o1_fx greaterThan cdx 0
+set cdx 224
+set cdy 224
+L_c_o1_fx:
+playsound false @sfx-uiChat 0.85 0.9 0 cdx cdy 0
+effect wave cdx cdy 6 %8abcd1
+
+L_c_chk_o2:
+jump L_c_chk_follow equal cOpen2 1
+getflag fO2 "ec_open2"
+jump L_c_chk_waves equal fO2 0
+set cOpen2 1
+set cOpen1 1
+set cOpenAnn 1
+set cLitAt @time
+setrule waves true
+op shr cdx deployPos 10
+op and cdy deployPos 1023
+jump L_c_o2_fx greaterThan cdx 0
+set cdx 224
+set cdy 224
+L_c_o2_fx:
+playsound false @sfx-wave 0.95 1 0 cdx cdy 0
+effect wave cdx cdy 10 %dca659
+effect wave 224 224 10 %dca659
+effect lightBlock 224 203 2.2 %dca659
+effect lightBlock 224 245 2.2 %c9d9df
+effect lightBlock 203 224 2.2 %df9eaa
+effect lightBlock 245 224 2.2 %8abcd1
+print "[#8abcd1][守望-04][] 主市政网合闸。距上次用电记录：4,192 潮周期。"
+message announce 5 msgOk
+printflush null
+end
+
+L_c_chk_follow:
+jump L_c_chk_waves equal cFollowAnn 1
+op sub cFAge @time cLitAt
+jump L_c_chk_waves lessThan cFAge 3500
+set cFollowAnn 1
+print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
+message announce 5 msgOk
+printflush null
+
+L_c_chk_waves:
+jump L_c_w40 equal cW20 1
+getflag fW "ec_w20"
+jump L_c_w40 equal fW 0
+set cW20 1
+print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
+message announce 5 msgOk
+printflush null
+end
+
+L_c_w40:
+jump L_c_w60 equal cW40 1
+getflag fW "ec_w40"
+jump L_c_w60 equal fW 0
+set cW40 1
+print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
+message announce 5 msgOk
+printflush null
+end
+
+L_c_w60:
+jump L_c_w75 equal cW60 1
+getflag fW "ec_w60"
+jump L_c_w75 equal fW 0
+set cW60 1
+print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
+message announce 5 msgOk
+printflush null
+end
+
+L_c_w75:
+jump L_c_w90 equal cW75 1
+getflag fW "ec_w75"
+jump L_c_w90 equal fW 0
+set cW75 1
+print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
+message announce 5 msgOk
+printflush null
+end
+
+L_c_w90:
+jump L_end equal cW90 1
+getflag fW "ec_w90"
+jump L_end equal fW 0
+set cW90 1
 playsound false @sfx-wave 1.0 0.8 0 224 224 0
 print "[#df9eaa][守望-04][] 最终回收旗舰进入外海深水区。全部市政备用权限已移交。"
 message announce 6 msgOk

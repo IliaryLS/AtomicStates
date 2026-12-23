@@ -7,6 +7,7 @@ import arc.graphics.Pixmap;
 import arc.graphics.PixmapIO;
 import arc.graphics.g2d.Draw;
 import arc.math.Mathf;
+import arc.math.geom.Point2;
 import arc.struct.IntQueue;
 import arc.struct.Seq;
 import arc.util.ScreenUtils;
@@ -67,11 +68,18 @@ public class EverlastingCityDraft extends ClientLauncher {
     static final int SE_X = 332, SE_Y = 110;    // SE Broken-Bridge Bastion (守望礁垒)
 
     static final int[][] SPAWNS = {
-        {220, 398}, // North reef headland
-        {56,  372}, // NW outer shoal
-        {392, 376}, // NE outer shoal
-        {50,  232}, // West shoal reef
-        {396, 152}  // SE outer shoal
+        {220, 398}, // North reef headland (ground/air)
+        {56,  372}, // NW outer shoal (ground/air)
+        {392, 376}, // NE outer shoal (ground/air)
+        {50,  232}, // West shoal reef (ground/air)
+        {396, 152}  // SE outer shoal (ground/air)
+    };
+
+    // 3 Dedicated Offshore Deep-Water Naval Spawns (overlay only on deep-water, matching Weathered Channels)
+    static final int[][] SEA_SPAWNS = {
+        {224, 424}, // North deep ocean channel (naval/air)
+        {26,  224}, // West deep ocean channel (naval/air)
+        {422, 224}  // East deep ocean channel (naval/air)
     };
 
     // 4 Low-Tide Rich Mineral Sandbars (exposed at LOW_TIDE, flooded at HIGH_TIDE)
@@ -1364,6 +1372,11 @@ public class EverlastingCityDraft extends ClientLauncher {
             t.setBlock(Blocks.air);
             t.setOverlay(Blocks.spawn);
         }
+        for (int[] sp : SEA_SPAWNS) {
+            Tile t = world.tile(sp[0], sp[1]);
+            t.setBlock(Blocks.air);
+            t.setOverlay(Blocks.spawn);
+        }
     }
 
     void buildTidalSandbarsAndZones() {
@@ -1454,6 +1467,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         Tile wpTile = world.tile(WP_X, WP_Y);
         wpTile.setBlock(Blocks.worldProcessor, Team.sharded, 0);
         LogicBuild wp = (LogicBuild)wpTile.build;
+        wp.ipt = 40;
 
         MemoryBuild[] cells = new MemoryBuild[5];
         for (int i = 0; i < 5; i++) {
@@ -1632,9 +1646,11 @@ public class EverlastingCityDraft extends ClientLauncher {
             ", mining=" + min.executor.instructions.length);
     }
 
-    static SpawnGroup sg(mindustry.type.UnitType type, int begin, int end, int spacing, int amount,
+    static SpawnGroup sg(mindustry.type.UnitType type, int spawnPos, int begin, int end, int spacing, int amount,
                          float scaling, float shields, float shieldScaling, mindustry.type.StatusEffect eff) {
         var g = new SpawnGroup(type);
+        // Bind explicitly to one spawn tile (Point2.pack(x, y)) so WaveSpawner never multiplies counts across all 8 spawns!
+        g.spawn = spawnPos;
         // Mindustry SpawnGroup.begin/end are 0-indexed (wave 1 = 0)
         g.begin = begin - 1;
         g.end = end - 1;
@@ -1648,100 +1664,161 @@ public class EverlastingCityDraft extends ClientLauncher {
     }
 
     static Rules buildSurvivalRules() {
+        final int SP_N     = Point2.pack(SPAWNS[0][0], SPAWNS[0][1]);     // (220, 398) North reef
+        final int SP_NW    = Point2.pack(SPAWNS[1][0], SPAWNS[1][1]);     // (56,  372) NW shoal
+        final int SP_NE    = Point2.pack(SPAWNS[2][0], SPAWNS[2][1]);     // (392, 376) NE shoal
+        final int SP_W     = Point2.pack(SPAWNS[3][0], SPAWNS[3][1]);     // (50,  232) West reef
+        final int SP_SE    = Point2.pack(SPAWNS[4][0], SPAWNS[4][1]);     // (396, 152) SE shoal
+        final int SP_SEA_N = Point2.pack(SEA_SPAWNS[0][0], SEA_SPAWNS[0][1]); // (224, 424) North deep sea
+        final int SP_SEA_W = Point2.pack(SEA_SPAWNS[1][0], SEA_SPAWNS[1][1]); // (26,  224) West deep sea
+        final int SP_SEA_E = Point2.pack(SEA_SPAWNS[2][0], SEA_SPAWNS[2][1]); // (422, 224) East deep sea
+
         var r = new Rules();
-        r.waves = false; // Held until MCV deploys on Central Concourse
+        r.waves = false; // Held until core is placed and full map reveals
         r.winWave = 90;
         r.waveSpacing = 120f * 60f; // 120s/wave (10 min = W05-06 T3 milestone)
         r.lighting = true;
         r.ambientLight = new Color(0.06f, 0.10f, 0.17f, 0.78f);
         r.dropZoneRadius = 260f;
         r.spawns = Seq.with(
-            // === ACT 1 (W01-W10): Opening probes, W04 AA wake-up, W05-06 10-min T3 pressure, W10 exam ===
-            sg(UnitTypes.flare,    1,  12, 1, 3, 2.5f,   20,  20, null),
-            sg(UnitTypes.dagger,   2,  14, 2, 3, 2.0f,   30,  20, null),
-            sg(UnitTypes.risso,    3,  18, 1, 4, 2.5f,   60,  25, null),
-            sg(UnitTypes.zenith,   4,   4, 1, 1, 999f,  250,   0, null), // Early AA wake-up (homage to Weathered Channels)
-            sg(UnitTypes.horizon,  5,  24, 1, 3, 3.0f,   40,  25, null),
-            sg(UnitTypes.minke,    5,  26, 2, 2, 2.5f,  120,  30, null),
-            sg(UnitTypes.retusa,   6,  24, 2, 2, 2.5f,  100,  25, null),
-            sg(UnitTypes.mace,     6,  24, 2, 3, 2.5f,  100,  25, null),
-            sg(UnitTypes.crawler,  7,  22, 3, 5, 2.0f,   40,  15, null),
-            sg(UnitTypes.atrax,    9,  28, 2, 3, 2.5f,  160,  35, null),
-            sg(UnitTypes.risso,   10,  10, 1, 6, 999f,  240,   0, StatusEffects.overclock), // W10 Exam burst
+            // === ACT 1 (W01-W10): Opening probes (1-2 fronts at a time), W04 AA wake-up, W05-06 10-min T3 pressure, W10 exam ===
+            sg(UnitTypes.flare,    SP_N,      1,  12, 1, 3, 2.5f,   20,  20, null),
+            sg(UnitTypes.dagger,   SP_NW,     2,  14, 2, 3, 2.0f,   30,  20, null),
+            sg(UnitTypes.risso,    SP_SEA_N,  3,  18, 1, 4, 2.5f,   60,  25, null),
+            sg(UnitTypes.zenith,   SP_NE,     4,   4, 1, 1, 999f,  250,   0, null), // Early AA wake-up (homage to Weathered Channels)
+            sg(UnitTypes.horizon,  SP_W,      5,  24, 1, 3, 3.0f,   40,  25, null),
+            sg(UnitTypes.minke,    SP_SEA_W,  5,  26, 2, 2, 2.5f,  120,  30, null),
+            sg(UnitTypes.retusa,   SP_SEA_E,  6,  24, 2, 2, 2.5f,  100,  25, null),
+            sg(UnitTypes.mace,     SP_SE,     6,  24, 2, 3, 2.5f,  100,  25, null),
+            sg(UnitTypes.crawler,  SP_NE,     7,  22, 3, 5, 2.0f,   40,  15, null),
+            sg(UnitTypes.atrax,    SP_W,      9,  28, 2, 3, 2.5f,  160,  35, null),
+            sg(UnitTypes.risso,    SP_SEA_N, 10,  10, 1, 6, 999f,  240,   0, StatusEffects.overclock), // W10 Exam burst
 
             // === ACT 2 (W11-W30): Ruin expansion, W20 Spring Tide Exam, W21-22 breather, W30 Support Fleet ===
-            sg(UnitTypes.nova,    12,  26, 2, 4, 2.0f,  180,  30, null),
-            sg(UnitTypes.oxynoe,  13,  36, 2, 2, 3.0f,  180,  40, null),
-            sg(UnitTypes.pulsar,  14,  34, 2, 4, 2.5f,  200,  40, null),
-            sg(UnitTypes.zenith,  16,  42, 2, 2, 3.5f,  350,  50, null),
-            sg(UnitTypes.bryde,   18,  46, 2, 2, 4.0f,  400,  60, null),
-            sg(UnitTypes.fortress,18,  44, 2, 2, 3.5f,  300,  50, null),
-            // W20 First Spring Tide Exam (~40k EHP)
-            sg(UnitTypes.bryde,   20,  20, 1, 4, 999f,  600,   0, StatusEffects.overdrive),
-            sg(UnitTypes.minke,   20,  20, 1, 8, 999f,  300,   0, null),
-            sg(UnitTypes.zenith,  20,  20, 1, 6, 999f,  500,   0, null),
-            sg(UnitTypes.fortress,20,  20, 1, 5, 999f,  400,   0, null),
+            sg(UnitTypes.nova,     SP_N,     12,  26, 2, 4, 2.0f,  180,  30, null),
+            sg(UnitTypes.oxynoe,   SP_SEA_W, 13,  36, 2, 2, 3.0f,  180,  40, null),
+            sg(UnitTypes.pulsar,   SP_NE,    14,  34, 2, 4, 2.5f,  200,  40, null),
+            sg(UnitTypes.zenith,   SP_SE,    16,  42, 2, 2, 3.5f,  350,  50, null),
+            sg(UnitTypes.bryde,    SP_SEA_E, 18,  46, 2, 2, 4.0f,  400,  60, null),
+            sg(UnitTypes.fortress, SP_NW,    18,  44, 2, 2, 3.5f,  300,  50, null),
+            // W20 First Spring Tide Exam (~56k EHP across 4 fronts)
+            sg(UnitTypes.bryde,    SP_SEA_N, 20,  20, 1, 4, 999f,  600,   0, StatusEffects.overdrive),
+            sg(UnitTypes.minke,    SP_SEA_W, 20,  20, 1, 4, 999f,  300,   0, null),
+            sg(UnitTypes.minke,    SP_SEA_E, 20,  20, 1, 4, 999f,  300,   0, null),
+            sg(UnitTypes.zenith,   SP_NE,    20,  20, 1, 6, 999f,  500,   0, null),
+            sg(UnitTypes.fortress, SP_NW,    20,  20, 1, 5, 999f,  400,   0, null),
             // W23+ resumes after W21-22 breather
-            sg(UnitTypes.quasar,  23,  52, 2, 3, 3.5f,  350,  60, null),
-            sg(UnitTypes.spiroct, 24,  54, 2, 3, 3.5f,  350,  60, null),
-            sg(UnitTypes.mega,    26,  56, 3, 3, 4.0f,  500,  60, null),
-            sg(UnitTypes.cyerce,  26,  58, 2, 2, 4.0f,  600,  80, null),
-            // W30 Repair-Support Armada Theme Wave (~60k EHP)
-            sg(UnitTypes.cyerce,  30,  30, 1, 6, 999f,  900,   0, null),
-            sg(UnitTypes.mega,    30,  30, 1, 8, 999f,  800,   0, null),
-            sg(UnitTypes.bryde,   30,  30, 1, 5, 999f,  900,   0, StatusEffects.overclock),
-            sg(UnitTypes.quasar,  30,  30, 1, 6, 999f,  700,   0, null),
+            sg(UnitTypes.quasar,   SP_SE,    23,  52, 2, 3, 3.5f,  350,  60, null),
+            sg(UnitTypes.spiroct,  SP_W,     24,  54, 2, 3, 3.5f,  350,  60, null),
+            sg(UnitTypes.mega,     SP_N,     26,  56, 3, 3, 4.0f,  500,  60, null),
+            sg(UnitTypes.cyerce,   SP_SEA_N, 26,  58, 2, 2, 4.0f,  600,  80, null),
+            // W30 Repair-Support Armada Theme Wave (~73k EHP across 4 fronts)
+            sg(UnitTypes.cyerce,   SP_SEA_E, 30,  30, 1, 6, 999f,  900,   0, null),
+            sg(UnitTypes.mega,     SP_NW,    30,  30, 1, 8, 999f,  800,   0, null),
+            sg(UnitTypes.bryde,    SP_SEA_W, 30,  30, 1, 5, 999f,  900,   0, StatusEffects.overclock),
+            sg(UnitTypes.quasar,   SP_SE,    30,  30, 1, 6, 999f,  700,   0, null),
 
             // === ACT 3 (W31-W60): Air escalation, T4 elites, W40 & W60 Spring Tide Exams ===
-            sg(UnitTypes.sei,     34,  68, 3, 1, 5.0f, 1200, 120, null),
-            sg(UnitTypes.antumbra,36,  72, 3, 1, 5.0f, 1200, 120, null),
-            sg(UnitTypes.scepter, 38,  74, 3, 2, 5.0f, 1400, 120, null),
-            sg(UnitTypes.arkyid,  42,  76, 3, 2, 5.0f, 1400, 120, null),
-            // W40 Air Escalation Spring Tide Exam (~120k EHP)
-            sg(UnitTypes.antumbra,40,  40, 1, 3, 999f, 2200,   0, StatusEffects.boss),
-            sg(UnitTypes.sei,     40,  40, 1, 2, 999f, 2200,   0, StatusEffects.boss),
-            sg(UnitTypes.zenith,  40,  40, 1, 10,999f, 1000,   0, StatusEffects.overdrive),
-            sg(UnitTypes.cyerce,  40,  40, 1, 5, 999f, 1200,   0, null),
-            // W44+ heavy T4 + shield ships
-            sg(UnitTypes.vela,    46,  80, 4, 2, 5.5f, 1600, 140, null),
-            sg(UnitTypes.aegires, 48,  84, 3, 1, 6.0f, 2000, 160, null),
-            sg(UnitTypes.sei,     50,  82, 2, 2, 6.0f, 1800, 150, null),
-            sg(UnitTypes.antumbra,52,  84, 2, 2, 6.0f, 1800, 150, null),
-            // W60 Archive Spring Tide Exam — First T5 Vanguards (~280k EHP)
-            sg(UnitTypes.corvus,  60,  60, 1, 2, 999f, 3500,   0, StatusEffects.boss),
-            sg(UnitTypes.omura,   60,  60, 1, 2, 999f, 3500,   0, StatusEffects.boss),
-            sg(UnitTypes.aegires, 60,  60, 1, 4, 999f, 3000,   0, null),
-            sg(UnitTypes.antumbra,60,  60, 1, 4, 999f, 2800,   0, StatusEffects.overdrive),
-            sg(UnitTypes.scepter, 60,  60, 1, 4, 999f, 2600,   0, null),
+            sg(UnitTypes.sei,      SP_SEA_N, 34,  68, 3, 1, 5.0f, 1200, 120, null),
+            sg(UnitTypes.antumbra, SP_NE,    36,  72, 3, 1, 5.0f, 1200, 120, null),
+            sg(UnitTypes.scepter,  SP_N,     38,  74, 3, 2, 5.0f, 1400, 120, null),
+            sg(UnitTypes.arkyid,   SP_W,     42,  76, 3, 2, 5.0f, 1400, 120, null),
+            // W40 Air Escalation Spring Tide Exam (~147k EHP across 5 fronts)
+            sg(UnitTypes.antumbra, SP_NE,    40,  40, 1, 2, 999f, 2200,   0, StatusEffects.boss),
+            sg(UnitTypes.antumbra, SP_NW,    40,  40, 1, 1, 999f, 2200,   0, StatusEffects.boss),
+            sg(UnitTypes.sei,      SP_SEA_W, 40,  40, 1, 1, 999f, 2200,   0, StatusEffects.boss),
+            sg(UnitTypes.sei,      SP_SEA_E, 40,  40, 1, 1, 999f, 2200,   0, StatusEffects.boss),
+            sg(UnitTypes.zenith,   SP_N,     40,  40, 1, 10,999f, 1000,   0, StatusEffects.overdrive),
+            sg(UnitTypes.cyerce,   SP_SEA_N, 40,  40, 1, 5, 999f, 1200,   0, null),
+            // W46+ heavy T4 + shield ships
+            sg(UnitTypes.vela,     SP_SE,    46,  80, 4, 2, 5.5f, 1600, 140, null),
+            sg(UnitTypes.aegires,  SP_SEA_E, 48,  84, 3, 1, 6.0f, 2000, 160, null),
+            sg(UnitTypes.sei,      SP_SEA_W, 50,  82, 2, 2, 6.0f, 1800, 150, null),
+            sg(UnitTypes.antumbra, SP_NW,    52,  84, 2, 2, 6.0f, 1800, 150, null),
+            // W60 Archive Spring Tide Exam — First T5 Vanguards (~362k EHP across 6 fronts)
+            sg(UnitTypes.corvus,   SP_N,     60,  60, 1, 1, 999f, 3500,   0, StatusEffects.boss),
+            sg(UnitTypes.corvus,   SP_SE,    60,  60, 1, 1, 999f, 3500,   0, StatusEffects.boss),
+            sg(UnitTypes.omura,    SP_SEA_N, 60,  60, 1, 1, 999f, 3500,   0, StatusEffects.boss),
+            sg(UnitTypes.omura,    SP_SEA_W, 60,  60, 1, 1, 999f, 3500,   0, StatusEffects.boss),
+            sg(UnitTypes.aegires,  SP_SEA_E, 60,  60, 1, 4, 999f, 3000,   0, null),
+            sg(UnitTypes.antumbra, SP_NE,    60,  60, 1, 4, 999f, 2800,   0, StatusEffects.overdrive),
+            sg(UnitTypes.scepter,  SP_NW,    60,  60, 1, 4, 999f, 2600,   0, null),
 
             // === ACT 4 (W61-W89): Atomic States end-game siege, W75 Blackout Warning, W86-88 breather ===
-            sg(UnitTypes.eclipse, 64,  85, 3, 1, 6.0f, 3200, 220, null),
-            sg(UnitTypes.omura,   65,  85, 3, 1, 6.0f, 3200, 220, null),
-            sg(UnitTypes.reign,   66,  85, 3, 1, 6.0f, 3400, 220, null),
-            sg(UnitTypes.toxopid, 68,  85, 4, 1, 6.0f, 3400, 220, null),
-            sg(UnitTypes.navanax, 70,  85, 4, 1, 6.0f, 3200, 220, null),
-            sg(UnitTypes.corvus,  72,  85, 4, 1, 6.0f, 3000, 200, null),
-            // W75 Blackout Escalation Exam (~480k EHP)
-            sg(UnitTypes.reign,   75,  75, 1, 3, 999f, 5000,   0, StatusEffects.boss),
-            sg(UnitTypes.eclipse, 75,  75, 1, 3, 999f, 5000,   0, StatusEffects.boss),
-            sg(UnitTypes.omura,   75,  75, 1, 3, 999f, 5000,   0, StatusEffects.boss),
-            sg(UnitTypes.toxopid, 75,  75, 1, 2, 999f, 4500,   0, StatusEffects.overdrive),
-            sg(UnitTypes.aegires, 75,  75, 1, 6, 999f, 4000,   0, null),
+            sg(UnitTypes.eclipse,  SP_NE,    64,  85, 3, 1, 6.0f, 3200, 220, null),
+            sg(UnitTypes.omura,    SP_SEA_N, 65,  85, 3, 1, 6.0f, 3200, 220, null),
+            sg(UnitTypes.reign,    SP_N,     66,  85, 3, 1, 6.0f, 3400, 220, null),
+            sg(UnitTypes.toxopid,  SP_NW,    68,  85, 4, 1, 6.0f, 3400, 220, null),
+            sg(UnitTypes.navanax,  SP_SEA_W, 70,  85, 4, 1, 6.0f, 3200, 220, null),
+            sg(UnitTypes.corvus,   SP_SE,    72,  85, 4, 1, 6.0f, 3000, 200, null),
+            // W75 Blackout Escalation Exam (~517k EHP across 7 fronts)
+            sg(UnitTypes.reign,    SP_N,     75,  75, 1, 2, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.reign,    SP_W,     75,  75, 1, 1, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.eclipse,  SP_NE,    75,  75, 1, 2, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.eclipse,  SP_NW,    75,  75, 1, 1, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.omura,    SP_SEA_N, 75,  75, 1, 2, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.omura,    SP_SEA_E, 75,  75, 1, 1, 999f, 5000,   0, StatusEffects.boss),
+            sg(UnitTypes.toxopid,  SP_SE,    75,  75, 1, 2, 999f, 4500,   0, StatusEffects.overdrive),
+            sg(UnitTypes.aegires,  SP_SEA_W, 75,  75, 1, 6, 999f, 4000,   0, null),
             // W86-W88 Pre-Boss Breather (light T4 harassment for rearming)
-            sg(UnitTypes.antumbra,86,  88, 1, 3, 4.0f, 3000, 100, null),
-            sg(UnitTypes.sei,     86,  88, 1, 3, 4.0f, 3000, 100, null),
-            sg(UnitTypes.aegires, 86,  88, 1, 2, 4.0f, 3000, 100, null),
+            sg(UnitTypes.antumbra, SP_NW,    86,  88, 1, 3, 4.0f, 3000, 100, null),
+            sg(UnitTypes.sei,      SP_SEA_E, 86,  88, 1, 3, 4.0f, 3000, 100, null),
+            sg(UnitTypes.aegires,  SP_SEA_N, 86,  88, 1, 2, 4.0f, 3000, 100, null),
 
-            // === WAVE 90 FINAL BOSS: Spring Tide Reclamation Flagship Armada (~950k+ EHP) ===
-            sg(UnitTypes.omura,   90,  90, 1, 4, 999f, 8000,   0, StatusEffects.boss),
-            sg(UnitTypes.navanax, 90,  90, 1, 3, 999f, 8000,   0, StatusEffects.boss),
-            sg(UnitTypes.eclipse, 90,  90, 1, 4, 999f, 8000,   0, StatusEffects.boss),
-            sg(UnitTypes.corvus,  90,  90, 1, 3, 999f, 7000,   0, StatusEffects.boss),
-            sg(UnitTypes.reign,   90,  90, 1, 4, 999f, 8000,   0, StatusEffects.boss),
-            sg(UnitTypes.toxopid, 90,  90, 1, 3, 999f, 7500,   0, StatusEffects.boss),
-            sg(UnitTypes.aegires, 90,  90, 1, 8, 999f, 6000,   0, StatusEffects.overdrive)
+            // === WAVE 90 FINAL BOSS: Spring Tide Reclamation Flagship Armada (~760k EHP + tide WP bonus) ===
+            sg(UnitTypes.omura,    SP_SEA_N, 90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.omura,    SP_SEA_W, 90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.navanax,  SP_SEA_E, 90,  90, 1, 3, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.eclipse,  SP_NE,    90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.eclipse,  SP_NW,    90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.corvus,   SP_SE,    90,  90, 1, 3, 999f, 7000,   0, StatusEffects.boss),
+            sg(UnitTypes.reign,    SP_N,     90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.reign,    SP_W,     90,  90, 1, 2, 999f, 8000,   0, StatusEffects.boss),
+            sg(UnitTypes.toxopid,  SP_NW,    90,  90, 1, 2, 999f, 7500,   0, StatusEffects.boss),
+            sg(UnitTypes.toxopid,  SP_NE,    90,  90, 1, 1, 999f, 7500,   0, StatusEffects.boss),
+            sg(UnitTypes.aegires,  SP_SEA_N, 90,  90, 1, 4, 999f, 6000,   0, StatusEffects.overdrive),
+            sg(UnitTypes.aegires,  SP_SEA_E, 90,  90, 1, 4, 999f, 6000,   0, StatusEffects.overdrive)
         );
         return r;
+    }
+
+    static void verifyBoundWaveSpawns(Rules r) {
+        int totalSpawns = spawner.countSpawns();
+        check(totalSpawns == SPAWNS.length + SEA_SPAWNS.length,
+            "Expected " + (SPAWNS.length + SEA_SPAWNS.length) + " total spawns, got " + totalSpawns);
+        for (SpawnGroup g : r.spawns) {
+            check(!g.type.name.startsWith("dp-"), "DP unit in static spawns: " + g.type.name);
+            check(g.spawn != -1, "Unbound SpawnGroup (would multiply across all " + totalSpawns + " spawns!): " + g.type.name);
+            Tile st = world.tile(Point2.x(g.spawn), Point2.y(g.spawn));
+            check(st != null && st.overlay() == Blocks.spawn,
+                "SpawnGroup " + g.type.name + " bound to non-spawn tile (" + Point2.x(g.spawn) + "," + Point2.y(g.spawn) + ")");
+            if (g.type.naval) {
+                check(st.floor().isDeep(),
+                    "Naval SpawnGroup " + g.type.name + " bound to non-deep tile (" + st.x + "," + st.y + ") floor=" + st.floor().name);
+            } else if (!g.type.flying) {
+                check(!st.floor().isDeep(),
+                    "Ground SpawnGroup " + g.type.name + " bound to deep-water tile (" + st.x + "," + st.y + ")");
+            }
+        }
+        // Audit real WaveSpawner-multiplied counts on key waves
+        int[] checkW = {1, 4, 5, 10, 15, 20, 30, 40, 60, 75, 90};
+        System.out.println("REAL BOUND WAVE AUDIT (" + r.spawns.size + " bound groups, 0 unbound):");
+        for (int w : checkW) {
+            int cnt = 0; double ehp = 0;
+            for (SpawnGroup g : r.spawns) {
+                int n = g.getSpawned(w - 1);
+                if (n <= 0) continue;
+                int mult = (g.spawn == -1) ? totalSpawns : 1;
+                cnt += n * mult;
+                ehp += n * mult * (g.type.health + g.getShield(w - 1));
+            }
+            System.out.printf("  REAL W%02d: units=%-3d ehp=%-9.0f%n", w, cnt, ehp);
+            if (w == 1)  check(cnt == 3, "Expected W01 exactly 3 units, got " + cnt);
+            if (w == 4)  check(cnt <= 16, "Expected W04 <= 16 units, got " + cnt);
+            if (w == 5)  check(cnt <= 18, "Expected W05 <= 18 units, got " + cnt);
+            if (w == 20) check(cnt <= 70, "Expected W20 <= 70 units, got " + cnt);
+            if (w == 90) check(cnt <= 40, "Expected W90 <= 40 units, got " + cnt);
+        }
     }
 
     void verifyConnectivityAndCompliance() {
@@ -1758,7 +1835,13 @@ public class EverlastingCityDraft extends ClientLauncher {
             if (t.overlay() == Blocks.spawn) spawnCount++;
             if (t.build != null && t.build.team == Team.derelict && t.isCenter()) derelictCount++;
         }
-        check(spawnCount == SPAWNS.length, "Expected " + SPAWNS.length + " spawns, got " + spawnCount);
+        check(spawnCount == SPAWNS.length + SEA_SPAWNS.length,
+            "Expected " + (SPAWNS.length + SEA_SPAWNS.length) + " spawns, got " + spawnCount);
+        for (int[] sp : SEA_SPAWNS) {
+            Tile st = world.tile(sp[0], sp[1]);
+            check(st.overlay() == Blocks.spawn && st.floor().isDeep(),
+                "Deep-water naval spawn invalid at (" + sp[0] + "," + sp[1] + ")");
+        }
         for (String req : new String[]{"ore-copper", "ore-lead", "ore-coal", "ore-titanium", "ore-thorium", "ore-scrap"}) {
             check(ores.getOrDefault(req, 0) >= 30, "Insufficient ore " + req + ": " + ores.getOrDefault(req, 0));
         }
@@ -1845,11 +1928,9 @@ public class EverlastingCityDraft extends ClientLauncher {
             "DP assets check failed: size=" + state.data.getAllAssets().size + " missing=" + state.data.getMissingAssets().size);
         check(content.block("dp-Yumu") != null && content.block("dp-warp-gate") != null && content.unit("dp-aleph") != null,
             "Expected DP content loaded from embedded pack");
-        // Verify static tiles & spawns STILL have zero DP blocks/ores/units!
+        // Verify static tiles & spawns STILL have zero DP blocks/ores/units and 100% bound spawns!
         verifyConnectivityAndCompliance();
-        for (SpawnGroup g : reloaded.rules().spawns) {
-            check(!g.type.name.startsWith("dp-"), "DP unit in static spawns: " + g.type.name);
-        }
+        verifyBoundWaveSpawns(reloaded.rules());
         // Populate sampleFord/sampleBar/totalTidalTiles for live tide assertions
         MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
         int runCount = (int)memGet(ctrl, 0);
@@ -1910,24 +1991,10 @@ public class EverlastingCityDraft extends ClientLauncher {
         state.rules.waves = false;
         check(!world.isInvalidMap(), "Invalid map after round-trip");
         verifyConnectivityAndCompliance();
-        // Check static spawns contain zero DP units and print calibrated EHP curve
-        for (SpawnGroup g : reloaded.rules().spawns) {
-            check(!g.type.name.startsWith("dp-"), "DP unit in static spawns: " + g.type.name);
-        }
-        check(reloaded.rules().winWave == 90 && reloaded.rules().spawns.size == 67 && reloaded.rules().lighting,
+        verifyBoundWaveSpawns(reloaded.rules());
+        check(reloaded.rules().winWave == 90 && reloaded.rules().spawns.size == 80 && reloaded.rules().lighting,
             "Unexpected survival rules/spawns: winWave=" + reloaded.rules().winWave + " lighting=" + reloaded.rules().lighting + " spawns=" + reloaded.rules().spawns.size);
-        System.out.println("WAVE CURVE CHECK (static vanilla spawns):");
-        for (int w : new int[]{1, 4, 5, 10, 15, 20, 22, 30, 40, 42, 50, 60, 62, 75, 87, 90}) {
-            int cnt = 0; double ehp = 0;
-            for (SpawnGroup g : reloaded.rules().spawns) {
-                int n = g.getSpawned(w - 1);
-                if (n <= 0) continue;
-                cnt += n;
-                ehp += n * (g.type.health + g.getShield(w - 1));
-            }
-            System.out.printf("  W%02d: units=%-3d ehp=%-9.0f%n", w, cnt, ehp);
-        }
-        System.out.println("ROUND-TRIP PASS: " + mapOut.absolutePath() + " (90 calibrated vanilla waves, 67 spawn groups)");
+        System.out.println("ROUND-TRIP PASS: " + mapOut.absolutePath() + " (90 calibrated vanilla waves, 80 bound spawn groups)");
     }
 
     void startPreview() {
@@ -1942,6 +2009,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         Core.settings.put("bloom", false);
         Core.settings.put("animatedwater", false);
         Core.settings.put("fog", false);
+        Core.settings.put("pauseonminimize", false);
         state.rules.fog = false;
         state.rules.lighting = false;
     }
@@ -2017,20 +2085,38 @@ public class EverlastingCityDraft extends ClientLauncher {
 
         // Force HIGH_TIDE transition and step the real world processor
         memSet(ctrl, 2, 3);
-        for (int i = 0; i < 12000; i++) {
+        int riseTicks = 0;
+        for (int i = 0; i < 4000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
+            riseTicks = i + 1;
             if (memGet(ctrl, 1) == 3) break;
         }
-        check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1));
+        LogicBuild dbgTideWp = (LogicBuild)world.build(WP_X, WP_Y);
+        int dbgPc = dbgTideWp == null ? -1 : (int)dbgTideWp.executor.counter.num();
+        check(memGet(ctrl, 1) == 3, "Tide WP did not reach HIGH_TIDE, state=" + memGet(ctrl, 1) +
+            " wpCounter=" + dbgPc +
+            " ins=" + (dbgTideWp != null && dbgPc >= 0 && dbgPc < dbgTideWp.executor.instructions.length ? dbgTideWp.executor.instructions[dbgPc].getClass().getSimpleName() : "?") +
+            " added=" + (dbgTideWp != null && dbgTideWp.isAdded()) +
+            " enabled=" + (dbgTideWp != null && dbgTideWp.enabled) +
+            " eff=" + (dbgTideWp == null ? -1 : dbgTideWp.efficiency) +
+            " acc=" + (dbgTideWp == null ? -1 : dbgTideWp.accumulator) +
+            " ipt=" + (dbgTideWp == null ? -1 : dbgTideWp.ipt) +
+            " allowUpd=" + (dbgTideWp != null && dbgTideWp.allowUpdate()) +
+            " wpInit=" + (dbgTideWp == null ? -1 : dbgTideWp.executor.optionalVar("initialized").num()) +
+            " wpState=" + (dbgTideWp == null ? -1 : dbgTideWp.executor.optionalVar("state").num()) +
+            " c1[2]=" + memGet(ctrl, 2) +
+            " c1[3]=" + memGet(ctrl, 3) +
+            " frame=" + frame);
+        check(riseTicks <= 2500, "Rising tide took too long at ipt=40: riseTicks=" + riseTicks);
         check((int)memGet(ctrl, 4) == totalTidalTiles, "Expected " + totalTidalTiles + " updated, got " + memGet(ctrl, 4));
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("deep-water"), "Ford did not flood to deep-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("shallow-water"), "Sandbar did not flood to shallow-water");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during rising tide!");
 
         // Step extra ticks so submersion hazard scans through and hits the test drill
-        for (int i = 0; i < 6000; i++) {
+        for (int i = 0; i < 2000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
@@ -2039,6 +2125,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         check(memGet(ctrl, 5) >= 1, "Submersion hazard did not fire during HIGH_TIDE");
         check(drillTile.build == null || drillTile.build.health < initialHp, "Flooded drill did not take submersion damage");
         System.out.println("LIVE HIGH_TIDE PASS: tilesUpdated=" + (int)memGet(ctrl, 4) +
+            ", riseTicks=" + riseTicks +
             ", hazardHits=" + (int)memGet(ctrl, 5) +
             ", drillHp=" + (drillTile.build == null ? 0 : drillTile.build.health) + "/" + initialHp);
         // Remove test drill before clean high-tide screenshot
@@ -2048,18 +2135,56 @@ public class EverlastingCityDraft extends ClientLauncher {
     void verifyReturnToLowTide() {
         MemoryBuild ctrl = (MemoryBuild)world.build(WP_X, CELL_Y);
         Block origBarOre = world.tile(sampleBarX, sampleBarY).overlay();
+        // If DP is loaded, place two @dp-current-generator blocks on flooded high-tide tiles (ford deep-water + sandbar shallow-water)
+        // and verify they survive high-tide submersion hazard (no damage underwater) AND are destroyed on ebb tide!
+        Block curGen = content.block("dp-current-generator");
+        Tile cgFordTile = world.tile(sampleFordX, sampleFordY);
+        Tile cgBarTile = world.tile(sampleBarX, sampleBarY);
+        if (curGen != null) {
+            cgFordTile.setBlock(curGen, Team.sharded, 0);
+            cgBarTile.setBlock(curGen, Team.sharded, 0);
+            float fordHp0 = cgFordTile.build.health;
+            float barHp0 = cgBarTile.build.health;
+            // Step >1 full hazard sweep (~1200 ticks at ipt=40) in HIGH_TIDE so submersion hazard scans past both current-generators without damaging them
+            for (int i = 0; i < 1300; i++) {
+                Time.delta = 1f;
+                state.tick = frame++;
+                logic.update();
+            }
+            check(cgFordTile.build != null && cgFordTile.build.health == fordHp0,
+                "Underwater current-generator on ford took high-tide hazard damage!");
+            check(cgBarTile.build != null && cgBarTile.build.health == barHp0,
+                "Underwater current-generator on sandbar took high-tide hazard damage!");
+        }
         memSet(ctrl, 2, 0);
-        for (int i = 0; i < 12000; i++) {
+        int fallTicks = 0;
+        for (int i = 0; i < 4000; i++) {
             Time.delta = 1f;
             state.tick = frame++;
             logic.update();
+            fallTicks = i + 1;
             if (memGet(ctrl, 1) == 0) break;
         }
+        // Step 5 extra ticks so Building.update() finishes killing any zero-HP current-generators
+        for (int i = 0; i < 5; i++) {
+            Time.delta = 1f;
+            state.tick = frame++;
+            logic.update();
+        }
         check(memGet(ctrl, 1) == 0, "Tide WP did not return to LOW_TIDE, state=" + memGet(ctrl, 1));
+        check(fallTicks <= 2800, "Falling tide took too long at ipt=40: fallTicks=" + fallTicks);
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("sand-water"), "Ford did not recede to sand-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Sandbar did not recede to sand-floor");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during falling tide!");
-        System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4));
+        if (curGen != null) {
+            check(cgFordTile.block() == Blocks.air && cgFordTile.build == null,
+                "Exposed current-generator on receded ford was NOT destroyed! block=" + cgFordTile.block().name);
+            check(cgBarTile.block() == Blocks.air && cgBarTile.build == null,
+                "Exposed current-generator on receded sandbar was NOT destroyed! block=" + cgBarTile.block().name);
+            check((int)memGet(ctrl, 6) >= 2, "Expected ebbDestroyed >= 2, got " + memGet(ctrl, 6));
+            System.out.println("LIVE EBB CURRENT-GENERATOR DESTROY PASS: ebbDestroyed=" + (int)memGet(ctrl, 6));
+        }
+        System.out.println("LIVE LOW_TIDE RETURN PASS: tilesUpdated=" + (int)memGet(ctrl, 4) + ", fallTicks=" + fallTicks);
     }
 
     static void wirePower(Tile a, Tile b) {
@@ -2227,6 +2352,8 @@ public class EverlastingCityDraft extends ClientLauncher {
                 if (world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard) break;
             }
             check(world.tile(PIER_X, PIER_Y).block() == Blocks.coreShard, "Core recovery guard did not restore South Pier core!");
+            stepTicks(10, false);
+            check(memGet(verifyCtrl, 10) == 0, "Core recovery guard must NOT falsely trigger openingPhase! got " + memGet(verifyCtrl, 10));
 
             // 5. Central Concourse Deploy: MUST FIRST smoothly expand mapArea to 448x448 while STAYING DARK, THEN brighten + enable waves!
             world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
@@ -2415,6 +2542,246 @@ public class EverlastingCityDraft extends ClientLauncher {
             check((int)memGet(verifyCtrl, 13) == 1, "Victory flag did not trigger after defeating Wave 90!");
             check(!state.rules.waves, "Expected waves=false after Wave 90 victory");
             System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + (int)memGet(verifyCtrl, 18) + ", wave90Victory=1");
+
+            // 9. Verify Off-Center Core Placement triggers full-map reveal + lighting + white flash (even NOT in central concourse!)
+            logic.reset();
+            var offMap = MapIO.createMap(mapOut, true);
+            world.loadMap(offMap, offMap.rules());
+            state.set(GameState.State.playing);
+            var offCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+            stepTicks(10, false);
+            check(memGet(offCtrl, 10) == 0, "Expected openingPhase=0 before off-center deploy, got " + memGet(offCtrl, 10));
+            // Place a core far off-center (west yard 176, 200 — 54 tiles away from central concourse 224,224)
+            world.tile(176, 200).setBlock(Blocks.coreShard, Team.sharded, 0);
+            stepTicks(12, false);
+            check(memGet(offCtrl, 10) == 1, "Off-center core placement did NOT trigger openingPhase=1! got " + memGet(offCtrl, 10));
+            for (int i = 0; i < 220; i++) {
+                stepTicks(1, false);
+                if (memGet(offCtrl, 10) == 2) break;
+            }
+            check(memGet(offCtrl, 10) == 2, "Off-center core placement did NOT reach openingPhase=2! got " + memGet(offCtrl, 10));
+            stepTicks(10, false);
+            check((int)memGet(offCtrl, 20) == 1 && (int)memGet(offCtrl, 15) == 1,
+                "Off-center core placement did NOT trigger lighting/flash! flashSeq=" + memGet(offCtrl, 20) + " litLevel=" + memGet(offCtrl, 15));
+            System.out.println("LIVE OFF-CENTER CORE LIGHTING PASS: core=(176,200), openPhase=2, flashSeq=1, litLevel=1");
+
+            // 10. Verify MCV Pack + Redeploy right back on South Pier (224, 92) ALSO triggers lighting!
+            var alephType = content.unit("dp-aleph");
+            if (alephType != null) {
+                logic.reset();
+                var mcvMap = MapIO.createMap(mapOut, true);
+                world.loadMap(mcvMap, mcvMap.rules());
+                state.set(GameState.State.playing);
+                var mcvCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+                stepTicks(10, false);
+                // Simulate packing South Pier core into MCV
+                world.tile(PIER_X, PIER_Y).setBlock(Blocks.air);
+                var mcvUnit = alephType.spawn(Team.sharded, PIER_X * 8f, PIER_Y * 8f);
+                stepTicks(10, false);
+                check(memGet(mcvCtrl, 10) == 0, "Packing into MCV must keep openingPhase=0, got " + memGet(mcvCtrl, 10));
+                // Now unpack/place the core right back on South Pier (224, 92) (far from center!)
+                mcvUnit.kill();
+                world.tile(PIER_X, PIER_Y).setBlock(Blocks.coreShard, Team.sharded, 0);
+                stepTicks(12, false);
+                check(memGet(mcvCtrl, 10) == 1, "MCV redeploy on South Pier did NOT trigger openingPhase=1! got " + memGet(mcvCtrl, 10));
+                for (int i = 0; i < 220; i++) {
+                    stepTicks(1, false);
+                    if (memGet(mcvCtrl, 10) == 2) break;
+                }
+                check(memGet(mcvCtrl, 10) == 2, "MCV redeploy on South Pier did NOT reach openingPhase=2! got " + memGet(mcvCtrl, 10));
+                stepTicks(10, false);
+                check((int)memGet(mcvCtrl, 20) == 1 && (int)memGet(mcvCtrl, 15) == 1,
+                    "MCV redeploy on South Pier did NOT trigger lighting! flashSeq=" + memGet(mcvCtrl, 20) + " litLevel=" + memGet(mcvCtrl, 15));
+                System.out.println("LIVE MCV-REDEPLOY-ANYWHERE LIGHTING PASS: core=(224,92), openPhase=2, flashSeq=1, litLevel=1");
+            }
+
+            // 11. Live WaveSpawner test: W01 spawns EXACTLY 3 Flares (zero multi-spawn explosion!), W03 spawns naval Risso ALIVE on deep water!
+            logic.reset();
+            var wMap = MapIO.createMap(mapOut, true);
+            world.loadMap(wMap, wMap.rules());
+            state.rules = wMap.rules();
+            state.rules.waves = true;
+            state.rules.limitMapArea = false;
+            state.set(GameState.State.playing);
+            Groups.unit.clear();
+            state.wave = 1;
+            spawner.spawnEnemies();
+            int w1Crux = 0;
+            for (var u : Groups.unit) if (u.team == Team.crux) w1Crux++;
+            check(w1Crux == 3, "LIVE WaveSpawner W01 expected exactly 3 Flares (bound spawn), got " + w1Crux);
+            Groups.unit.clear();
+            state.wave = 3;
+            spawner.spawnEnemies();
+            int w3RissoInit = 0;
+            int w3Total = 0;
+            for (var u : Groups.unit) {
+                if (u.team == Team.crux) {
+                    w3Total++;
+                    if (u.type == UnitTypes.risso) w3RissoInit++;
+                }
+            }
+            check(w3RissoInit == 4 && w3Total == 7, "LIVE WaveSpawner W03 expected 4 Risso + 3 Flare = 7 total, got risso=" + w3RissoInit + " total=" + w3Total);
+            for (int i = 0; i < 180; i++) {
+                state.rules.waves = true;
+                state.rules.limitMapArea = false;
+                Time.delta = 1f;
+                logic.update();
+            }
+            int w3RissoAlive = 0;
+            for (var u : Groups.unit) if (u.team == Team.crux && u.type == UnitTypes.risso && !u.dead()) w3RissoAlive++;
+            check(w3RissoAlive == 4, "Naval Risso died on land after spawn! alive=" + w3RissoAlive + "/4");
+            System.out.println("LIVE WAVESPAWNER BOUND+NAVAL PASS: W01=" + w1Crux + " flares, W03=" + w3Total + " total (" + w3RissoAlive + "/4 risso alive on deep water)");
+
+            // 12. LIVE MULTIPLAYER CLIENT SYNC TEST (Zero /sync, Stale/Zeroed cell1, Real @client == 1!)
+            // 12a. Host-side capture: deploy core off-center on host -> verify host emits reliable TCP objectiveFlags & sync vars
+            logic.reset();
+            net.reset();
+            var mpHostMap = MapIO.createMap(mapOut, true);
+            world.loadMap(mpHostMap, mpHostMap.rules());
+            state.rules = mpHostMap.rules();
+            state.set(GameState.State.playing);
+            stepTicks(10, false);
+            check(!state.rules.objectiveFlags.contains("ec_open1") && !state.rules.objectiveFlags.contains("ec_open2"),
+                "Host must start with ec_open1/ec_open2 unset");
+            check(state.rules.objectiveFlags.contains("ec_tlow"), "Host tide WP must set ec_tlow=true at start");
+            world.tile(176, 200).setBlock(Blocks.coreShard, Team.sharded, 0);
+            for (int i = 0; i < 240; i++) {
+                stepTicks(1, false);
+                if (state.rules.objectiveFlags.contains("ec_open2") && state.rules.objectiveFlags.contains("ec_flash1")) break;
+            }
+            check(state.rules.objectiveFlags.contains("ec_open1"), "Host did not emit ec_open1 flag");
+            check(state.rules.objectiveFlags.contains("ec_open2"), "Host did not emit ec_open2 flag");
+            check(state.rules.objectiveFlags.contains("ec_flash1"), "Host did not emit ec_flash1 flag");
+            LogicBuild mpHostWp = (LogicBuild)world.build(9, 5);
+            double syncedDeployPos = mpHostWp.executor.optionalVar("deployPos").num();
+            check((int)syncedDeployPos == ((176 << 10) | 200),
+                "Host deployPos mismatch: expected " + ((176 << 10) | 200) + ", got " + (int)syncedDeployPos);
+
+            // 12b. Connected Multiplayer Client (@client == 1) with STALE/ZEROED cell1 (no /sync!)
+            logic.reset();
+            var mpClientMap = MapIO.createMap(mapOut, true);
+            world.loadMap(mpClientMap, mpClientMap.rules());
+            state.rules = mpClientMap.rules();
+            state.rules.waves = false;
+            state.rules.lighting = true;
+            state.set(GameState.State.playing);
+            var cliUnit = UnitTypes.alpha.spawn(Team.sharded, (CX - 6f) * 8f, (CY - 6f) * 8f);
+            player.team(Team.sharded);
+            player.unit(cliUnit);
+            player.set(cliUnit);
+            player.locale = "zh_CN";
+            player.add();
+            renderer.setScale(zLight);
+            renderer.camerascale = zLight;
+            Core.camera.position.set(CX * 8f, CY * 8f);
+            Core.camera.resize(Core.graphics.getWidth() / zLight, Core.graphics.getHeight() / zLight);
+            Core.camera.update();
+            // Switch Vars.net into REAL multiplayer client mode (@client == 1, net.client() == true)!
+            net.setClientConnected();
+            check(net.client() && !net.server(), "Failed to enter multiplayer client mode");
+            MemoryBuild cliCtrl = (MemoryBuild)world.build(WP_X, CELL_Y);
+            // Zero out shared state slots in client cell1 to simulate completely unsynced world-cell
+            for (int s = 1; s <= 20; s++) memSet(cliCtrl, s, 0);
+            LogicBuild cliStoryWp = (LogicBuild)world.build(6, 5);
+            LogicBuild cliHostWp = (LogicBuild)world.build(9, 5);
+            LogicBuild cliTideWp = (LogicBuild)world.build(4, 5);
+            // Wait for 5s incoming-call intro on client (320 ticks)
+            stepTicks(320, false);
+            check(!state.rules.waves, "Client waves must stay false before ec_open2");
+            check(state.rules.ambientLight.a >= 0.70f, "Client ambientLight must stay dark before ec_open2, got " + state.rules.ambientLight.a);
+            check(world.tile(211, 211).build.team == Team.derelict, "Client plaza illuminator should start derelict");
+            check(cliStoryWp.executor.optionalVar("connected").num() == 1, "Client Adjutant HUD did not finish connecting");
+
+            // Deliver ONLY real server->client packets (SetFlag + SyncVariable) — NEVER touching cell1!
+            LExecutor.syncVariable(cliHostWp, cliHostWp.executor.optionalVar("deployPos").id, syncedDeployPos);
+            LExecutor.setFlag("ec_open1", true);
+            stepTicks(10, false);
+            check(memGet(cliCtrl, 10) == 0, "Sanity: client cell1[10] must remain stale 0");
+            LExecutor.setFlag("ec_open2", true);
+            LExecutor.setFlag("ec_flash1", true);
+            stepTicks(3, false);
+            // Immediate verification: waves=true, ambient flash surge <= 0.12, plaza illuminators -> sharded, story flash triggered!
+            check(state.rules.waves, "Client did NOT enable waves on ec_open2 without /sync!");
+            check(state.rules.ambientLight.a <= 0.15f, "Client did NOT trigger bright ambient flash on ec_open2! a=" + state.rules.ambientLight.a);
+            check(world.tile(211, 211).build.team == Team.sharded && world.tile(237, 237).build.team == Team.sharded,
+                "Client plaza illuminators did NOT flip to @sharded without /sync!");
+            // Step 70 ticks so ambient settles to litLevel=1 (~0.56) and story-wp debounces into Scene 20
+            stepTicks(70, false);
+            check(state.rules.ambientLight.a >= 0.48f && state.rules.ambientLight.a <= 0.62f,
+                "Client ambientLight did not settle to litLevel=1 (~0.56), got " + state.rules.ambientLight.a);
+            check((int)cliStoryWp.executor.optionalVar("lastFlashSeq").num() == 1,
+                "Client story-wp did NOT trigger white flash quad! lastFlashSeq=" + cliStoryWp.executor.optionalVar("lastFlashSeq").num());
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 20,
+                "Client story-wp did NOT trigger Scene 20 (grid lit) without /sync! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+            check(memGet(cliCtrl, 10) == 0 && memGet(cliCtrl, 20) == 0, "Sanity: client cell1 stayed 0 throughout!");
+
+            // Deliver NW ruin repair flag ec_rnw -> client flips NW ruin buildings to @sharded, brightens ambient, triggers Scene 10!
+            check(world.tile(NW_X, NW_Y).build.team == Team.derelict, "Client NW thermal-generator should start derelict");
+            LExecutor.setFlag("ec_rnw", true);
+            stepTicks(30, false);
+            check(world.tile(NW_X, NW_Y).build.team == Team.sharded, "Client NW ruin did NOT flip to @sharded without /sync!");
+            check(state.rules.ambientLight.a < 0.50f, "Client ambientLight did not brighten for litLevel=2, got " + state.rules.ambientLight.a);
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 10,
+                "Client story-wp did NOT trigger Scene 10 (NW ruin relit) without /sync! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+
+            // Deliver synced tideSync (HIGH TIDE state=3, remSec=142 -> (142<<3)|3 = 1139) -> client mission HUD updates!
+            int highTidePacked = (142 << 3) | 3;
+            LExecutor.syncVariable(cliTideWp, cliTideWp.executor.optionalVar("tideSync").id, (double)highTidePacked);
+            LExecutor.setFlag("ec_thigh", true);
+            stepTicks(10, false);
+            check(state.rules.mission != null && state.rules.mission.contains("高潮") && state.rules.mission.contains("142"),
+                "Client tide mission HUD did NOT sync from tideSync! mission=" + state.rules.mission);
+
+            // Verify broadcast-wp activates on client without /sync when an enemy approaches a core!
+            world.tile(CX, CY).setBlock(Blocks.coreShard, Team.sharded, 0);
+            stepTicks(500, false); // Let Scene 10 close to idle
+            var cliEnemy = UnitTypes.flare.spawn(Team.crux, (CX + 8f) * 8f, (CY + 8f) * 8f);
+            cliEnemy.vel.set(0f, 0f);
+            stepTicks(60, false);
+            check((int)cliStoryWp.executor.optionalVar("extMode").num() == 1,
+                "Client broadcast-wp did NOT fire without /sync! extMode=" + cliStoryWp.executor.optionalVar("extMode").num());
+
+            // Deliver victory flag ec_win -> client turns waves=false and triggers Scene 19!
+            LExecutor.setFlag("ec_win", true);
+            stepTicks(30, false);
+            check(!state.rules.waves, "Client did NOT disable waves on ec_win!");
+            check((int)cliStoryWp.executor.optionalVar("scene").num() == 19,
+                "Client story-wp did NOT trigger Scene 19 (victory)! scene=" + cliStoryWp.executor.optionalVar("scene").num());
+            System.out.println("LIVE MULTIPLAYER CLIENT SYNC PASS (ZERO /sync, STALE cell1): openPhase->waves+flash+lights+Scene20, NW ruin->@sharded+Scene10, tideSync->mission, broadcast->extMode, victory->Scene19!");
+
+            // 12c. MID-GAME LATE-JOINER TEST: client joins AFTER ec_open2 + ec_rnw + ec_ftide + ec_w40 are ALREADY set
+            net.reset();
+            logic.reset();
+            var lateMap = MapIO.createMap(mapOut, true);
+            world.loadMap(lateMap, lateMap.rules());
+            state.rules = lateMap.rules();
+            state.rules.waves = false;
+            state.rules.lighting = true;
+            state.rules.objectiveFlags.add("ec_open1");
+            state.rules.objectiveFlags.add("ec_open2");
+            state.rules.objectiveFlags.add("ec_flash1");
+            state.rules.objectiveFlags.add("ec_rnw");
+            state.rules.objectiveFlags.add("ec_ftide");
+            state.rules.objectiveFlags.add("ec_w40");
+            state.set(GameState.State.playing);
+            var lateUnit = UnitTypes.alpha.spawn(Team.sharded, (CX - 6f) * 8f, (CY - 6f) * 8f);
+            player.team(Team.sharded);
+            player.unit(lateUnit);
+            player.set(lateUnit);
+            player.locale = "zh_CN";
+            player.add();
+            net.setClientConnected();
+            LogicBuild lateStoryWp = (LogicBuild)world.build(6, 5);
+            stepTicks(25, false);
+            check(state.rules.waves, "Late joiner did not sync waves=true");
+            check(state.rules.ambientLight.a >= 0.42f && state.rules.ambientLight.a <= 0.52f,
+                "Late joiner ambientLight should start directly at litLevel=2 (~0.47) without dark flash, got " + state.rules.ambientLight.a);
+            check((int)lateStoryWp.executor.optionalVar("connected").num() == 1, "Late joiner should skip incoming call");
+            check((int)lateStoryWp.executor.optionalVar("visible").num() == 0,
+                "Late joiner should NOT replay stale scenes! scene=" + lateStoryWp.executor.optionalVar("scene").num());
+            check((int)lateStoryWp.executor.optionalVar("lastFlashSeq").num() == 1, "Late joiner should NOT replay old white flash");
+            net.reset();
+            System.out.println("LIVE MULTIPLAYER LATE-JOINER PASS: waves=true, settled litLevel=2 alpha=" + state.rules.ambientLight.a + ", zero stale scene/flash replay!");
             System.exit(0);
         }
     }
