@@ -18,7 +18,7 @@
   "itemCapacity": 48,
   "liquidCapacity": 30.0,
   "craftTime": 4800.0,
-  "warmupSpeed": 0.02,
+  "warmupSpeed": 0.001,
   "warmupRate": 0.015,
   "heatOutput": 15.0,
   "ambientSound": "loopFlux",
