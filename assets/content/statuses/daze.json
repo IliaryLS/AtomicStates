@@ -1,0 +1,26 @@
+{
+  "credit": "DP-原子物态",
+  "databaseTag": "default",
+  "generateIcons": false,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "color": "b67dff",
+  "speedMultiplier": -1,
+  "parentizeApplyEffect": true,
+  "applyEffect": {
+    "type": "WaveEffect",
+    "sides": 4,
+    "sizeFrom": 14,
+    "sizeTo": 4,
+    "strokeFrom": 0.5,
+    "strokeTo": 1.6,
+    "rotation": 45,
+    "lifetime": 12,
+    "colorFrom": "b67dffcf",
+    "colorTo": "f0dcff00",
+    "lightOpacity": 0.16,
+    "followParent": true
+  }
+}
