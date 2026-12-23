@@ -1,0 +1,18 @@
+{
+  "type": "Floor",
+  "credit": "DP-原子物态",
+  "variants": 3,
+  "isLiquid": true,
+  "cacheLayer": "water",
+  "drownTime": 0,
+  "liquidDrop": "water",
+  "liquidMultiplier": 0.9,
+  "speedMultiplier": 0.78,
+  "status": "wet",
+  "statusDuration": 90,
+  "mapColor": "4c6f82",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false
+}
