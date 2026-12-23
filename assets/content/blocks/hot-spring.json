@@ -11,7 +11,7 @@
   "status": "wet",
   "statusDuration": 120,
   "attributes": {
-    "heat": 0.45
+    "heat": 0.5
   },
   "emitLight": true,
   "lightRadius": 24,
