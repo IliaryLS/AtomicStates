@@ -12,5 +12,7 @@
   "shownPlanets": [
     "serpulo"
   ],
-  "hideDetails": false
+  "hideDetails": false,
+  "customShadow": true,
+  "obstructsLight": false
 }
