@@ -13,7 +13,7 @@
 setrate 100
 
 jump L_host equal @client 0
-end
+jump L_client always 0 0
 
 L_host:
 jump L_ready equal initDone 1
@@ -27,6 +27,7 @@ set bonusTotal 0
 write 0 cell1 16
 write 0 cell1 17
 write 0 cell1 18
+setflag "ec_win" false
 
 # 1. 开局检测 DP 内容包并动态注入天然多诺矿脉（静态 .msav 零 DP 矿物）
 jump L_ready strictEqual @dp-ore-doralia null
@@ -180,8 +181,30 @@ jump L_end greaterThan cruxLeft 0
 
 set victoryDone 1
 write 1 cell1 13
+setflag "ec_win" true
 setrule waves false
 # 全城复明庆典灯浪 + 守望-04 终局日志
+effect wave 224 224 14 %c9d9df
+effect wave 224 224 10 %dca659
+playsound false @sfx-wave 1.0 1.25 0 224 224 0
+print "[#c9d9df][守望-04][] 外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。"
+message announce 8 msgOk
+printflush null
+end
+
+# 多人联机客户端镜像分支（@client == 1）：收到 ec_win 即时停波并播放通关庆典与守望-04 终局日志
+L_client:
+jump L_c_ready equal cInit 1
+set cInit 1
+getflag cWin "ec_win"
+jump L_c_ready equal cWin 0
+setrule waves false
+L_c_ready:
+jump L_end equal cWin 1
+getflag fWin "ec_win"
+jump L_end equal fWin 0
+set cWin 1
+setrule waves false
 effect wave 224 224 14 %c9d9df
 effect wave 224 224 10 %dca659
 playsound false @sfx-wave 1.0 1.25 0 224 224 0
