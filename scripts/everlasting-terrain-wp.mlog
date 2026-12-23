@@ -1,0 +1,77 @@
+# everlasting-terrain-wp.mlog — One-shot host-side organic terrain & flora RLE decoder
+# Reads 30-bit RLE runs (kind[0..3] | len[4..11] | x0[12..20] | y[21..29]) from linked world-cells.
+# Safe for multiplayer (host-only setblock) & map sites (0 static dp-* tiles; skips cleanly without DP).
+setrate 1000
+jump L_done equal @client 1
+jump L_done strictEqual @dp-hot-spring null
+set li 0
+L_bank:
+jump L_done greaterThanEq li @links
+getlink bank li
+set idx 0
+L_slot:
+jump L_next_bank greaterThanEq idx 512
+read v bank idx
+jump L_next_bank equal v 0
+op and kind v 15
+op shr t1 v 4
+op and len t1 255
+op shr t2 v 12
+op and x0 t2 511
+op shr t3 v 21
+op and y t3 511
+op add x1 x0 len
+set x x0
+jump L_k0 equal kind 0
+jump L_k1 equal kind 1
+jump L_k2 equal kind 2
+jump L_k3 equal kind 3
+jump L_k4 equal kind 4
+jump L_k5 equal kind 5
+jump L_k6 equal kind 6
+jump L_k7 equal kind 7
+jump L_k8 equal kind 8
+set tgt @dp-wild-tuft
+jump L_rb always 0 0
+L_k0:
+set tgt @dp-hot-spring
+jump L_rf always 0 0
+L_k1:
+set tgt @dp-weathered-paving
+jump L_rf always 0 0
+L_k2:
+set tgt @dp-overgrown-plaza
+jump L_rf always 0 0
+L_k3:
+set tgt @dp-submerged-tile
+jump L_rf always 0 0
+L_k4:
+set tgt @dp-weathered-deck
+L_rf:
+setblock floor tgt x y @derelict 0
+op add x x 1
+jump L_rf lessThan x x1
+op add idx idx 1
+jump L_slot always 0 0
+L_k5:
+set tgt @dp-ruined-parapet
+jump L_rb always 0 0
+L_k6:
+set tgt @dp-coastal-tree
+jump L_rb always 0 0
+L_k7:
+set tgt @dp-blossom-tree
+jump L_rb always 0 0
+L_k8:
+set tgt @dp-ruin-flowers
+L_rb:
+setblock block tgt x y @derelict 0
+op add x x 1
+jump L_rb lessThan x x1
+op add idx idx 1
+jump L_slot always 0 0
+L_next_bank:
+op add li li 1
+jump L_bank always 0 0
+L_done:
+stop
