@@ -15,10 +15,10 @@
   "liquidCapacity": 80,
   "craftTime": 120,
   "warmupSpeed": 0.015,
-  "baseEfficiency": 1.0,
+  "baseEfficiency": 1,
   "attribute": "heat",
-  "boostScale": 0.2962963,
-  "maxBoost": 2.0,
+  "boostScale": 0.11111111,
+  "maxBoost": 1,
   "outputLiquid": {
     "liquid": "slag",
     "amount": 0.3
@@ -28,23 +28,23 @@
     "interp": "smoother",
     "sizeInterp": "slope",
     "particles": 3,
-    "length": 15.0,
-    "lifetime": 150.0,
-    "sizeFrom": 1.0,
-    "sizeTo": 8.0,
-    "colorFrom": "ff9a5230",
-    "colorTo": "ffd8b000",
+    "length": 15,
+    "lifetime": 150,
+    "sizeFrom": 1,
+    "sizeTo": 4,
+    "colorFrom": "ffffff26",
+    "colorTo": "ffffff00",
     "lightColor": "00000000",
-    "lightScl": 0.0
+    "lightScl": 0
   },
-  "updateEffectChance": 0.06,
-  "updateEffectSpread": 6.0,
+  "updateEffectChance": 0.055,
+  "updateEffectSpread": 6,
   "craftEffect": {
     "type": "MultiEffect",
     "effects": [
       {
         "type": "ParticleEffect",
-        "particles": 8,
+        "particles": 7,
         "length": 15,
         "baseLength": 2,
         "lifetime": 38,
@@ -58,16 +58,16 @@
       {
         "type": "WaveEffect",
         "lifetime": 30,
-        "sizeFrom": 2.0,
-        "sizeTo": 11.0,
-        "strokeFrom": 2.0,
-        "strokeTo": 0.0,
+        "sizeFrom": 2,
+        "sizeTo": 11,
+        "strokeFrom": 2,
+        "strokeTo": 0,
         "colorFrom": "ffa166ff",
         "colorTo": "c9413288"
       },
       {
         "type": "ParticleEffect",
-        "particles": 6,
+        "particles": 5,
         "line": true,
         "length": 18,
         "baseLength": 3,
@@ -81,15 +81,15 @@
       },
       {
         "type": "ParticleEffect",
-        "particles": 4,
+        "particles": 3,
         "length": 12,
         "baseLength": 2,
         "lifetime": 46,
         "interp": "pow2Out",
-        "sizeFrom": 2.5,
-        "sizeTo": 5.8,
-        "colorFrom": "f0f4f8aa",
-        "colorTo": "b0bac000"
+        "sizeFrom": 1.8,
+        "sizeTo": 4.2,
+        "colorFrom": "ffffffaa",
+        "colorTo": "ffffff00"
       }
     ]
   },
@@ -98,6 +98,15 @@
     "type": "DrawMulti",
     "drawers": [
       {
+        "type": "DrawRegion",
+        "suffix": "-bottom"
+      },
+      {
+        "type": "DrawLiquidRegion",
+        "drawLiquid": "slag",
+        "suffix": "-liquid"
+      },
+      {
         "type": "DrawPistons",
         "suffix": "",
         "sides": 1,
@@ -105,11 +114,6 @@
         "sinMag": 0.14,
         "sinScl": 0.7,
         "lenOffset": -0.07
-      },
-      {
-        "type": "DrawLiquidRegion",
-        "drawLiquid": "slag",
-        "suffix": "-liquid"
       },
       {
         "type": "DrawRegion",
