@@ -113,22 +113,13 @@
       {
         "type": "DrawBubbles",
         "color": "ffd280ff",
-        "amount": 12,
+        "amount": 15,
         "sides": 6,
-        "spread": 3.6,
-        "radius": 0.85,
+        "spread": 7.5,
+        "radius": 2.4,
         "timeScl": 45,
         "recurrence": 4,
         "strokeMin": 0.3
-      },
-      {
-        "type": "DrawPistons",
-        "suffix": "-piston",
-        "sides": 4,
-        "sinMag": 2.0,
-        "sinScl": 4.5,
-        "lenOffset": -1.5,
-        "sideOffset": 0
       },
       {
         "type": "DrawDefault"
@@ -136,19 +127,20 @@
       {
         "type": "DrawGlowRegion",
         "suffix": "-glow",
-        "color": "ffad5bff",
-        "alpha": 0.60
+        "color": "ff8a47ff",
+        "alpha": 1.0,
+        "glowIntensity": 0.55
       },
       {
         "type": "DrawParticles",
         "color": "ff9a52",
-        "alpha": 0.75,
-        "poly": true,
+        "alpha": 0.25,
+        "poly": false,
         "blending": "normal",
-        "particles": 12,
-        "particleLife": 60.0,
-        "particleRad": 6.0,
-        "particleSize": 0.8,
+        "particles": 22,
+        "particleLife": 150.0,
+        "particleRad": 17.0,
+        "particleSize": 8.0,
         "particleInterp": "smoother",
         "particleSizeInterp": "slope",
         "fadeMargin": 0.35,
