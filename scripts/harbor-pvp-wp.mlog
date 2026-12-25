@@ -14,19 +14,19 @@ control enabled switch1 0 0 0 0
 
 L_ui_init:
 makemarker text 4001 80 272 true
-print "[#8abcd1]重建四队核心"
+print "[#8abcd1]重建核心"
 setmarker flushText 4001 0 0 0
 setmarker fontSize 4001 1.0 0 0
 setmarker drawLayer 4001 87 0 0
 
 makemarker text 4002 96 272 true
-print "[#f25555]清空战场与单位"
+print "[#f25555]清空战场"
 setmarker flushText 4002 0 0 0
 setmarker fontSize 4002 1.0 0 0
 setmarker drawLayer 4002 87 0 0
 
 makemarker text 4003 112 272 true
-print "[#ffd37f]切换核心规格"
+print "[#ffd37f]核心规格"
 setmarker flushText 4003 0 0 0
 setmarker fontSize 4003 1.0 0 0
 setmarker drawLayer 4003 87 0 0

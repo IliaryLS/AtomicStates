@@ -66,7 +66,7 @@ L_sp_r4:
 
 # HUB Console title (2005)
 makemarker text 2005 227 267.3 true
-print "[#8abcd1]避风港 · 全息规则控制台[]  (左键调参 | Ping参数行直输数值)"
+print "[#8abcd1]规则控制台"
 setmarker flushText 2005 0 0 0
 setmarker fontSize 2005 1.12 0 0
 setmarker drawLayer 2005 87 0 0
@@ -91,7 +91,7 @@ jump L_se_trk always 0 0
 L_se_lbls:
 # Static labels for Range Panel, Unit Picker arrows, Status arrows & bottom divider buttons
 makemarker text 5002 306.5 153.0 true
-print "[#f25555]重置靶场"
+print "[#f25555]重置"
 setmarker flushText 5002 0 0 0
 setmarker fontSize 5002 0.9 0 0
 setmarker drawLayer 5002 87 0 0
@@ -205,7 +205,7 @@ setmarker fontSize 5003 0.85 0 0
 setmarker drawLayer 5003 87 0 0
 
 makemarker text 5004 298.5 146.3 true
-print "[#ff9a52]黄金角群靶: 关"
+print "[#ff9a52]群靶: 关"
 setmarker flushText 5004 0 0 0
 setmarker fontSize 5004 0.88 0 0
 setmarker drawLayer 5004 87 0 0
@@ -241,7 +241,7 @@ setmarker fontSize 5021 0.85 0 0
 setmarker drawLayer 5021 87 0 0
 
 makemarker text 5058 298.5 131.6 true
-print "[#ffb6c1]DPS 遥测[] | 存活:0 一击死:0"
+print "[#ffb6c1]DPS[] | 存活:0 击杀:0"
 setmarker flushText 5058 0 0 0
 setmarker fontSize 5058 0.95 0 0
 setmarker drawLayer 5058 87 0 0
@@ -253,7 +253,7 @@ setmarker fontSize 5059 0.80 0 0
 setmarker drawLayer 5059 87 0 0
 
 makemarker text 5106 298.5 114.6 true
-print "[#8abcd1]选单位 1/4: 原版经典"
+print "[#8abcd1]1/4 原版 I"
 setmarker flushText 5106 0 0 0
 setmarker fontSize 5106 0.85 0 0
 setmarker drawLayer 5106 87 0 0
@@ -324,13 +324,13 @@ setmarker color 5139 %ffffff00 0 0
 setmarker drawLayer 5139 87 0 0
 
 makemarker text 5126 307.5 166.9 true
-print "[#8abcd1]Ping输状态"
+print "[#8abcd1]Ping状态"
 setmarker flushText 5126 0 0 0
 setmarker fontSize 5126 0.78 0 0
 setmarker drawLayer 5126 87 0 0
 
 makemarker text 5128 298.5 164.4 true
-print "[#ffd37f]1/3 增益 | 已选:0"
+print "[#ffd37f]1/3 增益 (0)"
 setmarker flushText 5128 0 0 0
 setmarker fontSize 5128 0.78 0 0
 setmarker drawLayer 5128 87 0 0
@@ -722,7 +722,7 @@ op add tx gx0 18
 op add ty gy1 -1.5
 setmarker pos mid tx ty 0
 op add gnum gi 1
-print "[#c0ceff]归档展台 #0"
+print "[#c0ceff]展台 #0"
 print gnum
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.3 0 0
@@ -734,7 +734,7 @@ jump L_gal_loop always 0 0
 L_labels:
 op add mid mid 1
 makemarker text mid 224 236.5 true
-print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 v3.4 (448×448)"
+print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.85 0 0
 setmarker drawLayer mid 87 0 0
@@ -742,21 +742,21 @@ setmarker drawLayer mid 87 0 0
 # HUB illuminators & backup eraser switch tooltips
 op add mid mid 1
 makemarker text mid 198 269.2 true
-print "[#8abcd1]全场照明灯[]\n统一配色/亮度\n纯黑=全关灯"
+print "[#8abcd1]全场照明"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.80 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 198 260.8 true
-print "[#ffd37f]环境光照灯[]\n调亮度调昼夜\n纯白/透明=常亮"
+print "[#ffd37f]环境光"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 198 244.2 true
-print "[#80e8ff]擦除开关"
+print "[#80e8ff]擦除"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.78 0 0
 setmarker drawLayer mid 87 0 0
@@ -764,28 +764,28 @@ setmarker drawLayer mid 87 0 0
 # NW PvP labels
 op add mid mid 1
 makemarker text mid 55.5 424 true
-print "[#f25555]P1 · 红队 (2) PvP[]\n进入自动切队"
+print "[#f25555]P1 · 红队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 424 true
-print "[#a27ce5]P2 · 紫队 (3) PvP[]\n进入自动切队"
+print "[#a27ce5]P2 · 紫队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 55.5 344 true
-print "[#6c87fd]P3 · 蓝队 (5) PvP[]\n进入自动切队"
+print "[#6c87fd]P3 · 蓝队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 344 true
-print "[#e05438]P4 · 瘤队 (6) PvP[]\n进入自动切队"
+print "[#e05438]P4 · 瘤队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
 setmarker drawLayer mid 87 0 0
@@ -800,53 +800,53 @@ setmarker drawLayer mid 87 0 0
 # SW General Bay labels & clear switch tooltips
 op add mid mid 1
 makemarker text mid 55.5 168 true
-print "[#ffd37f]B1 · 公共研究舱 (1队)"
+print "[#ffd37f]B1 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 168 true
-print "[#ffd37f]B2 · 公共研究舱 (1队)"
+print "[#ffd37f]B2 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 55.5 88 true
-print "[#ffd37f]B3 · 公共研究舱 (1队)"
+print "[#ffd37f]B3 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 88 true
-print "[#ffd37f]B4 · 公共研究舱 (1队)"
+print "[#ffd37f]B4 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 93 137.4 true
-print "[#ffd37f]清舱(15s)"
+print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 137.4 true
-print "[#ffd37f]清舱(15s)"
+print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 93 57.4 true
-print "[#ffd37f]清舱(15s)"
+print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 57.4 true
-print "[#ffd37f]清舱(15s)"
+print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
@@ -854,26 +854,26 @@ setmarker drawLayer mid 87 0 0
 # W/E Cross-Map Banners
 op add mid mid 1
 makemarker text mid 118 263 true
-print "[#8abcd1]W · 跨区联调港 (40×40 深水港池 | 距东区 256 格)"
+print "[#8abcd1]W · 西港 (距东 256)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.5 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 226.4 true
-print "[#8abcd1]清港(15s)"
+print "[#8abcd1]清港"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 352 263 true
-print "[#8abcd1]E · 跨区远距联调场 (距西港 256 格)"
+print "[#8abcd1]E · 东场 (距西 256)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.5 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 274 226.4 true
-print "[#8abcd1]清场(15s)"
+print "[#8abcd1]清场"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
@@ -881,33 +881,33 @@ setmarker drawLayer mid 87 0 0
 # N Thermal, Single Growth Plot, and Containment Bay
 op add mid mid 1
 makemarker text mid 203 341 true
-print "[#80e8ff]温泉热源池 (dp-hot-spring)"
+print "[#80e8ff]温泉热源"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.2 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 237.5 310.5 true
-print "[#54d67d]多诺自然生长观察区[]\n(痕量→贫瘠→常规→富矿)"
+print "[#54d67d]多诺观察区"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.15 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 237 290.8 true
-print "[#54d67d]重置观察区"
+print "[#54d67d]重置"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.85 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 224 420.5 true
-print "[#ff9a52]活化多诺生态隔离舱[] (总控默认关闭)"
+print "[#ff9a52]活化多诺隔离舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.35 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 220 360.5 true
-print "[#ff9a52]净化重置"
+print "[#ff9a52]净化"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.85 0 0
 setmarker drawLayer mid 87 0 0
@@ -915,68 +915,54 @@ setmarker drawLayer mid 87 0 0
 # NE C1..C4 switch hints
 op add mid mid 1
 makemarker text mid 282 351.8 true
-print "[#6063d9]保核清舱"
+print "[#6063d9]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.8 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 362 351.8 true
-print "[#bf5c09]保核清舱"
+print "[#bf5c09]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.8 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 282 271.8 true
-print "[#6818a3]保核清舱"
+print "[#6818a3]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.8 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 362 271.8 true
-print "[#3ab651]保核清舱"
+print "[#3ab651]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.8 0 0
 setmarker drawLayer mid 87 0 0
 
-# SE Range v3.3 Equal 2-Way Banners & Ping Input Hint
+# SE Range Equal 2-Way Banners
 op add mid mid 1
 makemarker text mid 376 166.5 true
-print "[accent]靶道 1 · 综合单位标靶 (固定/移动/群靶 + 徽标选单位 + 叠加状态/Ping输入 + 当前/均值/峰值DPS)"
+print "[accent]单位靶区"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.05 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
-makemarker text mid 279.0 158.0 true
-print "[#8abcd1]载荷路由\n选单位"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.68 0 0
-setmarker drawLayer mid 87 0 0
-
-op add mid mid 1
-makemarker text mid 298.5 170.1 true
-print "[#ffd37f]点击叠加状态[] | [#8abcd1]Ping面板直输状态/数值/页码"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.72 0 0
-setmarker drawLayer mid 87 0 0
-
-op add mid mid 1
 makemarker text mid 313 90.5 true
-print "[#ffd37f]靶道 2 · 自定义标靶左区 (友军1队 放炮台/测试机)"
+print "[#ffd37f]自定义靶 · 友军"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 390 90.5 true
-print "[#f25555]靶道 2 · 自定义标靶右区 (进入/放置建筑均自动切红2队)"
+print "[#f25555]自定义靶 · 敌军"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 379 43.0 true
-print "[#ffa048]7×7 沥青烈火场[]\n[white]射击油面即可自动点火"
+print "[#ffa048]射击点火"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.95 0 0
 setmarker drawLayer mid 87 0 0

@@ -172,7 +172,7 @@ jump L_mk_labels always 0 0
 # Ambient light status text in Right Col Row 5 (2075) — fixed: reachable label!
 L_mk_amb_lbl:
 makemarker text 2075 239 251.6 true
-print "[#80e8ff]光影: 常亮(关)"
+print "[#80e8ff]光影: 关"
 setmarker flushText 2075 0 0 0
 setmarker fontSize 2075 0.9 0 0
 setmarker drawLayer 2075 87 0 0
@@ -889,20 +889,20 @@ packcolor ambOut ambR ambG ambB ambA
 setrule lighting 1 0 0 0 0
 setrule ambientLight ambOut 0 0 0 0
 jump L_amb_txt_cust equal ambMode 2
-print "[#ffd37f]光影: 暗度 "
+print "[#ffd37f]光影: "
 print ambPct
 print "%"
 setmarker flushText 2075 0 0 0
 jump L_chk_apply always 0 0
 L_amb_txt_cust:
-print "[#c0ceff]光影: 自定义 "
+print "[#c0ceff]光影: 自定 "
 print ambPct
 print "%"
 setmarker flushText 2075 0 0 0
 jump L_chk_apply always 0 0
 L_amb_draw_off:
 setrule lighting 0 0 0 0 0
-print "[#80e8ff]光影: 常亮(关)"
+print "[#80e8ff]光影: 关"
 setmarker flushText 2075 0 0 0
 
 L_chk_apply:

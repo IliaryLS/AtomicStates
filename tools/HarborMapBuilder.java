@@ -231,13 +231,10 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("name", isWp ? "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港(世处版)" : "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港");
         tags.put("author", "Iliary & AtomicStates");
         tags.put("description",
-            "[#8abcd1]原子物态 · 避风港 v3.4（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
-            "· 西北 P1~P4：4 队 PvP 区（红2/紫3/蓝5/瘤6，宽滞回切队 + 单次本地特效，Ping 核心规格可直输 1~3）\n" +
-            "· 东北 C1~C4：4 座单人独占隔离蓝图区（10~13 队，不可摧毁核心，Ping 可直输核心 1~4 与物品数量）\n" +
-            "· 西南 B1~B4 & W/E：公共研究舱（清场 15s 标红倒计时，光标悬停提示，左键点击可阻止，开关本地即时回弹）\n" +
-            "· 中央广场：全息规则控制台（支持 Ping 参数行直输数值及 k 后缀、Ping 光影行直输暗度 0~95%）+ 万能擦除最大 16×16（格心对齐、禁擦 PvP/隔离区、清非玩家单位、无损复原网格点）\n" +
-            "· 东南靶场（四面板严格左对齐 x=282..315）：上=单位靶（【确认生效】统一应用，32 单位徽标+左侧载荷路由 (279,154)、17 原版徽标独立叠加 + Ping 直输状态/页码/数量/间隔/窗口/量程(支持 k/M)、黄金角群靶、当前/均值/峰值滚动 DPS） | 下=自定义靶（左黄1/右红2，默认墙阵+射油点火）" +
-            (isWp ? "\n[accent]世处替换版：0 静态 DP 地块，UTF-16 字符串 RLE 开局无损还原并支持万能擦除[]" : ""));
+            "[#8abcd1]原子物态 · 避风港[]\n" +
+            "多人蓝图研究、对抗演练与档案馆。\n" +
+            "[gray]支持准星点击面板及 Ping 文本直输数值/状态。[]" +
+            (isWp ? "\n[accent]世处替换版[]" : ""));
         return tags;
     }
 
@@ -1229,7 +1226,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeRestoreBandWps(allRuns, true, "WP");
             saveCurrentMap(outWp, true);
 
-            System.out.println("HARBOR v3.4 MAP BUILD COMPLETE!");
+            System.out.println("HARBOR v3.5 MAP BUILD COMPLETE!");
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();

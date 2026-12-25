@@ -860,10 +860,10 @@ print "[#ff9a52]靶模式: 群靶"
 L_rm_f:
 setmarker flushText 5001 0 0 0
 jump L_sm_on equal rangeMode 3
-print "[#ff9a52]黄金角群靶: 关"
+print "[#ff9a52]群靶: 关"
 jump L_sm_f always 0 0
 L_sm_on:
-print "[#60dc8c]黄金角群靶: 开"
+print "[#60dc8c]群靶: 开"
 L_sm_f:
 setmarker flushText 5004 0 0 0
 
@@ -944,16 +944,16 @@ set prevSelIdx selIdx
 jump L_pt1 equal pickerPage 1
 jump L_pt2 equal pickerPage 2
 jump L_pt3 equal pickerPage 3
-print "[#8abcd1]选单位 1/4: 原版经典"
+print "[#8abcd1]1/4 原版 I"
 jump L_pt_f always 0 0
 L_pt1:
-print "[#8abcd1]选单位 2/4: 原版特化"
+print "[#8abcd1]2/4 原版 II"
 jump L_pt_f always 0 0
 L_pt2:
-print "[#8abcd1]选单位 3/4: DP 单位 I"
+print "[#8abcd1]3/4 DP I"
 jump L_pt_f always 0 0
 L_pt3:
-print "[#8abcd1]选单位 4/4: DP 单位 II"
+print "[#8abcd1]4/4 DP II"
 L_pt_f:
 setmarker flushText 5106 0 0 0
 
@@ -1020,9 +1020,9 @@ op floor rPeak peakDps 0
 op floor rTot totalDmg 0
 op floor rShot oneShotCnt 0
 
-print "[#ffb6c1]DPS 遥测[] | 存活:"
+print "[#ffb6c1]DPS[] | 存活:"
 print aliveCnt
-print " 一击死:"
+print " 击杀:"
 print rShot
 setmarker flushText 5058 0 0 0
 
