@@ -1,4 +1,4 @@
-# Atomic States Harbor v3.0 - Universal Eraser Tool Controller (IDs 7000..7099)
+# Atomic States Harbor v3.1 - Universal Eraser Tool Controller (IDs 7000..7099)
 # Links:
 #   cell1:   Shared eraserCell at (9,2)
 #            slot 0 = reqSeq (monotonic trigger for UTF-16 terrain restore WPs)
@@ -7,17 +7,21 @@
 #   switch1: Backup edge-triggered switch at (198,246) (arms nearest player)
 # Features:
 #   - Supports up to 4 simultaneously armed players (eu0..eu3)
-#   - Toggle via HUB console button [万能擦除] (x=238..250, y=247.5..250.5)
+#   - Toggle via HUB console button [万能擦除] (x=240.8..251.0, y=247.5..250.5)
 #   - Continuously disarms armed players so dragging never fires bullets
+#   - Exact tile-center rounding floor(coord + 0.5) matching World.toTile()
+#   - Blocked in NW PvP (x<=177, y>=270) & NE Isolated Blueprint Core Bays (x>=270, y>=270)
+#   - Clears non-player units (skips @controlled==2) inside selection rect on release
 #   - Drag or tap rectangle strictly clamped to max 16x16; skips hidden WP vaults
 #   - Protects cores, WPs, cells, switches, messages, illuminators, payload-routers
 #   - Local client preview QuadMarker (7001, layer=83) + border Lines (7002..7005, layer=85.5) + readout (7006, layer=87)
 setrate 1000
 
-jump L_mk_init equal @client 1
+# Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_c_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 L_c_init:
+jump L_mk_init equal @client 1
 jump L_mk_init strictEqual cell1 null
 write 0 cell1 0
 write 0 cell1 5
@@ -110,9 +114,18 @@ set syncTick 0
 set lDrag 0
 set lAx 0
 set lAy 0
+set prevForbid -1
 
 L_poll:
-jump L_client_render equal @client 1
+# Client-side visual switch bounceback
+jump L_srv_main notEqual @client 1
+jump L_client_render strictEqual switch1 null
+sensor csw1 switch1 @enabled
+jump L_client_render equal csw1 0
+control enabled switch1 0 0 0 0
+jump L_client_render always 0 0
+
+L_srv_main:
 
 # --- SERVER: 1. Backup switch arms nearest player ---
 jump L_btn_scan strictEqual switch1 null
@@ -202,8 +215,8 @@ sensor sh pu @shooting
 jump L_bp_n equal sh 0
 sensor sx pu @shootX
 sensor sy pu @shootY
-jump L_bp_n lessThan sx 238
-jump L_bp_n greaterThan sx 250
+jump L_bp_n lessThan sx 240.8
+jump L_bp_n greaterThan sx 251.0
 jump L_bp_n lessThan sy 247.5
 jump L_bp_n greaterThan sy 250.5
 op sub dt @tick lastSwTick
@@ -387,8 +400,10 @@ status false @status-disarmed curU 0.3
 sensor sh curU @shooting
 sensor rawX curU @shootX
 sensor rawY curU @shootY
-op floor sx rawX 0
-op floor sy rawY 0
+op add sx rawX 0.5
+op floor sx sx 0
+op add sy rawY 0.5
+op floor sy sy 0
 op max sx sx 0
 op min sx sx 447
 op max sy sy 0
@@ -442,6 +457,20 @@ op min rx1 rx1 capX
 op add capY ry0 15
 op min ry1 ry1 capY
 
+# Block NW PvP (x<=177, y>=270) & NE Isolated Blueprint Core Bays (x>=270, y>=270)
+jump L_er_zone_ok lessThan ry1 270
+jump L_er_forbid lessThanEq rx0 177
+jump L_er_forbid greaterThanEq rx1 270
+jump L_er_zone_ok always 0 0
+L_er_forbid:
+op add fxX rx0 rx1
+op div fxX fxX 2
+op add fxY ry0 ry1
+op div fxY fxY 2
+effect placeBlock fxX fxY 1.5 %f25555
+jump L_ps_ret always 0 0
+
+L_er_zone_ok:
 # Pass 1: Clear non-protected blocks & all ores
 set ey ry0
 L_er_y:
@@ -479,6 +508,38 @@ op add ey ey 1
 jump L_er_y always 0 0
 
 L_er_trig:
+# Pass 2: Clear non-player units inside [rx0-0.5..rx1+0.5] x [ry0-0.5..ry1+0.5] (skip @controlled==2!)
+op sub uX0 rx0 0.5
+op add uX1 rx1 0.5
+op sub uY0 ry0 0.5
+op add uY1 ry1 0.5
+set uti 0
+L_eu_t:
+jump L_er_send greaterThan uti 13
+fetch unitCount uc uti 0 0
+op sub ui uc 1
+L_eu_u:
+jump L_eu_nt lessThan ui 0
+fetch unit cu uti ui 0
+jump L_eu_un strictEqual cu null
+sensor uCtrl cu @controlled
+jump L_eu_un equal uCtrl 2
+sensor ux cu @x
+sensor uy cu @y
+jump L_eu_un lessThan ux uX0
+jump L_eu_un greaterThan ux uX1
+jump L_eu_un lessThan uy uY0
+jump L_eu_un greaterThan uy uY1
+status true @invincible cu 0
+setprop @health cu 0
+L_eu_un:
+op add ui ui -1
+jump L_eu_u always 0 0
+L_eu_nt:
+op add uti uti 1
+jump L_eu_t always 0 0
+
+L_er_send:
 jump L_er_fx strictEqual cell1 null
 write rx0 cell1 1
 write ry0 cell1 2
@@ -516,8 +577,10 @@ L_show_prev:
 sensor lsh @clientUnit @shooting
 sensor lrX @clientUnit @shootX
 sensor lrY @clientUnit @shootY
-op floor lsx lrX 0
-op floor lsy lrY 0
+op add lsx lrX 0.5
+op floor lsx lsx 0
+op add lsy lrY 0.5
+op floor lsy lsy 0
 op max lsx lsx 0
 op min lsx lsx 447
 op max lsy lsy 0
@@ -564,6 +627,30 @@ setmarker posi 7004 0 qR qT
 setmarker posi 7004 1 qL qT
 setmarker posi 7005 0 qL qT
 setmarker posi 7005 1 qL qB
+set lForbid 0
+jump L_lf_ok lessThan py1 270
+jump L_lf_yes lessThanEq px0 177
+jump L_lf_yes greaterThanEq px1 270
+jump L_lf_ok always 0 0
+L_lf_yes:
+set lForbid 1
+L_lf_ok:
+jump L_lf_txt equal lForbid prevForbid
+set prevForbid lForbid
+jump L_lf_red equal lForbid 1
+setmarker color 7001 %80e8ff40 0 0
+setmarker color 7002 %80e8ffdd 0 0
+setmarker color 7003 %80e8ffdd 0 0
+setmarker color 7004 %80e8ffdd 0 0
+setmarker color 7005 %80e8ffdd 0 0
+jump L_lf_txt always 0 0
+L_lf_red:
+setmarker color 7001 %f2555540 0 0
+setmarker color 7002 %f25555ee 0 0
+setmarker color 7003 %f25555ee 0 0
+setmarker color 7004 %f25555ee 0 0
+setmarker color 7005 %f25555ee 0 0
+L_lf_txt:
 op sub pw px1 px0
 op add pw pw 1
 op sub ph py1 py0
@@ -572,16 +659,22 @@ op sub tY qB 1.8
 op add tX qL qR
 op div tX tX 2
 setmarker pos 7006 tX tY 0
+jump L_lf_txt_red equal lForbid 1
 print "[#80e8ff]万能擦除 "
 print pw
 print "×"
 print ph
-print "[] (松手复原地形, 最大16×16)"
+print "[] (松手清建筑/单位并复原地形, 最大16×16)"
+jump L_lf_flush always 0 0
+L_lf_txt_red:
+print "[#f25555]禁止擦除[] (隔离蓝图区/PvP区不可用)"
+L_lf_flush:
 setmarker flushText 7006 0 0 0
 jump L_sleep always 0 0
 
 L_hide_prev:
 set lDrag 0
+set prevForbid -1
 setmarker posi 7001 0 -100 -100
 setmarker posi 7001 1 -100 -100
 setmarker posi 7001 2 -100 -100

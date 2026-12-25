@@ -8,7 +8,7 @@
 #   - Runs on BOTH Server & Client (no @client skip).
 setrate 1000
 
-jump L_ui_init equal @client 1
+# Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_ui_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 
@@ -71,7 +71,15 @@ L_lt_init:
 set prevLocalTeam lt
 
 L_srv_chk:
-jump L_sleep equal @client 1
+# Client-side visual switch bounceback
+jump L_srv_main notEqual @client 1
+jump L_sleep strictEqual switch1 null
+sensor csw1 switch1 @enabled
+jump L_sleep equal csw1 0
+control enabled switch1 0 0 0 0
+jump L_sleep always 0 0
+
+L_srv_main:
 
 # --- SERVER ONLY ---
 set reqRebuild 0
@@ -149,6 +157,14 @@ effect placeBlock 112 272 1.4 %ffd37f
 L_chk_zone:
 # Wide outer hysteresis for returning PvP teams (2,3,5,6) to Team 1
 jump L_chk_enter equal pt 1
+# Don't steal @crux (Team 2) players standing inside SE Custom Target Right Zone (350..430, 17..96)!
+jump L_chk_nw notEqual pt 2
+jump L_chk_nw lessThan px 350
+jump L_chk_nw greaterThan px 430
+jump L_chk_nw lessThan py 17
+jump L_chk_nw greaterThan py 96
+jump L_p_next always 0 0
+L_chk_nw:
 jump L_do_ret greaterThan px 177
 jump L_do_ret lessThan py 270
 jump L_do_ret lessThan px 14

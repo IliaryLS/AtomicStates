@@ -27,21 +27,15 @@ import java.util.zip.DeflaterOutputStream;
 import static mindustry.Vars.*;
 
 /**
- * Generates AtomicStates Harbor v3.0 (448x448 multiplayer blueprint research, PvP & archive map):
+ * Generates AtomicStates Harbor v3.1 (448x448 multiplayer blueprint research, PvP & archive map):
  *   1. Direct DP map:  C-原子物态-避风港.raw.msav
  *   2. WP-replace map: C-避风港-世处替换版.raw.msav (0 static dp-* tiles; UTF-16 string RLE boot + erase-restore!)
  *
- * v3.0 Highlights:
- *   - All UI/HUD/banner/button/tooltip Marker drawLayers lowered to 81..87 (below units 90/115 & click FX 110)
- *   - Server-authoritative + sync + client rendering on ALL UI/control WPs (no /sync needed on map switch!)
- *   - Single local @clientUnit team-change FX observer (eliminates duplicate team-switch effects)
- *   - Cursor-hover disarm (status false @status-disarmed) on ALL interactive UI screens & red warning zones
- *   - Sharded default blockHealthMultiplier = 1,000,000,000f (NW PvP & SE @crux remain 1.0f) + central core auto-restore
- *   - SE Firing Range rework: merged fixed/moving toggle, configurable swarm (1..20, gap 1..8), payload-router unit selector,
- *     survive-hit heal-to-full rolling DPS HUD (20-slot 0.25s ring cell), split L/R custom target bay, full reset
- *   - Universal Eraser (max 16x16) backed by binary-searched UTF-16 RLE full-terrain restore WPs
- *   - Public bay clear 15s red warning countdown + per-client cursor tooltip + click-anywhere-to-abort
- *   - NE C1..C4 foreign-team building (-> @air) & non-player unit sweeper
+ * v3.1 Highlights:
+ *   - Client-side visual switch bounceback on ALL control WPs (switches never stay stuck ON)
+ *   - HUB console [清多诺矿] button backed by 4 parallel purge band WPs (all 4 ore tiers + activated Doralia + seeds)
+ *   - SE Range split equally into 2 halves: Top Unit Target (fixed/moving, 32-unit Marker UI picker, @payload-router DP unit detection via @flying, Golden-Angle swarm, DPS HUD) & Bottom Custom Target (left=Team 1, right=Team 2 auto-switch for players & completed blocks, default walls + shoot-tar-to-ignite)
+ *   - Map-local powerless illuminators (glow at full brightness without power)
  */
 public class HarborMapBuilder extends ClientLauncher {
     static final int W = 448, H = 448;
@@ -220,12 +214,12 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("name", isWp ? "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港(世处版)" : "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港");
         tags.put("author", "Iliary & AtomicStates");
         tags.put("description",
-            "[#8abcd1]原子物态 · 避风港 v3.0（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
+            "[#8abcd1]原子物态 · 避风港 v3.1（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
             "· 西北 P1~P4：4 队 PvP 区（红2/紫3/蓝5/瘤6，宽滞回切队 + 单次本地特效）\n" +
             "· 东北 C1~C4：4 座单人独占隔离蓝图区（10~13 队，不可摧毁核心，异队建筑/单位自动清理）\n" +
-            "· 西南 B1~B4 & W/E：公共研究舱（清场 15s 标红倒计时，光标悬停提示，左键点击可阻止）\n" +
-            "· 中央广场：全息规则控制台（黄队建筑血量默认 MAX、中央核心秒恢复、万能擦除最大 16×16）\n" +
-            "· 东南靶场：固定/移动/群靶 + 载荷路由选单位 + 不死回血滚动 DPS + 左右自定义标靶区 + 一键重置" +
+            "· 西南 B1~B4 & W/E：公共研究舱（清场 15s 标红倒计时，光标悬停提示，左键点击可阻止，开关本地即时回弹）\n" +
+            "· 中央广场：全息规则控制台（清理多诺矿/活化多诺矿、黄队建筑血量 MAX、中央核心秒恢复、万能擦除最大 16×16、免电照明器）\n" +
+            "· 东南靶场（上下均分）：上=单位靶（固定/移动、32 单位 Marker 列表+载荷路由 DP 识别、黄金角群靶、滚动 DPS） | 下=自定义靶（左黄1/右红2，人机建筑进右切队、默认墙阵+射油点火）" +
             (isWp ? "\n[accent]世处替换版：0 静态 DP 地块，UTF-16 字符串 RLE 开局无损还原并支持万能擦除[]" : ""));
         return tags;
     }
@@ -845,7 +839,7 @@ public class HarborMapBuilder extends ClientLauncher {
             }
         }
 
-        // 10. SE 4-Lane DP Weapon Firing Range v3.0 (276..427, 20..169)
+        // 10. SE Equal 2-Way DP Weapon Firing Range v3.1 (276..427, 20..169)
         setRim(276, 20, 427, 169, metal1);
         setBayFloorWithGrid(276, 20, 427, 169, darkPanel3, darkPanel2);
         setFloorRect(284, 20, 310, 169, metalFloor2);
@@ -853,16 +847,13 @@ public class HarborMapBuilder extends ClientLauncher {
         for (int y = 20; y <= 169; y++) {
             if (hash2(422, y, 17) > 0.5) world.tile(422, y).setFloor(carbonStone);
         }
-        // Horizontal lane dividers: y=58..59, y=84..85, y=112..113
-        int[] dividers = {58, 84, 112};
-        for (int dy : dividers) {
-            setFloorRect(276, dy, 427, dy + 1, metal1);
-        }
-        // Lane 4 vertical divider stripe (x=351..352) separating friendly Left vs @crux-flipping Right
-        setFloorRect(351, 20, 352, 57, metal4);
+        // Single equal horizontal divider: y=94..95 (Top: Unit Target 96..169 | Bottom: Custom Target 20..93)
+        setFloorRect(276, 94, 427, 95, metal1);
+        // Bottom vertical divider stripe (x=351..352, y=20..93) separating friendly Left vs @crux-flipping Right
+        setFloorRect(351, 20, 352, 93, metal4);
         for (int rx = 310; rx <= 420; rx += 5) {
             for (int y = 20; y <= 168; y++) {
-                if (y == 58 || y == 59 || y == 84 || y == 85 || y == 112 || y == 113) continue;
+                if (y == 94 || y == 95) continue;
                 if (y % 8 == 0) world.tile(rx, y).setFloor((rx - 310) % 20 == 0 ? metalFloor5 : metalFloor);
             }
         }
@@ -872,29 +863,27 @@ public class HarborMapBuilder extends ClientLauncher {
         if (prTile.build instanceof PayloadRouterBuild prb) {
             prb.sorted = UnitTypes.fortress;
         }
-        // 2 subtle HUD edge illuminators so SE DPS HUD stays legible in dark ambient light
-        placeIlluminator(280, 116, Team.sharded, 0xDCEEFF88);
+        // 2 subtle HUD edge illuminators so SE Unit Picker & DPS HUD stay legible in dark ambient light
+        placeIlluminator(280, 98, Team.sharded, 0xDCEEFF88);
         placeIlluminator(315, 137, Team.sharded, 0xDCEEFF88);
 
-        // Pre-seed Lane 2 dual-layer walls (y=89..109)
-        for (int wy = 89; wy <= 109; wy += 2) {
-            world.tile(344, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
-            world.tile(348, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
-            world.tile(354, wy).setBlock(Blocks.surgeWallLarge, Team.crux, 0);
+        // Pre-seed Bottom-Right default wall array (y=58..80) + 7x7 tar patch (x=376..382, y=34..40)
+        for (int wy = 58; wy <= 78; wy += 2) {
+            world.tile(368, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
+            world.tile(372, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
+            world.tile(378, wy).setBlock(Blocks.surgeWallLarge, Team.crux, 0);
         }
-        for (int wy = 89; wy <= 109; wy++) {
-            world.tile(360, wy).setBlock(blk("dp-crystal-thorium-wall"), Team.crux, 0);
+        for (int wy = 58; wy <= 79; wy++) {
+            world.tile(384, wy).setBlock(blk("dp-crystal-thorium-wall"), Team.crux, 0);
         }
-        world.tile(364, 98).setBlock(Blocks.thoriumReactor, Team.crux, 0);
-        // Pre-lay Lane 3 7x7 tar patch (y=68..74)
-        setFloorRect(356, 68, 362, 74, tar);
+        world.tile(388, 69).setBlock(Blocks.thoriumReactor, Team.crux, 0);
+        setFloorRect(376, 34, 382, 40, tar);
 
-        // Backup edge-triggered switches for SE range
+        // 4 Backup edge-triggered switches for SE range (mode / swarm / full reset / custom bay reset)
         SwitchBuild rsw1 = placeSwitch(278, 150, Team.sharded, false); // cycle Fixed/Moving
-        SwitchBuild rsw2 = placeSwitch(278, 134, Team.sharded, false); // toggle Swarm
-        SwitchBuild rsw3 = placeSwitch(278, 98, Team.sharded, false);  // rebuild Lane 2 walls
-        SwitchBuild rsw4 = placeSwitch(278, 72, Team.sharded, false);  // ignite Lane 3 tar
-        SwitchBuild rsw5 = placeSwitch(278, 118, Team.sharded, false); // full Range Reset
+        SwitchBuild rsw2 = placeSwitch(278, 134, Team.sharded, false); // toggle Golden-Angle Swarm
+        SwitchBuild rsw3 = placeSwitch(278, 118, Team.sharded, false); // full Range Reset
+        SwitchBuild rsw4 = placeSwitch(278, 56, Team.sharded, false);  // custom bay reset
 
         // 11. SW Hidden Mechanism WP Vault (x=1..14, y=1..14)
         setFloorRect(1, 1, 14, 14, darkPanel3);
@@ -916,7 +905,6 @@ public class HarborMapBuilder extends ClientLauncher {
             link("switch2", rsw2.tile),
             link("switch3", rsw3.tile),
             link("switch4", rsw4.tile),
-            link("switch5", rsw5.tile),
             link("router1", prTile),
             link("cell1", world.tile(7, 3))
         ));
@@ -925,6 +913,25 @@ public class HarborMapBuilder extends ClientLauncher {
             link("cell1", world.tile(9, 2)),
             link("switch1", swEraserBack.tile)
         ));
+
+        // 4x Parallel Doralia Ore & Activated Doralia Purge Band WPs (shared ecoCell at (3,2))
+        String purgeTpl = readScript("harbor-doralia-purge-wp.mlog");
+        int[][] purgeBands = {
+            {11, 16,  119, 2, 1},
+            {12, 120, 223, 3, 0},
+            {13, 224, 327, 4, 0},
+            {14, 328, 431, 5, 0}
+        };
+        for (int[] pb : purgeBands) {
+            String pCode = purgeTpl
+                .replace("__Y0__", String.valueOf(pb[1]))
+                .replace("__Y1__", String.valueOf(pb[2]))
+                .replace("__BUSY_SLOT__", String.valueOf(pb[3]))
+                .replace("__KILL_SEEDS__", String.valueOf(pb[4]));
+            placeWp(pb[0], 2, Team.sharded, pCode, List.of(
+                link("cell1", world.tile(3, 2))
+            ));
+        }
 
         // 9x Entangle logistics + operator pairs for teams 1,2,3,5,6,10,11,12,13
         String entLog = readScript("entangle-logistics-wp.mlog");
@@ -1118,7 +1125,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeRestoreBandWps(allRuns, true, "WP");
             saveCurrentMap(outWp, true);
 
-            System.out.println("HARBOR v3.0 MAP BUILD COMPLETE!");
+            System.out.println("HARBOR v3.1 MAP BUILD COMPLETE!");
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();
