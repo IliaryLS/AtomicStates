@@ -1,0 +1,33 @@
+{
+  "name": "避风港沙盒地块调色盘（仅本地图生效）",
+  "block": {
+    "dark-panel-3": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "metal-floor": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "shallow-water": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "deep-water": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "tar": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "molten-slag": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "hotrock": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "magmarock": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "sand-floor": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "arkyic-stone": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "dp-hot-spring": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "dp-weathered-paving": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
+    "ore-copper": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-lead": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-coal": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-titanium": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-thorium": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-scrap": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-beryllium": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "ore-tungsten": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "dp-ore-doralia": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "dp-ore-doralia-normal": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "dp-ore-doralia-poor": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "dp-ore-doralia-trace": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "stone-wall": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] },
+    "ore-wall-beryllium": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] },
+    "ore-wall-tungsten": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] },
+    "ore-wall-thorium": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] }
+  }
+}
