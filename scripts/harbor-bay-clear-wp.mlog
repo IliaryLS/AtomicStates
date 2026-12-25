@@ -9,7 +9,7 @@
 # DrawLayers: red quad=81, red borders=84, countdown text & cursor tooltip=87 (ALL below units/effects!).
 setrate 1000
 
-jump L_mk_init equal @client 1
+# Boot switch init runs on BOTH Server & Client (so clients never stay stuck ON!)
 set initIdx 0
 L_init:
 jump L_mk_init greaterThanEq initIdx 8
@@ -89,7 +89,21 @@ set prevCdRem -1
 set syncTick 0
 
 L_poll:
-jump L_client_render equal @client 1
+# Client-side visual switch bounceback (control enabled is local-only in Mindustry v160.8!)
+jump L_srv_main notEqual @client 1
+set cIdx 0
+L_csw_l:
+jump L_client_render greaterThanEq cIdx 8
+getlink csw cIdx
+jump L_csw_n strictEqual csw null
+sensor cen csw @enabled
+jump L_csw_n equal cen 0
+control enabled csw 0 0 0 0
+L_csw_n:
+op add cIdx cIdx 1
+jump L_csw_l always 0 0
+
+L_srv_main:
 
 # --- SERVER: 1. Poll backup clear switches 0..7 ---
 set idx 0

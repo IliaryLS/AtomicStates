@@ -30,6 +30,7 @@
     "ore-wall-tungsten": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] },
     "ore-wall-thorium": { "buildVisibility": "sandboxOnly", "category": "defense", "requirements": [] },
     "remove-wall": { "buildVisibility": "sandboxOnly", "category": "effect", "requirements": [] },
-    "remove-ore": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] }
+    "remove-ore": { "buildVisibility": "sandboxOnly", "category": "production", "requirements": [] },
+    "illuminator": { "consumes": { "remove": ["power"] }, "consumesPower": false }
   }
 }

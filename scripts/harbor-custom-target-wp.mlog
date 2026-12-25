@@ -1,15 +1,68 @@
-# Atomic States Harbor v3.0 - Lane 4 Custom Target Zone Auto-Team-Flipper
-# Right half of Lane 4: x=353..427, y=20..57 (2,850 tiles).
-# Runs on BOTH Server & Client (Building.setProp @team is local on both!).
-# Scans 4 rows/tick (300 tiles) -> full sweep every ~10 ticks (~0.16s).
-# Skips unfinished ConstructBlock ("build1".."build16") and protected logic blocks.
+# Atomic States Harbor v3.1 - SE Lane 2 Custom Target Zone Auto-Team-Flipper
+# Right half of equal bottom bay: x=353..427, y=20..93 (5,550 tiles).
+# Features:
+#   - Building flip runs on BOTH Server & Client (Building.setProp @team is local on both!)
+#   - Scans 8 rows/tick (600 tiles) -> full sweep every ~10 ticks (~0.16s)
+#   - Skips unfinished ConstructBlock ("build1".."build16") and protected logic blocks
+#   - Server-only player team-switch: entering right half switches Team 1 -> Team 2 (@crux),
+#     exiting past outer hysteresis (350..430, 17..96) returns Team 2 -> Team 1 (skipping NW PvP!)
 setrate 1000
 set sy 20
 
 L_loop:
+# --- 1. Server-only player team switch for right half of Custom Target Bay ---
+jump L_bld_sweep equal @client 1
+
+# Enter right half: Team 1 inside [354..426, 21..92] -> Team 2 (@crux)
+fetch playerCount pc1 @sharded 0 0
+set pi 0
+L_p1_l:
+jump L_p2_start greaterThanEq pi pc1
+fetch player pu @sharded pi 0
+jump L_p1_n strictEqual pu null
+sensor px pu @x
+sensor py pu @y
+jump L_p1_n lessThan px 354
+jump L_p1_n greaterThan px 426
+jump L_p1_n lessThan py 21
+jump L_p1_n greaterThan py 92
+setprop @team pu @crux
+L_p1_n:
+op add pi pi 1
+jump L_p1_l always 0 0
+
+# Exit right half: Team 2 outside [350..430, 17..96] AND not inside NW PvP (x<=177 && y>=270) -> Team 1
+L_p2_start:
+fetch playerCount pc2 @crux 0 0
+set pi 0
+L_p2_l:
+jump L_bld_sweep greaterThanEq pi pc2
+fetch player pu @crux pi 0
+jump L_p2_n strictEqual pu null
+sensor px pu @x
+sensor py pu @y
+# Skip if still inside SE right zone hysteresis
+jump L_p2_chk_nw lessThan px 350
+jump L_p2_chk_nw greaterThan px 430
+jump L_p2_chk_nw lessThan py 17
+jump L_p2_chk_nw greaterThan py 96
+jump L_p2_n always 0 0
+L_p2_chk_nw:
+# Skip if player is inside NW PvP arena
+jump L_p2_ret greaterThan px 177
+jump L_p2_ret lessThan py 270
+jump L_p2_n always 0 0
+L_p2_ret:
+setprop @team pu @sharded
+L_p2_n:
+op add pi pi 1
+jump L_p2_l always 0 0
+
+# --- 2. Building flip sweep (BOTH Server & Client!) ---
+L_bld_sweep:
 set rowCnt 0
 L_row:
-jump L_sleep greaterThanEq rowCnt 4
+jump L_sleep greaterThanEq rowCnt 8
 set sx 353
 L_col:
 jump L_next_row greaterThan sx 427
@@ -47,7 +100,7 @@ op add sx sx 1
 jump L_col always 0 0
 L_next_row:
 op add sy sy 1
-jump L_wrap lessThanEq sy 57
+jump L_wrap lessThanEq sy 93
 set sy 20
 L_wrap:
 op add rowCnt rowCnt 1
