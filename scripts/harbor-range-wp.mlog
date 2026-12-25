@@ -1,10 +1,10 @@
-# Atomic States Harbor v3.3 - SE Equal 2-Way Firing Range Controller (IDs 5000..5199)
+# Atomic States Harbor v3.4 - SE Equal 2-Way Firing Range Controller (IDs 5000..5199)
 # Links:
 #   switch1..switch4: Backup edge-triggered switches (mode / swarm / full reset / custom array reset)
-#   router1:          @payload-router at (284,152) — detects ANY vanilla or DP UnitType via @flying!
+#   router1:          @payload-router at (279,154) — detects ANY vanilla or DP UnitType via @flying!
 #   cell1:            world-cell at (7,3) holding 20-slot 0.25s rolling DPS ring buffer
-#                     slots 20..22: status WP handshake | slots 23..25: Ping numeric input (数量/间隔)
-# Dynamic/static markers (5000..5147) are owned & pre-created by harbor-markers-wp.mlog on tick 0.
+#                     slots 20..22: status WP handshake | slots 23..25: Ping input (1..5)
+# Dynamic/static markers (5000..5147) are owned by harbor-markers-wp.mlog (strictly left-aligned x=282..315).
 # Features:
 #   - Equal Top Half (y=96..169): Unit Target Range (fixed/moving cycle, Golden-Angle swarm, Current/Avg/Peak DPS HUD,
 #     AND 4-page × 8-unit clickable Marker UI Unit Picker List with real TextureMarker sprite badges!)
@@ -49,7 +49,10 @@ set cfmSeq 0
 set rstSeq 0
 set lastPingNumSeq 0
 set winIdx 2
+set winSlots 4
+set winSec 1.0
 set scaleIdx 2
+set scaleMax 5000
 set pickerPage 0
 set selIdx 2
 set selUnit @fortress
@@ -78,8 +81,8 @@ set hudTick 0
 set prevMode -1
 set prevSwarmN -1
 set prevSwarmGap -1
-set prevWinIdx -1
-set prevScaleIdx -1
+set prevWinSec -1
+set prevScaleMax -1
 set prevSelName ""
 set prevPage -1
 set prevSelIdx -1
@@ -124,17 +127,35 @@ set lastPingNumSeq pSeq
 read pKind cell1 24
 read pVal cell1 25
 jump L_rp_gap equal pKind 2
+jump L_rp_win equal pKind 3
+jump L_rp_sc equal pKind 4
+jump L_rp_pg equal pKind 5
 jump L_r_router notEqual pKind 1
 op floor swarmN pVal 0
 op max swarmN swarmN 1
-op min swarmN swarmN 20
+op min swarmN swarmN 30
 set dirty 1
 jump L_r_router always 0 0
 L_rp_gap:
-op floor swarmGap pVal 0
-op max swarmGap swarmGap 1
-op min swarmGap swarmGap 8
+op max swarmGap pVal 0.5
+op min swarmGap swarmGap 12
 set dirty 1
+jump L_r_router always 0 0
+L_rp_win:
+op floor winSlots pVal 0
+op max winSlots winSlots 1
+op min winSlots winSlots 20
+op mul winSec winSlots 0.25
+jump L_r_router always 0 0
+L_rp_sc:
+op floor scaleMax pVal 0
+op max scaleMax scaleMax 100
+op min scaleMax scaleMax 10000000
+jump L_r_router always 0 0
+L_rp_pg:
+op floor pickerPage pVal 0
+op max pickerPage pickerPage 0
+op min pickerPage pickerPage 3
 
 # --- SERVER: 1. Read payload-router (router1) ONLY when @config changes (deferred until Confirm!) ---
 L_r_router:
@@ -240,64 +261,64 @@ jump L_p_next equal sh 0
 op sub udt @tick lastUiTick
 jump L_p_next lessThan udt 14
 
-# Lane 1 Control Panel clicks (287..315, 138.5..155.5)
+# Lane 1 Control Panel clicks (282..315, 138.5..155.5) — left-aligned!
 jump L_chk_hud_clk lessThan sy 138.5
 jump L_chk_hud_clk greaterThan sy 155.5
-jump L_chk_hud_clk lessThan sx 287
+jump L_chk_hud_clk lessThan sx 282
 jump L_chk_hud_clk greaterThan sx 315
 jump L_lp_r2 lessThan sy 151.2
 set lastUiTick @tick
-jump L_lp_rst greaterThan sx 301.5
+jump L_lp_rst greaterThan sx 299.5
 set reqCycleMode 1
-effect placeBlock 294.5 153.0 1.3 %8abcd1
+effect placeBlock 291.0 153.0 1.3 %8abcd1
 jump L_p_next always 0 0
 L_lp_rst:
 set reqReset 1
-effect placeBlock 308.0 153.0 1.3 %f25555
+effect placeBlock 306.5 153.0 1.3 %f25555
 jump L_p_next always 0 0
 L_lp_r2:
 jump L_lp_r3 lessThan sy 144.7
 jump L_p_next greaterThan sy 148.0
 set lastUiTick @tick
 set reqToggleSwarm 1
-effect placeBlock 301.0 146.3 1.3 %ff9a52
+effect placeBlock 298.5 146.3 1.3 %ff9a52
 jump L_p_next always 0 0
 L_lp_r3:
-jump L_lp_confirm lessThan sx 303.5
+jump L_lp_confirm lessThan sx 302.5
 set lastUiTick @tick
 set reqConfirm 1
-effect placeBlock 309.5 141.7 1.4 %60dc8c
+effect placeBlock 308.8 141.7 1.4 %60dc8c
 jump L_p_next always 0 0
 L_lp_confirm:
 jump L_lp_r4 lessThan sy 141.7
-jump L_lp_r3_p greaterThan sx 298.0
+jump L_lp_r3_p greaterThan sx 295.5
 set lastUiTick @tick
 op add swarmN swarmN -1
 op max swarmN swarmN 1
 set dirty 1
-effect placeBlock 294.5 143.1 1.0 %f25555
+effect placeBlock 291.0 143.1 1.0 %f25555
 jump L_p_next always 0 0
 L_lp_r3_p:
 set lastUiTick @tick
 op add swarmN swarmN 1
-op min swarmN swarmN 20
+op min swarmN swarmN 30
 set dirty 1
-effect placeBlock 301.5 143.1 1.0 %60dc8c
+effect placeBlock 300.0 143.1 1.0 %60dc8c
 jump L_p_next always 0 0
 L_lp_r4:
-jump L_lp_r4_p greaterThan sx 298.0
+jump L_lp_r4_p greaterThan sx 295.5
 set lastUiTick @tick
 op add swarmGap swarmGap -1
-op max swarmGap swarmGap 1
+op max swarmGap swarmGap 0.5
 set dirty 1
-effect placeBlock 294.5 140.3 1.0 %f25555
+effect placeBlock 291.0 140.3 1.0 %f25555
 jump L_p_next always 0 0
 L_lp_r4_p:
 set lastUiTick @tick
 op add swarmGap swarmGap 1
-op min swarmGap swarmGap 8
+op min swarmGap swarmGap 12
 set dirty 1
-effect placeBlock 301.5 140.3 1.0 %60dc8c
+effect placeBlock 300.0 140.3 1.0 %60dc8c
 jump L_p_next always 0 0
 
 # DPS HUD Adjustment Row clicks (282..315, 133.0..137.5)
@@ -310,12 +331,35 @@ set lastUiTick @tick
 jump L_hud_sc greaterThan sx 293.5
 op add winIdx winIdx 1
 op mod winIdx winIdx 5
+set winSlots 4
+jump L_hw_ok equal winIdx 2
+set winSlots 1
+jump L_hw_ok equal winIdx 0
+set winSlots 2
+jump L_hw_ok equal winIdx 1
+set winSlots 8
+jump L_hw_ok equal winIdx 3
+set winSlots 20
+L_hw_ok:
+op mul winSec winSlots 0.25
 effect placeBlock 288.0 135.0 1.2 %8abcd1
 jump L_p_next always 0 0
 L_hud_sc:
 jump L_hud_cp greaterThan sx 305.0
 op add scaleIdx scaleIdx 1
 op mod scaleIdx scaleIdx 6
+set scaleMax 5000
+jump L_hs_ok equal scaleIdx 2
+set scaleMax 500
+jump L_hs_ok equal scaleIdx 0
+set scaleMax 2000
+jump L_hs_ok equal scaleIdx 1
+set scaleMax 20000
+jump L_hs_ok equal scaleIdx 3
+set scaleMax 50000
+jump L_hs_ok equal scaleIdx 4
+set scaleMax 200000
+L_hs_ok:
 effect placeBlock 299.5 135.0 1.2 %ffd37f
 jump L_p_next always 0 0
 L_hud_cp:
@@ -550,9 +594,9 @@ L_ru_n:
 op add ui ui 1
 jump L_ru_l always 0 0
 L_ru_done:
-getblock block rblk 284 152
+getblock block rblk 279 154
 jump L_rst_cr equal rblk @payload-router
-setblock block @payload-router 284 152 @sharded 0
+setblock block @payload-router 279 154 @sharded 0
 L_rst_cr:
 set retCr 2
 jump L_sub_clr_right always 0 0
@@ -729,21 +773,6 @@ L_dps:
 op sub dticks @tick lastSample
 jump L_sync_srv lessThan dticks 15
 set lastSample @tick
-set winSlots 4
-set winSec 1.0
-jump L_win_ok equal winIdx 2
-set winSlots 1
-set winSec 0.25
-jump L_win_ok equal winIdx 0
-set winSlots 2
-set winSec 0.5
-jump L_win_ok equal winIdx 1
-set winSlots 8
-set winSec 2.0
-jump L_win_ok equal winIdx 3
-set winSlots 20
-set winSec 5.0
-L_win_ok:
 set curDmgNow curBucketDmg
 jump L_ring_nocell strictEqual cell1 null
 write curBucketDmg cell1 ringIdx
@@ -798,8 +827,8 @@ sync rangeMode
 sync swarmN
 sync swarmGap
 sync dirty
-sync winIdx
-sync scaleIdx
+sync winSec
+sync scaleMax
 sync pickerPage
 sync selIdx
 sync selUnit
@@ -870,52 +899,36 @@ L_cd_f:
 setmarker flushText 5027 0 0 0
 
 L_cr_win:
-jump L_cr_sc equal winIdx prevWinIdx
-set prevWinIdx winIdx
-jump L_wt0 equal winIdx 0
-jump L_wt1 equal winIdx 1
-jump L_wt2 equal winIdx 2
-jump L_wt3 equal winIdx 3
-print "[#8abcd1]窗口:5.0s"
-jump L_wt_f always 0 0
-L_wt0:
-print "[#8abcd1]窗口:0.25s"
-jump L_wt_f always 0 0
-L_wt1:
-print "[#8abcd1]窗口:0.5s"
-jump L_wt_f always 0 0
-L_wt2:
-print "[#8abcd1]窗口:1.0s"
-jump L_wt_f always 0 0
-L_wt3:
-print "[#8abcd1]窗口:2.0s"
-L_wt_f:
+jump L_cr_sc equal winSec prevWinSec
+set prevWinSec winSec
+print "[#8abcd1]窗口:"
+print winSec
+print "s"
 setmarker flushText 5020 0 0 0
 
 L_cr_sc:
-jump L_cr_pick equal scaleIdx prevScaleIdx
-set prevScaleIdx scaleIdx
-jump L_st0 equal scaleIdx 0
-jump L_st1 equal scaleIdx 1
-jump L_st2 equal scaleIdx 2
-jump L_st3 equal scaleIdx 3
-jump L_st4 equal scaleIdx 4
-print "[#ffd37f]量程:200k"
+jump L_cr_pick equal scaleMax prevScaleMax
+set prevScaleMax scaleMax
+print "[#ffd37f]量程:"
+jump L_sc_m greaterThanEq scaleMax 1000000
+jump L_sc_k greaterThanEq scaleMax 1000
+print scaleMax
 jump L_st_f always 0 0
-L_st0:
-print "[#ffd37f]量程:500"
+L_sc_k:
+op div sv scaleMax 100
+op add sv sv 0.5
+op floor sv sv 0
+op div sv sv 10
+print sv
+print "k"
 jump L_st_f always 0 0
-L_st1:
-print "[#ffd37f]量程:2k"
-jump L_st_f always 0 0
-L_st2:
-print "[#ffd37f]量程:5k"
-jump L_st_f always 0 0
-L_st3:
-print "[#ffd37f]量程:20k"
-jump L_st_f always 0 0
-L_st4:
-print "[#ffd37f]量程:50k"
+L_sc_m:
+op div sv scaleMax 100000
+op add sv sv 0.5
+op floor sv sv 0
+op div sv sv 10
+print sv
+print "M"
 L_st_f:
 setmarker flushText 5021 0 0 0
 
@@ -976,19 +989,6 @@ L_hud_go:
 op add hudTick hudTick 1
 jump L_sleep lessThan hudTick 12
 set hudTick 0
-
-set scaleMax 5000
-jump L_sm_ok equal scaleIdx 2
-set scaleMax 500
-jump L_sm_ok equal scaleIdx 0
-set scaleMax 2000
-jump L_sm_ok equal scaleIdx 1
-set scaleMax 20000
-jump L_sm_ok equal scaleIdx 3
-set scaleMax 50000
-jump L_sm_ok equal scaleIdx 4
-set scaleMax 200000
-L_sm_ok:
 
 op div frac curDps scaleMax
 op min frac frac 1

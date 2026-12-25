@@ -1,4 +1,4 @@
-# Atomic States Harbor v3.3 - Macro Dividers, Team Color Borders, Zone Labels & UI/Badge Init (IDs 1000..1999, 2000..2005, 5000..5147)
+# Atomic States Harbor v3.4 - Macro Dividers, Team Color Borders, Zone Labels & UI/Badge Init (IDs 1000..1999, 2000..2095, 5000..5147)
 # Runs on BOTH Server & Client (no @client skip) so map-switching clients always see all markers.
 # Draws UI panel frames & dynamic markers FIRST on pass 0 so consumer WPs never lack marker IDs.
 # Pass 2 (t=1.5s) refreshes ONLY static frames/labels (skips dynamic markers so live state is untouched).
@@ -19,11 +19,11 @@ set sy1 268.5
 set spCol %8abcd1cc
 jump L_se_box always 0 0
 L_sp_r0:
-# SE Range Panel (5000, 5006..5009)
+# SE Range Panel (5000, 5006..5009) — strictly left-aligned to x=282..315
 set spRet 1
 set spQ 5000
 set spL 5006
-set sx0 287
+set sx0 282
 set sy0 138.5
 set sx1 315
 set sy1 155.5
@@ -52,13 +52,13 @@ set sy1 116.5
 set spCol %8abcd1cc
 jump L_se_box always 0 0
 L_sp_r3:
-# SE Status Panel (5120..5124)
+# SE Status Panel (5120..5124) — strictly left-aligned to x=282..315
 set spRet 4
 set spQ 5120
 set spL 5121
-set sx0 290
+set sx0 282
 set sy0 156.5
-set sx1 320
+set sx1 315
 set sy1 168.5
 set spCol %ffd37fcc
 jump L_se_box always 0 0
@@ -90,43 +90,43 @@ jump L_se_trk always 0 0
 
 L_se_lbls:
 # Static labels for Range Panel, Unit Picker arrows, Status arrows & bottom divider buttons
-makemarker text 5002 308.0 153.0 true
+makemarker text 5002 306.5 153.0 true
 print "[#f25555]重置靶场"
 setmarker flushText 5002 0 0 0
 setmarker fontSize 5002 0.9 0 0
 setmarker drawLayer 5002 87 0 0
 
-makemarker text 5014 290.0 143.1 true
+makemarker text 5014 286.0 143.1 true
 print "[#c0ceff]数量:"
 setmarker flushText 5014 0 0 0
 setmarker fontSize 5014 0.86 0 0
 setmarker drawLayer 5014 87 0 0
 
-makemarker text 5015 294.5 143.1 true
+makemarker text 5015 291.0 143.1 true
 print "[#f25555]-"
 setmarker flushText 5015 0 0 0
 setmarker fontSize 5015 1.15 0 0
 setmarker drawLayer 5015 87 0 0
 
-makemarker text 5017 301.5 143.1 true
+makemarker text 5017 300.0 143.1 true
 print "[#60dc8c]+"
 setmarker flushText 5017 0 0 0
 setmarker fontSize 5017 1.15 0 0
 setmarker drawLayer 5017 87 0 0
 
-makemarker text 5018 290.0 140.3 true
+makemarker text 5018 286.0 140.3 true
 print "[#c0ceff]间隔:"
 setmarker flushText 5018 0 0 0
 setmarker fontSize 5018 0.86 0 0
 setmarker drawLayer 5018 87 0 0
 
-makemarker text 5019 294.5 140.3 true
+makemarker text 5019 291.0 140.3 true
 print "[#f25555]-"
 setmarker flushText 5019 0 0 0
 setmarker fontSize 5019 1.15 0 0
 setmarker drawLayer 5019 87 0 0
 
-makemarker text 5026 301.5 140.3 true
+makemarker text 5026 300.0 140.3 true
 print "[#60dc8c]+"
 setmarker flushText 5026 0 0 0
 setmarker fontSize 5026 1.15 0 0
@@ -150,13 +150,13 @@ setmarker flushText 5107 0 0 0
 setmarker fontSize 5107 1.1 0 0
 setmarker drawLayer 5107 87 0 0
 
-makemarker text 5127 292.2 164.4 true
+makemarker text 5127 284.8 164.4 true
 print "[#ffd37f]<"
 setmarker flushText 5127 0 0 0
 setmarker fontSize 5127 1.0 0 0
 setmarker drawLayer 5127 87 0 0
 
-makemarker text 5129 317.8 164.4 true
+makemarker text 5129 312.2 164.4 true
 print "[#ffd37f]>"
 setmarker flushText 5129 0 0 0
 setmarker fontSize 5129 1.0 0 0
@@ -187,42 +187,42 @@ setmarker drawLayer 5013 87 0 0
 # --- 2. Dynamic UI Markers (pass 0 ONLY so pass 2 never overwrites live state!) ---
 jump L_after_dyn equal pass 1
 
-makemarker text 5001 294.5 153.0 true
+makemarker text 5001 291.0 153.0 true
 print "[gray]靶模式: 关"
 setmarker flushText 5001 0 0 0
 setmarker fontSize 5001 0.9 0 0
 setmarker drawLayer 5001 87 0 0
 
-makemarker texture 5028 291.2 149.6 true
+makemarker texture 5028 289.5 149.6 true
 setmarker textureSize 5028 2.1 2.1 0
 setmarker texture 5028 0 @fortress 0
 setmarker drawLayer 5028 87 0 0
 
-makemarker text 5003 303.2 149.6 true
+makemarker text 5003 301.5 149.6 true
 print "[#8abcd1]fortress"
 setmarker flushText 5003 0 0 0
 setmarker fontSize 5003 0.85 0 0
 setmarker drawLayer 5003 87 0 0
 
-makemarker text 5004 301.0 146.3 true
+makemarker text 5004 298.5 146.3 true
 print "[#ff9a52]黄金角群靶: 关"
 setmarker flushText 5004 0 0 0
 setmarker fontSize 5004 0.88 0 0
 setmarker drawLayer 5004 87 0 0
 
-makemarker text 5016 298.0 143.1 true
+makemarker text 5016 295.5 143.1 true
 print "8"
 setmarker flushText 5016 0 0 0
 setmarker fontSize 5016 0.95 0 0
 setmarker drawLayer 5016 87 0 0
 
-makemarker text 5025 298.0 140.3 true
+makemarker text 5025 295.5 140.3 true
 print "3"
 setmarker flushText 5025 0 0 0
 setmarker fontSize 5025 0.95 0 0
 setmarker drawLayer 5025 87 0 0
 
-makemarker text 5027 309.5 141.7 true
+makemarker text 5027 308.8 141.7 true
 print "[#60dc8c]确认生效"
 setmarker flushText 5027 0 0 0
 setmarker fontSize 5027 0.95 0 0
@@ -311,39 +311,39 @@ jump L_mk_uc_l always 0 0
 
 # Status Panel dynamic texts + custom TextureMarker badge (5139, alpha=0 initially)
 L_mk_st_dyn:
-makemarker text 5125 295.5 166.9 true
+makemarker text 5125 288.5 166.9 true
 print "[#60dc8c]状态: 开(0)"
 setmarker flushText 5125 0 0 0
 setmarker fontSize 5125 0.82 0 0
 setmarker drawLayer 5125 87 0 0
 
-makemarker texture 5139 304.2 166.9 true
+makemarker texture 5139 298.5 166.9 true
 setmarker textureSize 5139 1.7 1.7 0
 setmarker texture 5139 0 @status-overclock 0
 setmarker color 5139 %ffffff00 0 0
 setmarker drawLayer 5139 87 0 0
 
-makemarker text 5126 312.5 166.9 true
+makemarker text 5126 307.5 166.9 true
 print "[#8abcd1]Ping输状态"
 setmarker flushText 5126 0 0 0
 setmarker fontSize 5126 0.78 0 0
 setmarker drawLayer 5126 87 0 0
 
-makemarker text 5128 305.0 164.4 true
+makemarker text 5128 298.5 164.4 true
 print "[#ffd37f]1/3 增益 | 已选:0"
 setmarker flushText 5128 0 0 0
 setmarker fontSize 5128 0.78 0 0
 setmarker drawLayer 5128 87 0 0
 
-# 6 Status chip text markers (5130..5135)
+# 6 Status chip text markers (5130..5135): 3 cols x 2 rows aligned inside x=282..315
 set sci 0
 L_mk_sc_l:
-jump L_after_dyn greaterThanEq sci 6
+jump L_mk_hub_dyn greaterThanEq sci 6
 op mod sc sci 3
 op div sr sci 3
 op floor sr sr 0
-op mul sx sc 10.0
-op add sx sx 295.0
+op mul sx sc 11.0
+op add sx sx 287.5
 op mul sy sr -3.0
 op add sy sy 161.4
 op add scid 5130 sci
@@ -354,6 +354,76 @@ setmarker fontSize scid 0.80 0 0
 setmarker drawLayer scid 87 0 0
 op add sci sci 1
 jump L_mk_sc_l always 0 0
+
+# HUB dynamic team chips (2080..2086), action buttons (2090..2094) & hover reticle (2095)
+L_mk_hub_dyn:
+makemarker text 2080 206.5 265.2 true
+print "全部"
+setmarker flushText 2080 0 0 0
+setmarker fontSize 2080 0.85 0 0
+setmarker drawLayer 2080 87 0 0
+makemarker text 2081 212.5 265.2 true
+print "黄1"
+setmarker flushText 2081 0 0 0
+setmarker fontSize 2081 0.85 0 0
+setmarker drawLayer 2081 87 0 0
+makemarker text 2082 218 265.2 true
+print "红2"
+setmarker flushText 2082 0 0 0
+setmarker fontSize 2082 0.85 0 0
+setmarker drawLayer 2082 87 0 0
+makemarker text 2083 223.5 265.2 true
+print "紫3"
+setmarker flushText 2083 0 0 0
+setmarker fontSize 2083 0.85 0 0
+setmarker drawLayer 2083 87 0 0
+makemarker text 2084 229 265.2 true
+print "蓝5"
+setmarker flushText 2084 0 0 0
+setmarker fontSize 2084 0.85 0 0
+setmarker drawLayer 2084 87 0 0
+makemarker text 2085 234.5 265.2 true
+print "瘤6"
+setmarker flushText 2085 0 0 0
+setmarker fontSize 2085 0.85 0 0
+setmarker drawLayer 2085 87 0 0
+makemarker text 2086 243 265.2 true
+print "孤10~13"
+setmarker flushText 2086 0 0 0
+setmarker fontSize 2086 0.85 0 0
+setmarker drawLayer 2086 87 0 0
+makemarker text 2090 207.8 249.0 true
+print "[#7dff6e]多诺生态:关"
+setmarker flushText 2090 0 0 0
+setmarker fontSize 2090 0.88 0 0
+setmarker drawLayer 2090 87 0 0
+makemarker text 2094 217.5 249.0 true
+print "[#54d67d]清多诺矿"
+setmarker flushText 2094 0 0 0
+setmarker fontSize 2094 0.88 0 0
+setmarker drawLayer 2094 87 0 0
+makemarker text 2091 226.8 249.0 true
+print "[#ffd37f]重置系数"
+setmarker flushText 2091 0 0 0
+setmarker fontSize 2091 0.88 0 0
+setmarker drawLayer 2091 87 0 0
+makemarker text 2092 236.0 249.0 true
+print "[#ffb6c1]还原公共区"
+setmarker flushText 2092 0 0 0
+setmarker fontSize 2092 0.88 0 0
+setmarker drawLayer 2092 87 0 0
+makemarker text 2093 245.5 249.0 true
+print "[#80e8ff]万能擦除(关)"
+setmarker flushText 2093 0 0 0
+setmarker fontSize 2093 0.88 0 0
+setmarker drawLayer 2093 87 0 0
+makemarker shape 2095 -10 -10 true
+setmarker radius 2095 1.5 0 0
+setmarker shape 2095 4 0 1
+setmarker rotation 2095 45 0 0
+setmarker color 2095 %8abcd1cc 0 0
+setmarker stroke 2095 1.5 0 0
+setmarker drawLayer 2095 85.5 0 0
 
 # --- 3. Macro 3x3 grid separator lines & zone borders ---
 L_after_dyn:
@@ -664,7 +734,7 @@ jump L_gal_loop always 0 0
 L_labels:
 op add mid mid 1
 makemarker text mid 224 236.5 true
-print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 v3.3 (448×448)"
+print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 v3.4 (448×448)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.85 0 0
 setmarker drawLayer mid 87 0 0
@@ -877,15 +947,15 @@ setmarker fontSize mid 1.05 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
-makemarker text mid 282.5 156.2 true
-print "[#8abcd1]载荷路由选单位[]\n点击选任意靶标单位"
+makemarker text mid 279.0 158.0 true
+print "[#8abcd1]载荷路由\n选单位"
 setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.72 0 0
+setmarker fontSize mid 0.68 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
-makemarker text mid 305.0 170.1 true
-print "[#ffd37f]点击开关叠加状态[] | [#8abcd1]Ping面板直接输入状态名/数值"
+makemarker text mid 298.5 170.1 true
+print "[#ffd37f]点击叠加状态[] | [#8abcd1]Ping面板直输状态/数值/页码"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.72 0 0
 setmarker drawLayer mid 87 0 0
