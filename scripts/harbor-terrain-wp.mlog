@@ -1,0 +1,12 @@
+# harbor-terrain-wp.mlog — UTF-16 String RLE Terrain Decoder Template (Zero world-cells!)
+# Encoding per 2-char run (BMP safe bias +0x0100, range 0x0100..0x80FF):
+#   c0 = 0x0100 + ((x0 & 511) | ((kind & 63) << 9))
+#   c1 = 0x0100 + ((y  & 511) | ((len  & 63) << 9))
+# HarborMapBuilder.java substitutes __CHUNK_CODE__ with chunked `read` loops
+# respecting LogicBlock maxByteLen (100 KB), maxCompressedLen (16 KB), and UTF-8 string <= 65 KB.
+setrate 1000
+jump L_done equal @client 1
+jump L_done strictEqual @dp-hot-spring null
+__CHUNK_CODE__
+L_done:
+stop

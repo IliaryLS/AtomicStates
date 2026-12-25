@@ -1,0 +1,305 @@
+# Atomic States Harbor - SE 4-Lane DP Combat Firing Range Controller (v1.0)
+# SE Zone: x=272..431, y=16..175
+#   Lane 1 (y=134..167): Moving strafe target (Lancer fire-control test)
+#   Lane 2 (y=96..129):  Dual-layer plastanium + surge + crystal-thorium wall target
+#   Lane 3 (y=58..91):   7x7 tar + roaring fire patch (Cutstream firefighting test)
+#   Lane 4 (y=20..53):   T1..T5 knockback/status target + live DPS display
+# Links:
+#   switch1: Spawn / cycle moving target (Lane 1: fortress -> dagger -> zenith)
+#   switch2: Rebuild dual-layer wall array (Lane 2)
+#   switch3: Ignite 7x7 fire patch on tar (Lane 3)
+#   switch4: Spawn / cycle T1..T5 target (Lane 4: dagger/mace/fortress/scepter/reign)
+#   switch5: Clear all range targets (units + Team 2 blocks)
+#   display1: logic-display-large (176x176) live DPS readout
+setrate 1000
+jump L_idle equal @client 1
+
+set movType 0
+set movDir 1
+set movU null
+set tierIdx 0
+set dpsU null
+set prevHp 0
+set curDps 0
+set peakDps 0
+set lastSample @tick
+set frame 0
+
+L_poll:
+# --- switch1: Spawn / cycle moving strafe target in Lane 1 (x=366, y=138..162) ---
+sensor s1 switch1 @enabled
+jump L_chk2 equal s1 0
+control enabled switch1 0 0 0 0
+jump L_m_keep strictEqual movU null
+sensor mDead movU @dead
+jump L_m_keep equal mDead 1
+ucontrol unbind 0 0 0 0 0
+setprop @health movU 0
+L_m_keep:
+op add movType movType 1
+op mod movType movType 3
+set ut @fortress
+jump L_m_sp equal movType 0
+set ut @dagger
+jump L_m_sp equal movType 1
+set ut @zenith
+L_m_sp:
+spawn ut 366 140 90 @crux movU true
+set movDir 1
+
+# --- switch2: Rebuild dual-layer plastanium + surge + crystal-thorium walls in Lane 2 ---
+L_chk2:
+sensor s2 switch2 @enabled
+jump L_chk3 equal s2 0
+control enabled switch2 0 0 0 0
+set y 100
+L_w_clr:
+jump L_w_build greaterThan y 125
+set x 336
+L_w_clrx:
+jump L_w_clrn greaterThan x 368
+setblock block @air x y @derelict 0
+op add x x 1
+jump L_w_clrx always 0 0
+L_w_clrn:
+op add y y 1
+jump L_w_clr always 0 0
+L_w_build:
+# Layer 1: plastanium-wall-large column (x=344)
+set wy 102
+L_wl1:
+jump L_wl2 greaterThan wy 122
+setblock block @plastanium-wall-large 344 wy @crux 0
+op add wy wy 2
+jump L_wl1 always 0 0
+# Layer 2: plastanium-wall-large column (x=348)
+L_wl2:
+set wy 102
+L_wl2_l:
+jump L_wl3 greaterThan wy 122
+setblock block @plastanium-wall-large 348 wy @crux 0
+op add wy wy 2
+jump L_wl2_l always 0 0
+# Layer 3: surge-wall-large column (x=354)
+L_wl3:
+set wy 102
+L_wl3_l:
+jump L_wl4 greaterThan wy 122
+setblock block @surge-wall-large 354 wy @crux 0
+op add wy wy 2
+jump L_wl3_l always 0 0
+# Layer 4: crystal-thorium-wall + thorium-reactor probe behind (x=360)
+L_wl4:
+jump L_wl4_skip strictEqual @dp-crystal-thorium-wall null
+set wy 104
+L_wl4_l:
+jump L_wl4_r greaterThan wy 120
+setblock block @dp-crystal-thorium-wall 360 wy @crux 0
+op add wy wy 1
+jump L_wl4_l always 0 0
+L_wl4_r:
+setblock block @thorium-reactor 364 112 @crux 0
+L_wl4_skip:
+
+# --- switch3: Lay 7x7 tar pad & ignite roaring fire patch in Lane 3 (x=356..362, y=71..77) ---
+L_chk3:
+sensor s3 switch3 @enabled
+jump L_chk4 equal s3 0
+control enabled switch3 0 0 0 0
+set fy 71
+L_f_r:
+jump L_f_ig greaterThan fy 77
+set fx 356
+L_f_c:
+jump L_f_nr greaterThan fx 362
+setblock block @air fx fy @derelict 0
+setblock floor @tar fx fy @derelict 0
+op add fx fx 1
+jump L_f_c always 0 0
+L_f_nr:
+op add fy fy 1
+jump L_f_r always 0 0
+L_f_ig:
+# Place 4 crux vaults packed with pyratite and detonate to deterministically ignite all 49 tiles
+setblock block @vault 357 72 @crux 0
+getblock building vb1 357 72
+setprop @pyratite vb1 300
+setblock block @vault 361 72 @crux 0
+getblock building vb2 361 72
+setprop @pyratite vb2 300
+setblock block @vault 357 76 @crux 0
+getblock building vb3 357 76
+setprop @pyratite vb3 300
+setblock block @vault 361 76 @crux 0
+getblock building vb4 361 76
+setprop @pyratite vb4 300
+explosion @sharded 359 74 7 50000 false true true false
+
+# --- switch4: Spawn / cycle T1..T5 target in Lane 4 (x=348, y=36) ---
+L_chk4:
+sensor s4 switch4 @enabled
+jump L_chk5 equal s4 0
+control enabled switch4 0 0 0 0
+jump L_d_ok strictEqual dpsU null
+sensor dDead dpsU @dead
+jump L_d_ok equal dDead 1
+setprop @health dpsU 0
+L_d_ok:
+op add tierIdx tierIdx 1
+op mod tierIdx tierIdx 5
+set dt @dagger
+jump L_d_sp equal tierIdx 0
+set dt @mace
+jump L_d_sp equal tierIdx 1
+set dt @fortress
+jump L_d_sp equal tierIdx 2
+set dt @scepter
+jump L_d_sp equal tierIdx 3
+set dt @reign
+L_d_sp:
+spawn dt 348 36 180 @crux dpsU true
+sensor prevHp dpsU @maxHealth
+set curDps 0
+set peakDps 0
+set lastSample @tick
+
+# --- switch5: Clear all range targets ---
+L_chk5:
+sensor s5 switch5 @enabled
+jump L_drive equal s5 0
+control enabled switch5 0 0 0 0
+set cy 20
+L_cr_y:
+jump L_cr_u greaterThan cy 167
+set cx 318
+L_cr_x:
+jump L_cr_ny greaterThan cx 426
+getblock building rb cx cy
+jump L_cr_nx strictEqual rb null
+sensor rt rb @team
+jump L_cr_nx notEqual rt @crux
+setblock block @air cx cy @derelict 0
+L_cr_nx:
+op add cx cx 1
+jump L_cr_x always 0 0
+L_cr_ny:
+op add cy cy 1
+jump L_cr_y always 0 0
+L_cr_u:
+fetch unitCount uc @crux 0 @unit
+set ui 0
+L_cu_l:
+jump L_cu_done greaterThanEq ui uc
+fetch unit cu @crux ui @unit
+jump L_cu_n strictEqual cu null
+sensor ux cu @x
+sensor uy cu @y
+jump L_cu_n lessThan ux 316
+jump L_cu_n greaterThan ux 428
+jump L_cu_n lessThan uy 18
+jump L_cu_n greaterThan uy 170
+setprop @health cu 0
+L_cu_n:
+op add ui ui 1
+jump L_cu_l always 0 0
+L_cu_done:
+set movU null
+set dpsU null
+set curDps 0
+set peakDps 0
+
+# --- Continuous moving target drive (Lane 1) ---
+L_drive:
+jump L_dps strictEqual movU null
+sensor mDead movU @dead
+jump L_dps equal mDead 1
+sensor my movU @y
+jump L_flip_dn greaterThanEq my 162
+jump L_flip_up lessThanEq my 139
+jump L_move_do always 0 0
+L_flip_dn:
+set movDir -1
+jump L_move_do always 0 0
+L_flip_up:
+set movDir 1
+L_move_do:
+set aimY 164
+jump L_move_go equal movDir 1
+set aimY 137
+L_move_go:
+ubind movU
+ucontrol move 366 aimY 0 0 0
+
+# --- DPS sampling (every 30 ticks = 0.5s) ---
+L_dps:
+op sub dticks @tick lastSample
+jump L_draw lessThan dticks 30
+set lastSample @tick
+jump L_draw strictEqual dpsU null
+sensor dDead dpsU @dead
+jump L_d_dead equal dDead 1
+sensor hp dpsU @health
+op sub lost prevHp hp
+jump L_d_noheal greaterThanEq lost 0
+set lost 0
+L_d_noheal:
+op mul curDps lost 2
+set prevHp hp
+jump L_draw lessThanEq curDps peakDps
+set peakDps curDps
+jump L_draw always 0 0
+L_d_dead:
+set curDps 0
+L_draw:
+op add frame frame 1
+op mod df frame 6
+jump L_sleep notEqual df 0
+jump L_sleep strictEqual display1 null
+draw clear 18 22 30 0 0 0
+draw color 138 188 209 255 0 0
+draw stroke 2 0 0 0 0 0
+draw lineRect 4 4 168 168 0 0
+# Header bars
+draw color 255 182 193 255 0 0
+draw rect 12 146 152 16 0 0
+# Current DPS bar (scaled to 2000 DPS full width)
+op div frac curDps 2000
+op min frac frac 1
+op max frac frac 0
+op mul bw frac 144
+draw color 96 220 140 255 0 0
+draw rect 16 96 bw 22 0 0
+draw color 220 230 245 255 0 0
+draw lineRect 16 96 144 22 0 0
+# Peak DPS bar
+op div pfrac peakDps 2000
+op min pfrac pfrac 1
+op max pfrac pfrac 0
+op mul pw pfrac 144
+draw color 255 160 72 255 0 0
+draw rect 16 58 pw 18 0 0
+draw color 220 230 245 255 0 0
+draw lineRect 16 58 144 18 0 0
+# Target HP bar
+set hfrac 0
+jump L_hp_draw strictEqual dpsU null
+sensor dh dpsU @health
+sensor dm dpsU @maxHealth
+op max dm dm 1
+op div hfrac dh dm
+op min hfrac hfrac 1
+op max hfrac hfrac 0
+L_hp_draw:
+op mul hw hfrac 144
+draw color 242 85 85 255 0 0
+draw rect 16 20 hw 18 0 0
+draw color 220 230 245 255 0 0
+draw lineRect 16 20 144 18 0 0
+drawflush display1
+
+L_sleep:
+wait 0.05
+jump L_poll always 0 0
+
+L_idle:
+stop
