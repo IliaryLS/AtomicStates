@@ -1,319 +1,1608 @@
 {
-  "size": "4",
-  "fullOverride": "dp-cutstream-full",
-  "ammoTypes": {
-    "water": {
-      "type": "LiquidBulletType",
-      "boilTime": 20.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "water",
-      "trailColor": "486acdff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "pierce": true,
-      "status": "wet",
-      "statusDuration": 360.0,
-      "lifetime": 16.0,
-      "knockback": 3.0,
-      "damage": 5.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "statLiquidConsumed": 2.0,
-      "ammoMultiplier": 0.3,
-      "trailInterp": "slope",
-      "spawnBullets": [
-        {
-          "type": "LiquidBulletType",
-          "liquid": "water",
-          "inaccuracy": 15.0,
-          "lifetime": 78.0
-        }
-      ]
-    },
-    "slag": {
-      "type": "LiquidBulletType",
-      "boilTime": 1.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "slag",
-      "trailColor": "fac262ff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "pierce": true,
-      "status": "melting",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 16.0,
-      "damage": 22.4,
-      "knockback": 3.5,
-      "trailWidth": 1.0,
-      "armorMultiplier": 0.8,
-      "ammoMultiplier": 0.3
-    },
-    "oil": {
-      "type": "LiquidBulletType",
-      "boilTime": 1.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "oil",
-      "trailColor": "303030ff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "pierce": true,
-      "status": "tarred",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 16.0,
-      "damage": 5.0,
-      "knockback": 3.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "ammoMultiplier": 0.3
-    },
-    "cryofluid": {
-      "type": "LiquidBulletType",
-      "boilTime": 1.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "cryofluid",
-      "trailColor": "86ceebff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "pierce": true,
-      "status": "freezing",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 16.0,
-      "damage": 5.0,
-      "knockback": 3.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "ammoMultiplier": 0.3
-    },
-    "dp-steam-water": {
-      "type": "ContinuousFlameBulletType",
-      "trailColor": "e4e7f3ff",
-      "trailLength": 5.0,
-      "pierce": false,
-      "status": "wet",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 36.0,
-      "knockback": 5.0,
-      "damage": 20.8,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "flareColor": "ffffffff",
-      "drawFlare": false,
-      "colors": [
-        "ffffffff",
-        "00000000",
-        "00000000",
-        "00000000",
-        "ffffffff"
-      ],
-      "width": 2.5,
-      "lightStroke": 20.0,
-      "length": 260.0,
-      "hitColor": "ffffffff",
-      "ammoMultiplier": 0.1,
-      "pierceArmor": false
-    },
-    "neoplasm": {
-      "pierce": true,
-      "type": "LiquidBulletType",
-      "boilTime": 1.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "neoplasm",
-      "trailColor": "df5337ff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "status": "dp-wither",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 16.0,
-      "damage": 5.0,
-      "knockback": 3.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "ammoMultiplier": 0.3
-    },
-    "ozone": {
-      "type": "ContinuousFlameBulletType",
-      "trailColor": "e4e7f3ff",
-      "trailLength": 5.0,
-      "pierce": false,
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 36.0,
-      "knockback": 3.0,
-      "damage": 45.8,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "flareColor": "ffbcd4ff",
-      "drawFlare": false,
-      "colors": [
-        "ffbbd4ff",
-        "00000000",
-        "00000000",
-        "00000000",
-        "ffffffff"
-      ],
-      "width": 2.5,
-      "lightStroke": 20.0,
-      "length": 260.0,
-      "hitColor": "ffbcd4ff",
-      "status": "corroded"
-    },
-    "hydrogen": {
-      "type": "ContinuousFlameBulletType",
-      "trailColor": "e4e7f3ff",
-      "trailLength": 5.0,
-      "pierce": false,
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 36.0,
-      "knockback": 3.0,
-      "damage": 36.4,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "flareColor": "d0e4ffff",
-      "drawFlare": false,
-      "colors": [
-        "d0e4ffff",
-        "00000000",
-        "00000000",
-        "00000000",
-        "ffffffff"
-      ],
-      "width": 2.5,
-      "lightStroke": 20.0,
-      "length": 260.0,
-      "hitColor": "d0e4ffff",
-      "status": "wet"
-    },
-    "cyanogen": {
-      "type": "ContinuousFlameBulletType",
-      "trailColor": "e4e7f3ff",
-      "trailLength": 5.0,
-      "pierce": false,
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 36.0,
-      "knockback": 3.0,
-      "damage": 65.9,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "flareColor": "8cecbbff",
-      "drawFlare": false,
-      "colors": [
-        "8cecbbff",
-        "00000000",
-        "00000000",
-        "00000000",
-        "ffffffff"
-      ],
-      "width": 2.5,
-      "lightStroke": 20.0,
-      "length": 260.0,
-      "hitColor": "8dedbbff",
-      "status": "melting"
-    },
-    "nitrogen": {
-      "type": "ContinuousFlameBulletType",
-      "trailColor": "e4e7f3ff",
-      "trailLength": 5.0,
-      "pierce": false,
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 36.0,
-      "knockback": 3.0,
-      "damage": 5.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "flareColor": "c6abe8ff",
-      "drawFlare": false,
-      "colors": [
-        "c6abe8ff",
-        "00000000",
-        "00000000",
-        "00000000",
-        "ffffffff"
-      ],
-      "width": 2.5,
-      "lightStroke": 20.0,
-      "length": 260.0,
-      "hitColor": "c6abe8ff",
-      "pierceArmor": false
-    },
-    "dp-liquid-doralian": {
-      "type": "LiquidBulletType",
-      "boilTime": 1.0,
-      "orbSize": 1.0,
-      "puddleSize": 3.0,
-      "liquid": "dp-liquid-doralian",
-      "trailColor": "4fb648ff",
-      "trailLength": 5.0,
-      "speed": 16.0,
-      "pierce": true,
-      "status": "dp-assimtherizing",
-      "statusDuration": 360.0,
-      "statLiquidConsumed": 2.0,
-      "lifetime": 16.0,
-      "damage": 5.0,
-      "knockback": 3.0,
-      "trailWidth": 1.0,
-      "armorMultiplier": 3.0,
-      "ammoMultiplier": 0.3
-    }
-  },
-  "recoil": 1.0,
-  "recoilTime": 1.0,
-  "recoilPow": 1.5,
-  "reload": 2.5,
-  "liquidCapacity": 80.0,
-  "liquidPressure": 10.0,
-  "shootY": 9.0,
-  "range": 260.0,
-  "requirements": [
-    {
-      "item": "copper",
-      "amount": 335.0
-    },
-    {
-      "item": "metaglass",
-      "amount": 525.0
-    },
-    {
-      "item": "plastanium",
-      "amount": 305.0
-    },
-    {
-      "item": "dp-crystal-thorium",
-      "amount": 75.0
-    }
-  ],
-  "extinguish": true,
-  "credit": "DP-原子物态l",
-  "hideDetails": false,
+  "type": "LiquidTurret",
+  "credit": "DP-原子物态",
   "category": "turret",
   "databaseTag": "turret",
-  "drawer": {
-    "type": "DrawTurret"
-  },
-  "newTargetInterval": 5.0,
-  "health": 2835.0,
-  "shake": 0.02,
-  "shootCone": 30.0,
+  "buildVisibility": "shown",
   "shownPlanets": [
     "serpulo"
   ],
-  "type": "LiquidTurret",
+  "hideDetails": false,
+  "size": 4,
+  "health": 2835,
+  "range": 260.0,
+  "reload": 2.5,
+  "recoil": 1.0,
+  "recoilTime": 1.0,
+  "recoilPow": 1.5,
+  "shake": 0.08,
+  "shootY": 13.0,
+  "shootCone": 30.0,
+  "newTargetInterval": 5.0,
+  "liquidCapacity": 80.0,
+  "liquidPressure": 10.0,
+  "extinguish": true,
+  "fullOverride": "dp-cutstream-full",
+  "drawer": {
+    "type": "DrawTurret"
+  },
   "shoot": {
     "type": "ShootAlternate",
-    "mirror": true
+    "spread": 4.5,
+    "barrels": 2
   },
-  "buildVisibility": "shown"
+  "ammoTypes": {
+    "water": {
+      "type": "LiquidBulletType",
+      "liquid": "water",
+      "boilTime": 20.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "status": "wet",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "5988e8ff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "e8f7ffff",
+            "colorTo": "5988e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "a8dcffaa",
+            "colorTo": "486acd00"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "f0faffff",
+            "colorTo": "5988e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "8cc8ffbb",
+            "colorTo": "486acd00"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "f0faffff",
+            "colorTo": "5988e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "8cc8ffbb",
+            "colorTo": "486acd00"
+          }
+        ]
+      }
+    },
+    "slag": {
+      "type": "LiquidBulletType",
+      "liquid": "slag",
+      "boilTime": 1.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 22.4,
+      "knockback": 3.5,
+      "status": "melting",
+      "statusDuration": 360.0,
+      "armorMultiplier": 0.8,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "ffa152ff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "fff3d6ff",
+            "colorTo": "ff8a4700"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "ffd280cc",
+            "colorTo": "ff6a2b00"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "fff0c2ff",
+            "colorTo": "ff6a2b00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "ffb35ecc",
+            "colorTo": "c9413200"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "fff0c2ff",
+            "colorTo": "ff6a2b00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "ffb35ecc",
+            "colorTo": "c9413200"
+          }
+        ]
+      }
+    },
+    "oil": {
+      "type": "LiquidBulletType",
+      "liquid": "oil",
+      "boilTime": 1.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "status": "tarred",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "3a3a42ff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "7a7a88ff",
+            "colorTo": "20202600"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "52525ccc",
+            "colorTo": "18181c00"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "686875ff",
+            "colorTo": "1a1a2000"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "464650cc",
+            "colorTo": "14141800"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "686875ff",
+            "colorTo": "1a1a2000"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "464650cc",
+            "colorTo": "14141800"
+          }
+        ]
+      }
+    },
+    "cryofluid": {
+      "type": "LiquidBulletType",
+      "liquid": "cryofluid",
+      "boilTime": 1.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "status": "freezing",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "7edcfaff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "7edcfa00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "c8f4ffbb",
+            "colorTo": "6ecdec00"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "6ecdec00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "a8ecffcc",
+            "colorTo": "5ec4e800"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "6ecdec00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "a8ecffcc",
+            "colorTo": "5ec4e800"
+          }
+        ]
+      }
+    },
+    "neoplasm": {
+      "type": "LiquidBulletType",
+      "liquid": "neoplasm",
+      "boilTime": 1.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "status": "dp-wither",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "e0553aff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "ffc2b0ff",
+            "colorTo": "df533700"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "ff8568bb",
+            "colorTo": "9e261800"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "ffb8a4ff",
+            "colorTo": "c73b2400"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "e86448cc",
+            "colorTo": "8c1e1200"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "ffb8a4ff",
+            "colorTo": "c73b2400"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "e86448cc",
+            "colorTo": "8c1e1200"
+          }
+        ]
+      }
+    },
+    "dp-liquid-doralian": {
+      "type": "LiquidBulletType",
+      "liquid": "dp-liquid-doralian",
+      "boilTime": 1.0,
+      "orbSize": 2.4,
+      "puddleSize": 3.0,
+      "speed": 16.0,
+      "lifetime": 16.25,
+      "pierce": true,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "status": "dp-assimtherizing",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "ammoMultiplier": 0.3,
+      "trailColor": "58c94eff",
+      "trailLength": 10,
+      "trailWidth": 2.1,
+      "trailInterp": "slope",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 16.0,
+            "length": 26.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 6.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "e0ffd8ff",
+            "colorTo": "58c94e00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 3,
+            "cone": 22.0,
+            "length": 18.0,
+            "baseLength": 1.0,
+            "lifetime": 18.0,
+            "sizeFrom": 2.2,
+            "sizeTo": 0.4,
+            "interp": "pow2Out",
+            "colorFrom": "a8ff98bb",
+            "colorTo": "3a943200"
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "d8ffccff",
+            "colorTo": "4fb64800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "88f078cc",
+            "colorTo": "2d782600"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "cone": 55.0,
+            "length": 22.0,
+            "baseLength": 2.0,
+            "lifetime": 16.0,
+            "line": true,
+            "lenFrom": 5.0,
+            "lenTo": 0.8,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "d8ffccff",
+            "colorTo": "4fb64800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "length": 14.0,
+            "baseLength": 1.0,
+            "lifetime": 20.0,
+            "sizeFrom": 2.4,
+            "sizeTo": 0.3,
+            "interp": "pow2Out",
+            "colorFrom": "88f078cc",
+            "colorTo": "2d782600"
+          }
+        ]
+      }
+    },
+    "dp-steam-water": {
+      "type": "BasicBulletType",
+      "speed": 18.0,
+      "lifetime": 14.5,
+      "damage": 20.8,
+      "knockback": 5.0,
+      "pierce": false,
+      "width": 4.2,
+      "height": 15.0,
+      "shrinkX": 0.35,
+      "shrinkY": 0.1,
+      "frontColor": "ffffffff",
+      "backColor": "dce6f5cc",
+      "lightColor": "dce6f5cc",
+      "lightOpacity": 0.45,
+      "lightRadius": 18.0,
+      "trailColor": "dce6f5cc",
+      "trailLength": 9,
+      "trailWidth": 2.4,
+      "trailInterp": "slope",
+      "trailChance": 0.5,
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "length": 6.0,
+        "baseLength": 0.0,
+        "lifetime": 18.0,
+        "sizeFrom": 1.4,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "e8effa77",
+        "colorTo": "dce6f500",
+        "lightOpacity": 0.0
+      },
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 14.0,
+            "length": 34.0,
+            "baseLength": 3.0,
+            "lifetime": 12.0,
+            "line": true,
+            "lenFrom": 8.0,
+            "lenTo": 1.5,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.25,
+            "interp": "pow2Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "c8d6e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 20.0,
+            "length": 24.0,
+            "baseLength": 2.0,
+            "lifetime": 22.0,
+            "sizeFrom": 1.6,
+            "sizeTo": 4.2,
+            "interp": "pow2Out",
+            "colorFrom": "e8effa77",
+            "colorTo": "dce6f500",
+            "lightOpacity": 0.0
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ffffffff",
+            "colorTo": "c8d6e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "e8effa77",
+            "colorTo": "dce6f500",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "c8d6e800"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ffffffff",
+            "colorTo": "c8d6e800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "e8effa77",
+            "colorTo": "dce6f500",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ffffffff",
+            "colorTo": "c8d6e800"
+          }
+        ]
+      },
+      "hitColor": "ffffffff",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "status": "wet",
+      "ammoMultiplier": 0.1,
+      "pierceArmor": false
+    },
+    "ozone": {
+      "type": "BasicBulletType",
+      "speed": 18.0,
+      "lifetime": 14.5,
+      "damage": 45.8,
+      "knockback": 3.0,
+      "pierce": false,
+      "width": 4.2,
+      "height": 15.0,
+      "shrinkX": 0.35,
+      "shrinkY": 0.1,
+      "frontColor": "fff0f6ff",
+      "backColor": "ff9ec2cc",
+      "lightColor": "ff9ec2cc",
+      "lightOpacity": 0.45,
+      "lightRadius": 18.0,
+      "trailColor": "ff9ec2cc",
+      "trailLength": 9,
+      "trailWidth": 2.4,
+      "trailInterp": "slope",
+      "trailChance": 0.5,
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "length": 6.0,
+        "baseLength": 0.0,
+        "lifetime": 18.0,
+        "sizeFrom": 1.4,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "ffbcd477",
+        "colorTo": "ff8ab800",
+        "lightOpacity": 0.0
+      },
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 14.0,
+            "length": 34.0,
+            "baseLength": 3.0,
+            "lifetime": 12.0,
+            "line": true,
+            "lenFrom": 8.0,
+            "lenTo": 1.5,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.25,
+            "interp": "pow2Out",
+            "colorFrom": "ffd6e6ff",
+            "colorTo": "ff7aa800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 20.0,
+            "length": 24.0,
+            "baseLength": 2.0,
+            "lifetime": 22.0,
+            "sizeFrom": 1.6,
+            "sizeTo": 4.2,
+            "interp": "pow2Out",
+            "colorFrom": "ffbcd477",
+            "colorTo": "ff8ab800",
+            "lightOpacity": 0.0
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ffd6e6ff",
+            "colorTo": "ff7aa800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "ffbcd477",
+            "colorTo": "ff8ab800",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ffd6e6ff",
+            "colorTo": "ff7aa800"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ffd6e6ff",
+            "colorTo": "ff7aa800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "ffbcd477",
+            "colorTo": "ff8ab800",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ffd6e6ff",
+            "colorTo": "ff7aa800"
+          }
+        ]
+      },
+      "hitColor": "ffd6e6ff",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "status": "corroded"
+    },
+    "hydrogen": {
+      "type": "BasicBulletType",
+      "speed": 18.0,
+      "lifetime": 14.5,
+      "damage": 36.4,
+      "knockback": 3.0,
+      "pierce": false,
+      "width": 4.2,
+      "height": 15.0,
+      "shrinkX": 0.35,
+      "shrinkY": 0.1,
+      "frontColor": "f0f8ffff",
+      "backColor": "9ec8ffcc",
+      "lightColor": "9ec8ffcc",
+      "lightOpacity": 0.45,
+      "lightRadius": 18.0,
+      "trailColor": "9ec8ffcc",
+      "trailLength": 9,
+      "trailWidth": 2.4,
+      "trailInterp": "slope",
+      "trailChance": 0.5,
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "length": 6.0,
+        "baseLength": 0.0,
+        "lifetime": 18.0,
+        "sizeFrom": 1.4,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "b8dcff77",
+        "colorTo": "7ab5ff00",
+        "lightOpacity": 0.0
+      },
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 14.0,
+            "length": 34.0,
+            "baseLength": 3.0,
+            "lifetime": 12.0,
+            "line": true,
+            "lenFrom": 8.0,
+            "lenTo": 1.5,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.25,
+            "interp": "pow2Out",
+            "colorFrom": "e0f0ffff",
+            "colorTo": "6ea8ff00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 20.0,
+            "length": 24.0,
+            "baseLength": 2.0,
+            "lifetime": 22.0,
+            "sizeFrom": 1.6,
+            "sizeTo": 4.2,
+            "interp": "pow2Out",
+            "colorFrom": "b8dcff77",
+            "colorTo": "7ab5ff00",
+            "lightOpacity": 0.0
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "e0f0ffff",
+            "colorTo": "6ea8ff00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "b8dcff77",
+            "colorTo": "7ab5ff00",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "e0f0ffff",
+            "colorTo": "6ea8ff00"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "e0f0ffff",
+            "colorTo": "6ea8ff00"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "b8dcff77",
+            "colorTo": "7ab5ff00",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "e0f0ffff",
+            "colorTo": "6ea8ff00"
+          }
+        ]
+      },
+      "hitColor": "e0f0ffff",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "status": "wet"
+    },
+    "cyanogen": {
+      "type": "BasicBulletType",
+      "speed": 18.0,
+      "lifetime": 14.5,
+      "damage": 65.9,
+      "knockback": 3.0,
+      "pierce": false,
+      "width": 4.2,
+      "height": 15.0,
+      "shrinkX": 0.35,
+      "shrinkY": 0.1,
+      "frontColor": "e8fff4ff",
+      "backColor": "6fe8b0cc",
+      "lightColor": "6fe8b0cc",
+      "lightOpacity": 0.45,
+      "lightRadius": 18.0,
+      "trailColor": "6fe8b0cc",
+      "trailLength": 9,
+      "trailWidth": 2.4,
+      "trailInterp": "slope",
+      "trailChance": 0.5,
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "length": 6.0,
+        "baseLength": 0.0,
+        "lifetime": 18.0,
+        "sizeFrom": 1.4,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "8cecbb77",
+        "colorTo": "48d49600",
+        "lightOpacity": 0.0
+      },
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 14.0,
+            "length": 34.0,
+            "baseLength": 3.0,
+            "lifetime": 12.0,
+            "line": true,
+            "lenFrom": 8.0,
+            "lenTo": 1.5,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.25,
+            "interp": "pow2Out",
+            "colorFrom": "ccffe6ff",
+            "colorTo": "42c98800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 20.0,
+            "length": 24.0,
+            "baseLength": 2.0,
+            "lifetime": 22.0,
+            "sizeFrom": 1.6,
+            "sizeTo": 4.2,
+            "interp": "pow2Out",
+            "colorFrom": "8cecbb77",
+            "colorTo": "48d49600",
+            "lightOpacity": 0.0
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ccffe6ff",
+            "colorTo": "42c98800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "8cecbb77",
+            "colorTo": "48d49600",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ccffe6ff",
+            "colorTo": "42c98800"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "ccffe6ff",
+            "colorTo": "42c98800"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "8cecbb77",
+            "colorTo": "48d49600",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "ccffe6ff",
+            "colorTo": "42c98800"
+          }
+        ]
+      },
+      "hitColor": "ccffe6ff",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "status": "melting"
+    },
+    "nitrogen": {
+      "type": "BasicBulletType",
+      "speed": 18.0,
+      "lifetime": 14.5,
+      "damage": 5.0,
+      "knockback": 3.0,
+      "pierce": false,
+      "width": 4.2,
+      "height": 15.0,
+      "shrinkX": 0.35,
+      "shrinkY": 0.1,
+      "frontColor": "f4ecffff",
+      "backColor": "b896e8cc",
+      "lightColor": "b896e8cc",
+      "lightOpacity": 0.45,
+      "lightRadius": 18.0,
+      "trailColor": "b896e8cc",
+      "trailLength": 9,
+      "trailWidth": 2.4,
+      "trailInterp": "slope",
+      "trailChance": 0.5,
+      "trailEffect": {
+        "type": "ParticleEffect",
+        "particles": 1,
+        "length": 6.0,
+        "baseLength": 0.0,
+        "lifetime": 18.0,
+        "sizeFrom": 1.4,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "c6abe877",
+        "colorTo": "9e7ad800",
+        "lightOpacity": 0.0
+      },
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 14.0,
+            "length": 34.0,
+            "baseLength": 3.0,
+            "lifetime": 12.0,
+            "line": true,
+            "lenFrom": 8.0,
+            "lenTo": 1.5,
+            "strokeFrom": 1.5,
+            "strokeTo": 0.25,
+            "interp": "pow2Out",
+            "colorFrom": "e6d8ffff",
+            "colorTo": "9872d400"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 20.0,
+            "length": 24.0,
+            "baseLength": 2.0,
+            "lifetime": 22.0,
+            "sizeFrom": 1.6,
+            "sizeTo": 4.2,
+            "interp": "pow2Out",
+            "colorFrom": "c6abe877",
+            "colorTo": "9e7ad800",
+            "lightOpacity": 0.0
+          }
+        ]
+      },
+      "smokeEffect": "none",
+      "hitEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "e6d8ffff",
+            "colorTo": "9872d400"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "c6abe877",
+            "colorTo": "9e7ad800",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "e6d8ffff",
+            "colorTo": "9872d400"
+          }
+        ]
+      },
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "lifetime": 12.0,
+            "sizeFrom": 1.5,
+            "sizeTo": 10.0,
+            "strokeFrom": 1.8,
+            "strokeTo": 0.0,
+            "colorFrom": "e6d8ffff",
+            "colorTo": "9872d400"
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 5,
+            "length": 18.0,
+            "baseLength": 2.0,
+            "lifetime": 24.0,
+            "sizeFrom": 2.0,
+            "sizeTo": 5.2,
+            "interp": "pow2Out",
+            "colorFrom": "c6abe877",
+            "colorTo": "9e7ad800",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 4,
+            "cone": 65.0,
+            "length": 20.0,
+            "baseLength": 2.0,
+            "lifetime": 14.0,
+            "line": true,
+            "lenFrom": 5.5,
+            "lenTo": 1.0,
+            "strokeFrom": 1.3,
+            "strokeTo": 0.25,
+            "interp": "pow3Out",
+            "colorFrom": "e6d8ffff",
+            "colorTo": "9872d400"
+          }
+        ]
+      },
+      "hitColor": "e6d8ffff",
+      "statusDuration": 360.0,
+      "armorMultiplier": 3.0,
+      "statLiquidConsumed": 2.0,
+      "pierceArmor": false
+    }
+  },
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 335
+    },
+    {
+      "item": "metaglass",
+      "amount": 525
+    },
+    {
+      "item": "plastanium",
+      "amount": 305
+    },
+    {
+      "item": "dp-crystal-thorium",
+      "amount": 75
+    }
+  ]
 }
