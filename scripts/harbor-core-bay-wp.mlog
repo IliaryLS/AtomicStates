@@ -120,6 +120,9 @@ set keepFull 0
 set prevKeepFull -1
 set lastUiTick 0
 set lastSwitchTick 0
+set lastPingPx -999
+set lastPingPy -999
+set lastPingPt null
 set curName "空闲"
 set lastOwnerName ""
 set lastTint -1
@@ -440,9 +443,94 @@ set curName "空闲"
 jump L_toolbar strictEqual owner null
 sensor curName owner @name
 
-# --- SERVER: 9. Compact Bay UI Toolbar Click Detection (owner only!) ---
+# --- SERVER: 9. Compact Bay UI Toolbar Click & Ping Input Detection (owner only!) ---
 L_toolbar:
 jump L_keep_refill strictEqual owner null
+sensor ppx owner @pingX
+jump L_tb_ping_clr strictEqual ppx null
+sensor ppt owner @pingText
+jump L_tb_ping_clr strictEqual ppt null
+sensor ppy owner @pingY
+op sub pdy ppy uiY
+op abs pdy pdy 0
+jump L_tb_clk greaterThan pdy 2.5
+jump L_tb_pnew notEqual ppx lastPingPx
+jump L_tb_pnew notEqual ppy lastPingPy
+jump L_tb_clk strictEqual ppt lastPingPt
+L_tb_pnew:
+# Determine which button was pinged
+set pAct 0
+op sub pdx ppx bxCore
+op abs pdx pdx 0
+jump L_tb_pf greaterThan pdx 6.0
+set pAct 1
+jump L_tb_pparse always 0 0
+L_tb_pf:
+op sub pdx ppx bxFill
+op abs pdx pdx 0
+jump L_tb_clk greaterThan pdx 6.0
+set pAct 2
+L_tb_pparse:
+set lastPingPx ppx
+set lastPingPy ppy
+set lastPingPt ppt
+sensor plen ppt @size
+set pval 0
+set hasDig 0
+set inFrac 0
+set fracMul 0.1
+set pi2 0
+L_cp_l:
+jump L_cp_done greaterThanEq pi2 plen
+read ch ppt pi2
+op add pi2 pi2 1
+jump L_cp_sp equal ch 32
+jump L_cp_dot equal ch 46
+jump L_cp_k equal ch 107
+jump L_cp_k equal ch 75
+jump L_tb_clk lessThan ch 48
+jump L_tb_clk greaterThan ch 57
+op sub dig ch 48
+set hasDig 1
+jump L_cp_frac equal inFrac 1
+op mul pval pval 10
+op add pval pval dig
+jump L_cp_l always 0 0
+L_cp_frac:
+op mul fd dig fracMul
+op add pval pval fd
+op mul fracMul fracMul 0.1
+jump L_cp_l always 0 0
+L_cp_k:
+jump L_tb_clk equal hasDig 0
+op mul pval pval 1000
+jump L_cp_done always 0 0
+L_cp_dot:
+jump L_tb_clk equal inFrac 1
+set inFrac 1
+jump L_cp_l always 0 0
+L_cp_sp:
+jump L_cp_l equal hasDig 0
+L_cp_done:
+jump L_tb_clk equal hasDig 0
+jump L_tb_pfill equal pAct 2
+# Ping core tier 1..4 -> 0..3
+op floor tier pval 0
+op max tier tier 1
+op min tier tier 4
+op sub tier tier 1
+jump L_tb_set_tier always 0 0
+L_tb_pfill:
+# Ping exact core item count 0..999999 (supports k/K)
+getblock building cb cx cy
+jump L_tb_clk strictEqual cb null
+op floor amt pval 0
+op max amt amt 0
+op min amt amt 999999
+jump L_fi_go always 0 0
+L_tb_ping_clr:
+set lastPingPt null
+L_tb_clk:
 sensor sh owner @shooting
 jump L_keep_refill equal sh 0
 op sub dt @tick lastUiTick
@@ -460,6 +548,7 @@ jump L_tb_fill greaterThan dx 5.0
 set lastUiTick @tick
 op add tier tier 1
 op mod tier tier 4
+L_tb_set_tier:
 jump L_tb_c_done equal tier 3
 op add wx0 cx -1
 op add wx1 cx 2

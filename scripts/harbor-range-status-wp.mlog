@@ -1,13 +1,13 @@
-# Atomic States Harbor v3.3 - SE Multi-Select Stacking Status Panel, Iconc Badges & Ping Input (IDs 5120..5139)
+# Atomic States Harbor v3.4 - SE Multi-Select Stacking Status Panel, Iconc Badges & Expanded Ping Input (IDs 5120..5139)
 # Links:
 #   cell1: Shared world-cell at (7,3)
 #          slot 20 = cfmSeq (read from harbor-range-wp.mlog on [确认生效])
 #          slot 21 = rstSeq (read from harbor-range-wp.mlog on [重置靶场])
 #          slot 22 = statusDirty (write 1 on pending status edits; cleared on confirm/reset)
-#          slot 23 = pingNumSeq (incremented when player pings SE Range 数量/间隔 row)
-#          slot 24 = pingKind (1 = swarmN 数量, 2 = swarmGap 间隔)
-#          slot 25 = pingVal (parsed integer value)
-# Static backdrop/borders/arrows/dynamic markers owned by harbor-markers-wp.mlog (created on tick 0).
+#          slot 23 = pingNumSeq (incremented when player pings any SE numeric/page hotspot)
+#          slot 24 = pingKind (1=swarmN, 2=swarmGap, 3=winSlots, 4=scaleMax, 5=pickerPage)
+#          slot 25 = pingVal (parsed numeric value)
+# Static backdrop/borders/arrows/dynamic markers owned by harbor-markers-wp.mlog (strictly left-aligned x=282..315).
 # Removes processor1 completely; all custom/DP statuses & direct numeric inputs come via player @pingText!
 setrate 1000
 
@@ -91,9 +91,9 @@ sensor ppy pu @pingY
 sensor ppt pu @pingText
 jump L_p_hover strictEqual ppt null
 
-# Check Hotspot A: Status Panel (290..320, 156.5..168.5)
-jump L_chk_ping_num lessThan ppx 290
-jump L_chk_ping_num greaterThan ppx 320
+# Check Hotspot A: Status Panel (282..315, 156.5..168.5)
+jump L_chk_ping_num lessThan ppx 282
+jump L_chk_ping_num greaterThan ppx 315
 jump L_chk_ping_num lessThan ppy 156.5
 jump L_chk_ping_num greaterThan ppy 168.5
 # Dedup per handled ping (20s pingTime decay!)
@@ -109,7 +109,26 @@ set lastPingPx ppx
 set lastPingPy ppy
 set lastPingPt ppt
 set seenPrevPing 1
+# Header row (163.0..165.4): direct page jump "1"/"2"/"3"
+jump L_pa_clrs lessThan ppy 163.0
+jump L_pa_clrs greaterThan ppy 165.4
+jump L_pa_pg0 strictEqual ppt "1"
+jump L_pa_pg1 strictEqual ppt "2"
+jump L_pa_pg2 strictEqual ppt "3"
+jump L_pa_clrs always 0 0
+L_pa_pg0:
+set stPage 0
+jump L_pa_pgfx always 0 0
+L_pa_pg1:
+set stPage 1
+jump L_pa_pgfx always 0 0
+L_pa_pg2:
+set stPage 2
+L_pa_pgfx:
+effect placeBlock ppx ppy 1.1 %ffd37f
+jump L_p_hover always 0 0
 # Clear shortcut
+L_pa_clrs:
 jump L_pa_match strictEqual ppt "clear"
 jump L_pa_match strictEqual ppt "none"
 jump L_pa_match strictEqual ppt "0"
@@ -216,12 +235,42 @@ L_pm_fx:
 effect placeBlock ppx ppy 1.2 %ffd37f
 jump L_p_hover always 0 0
 
-# Check Hotspot B: SE Range Numeric Input (287..303.5, 138.5..144.7)
+# Check Hotspot B: ALL SE Range Numeric & Page Hotspots (x=282..315)
+#   1: Range 数量 (282..302.5, 141.7..144.7) -> 1..30 int
+#   2: Range 间隔 (282..302.5, 138.5..141.7) -> 0.5..12.0 (1 decimal)
+#   3: DPS 窗口   (282..293.5, 133.0..137.5) -> 1..20 slots (0.25s..5.0s)
+#   4: DPS 量程   (293.5..305.0, 133.0..137.5) -> 100..10M (supports k/M)
+#   5: Unit Picker Header (282..315, 113.0..116.5) -> page 1..4
 L_chk_ping_num:
-jump L_p_hover lessThan ppx 287
-jump L_p_hover greaterThan ppx 303.5
-jump L_p_hover lessThan ppy 138.5
-jump L_p_hover greaterThan ppy 144.7
+set pKind 0
+jump L_p_hover lessThan ppx 282
+jump L_p_hover greaterThan ppx 315
+jump L_cpn_n lessThan ppy 141.7
+jump L_cpn_n greaterThan ppy 144.7
+jump L_cpn_n greaterThan ppx 302.5
+set pKind 1
+jump L_cpn_hit always 0 0
+L_cpn_n:
+jump L_cpn_w lessThan ppy 138.5
+jump L_cpn_w greaterThan ppy 141.7
+jump L_cpn_w greaterThan ppx 302.5
+set pKind 2
+jump L_cpn_hit always 0 0
+L_cpn_w:
+jump L_cpn_p lessThan ppy 133.0
+jump L_cpn_p greaterThan ppy 137.5
+jump L_cpn_sc greaterThan ppx 293.5
+set pKind 3
+jump L_cpn_hit always 0 0
+L_cpn_sc:
+jump L_cpn_p greaterThan ppx 305.0
+set pKind 4
+jump L_cpn_hit always 0 0
+L_cpn_p:
+jump L_p_hover lessThan ppy 113.0
+jump L_p_hover greaterThan ppy 116.5
+set pKind 5
+L_cpn_hit:
 jump L_pb_new notEqual ppx lastPingPx
 jump L_pb_new notEqual ppy lastPingPy
 jump L_pb_same strictEqual ppt lastPingPt
@@ -234,7 +283,7 @@ set lastPingPx ppx
 set lastPingPy ppy
 set lastPingPt ppt
 set seenPrevPing 1
-# Parse ASCII non-negative float
+# Parse ASCII non-negative float (supports k/K = x1000, m/M = x1000000)
 sensor plen ppt @size
 set pval 0
 set hasDig 0
@@ -247,6 +296,10 @@ read ch ppt pi2
 op add pi2 pi2 1
 jump L_pn_sp equal ch 32
 jump L_pn_dot equal ch 46
+jump L_pn_k equal ch 107
+jump L_pn_k equal ch 75
+jump L_pn_m equal ch 109
+jump L_pn_m equal ch 77
 jump L_p_hover lessThan ch 48
 jump L_p_hover greaterThan ch 57
 op sub dig ch 48
@@ -260,6 +313,14 @@ op mul fd dig fracMul
 op add pval pval fd
 op mul fracMul fracMul 0.1
 jump L_pn_l always 0 0
+L_pn_k:
+jump L_p_hover equal hasDig 0
+op mul pval pval 1000
+jump L_pn_done always 0 0
+L_pn_m:
+jump L_p_hover equal hasDig 0
+op mul pval pval 1000000
+jump L_pn_done always 0 0
 L_pn_dot:
 jump L_p_hover equal inFrac 1
 set inFrac 1
@@ -268,18 +329,45 @@ L_pn_sp:
 jump L_pn_l equal hasDig 0
 L_pn_done:
 jump L_p_hover equal hasDig 0
-jump L_pb_gap lessThan ppy 141.7
-set pKind 1
+jump L_pb_k2 equal pKind 2
+jump L_pb_k3 equal pKind 3
+jump L_pb_k4 equal pKind 4
+jump L_pb_k5 equal pKind 5
+# pKind == 1: swarmN (1..30 int)
 op floor pVal pval 0
+op max pVal pVal 1
+op min pVal pVal 30
+jump L_pb_send always 0 0
+L_pb_k2:
+# pKind == 2: swarmGap (0.5..12.0, 1 decimal)
+op mul pVal pval 10
+op add pVal pVal 0.5
+op floor pVal pVal 0
+op div pVal pVal 10
+op max pVal pVal 0.5
+op min pVal pVal 12.0
+jump L_pb_send always 0 0
+L_pb_k3:
+# pKind == 3: winSlots (0.25s..5.0s -> 1..20 slots)
+op mul pVal pval 4
+op add pVal pVal 0.5
+op floor pVal pVal 0
 op max pVal pVal 1
 op min pVal pVal 20
 jump L_pb_send always 0 0
-L_pb_gap:
-set pKind 2
+L_pb_k4:
+# pKind == 4: scaleMax (100..10M)
 op add pVal pval 0.5
 op floor pVal pVal 0
+op max pVal pVal 100
+op min pVal pVal 10000000
+jump L_pb_send always 0 0
+L_pb_k5:
+# pKind == 5: pickerPage (1..4 -> 0..3)
+op floor pVal pval 0
 op max pVal pVal 1
-op min pVal pVal 8
+op min pVal pVal 4
+op sub pVal pVal 1
 L_pb_send:
 jump L_p_hover strictEqual cell1 null
 op add pingNumSeq pingNumSeq 1
@@ -288,12 +376,12 @@ write pVal cell1 25
 write pingNumSeq cell1 23
 effect placeBlock ppx ppy 1.2 %8abcd1
 
-# Hover disarm & click scan on Status Panel (x=289..321, y=156..169)
+# Hover disarm & click scan on Status Panel (x=281..316, y=156..169)
 L_p_hover:
 sensor sx pu @shootX
 sensor sy pu @shootY
-jump L_p_next lessThan sx 289
-jump L_p_next greaterThan sx 321
+jump L_p_next lessThan sx 281
+jump L_p_next greaterThan sx 316
 jump L_p_next lessThan sy 156
 jump L_p_next greaterThan sy 169
 status false @status-disarmed pu 0.3
@@ -301,47 +389,47 @@ sensor sh pu @shooting
 jump L_p_next equal sh 0
 op sub udt @tick lastUiTick
 jump L_p_next lessThan udt 14
-jump L_p_next lessThan sx 290
-jump L_p_next greaterThan sx 320
+jump L_p_next lessThan sx 282
+jump L_p_next greaterThan sx 315
 jump L_p_next lessThan sy 156.5
 jump L_p_next greaterThan sy 168.5
 set lastUiTick @tick
 
 # Row 1 (y >= 165.4): Toggle statusOn / quick-clear Ping DP statuses
 jump L_row2 lessThan sy 165.4
-jump L_r1_clr greaterThanEq sx 303.0
+jump L_r1_clr greaterThanEq sx 298.5
 op xor statusOn statusOn 1
-effect placeBlock 295.5 166.9 1.1 %60dc8c
+effect placeBlock 288.5 166.9 1.1 %60dc8c
 jump L_mark_dirty always 0 0
 L_r1_clr:
 jump L_p_next equal dpMask 0
 set dpMask 0
 set lastCustEff null
 set lastCustName ""
-effect placeBlock 312.5 166.9 1.1 %f25555
+effect placeBlock 307.5 166.9 1.1 %f25555
 jump L_mark_dirty always 0 0
 
 # Row 2 (163.0 <= y < 165.4): Page turn [<] / [>] (does NOT mark dirty)
 L_row2:
 jump L_grid lessThan sy 163.0
-jump L_r2_next greaterThan sx 314.0
-jump L_p_next greaterThanEq sx 296.0
+jump L_r2_next greaterThan sx 307.0
+jump L_p_next greaterThanEq sx 290.0
 op add stPage stPage 2
 op mod stPage stPage 3
-effect placeBlock 292.2 164.4 0.9 %ffd37f
+effect placeBlock 284.8 164.4 0.9 %ffd37f
 jump L_p_next always 0 0
 L_r2_next:
 op add stPage stPage 1
 op mod stPage stPage 3
-effect placeBlock 317.8 164.4 0.9 %ffd37f
+effect placeBlock 312.2 164.4 0.9 %ffd37f
 jump L_p_next always 0 0
 
 # Chip grid (3 cols x 2 rows, 156.5 <= y < 163.0): independent toggle per bit!
 L_grid:
 set pCol 0
-jump L_gc_ok lessThan sx 300.0
+jump L_gc_ok lessThan sx 293.0
 set pCol 1
-jump L_gc_ok lessThan sx 310.0
+jump L_gc_ok lessThan sx 304.0
 set pCol 2
 L_gc_ok:
 set pRow 1
