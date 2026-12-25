@@ -1,0 +1,71 @@
+# Atomic States Harbor v3.2 - Global Scene-Lighting Config Lamp Controller (ID 2096)
+# Links:
+#   illuminator1:          HUB scene-lighting master config lamp at (198, 266)
+#   illuminator2..41:      40 atmospheric scene illuminators across Harbor
+# Runs on BOTH Server & Client (control color / control enabled are local-only in v160.8).
+setrate 1000
+set lastCol -1
+set prevLit -1
+
+makemarker text 2096 198 263.8 true
+print "[#ffe0b2]全场灯: 开"
+setmarker flushText 2096 0 0 0
+setmarker fontSize 2096 0.78 0 0
+setmarker drawLayer 2096 87 0 0
+
+L_poll:
+# Server-only guardian: keep both HUB config lamps intact
+jump L_sync equal @client 1
+getblock block cb1 198 266
+jump L_g2 equal cb1 @illuminator
+setblock block @illuminator 198 266 @sharded 0
+L_g2:
+getblock block cb2 198 258
+jump L_sync equal cb2 @illuminator
+setblock block @illuminator 198 258 @sharded 0
+
+L_sync:
+jump L_sleep strictEqual illuminator1 null
+sensor cfgCol illuminator1 @color
+jump L_sleep strictEqual cfgCol lastCol
+set lastCol cfgCol
+unpackcolor cr cg cb ca cfgCol
+# Note: LightBlock color picker fixes alpha=0.5 (alpha=false); never premultiply RGB by ca!
+set litOn 0
+jump L_chk_on greaterThan ca 0.02
+jump L_apply always 0 0
+L_chk_on:
+jump L_set_on greaterThan cr 0.03
+jump L_set_on greaterThan cg 0.03
+jump L_set_on greaterThan cb 0.03
+jump L_apply always 0 0
+L_set_on:
+set litOn 1
+
+L_apply:
+set li 1
+L_l_loop:
+jump L_txt greaterThanEq li @links
+getlink lb li
+jump L_l_next strictEqual lb null
+control enabled lb litOn 0 0 0
+jump L_l_next equal litOn 0
+control color lb cfgCol 0 0 0
+L_l_next:
+op add li li 1
+jump L_l_loop always 0 0
+
+L_txt:
+jump L_sleep equal litOn prevLit
+set prevLit litOn
+jump L_txt_off equal litOn 0
+print "[#ffe0b2]全场灯: 开"
+jump L_txt_f always 0 0
+L_txt_off:
+print "[gray]全场灯: 关"
+L_txt_f:
+setmarker flushText 2096 0 0 0
+
+L_sleep:
+wait 0.1
+jump L_poll always 0 0

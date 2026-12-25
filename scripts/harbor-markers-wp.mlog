@@ -316,14 +316,21 @@ jump L_gal_loop always 0 0
 L_labels:
 op add mid mid 1
 makemarker text mid 224 236.5 true
-print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 v3.1 (448×448)"
+print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 v3.2 (448×448)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.85 0 0
 setmarker drawLayer mid 87 0 0
 
-# HUB illuminator & backup eraser switch tooltips
+# HUB illuminators & backup eraser switch tooltips
 op add mid mid 1
-makemarker text mid 198 261.0 true
+makemarker text mid 198 269.2 true
+print "[#8abcd1]全场照明灯[]\n统一配色/亮度\n纯黑=全关灯"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.80 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 198 260.8 true
 print "[#ffd37f]环境光照灯[]\n调亮度调昼夜\n纯白/透明=常亮"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
@@ -513,19 +520,26 @@ setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.8 0 0
 setmarker drawLayer mid 87 0 0
 
-# SE Range v3.1 Equal 2-Way Banners & Tar Auto-Ignite Prompt
+# SE Range v3.2 Equal 2-Way Banners & Tar Auto-Ignite Prompt
 op add mid mid 1
-makemarker text mid 368 166.0 true
-print "[accent]靶道 1 · 综合单位标靶 (固定/移动/黄金角群靶 + 路由/列表选单位 + 不死回血 DPS)"
+makemarker text mid 376 166.5 true
+print "[accent]靶道 1 · 综合单位标靶 (固定/移动/黄金角群靶 + 路由/列表选单位 + 状态配置 + 不死回血 DPS)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.15 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
-makemarker text mid 284 156.2 true
+makemarker text mid 282.5 156.2 true
 print "[#8abcd1]载荷路由选单位[]\n点击选任意靶标单位"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.72 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 282.5 142.8 true
+print "[#ffd37f]自定义状态处理器[]\nset effect @status-xxx"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.70 0 0
 setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
@@ -681,42 +695,55 @@ op add bi bi 1
 jump L_se_trk always 0 0
 
 L_se_lbls:
-# Static labels for Range Panel (5014, 5015, 5017, 5018, 5019, 5026) & Unit Picker arrows (5105, 5107)
-makemarker text 5014 291.5 143.1 true
+# Static labels for Range Panel (5002, 5014, 5015, 5017, 5018, 5019, 5022, 5026),
+# Unit Picker arrows (5105, 5107) & bottom divider buttons (5011, 5013)
+makemarker text 5002 308.0 153.0 true
+print "[#f25555]重置靶场"
+setmarker flushText 5002 0 0 0
+setmarker fontSize 5002 0.9 0 0
+setmarker drawLayer 5002 87 0 0
+
+makemarker text 5014 290.0 143.1 true
 print "[#c0ceff]数量:"
 setmarker flushText 5014 0 0 0
 setmarker fontSize 5014 0.86 0 0
 setmarker drawLayer 5014 87 0 0
 
-makemarker text 5015 296.5 143.1 true
+makemarker text 5015 294.5 143.1 true
 print "[#f25555]-"
 setmarker flushText 5015 0 0 0
 setmarker fontSize 5015 1.15 0 0
 setmarker drawLayer 5015 87 0 0
 
-makemarker text 5017 305.5 143.1 true
+makemarker text 5017 301.5 143.1 true
 print "[#60dc8c]+"
 setmarker flushText 5017 0 0 0
 setmarker fontSize 5017 1.15 0 0
 setmarker drawLayer 5017 87 0 0
 
-makemarker text 5018 291.5 140.3 true
+makemarker text 5018 290.0 140.3 true
 print "[#c0ceff]间隔:"
 setmarker flushText 5018 0 0 0
 setmarker fontSize 5018 0.86 0 0
 setmarker drawLayer 5018 87 0 0
 
-makemarker text 5019 296.5 140.3 true
+makemarker text 5019 294.5 140.3 true
 print "[#f25555]-"
 setmarker flushText 5019 0 0 0
 setmarker fontSize 5019 1.15 0 0
 setmarker drawLayer 5019 87 0 0
 
-makemarker text 5026 305.5 140.3 true
+makemarker text 5026 301.5 140.3 true
 print "[#60dc8c]+"
 setmarker flushText 5026 0 0 0
 setmarker fontSize 5026 1.15 0 0
 setmarker drawLayer 5026 87 0 0
+
+makemarker text 5022 310.0 135.0 true
+print "[#f25555]清峰值"
+setmarker flushText 5022 0 0 0
+setmarker fontSize 5022 0.85 0 0
+setmarker drawLayer 5022 87 0 0
 
 makemarker text 5105 285.0 114.6 true
 print "[#8abcd1]<"
@@ -729,6 +756,28 @@ print "[#8abcd1]>"
 setmarker flushText 5107 0 0 0
 setmarker fontSize 5107 1.1 0 0
 setmarker drawLayer 5107 87 0 0
+
+makemarker shapeText 5011 351.5 86.0 true
+print "[#8abcd1]重置靶阵"
+setmarker flushText 5011 0 0 0
+setmarker shape 5011 4 1 1
+setmarker radius 5011 1.9 0 0
+setmarker rotation 5011 45 0 0
+setmarker color 5011 %2a3444cc 0 0
+setmarker textHeight 5011 0 0 0
+setmarker fontSize 5011 0.8 0 0
+setmarker drawLayer 5011 87 0 0
+
+makemarker shapeText 5013 351.5 80.5 true
+print "[#f25555]清空右区"
+setmarker flushText 5013 0 0 0
+setmarker shape 5013 4 1 1
+setmarker radius 5013 1.9 0 0
+setmarker rotation 5013 45 0 0
+setmarker color 5013 %442024cc 0 0
+setmarker textHeight 5013 0 0 0
+setmarker fontSize 5013 0.8 0 0
+setmarker drawLayer 5013 87 0 0
 jump L_pass_done always 0 0
 
 L_se_box:
