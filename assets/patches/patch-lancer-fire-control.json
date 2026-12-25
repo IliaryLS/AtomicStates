@@ -1,0 +1,56 @@
+{
+  "name": "蓝瑟火控修正",
+  "block": {
+    "lancer": {
+      "accurateDelay": true,
+      "shootType": {
+        "type": "BulletType",
+        "speed": 9999.0,
+        "lifetime": 1.0,
+        "instantDisappear": true,
+        "damage": 0.0,
+        "collides": false,
+        "collidesAir": false,
+        "collidesGround": false,
+        "hittable": false,
+        "absorbable": false,
+        "hitEffect": "none",
+        "despawnEffect": "none",
+        "shootEffect": "none",
+        "smokeEffect": "none",
+        "rangeOverride": 173.0,
+        "showStats": true,
+        "chargeEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            "lancerLaserCharge",
+            "lancerLaserChargeBegin"
+          ]
+        },
+        "spawnBullets": [
+          {
+            "type": "LaserBulletType",
+            "damage": 140.0,
+            "colors": [
+              "a9d8ff66",
+              "a9d8ffff",
+              "ffffffff"
+            ],
+            "buildingDamageMultiplier": 0.25,
+            "armorMultiplier": 4.0,
+            "hitEffect": "hitLancer",
+            "shootEffect": "none",
+            "smokeEffect": "none",
+            "hitSize": 4.0,
+            "lifetime": 16.0,
+            "drawSize": 400.0,
+            "collidesAir": false,
+            "length": 173.0,
+            "ammoMultiplier": 1.0,
+            "pierceCap": 4
+          }
+        ]
+      }
+    }
+  }
+}
