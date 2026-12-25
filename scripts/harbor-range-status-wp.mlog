@@ -600,22 +600,23 @@ print ")"
 jump L_dp_fl always 0 0
 L_dp_empty:
 setmarker color 5139 %ffffff00 0 0
-print "[#8abcd1]Ping输状态"
+print "[#8abcd1]Ping状态"
 L_dp_fl:
 setmarker flushText 5126 0 0 0
 
 # 5128: Page header & total selected count
 jump L_hp1 equal stPage 1
 jump L_hp2 equal stPage 2
-print "[#ffd37f]1/3 增益 | 已选:"
+print "[#ffd37f]1/3 增益 ("
 jump L_hdr_f always 0 0
 L_hp1:
-print "[#ffd37f]2/3 元素 | 已选:"
+print "[#ffd37f]2/3 元素 ("
 jump L_hdr_f always 0 0
 L_hp2:
-print "[#ffd37f]3/3 控制 | 已选:"
+print "[#ffd37f]3/3 控制 ("
 L_hdr_f:
 print selCnt
+print ")"
 setmarker flushText 5128 0 0 0
 
 # 5130..5135: 6 status chips with Iconc Unicode badges + independent ON/OFF dot
@@ -641,7 +642,7 @@ print stDisp
 print "●"
 jump L_rc_fl always 0 0
 L_rc_clr:
-print "[#f25555]✕清空全部"
+print "[#f25555]✕清空"
 L_rc_fl:
 setmarker flushText cid 0 0 0
 op add rci rci 1

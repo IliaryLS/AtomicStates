@@ -660,14 +660,13 @@ op add tX qL qR
 op div tX tX 2
 setmarker pos 7006 tX tY 0
 jump L_lf_txt_red equal lForbid 1
-print "[#80e8ff]万能擦除 "
+print "[#80e8ff]擦除 "
 print pw
 print "×"
 print ph
-print "[] (松手清建筑/单位并复原地形, 最大16×16)"
 jump L_lf_flush always 0 0
 L_lf_txt_red:
-print "[#f25555]禁止擦除[] (隔离蓝图区/PvP区不可用)"
+print "[#f25555]禁止擦除"
 L_lf_flush:
 setmarker flushText 7006 0 0 0
 jump L_sleep always 0 0
