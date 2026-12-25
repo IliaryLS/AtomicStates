@@ -1,29 +1,29 @@
-# Atomic States Harbor v2.0 - HUB Holographic Marker UI Console & Ambient Light (IDs 2000..2299)
+# Atomic States Harbor v3.0 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
 # Links:
-#   illuminator1: HUB ambient light controller (no switch needed!)
+#   illuminator1: HUB ambient light controller
 #   cell1:        Ecology gate memory cell (slot 0 = 0/1)
 #   switch1:      Edge-triggered backup toggle for Doralia ecology gate
 #   switch2:      Edge-triggered backup restore for HUB plaza & S gallery frames
-# Zero eraser-mode switches (players use vanilla remove-wall & remove-ore natively).
+#   cell2:        Shared eraserCell (slot 5 = armedCount, read-only here!)
+# Runs on BOTH Server & Client (server-authoritative state + sync + client local rules/reticle/UI).
+# DrawLayers: backdrop=82, border=84, reticle=85.5, text/buttons=87 (ALL below flyingUnitLow=90 & effect=110).
 setrate 1000
-jump L_idle equal @client 1
 
-# Edge-triggered switch initialization
+jump L_init_vars equal @client 1
 jump L_s2_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 L_s2_init:
-jump L_vars_init strictEqual switch2 null
+jump L_c1_init strictEqual switch2 null
 control enabled switch2 0 0 0 0
-
-L_vars_init:
-set ecoOn 0
-jump L_cell_zero strictEqual cell1 null
+L_c1_init:
+jump L_init_vars strictEqual cell1 null
 write 0 cell1 0
-L_cell_zero:
 
-# selTeam: 0 = ALL active teams (1,2,3,5,6,10,11,12,13), 1..6 = single, 10 = all isolated (10..13)
+L_init_vars:
+set ecoOn 0
 set selTeam 0
 set p0 1.0
+set shardedBh 1000000000
 set p1 1.0
 set p2 5.0
 set p3 1.0
@@ -36,7 +36,35 @@ set p9 1.0
 set p10 64
 set lastUiTick 0
 set lastAmbCol -1
-set ambText "[#80e8ff]常亮(已关光影)"
+set ambMode 0
+set ambPct 0
+set ambR 1
+set ambG 1
+set ambB 1
+set ambA 0
+set lastArmedShown -1
+set lastSyncKey 0
+set syncTick 0
+set prevP0 p0
+set prevShBh shardedBh
+set prevP1 p1
+set prevP2 p2
+set prevP3 p3
+set prevP4 p4
+set prevP5 p5
+set prevP6 p6
+set prevP7 p7
+set prevP8 p8
+set prevP9 p9
+set prevP10 p10
+set prevSelTeam selTeam
+set prevEcoOn ecoOn
+set prevAmbMode ambMode
+set prevAmbPct ambPct
+set prevAmbR ambR
+set prevAmbG ambG
+set prevAmbB ambB
+set prevAmbA ambA
 
 # --- Build Holographic UI Console Backdrop & Frame (2000..2005) ---
 makemarker quad 2000 0 0 true
@@ -45,7 +73,7 @@ setmarker posi 2000 1 251 247.5
 setmarker posi 2000 2 251 268.5
 setmarker posi 2000 3 203 268.5
 setmarker color 2000 %121824d8 0 0
-setmarker drawLayer 2000 130 0 0
+setmarker drawLayer 2000 82 0 0
 
 makemarker line 2001 0 0 true
 setmarker posi 2001 0 203 247.5
@@ -53,7 +81,7 @@ setmarker posi 2001 1 251 247.5
 setmarker color 2001 %8abcd1cc 0 0
 setmarker stroke 2001 1.8 0 0
 setmarker outline 2001 0 0 0
-setmarker drawLayer 2001 133 0 0
+setmarker drawLayer 2001 84 0 0
 
 makemarker line 2002 0 0 true
 setmarker posi 2002 0 251 247.5
@@ -61,7 +89,7 @@ setmarker posi 2002 1 251 268.5
 setmarker color 2002 %8abcd1cc 0 0
 setmarker stroke 2002 1.8 0 0
 setmarker outline 2002 0 0 0
-setmarker drawLayer 2002 133 0 0
+setmarker drawLayer 2002 84 0 0
 
 makemarker line 2003 0 0 true
 setmarker posi 2003 0 251 268.5
@@ -69,7 +97,7 @@ setmarker posi 2003 1 203 268.5
 setmarker color 2003 %8abcd1cc 0 0
 setmarker stroke 2003 1.8 0 0
 setmarker outline 2003 0 0 0
-setmarker drawLayer 2003 133 0 0
+setmarker drawLayer 2003 84 0 0
 
 makemarker line 2004 0 0 true
 setmarker posi 2004 0 203 268.5
@@ -77,13 +105,13 @@ setmarker posi 2004 1 203 247.5
 setmarker color 2004 %8abcd1cc 0 0
 setmarker stroke 2004 1.8 0 0
 setmarker outline 2004 0 0 0
-setmarker drawLayer 2004 133 0 0
+setmarker drawLayer 2004 84 0 0
 
 makemarker text 2005 227 267.3 true
-print "[#8abcd1]避风港 · 全息规则控制台[]  (准星指向按钮左键点击)"
+print "[#8abcd1]避风港 · 全息规则控制台[]  (准星指向按钮左键点击，悬停自动缴械)"
 setmarker flushText 2005 0 0 0
-setmarker fontSize 2005 1.25 0 0
-setmarker drawLayer 2005 140 0 0
+setmarker fontSize 2005 1.15 0 0
+setmarker drawLayer 2005 87 0 0
 
 # Static row labels (2010..2020)
 set rIdx 0
@@ -143,16 +171,16 @@ L_lbl_f:
 setmarker flushText lid 0 0 0
 setmarker fontSize lid 1.1 0 0
 setmarker labelFlags lid 0 0 0
-setmarker drawLayer lid 140 0 0
+setmarker drawLayer lid 87 0 0
 
-# Static [-] and [+] button markers (2030..2051)
+# Static [-] and [+] button markers (2030..2052)
 op add mx lx 7.5
 op add midM 2030 rIdx
 makemarker text midM mx ly true
 print "[#f25555]-"
 setmarker flushText midM 0 0 0
 setmarker fontSize midM 1.35 0 0
-setmarker drawLayer midM 140 0 0
+setmarker drawLayer midM 87 0 0
 
 op add px lx 15.5
 op add midP 2042 rIdx
@@ -160,7 +188,7 @@ makemarker text midP px ly true
 print "[#60dc8c]+"
 setmarker flushText midP 0 0 0
 setmarker fontSize midP 1.35 0 0
-setmarker drawLayer midP 140 0 0
+setmarker drawLayer midP 87 0 0
 
 # Dynamic value marker (2060..2070)
 op add vx lx 11.5
@@ -168,18 +196,18 @@ op add midV 2060 rIdx
 makemarker text midV vx ly true
 print "1"
 setmarker flushText midV 0 0 0
-setmarker fontSize midV 1.15 0 0
-setmarker drawLayer midV 140 0 0
+setmarker fontSize midV 1.05 0 0
+setmarker drawLayer midV 87 0 0
 
 op add rIdx rIdx 1
 jump L_mk_labels always 0 0
 
 # Ambient light status text in Right Col Row 5 (2075)
 makemarker text 2075 239 251.6 true
-print "[#ffd37f]光照: 常亮"
+print "[#80e8ff]光影: 常亮(关)"
 setmarker flushText 2075 0 0 0
 setmarker fontSize 2075 0.9 0 0
-setmarker drawLayer 2075 140 0 0
+setmarker drawLayer 2075 87 0 0
 
 # Team selector chips (2080..2086) at y=265.2
 L_mk_team_chips:
@@ -187,78 +215,102 @@ makemarker text 2080 206.5 265.2 true
 print "全部"
 setmarker flushText 2080 0 0 0
 setmarker fontSize 2080 0.85 0 0
-setmarker drawLayer 2080 140 0 0
+setmarker drawLayer 2080 87 0 0
 
 makemarker text 2081 212.5 265.2 true
 print "黄1"
 setmarker flushText 2081 0 0 0
 setmarker fontSize 2081 0.85 0 0
-setmarker drawLayer 2081 140 0 0
+setmarker drawLayer 2081 87 0 0
 
 makemarker text 2082 218 265.2 true
 print "红2"
 setmarker flushText 2082 0 0 0
 setmarker fontSize 2082 0.85 0 0
-setmarker drawLayer 2082 140 0 0
+setmarker drawLayer 2082 87 0 0
 
 makemarker text 2083 223.5 265.2 true
 print "紫3"
 setmarker flushText 2083 0 0 0
 setmarker fontSize 2083 0.85 0 0
-setmarker drawLayer 2083 140 0 0
+setmarker drawLayer 2083 87 0 0
 
 makemarker text 2084 229 265.2 true
 print "蓝5"
 setmarker flushText 2084 0 0 0
 setmarker fontSize 2084 0.85 0 0
-setmarker drawLayer 2084 140 0 0
+setmarker drawLayer 2084 87 0 0
 
 makemarker text 2085 234.5 265.2 true
 print "瘤6"
 setmarker flushText 2085 0 0 0
 setmarker fontSize 2085 0.85 0 0
-setmarker drawLayer 2085 140 0 0
+setmarker drawLayer 2085 87 0 0
 
 makemarker text 2086 243 265.2 true
 print "孤10~13"
 setmarker flushText 2086 0 0 0
 setmarker fontSize 2086 0.85 0 0
-setmarker drawLayer 2086 140 0 0
+setmarker drawLayer 2086 87 0 0
 
-# Action buttons row at y=249.0 (2090..2092)
-makemarker text 2090 212 249.0 true
+# Action buttons row at y=249.0 (2090..2093): 4 evenly spaced buttons
+makemarker text 2090 209.5 249.0 true
 print "[#7dff6e]多诺生态: 关"
 setmarker flushText 2090 0 0 0
-setmarker fontSize 2090 1.1 0 0
-setmarker drawLayer 2090 140 0 0
+setmarker fontSize 2090 1.0 0 0
+setmarker drawLayer 2090 87 0 0
 
-makemarker text 2091 227 249.0 true
-print "[#ffd37f]重置全部系数"
+makemarker text 2091 221.0 249.0 true
+print "[#ffd37f]重置系数"
 setmarker flushText 2091 0 0 0
-setmarker fontSize 2091 1.1 0 0
-setmarker drawLayer 2091 140 0 0
+setmarker fontSize 2091 1.0 0 0
+setmarker drawLayer 2091 87 0 0
 
-makemarker text 2092 242 249.0 true
+makemarker text 2092 232.5 249.0 true
 print "[#ffb6c1]还原公共区"
 setmarker flushText 2092 0 0 0
-setmarker fontSize 2092 1.1 0 0
-setmarker drawLayer 2092 140 0 0
+setmarker fontSize 2092 1.0 0 0
+setmarker drawLayer 2092 87 0 0
 
-# Hover highlight reticle (2095)
+makemarker text 2093 244.0 249.0 true
+print "[#80e8ff]万能擦除(关)"
+setmarker flushText 2093 0 0 0
+setmarker fontSize 2093 1.0 0 0
+setmarker drawLayer 2093 87 0 0
+
+# Hover highlight reticle (2095, drawLayer=85.5, local @clientUnit driven!)
 makemarker shape 2095 -10 -10 true
-setmarker radius 2095 1.6 0 0
+setmarker radius 2095 1.5 0 0
 setmarker shape 2095 4 0 1
 setmarker rotation 2095 45 0 0
 setmarker color 2095 %8abcd1cc 0 0
 setmarker stroke 2095 1.5 0 0
-setmarker drawLayer 2095 141 0 0
+setmarker drawLayer 2095 85.5 0 0
 
-# Initial apply + render
 set needRefresh 1
 set needApplyRules 1
+set needEcoSync 0
+set needRestore 0
 
+# ================= MAIN LOOP =================
 L_poll:
-# --- 1. Ambient Light Controller via illuminator1 (no switch!) ---
+# Client branch: only apply synced state & local hover reticle
+jump L_client_render equal @client 1
+
+# --- SERVER: 0. Central Core (224,224) Instant Auto-Restore Guardian ---
+getblock block curCB 224 224
+getblock building curCBD 224 224
+jump L_core_chk_ok equal curCB @core-nucleus
+jump L_core_restore always 0 0
+L_core_chk_ok:
+jump L_core_restore strictEqual curCBD null
+sensor cbt curCBD @team
+jump L_amb_srv equal cbt 1
+L_core_restore:
+setblock block @core-nucleus 224 224 @sharded 0
+
+# --- SERVER: 1. Ambient Light Controller via illuminator1 ---
+L_amb_srv:
 jump L_chk_sw strictEqual illuminator1 null
 sensor ambCol illuminator1 @color
 jump L_chk_sw strictEqual ambCol lastAmbCol
@@ -272,7 +324,6 @@ L_chk_white:
 op sub da a 0.5
 op abs da da 0
 jump L_light_explicit greaterThanEq da 0.03
-# ColorPicker H/S/V slider mode (alpha ~ 0.5): brightness drives darkness alpha!
 op max lum r g
 op max lum lum b
 op sub inv 1 lum
@@ -280,32 +331,28 @@ op mul darkA 0.92 inv
 op mul ar r 0.45
 op mul ag g 0.45
 op mul ab b 0.45
-packcolor ambOut ar ag ab darkA
-setrule lighting 1 0 0 0 0
-setrule ambientLight ambOut 0 0 0 0
-op mul pct darkA 100
-op floor pct pct 0
-print "[#ffd37f]光影: 暗度 "
-print pct
-print "%"
-setmarker flushText 2075 0 0 0
+set ambMode 1
+set ambR ar
+set ambG ag
+set ambB ab
+set ambA darkA
+op mul ambPct darkA 100
+op floor ambPct ambPct 0
 jump L_chk_sw always 0 0
 L_light_explicit:
-setrule lighting 1 0 0 0 0
-setrule ambientLight ambCol 0 0 0 0
-op mul pct a 100
-op floor pct pct 0
-print "[#c0ceff]光影: 自定义 "
-print pct
-print "%"
-setmarker flushText 2075 0 0 0
+set ambMode 2
+set ambR r
+set ambG g
+set ambB b
+set ambA a
+op mul ambPct a 100
+op floor ambPct ambPct 0
 jump L_chk_sw always 0 0
 L_light_off:
-setrule lighting 0 0 0 0 0
-print "[#80e8ff]光影: 常亮(关)"
-setmarker flushText 2075 0 0 0
+set ambMode 0
+set ambPct 0
 
-# --- 2. Edge-triggered backup switches ---
+# --- SERVER: 2. Edge-triggered backup switches ---
 L_chk_sw:
 jump L_sw2 strictEqual switch1 null
 sensor s1 switch1 @enabled
@@ -320,10 +367,8 @@ jump L_scan_players equal s2 0
 control enabled switch2 0 0 0 0
 set needRestore 1
 
-# --- 3. Scan players for UI clicks (teams 1,2,3,5,6,10..13) ---
+# --- SERVER: 3. Scan players for hover disarm & UI clicks ---
 L_scan_players:
-set hoverX -10
-set hoverY -10
 set ti 0
 L_t_loop:
 jump L_do_actions greaterThanEq ti 9
@@ -351,21 +396,25 @@ L_p_loop:
 jump L_t_next greaterThanEq pi pc
 fetch player pu tval pi 0
 jump L_p_next strictEqual pu null
-sensor sh pu @shooting
 sensor sx pu @shootX
 sensor sy pu @shootY
+jump L_p_next lessThan sx 202
+jump L_p_next greaterThan sx 252
+jump L_p_next lessThan sy 246.5
+jump L_p_next greaterThan sy 269.5
+# Disarm player whenever cursor hovers console (prevents accidental shots while clicking!)
+status false @status-disarmed pu 0.3
+sensor sh pu @shooting
+jump L_p_next equal sh 0
 jump L_p_next lessThan sx 203
 jump L_p_next greaterThan sx 251
 jump L_p_next lessThan sy 247.5
 jump L_p_next greaterThan sy 268.5
-set hoverX sx
-set hoverY sy
-jump L_p_next equal sh 0
 op sub dt @tick lastUiTick
 jump L_p_next lessThan dt 12
 set lastUiTick @tick
 
-# Check Team Selector row (y=264.0..266.4)
+# Team Selector row (y=264.0..266.4)
 jump L_chk_grid lessThan sy 264.0
 jump L_chk_grid greaterThan sy 266.4
 set selTeam 0
@@ -383,20 +432,21 @@ jump L_sel_done lessThan sx 237.8
 set selTeam 10
 L_sel_done:
 set needRefresh 1
-effect placeBlock sx sy 1.3 %8abcd1
+effect placeBlock sx sy 1.2 %8abcd1
 jump L_p_next always 0 0
 
-# Check Action Row (y=247.8..250.2)
+# Action Row (y=247.5..250.5): 4 buttons
 L_chk_grid:
-jump L_chk_params greaterThan sy 250.2
-jump L_act_rst greaterThan sx 219.5
+jump L_chk_params greaterThan sy 250.5
+jump L_act_rst greaterThan sx 215.2
 op xor ecoOn ecoOn 1
 set needEcoSync 1
-effect placeBlock 212 249.0 1.4 %7dff6e
+effect placeBlock 209.5 249.0 1.3 %7dff6e
 jump L_p_next always 0 0
 L_act_rst:
-jump L_act_hub greaterThan sx 234.5
+jump L_act_hub greaterThan sx 226.8
 set p0 1.0
+set shardedBh 1000000000
 set p1 1.0
 set p2 5.0
 set p3 1.0
@@ -409,14 +459,19 @@ set p9 1.0
 set p10 64
 set needApplyRules 1
 set needRefresh 1
-effect placeBlock 227 249.0 1.4 %ffd37f
+effect placeBlock 221.0 249.0 1.3 %ffd37f
 jump L_p_next always 0 0
 L_act_hub:
+jump L_act_erase greaterThan sx 238.2
 set needRestore 1
-effect placeBlock 242 249.0 1.4 %ffb6c1
+effect placeBlock 232.5 249.0 1.3 %ffb6c1
+jump L_p_next always 0 0
+L_act_erase:
+# Eraser arm/disarm click itself is handled by harbor-eraser-wp.mlog at x=238..250, y=247.5..250.5
+effect placeBlock 244.0 249.0 1.3 %80e8ff
 jump L_p_next always 0 0
 
-# Check 2-column Parameter Grid (y=250.5..263.8)
+# 2-column Parameter Grid (y=250.5..263.8)
 L_chk_params:
 set colHit 0
 op sub relX sx 204
@@ -434,22 +489,15 @@ op mul idxHit colHit 6
 op add idxHit idxHit rowHit
 jump L_p_next greaterThanEq idxHit 11
 
-# Determine delta: relX < 14 -> -1, 14..18 -> reset(0), > 18 -> +1
-set dir 0
-jump L_dir_ok lessThan relX 14
-jump L_dir_rst lessThan relX 18
-set dir 1
-jump L_dir_ok always 0 0
-L_dir_rst:
-set dir 2
-jump L_dir_ok always 0 0
-L_dir_ok:
-jump L_adj_minus notEqual dir 0
+# relX < 14 -> -1, 14..18 -> reset(2), > 18 -> +1
 set dir -1
-L_adj_minus:
+jump L_dir_ok lessThan relX 14
+set dir 2
+jump L_dir_ok lessThan relX 18
+set dir 1
+L_dir_ok:
 effect placeBlock sx sy 1.1 %8abcd1
 
-# Adjust parameter idxHit (dir = -1, +1, or 2=reset)
 jump L_ap0 equal idxHit 0
 jump L_ap1 equal idxHit 1
 jump L_ap2 equal idxHit 2
@@ -470,16 +518,51 @@ jump L_ap_done always 0 0
 L_ap10_r:
 set p10 64
 jump L_ap_done always 0 0
+
+# Row 0: blockHealth — preserve Sharded MAX unless explicitly adjusting Sharded (selTeam==1) or reset!
 L_ap0:
 jump L_ap0_r equal dir 2
+jump L_ap0_sh equal selTeam 1
+jump L_ap0_all equal selTeam 0
+# Editing a specific non-sharded team (2,3,5,6,10)
+op mul dv dir 0.1
+op add p0 p0 dv
+op max p0 p0 0.1
+op min p0 p0 50
+jump L_ap_done always 0 0
+L_ap0_sh:
+jump L_ap0_sh_up equal dir 1
+jump L_ap0_sh_dn lessThan shardedBh 100
+set shardedBh 50
+jump L_ap_done always 0 0
+L_ap0_sh_dn:
+op add shardedBh shardedBh -0.1
+op max shardedBh shardedBh 0.1
+jump L_ap_done always 0 0
+L_ap0_sh_up:
+jump L_ap0_sh_max greaterThanEq shardedBh 49.9
+op add shardedBh shardedBh 0.1
+jump L_ap_done always 0 0
+L_ap0_sh_max:
+set shardedBh 1000000000
+jump L_ap_done always 0 0
+L_ap0_all:
+# Editing ALL teams: step p0 for other teams, and only drop shardedBh if user clicks [-] twice? Keep shardedBh MAX on ALL unless reset or selTeam==1!
 op mul dv dir 0.1
 op add p0 p0 dv
 op max p0 p0 0.1
 op min p0 p0 50
 jump L_ap_done always 0 0
 L_ap0_r:
+jump L_ap0_r_sh equal selTeam 1
 set p0 1.0
+jump L_ap0_r_both equal selTeam 0
 jump L_ap_done always 0 0
+L_ap0_r_both:
+L_ap0_r_sh:
+set shardedBh 1000000000
+jump L_ap_done always 0 0
+
 L_ap1:
 jump L_ap1_r equal dir 2
 op mul dv dir 0.1
@@ -580,27 +663,17 @@ L_t_next:
 op add ti ti 1
 jump L_t_loop always 0 0
 
-# --- 4. Execute Deferred Actions ---
+# --- SERVER: 4. Execute Deferred Actions ---
 L_do_actions:
-setmarker pos 2095 hoverX hoverY 0
-
 jump L_chk_restore equal needEcoSync 0
 set needEcoSync 0
-jump L_eco_lbl strictEqual cell1 null
+set needRefresh 1
+jump L_chk_restore strictEqual cell1 null
 write ecoOn cell1 0
-L_eco_lbl:
-jump L_eco_on equal ecoOn 1
-print "[#7dff6e]多诺生态: 关"
-jump L_eco_f always 0 0
-L_eco_on:
-print "[#ff9a52]多诺生态: 开"
-L_eco_f:
-setmarker flushText 2090 0 0 0
 
 L_chk_restore:
-jump L_chk_apply equal needRestore 0
+jump L_chk_sync equal needRestore 0
 set needRestore 0
-# Restore HUB central sanctuary dais & S Archive Gallery frames
 set y 212
 L_rh_y:
 jump L_rh_gal greaterThan y 236
@@ -620,7 +693,7 @@ setblock block @dp-AtomicStates 224 232 @sharded 0
 L_rh_done:
 set gi 0
 L_rg_loop:
-jump L_chk_apply greaterThanEq gi 8
+jump L_chk_sync greaterThanEq gi 8
 op div gc gi 4
 op floor gc gc 0
 op mod gr gi 4
@@ -649,10 +722,107 @@ L_rg_n:
 op add gi gi 1
 jump L_rg_loop always 0 0
 
+# --- SERVER: 5. Sync state variables (on change + slow heartbeat every 30 ticks) ---
+L_chk_sync:
+op add syncTick syncTick 1
+jump L_client_render lessThan syncTick 15
+set syncTick 0
+sync p0
+sync shardedBh
+sync p1
+sync p2
+sync p3
+sync p4
+sync p5
+sync p6
+sync p7
+sync p8
+sync p9
+sync p10
+sync selTeam
+sync ecoOn
+sync ambMode
+sync ambPct
+sync ambR
+sync ambG
+sync ambB
+sync ambA
+
+# ================= CLIENT + SERVER RENDERING =================
+L_client_render:
+# Detect any synced value change
+jump L_det_amb notEqual p0 prevP0
+jump L_det_amb notEqual shardedBh prevShBh
+jump L_det_amb notEqual p1 prevP1
+jump L_det_amb notEqual p2 prevP2
+jump L_det_amb notEqual p3 prevP3
+jump L_det_amb notEqual p4 prevP4
+jump L_det_amb notEqual p5 prevP5
+jump L_det_amb notEqual p6 prevP6
+jump L_det_amb notEqual p7 prevP7
+jump L_det_amb notEqual p8 prevP8
+jump L_det_amb notEqual p9 prevP9
+jump L_det_amb notEqual p10 prevP10
+jump L_det_amb notEqual selTeam prevSelTeam
+jump L_det_amb notEqual ecoOn prevEcoOn
+jump L_det_amb_only always 0 0
+L_det_amb:
+set needApplyRules 1
+set needRefresh 1
+set prevP0 p0
+set prevShBh shardedBh
+set prevP1 p1
+set prevP2 p2
+set prevP3 p3
+set prevP4 p4
+set prevP5 p5
+set prevP6 p6
+set prevP7 p7
+set prevP8 p8
+set prevP9 p9
+set prevP10 p10
+set prevSelTeam selTeam
+set prevEcoOn ecoOn
+
+L_det_amb_only:
+jump L_apply_amb notEqual ambMode prevAmbMode
+jump L_apply_amb notEqual ambPct prevAmbPct
+jump L_apply_amb notEqual ambR prevAmbR
+jump L_apply_amb notEqual ambG prevAmbG
+jump L_apply_amb notEqual ambB prevAmbB
+jump L_apply_amb notEqual ambA prevAmbA
+jump L_chk_apply always 0 0
+L_apply_amb:
+set prevAmbMode ambMode
+set prevAmbPct ambPct
+set prevAmbR ambR
+set prevAmbG ambG
+set prevAmbB ambB
+set prevAmbA ambA
+jump L_amb_draw_off equal ambMode 0
+packcolor ambOut ambR ambG ambB ambA
+setrule lighting 1 0 0 0 0
+setrule ambientLight ambOut 0 0 0 0
+jump L_amb_txt_cust equal ambMode 2
+print "[#ffd37f]光影: 暗度 "
+print ambPct
+print "%"
+setmarker flushText 2075 0 0 0
+jump L_chk_apply always 0 0
+L_amb_txt_cust:
+print "[#c0ceff]光影: 自定义 "
+print ambPct
+print "%"
+setmarker flushText 2075 0 0 0
+jump L_chk_apply always 0 0
+L_amb_draw_off:
+setrule lighting 0 0 0 0 0
+print "[#80e8ff]光影: 常亮(关)"
+setmarker flushText 2075 0 0 0
+
 L_chk_apply:
 jump L_chk_refresh equal needApplyRules 0
 set needApplyRules 0
-# Round values to 1 decimal
 op mul tmp p0 10
 op add tmp tmp 0.5
 op floor tmp tmp 0
@@ -694,12 +864,10 @@ op add tmp tmp 0.5
 op floor tmp tmp 0
 op div p9 tmp 10
 
-# Global rules
 setrule solarMultiplier p8 0 0 0 0
 setrule dragMultiplier p9 0 0 0 0
 setrule unitCap p10 0 0 0 0
 
-# Team-scoped rules
 set ti 0
 L_ar_loop:
 jump L_chk_refresh greaterThanEq ti 9
@@ -728,7 +896,13 @@ jump L_ar_apply always 0 0
 L_ar_iso:
 jump L_ar_next lessThan tval 10
 L_ar_apply:
+# Sharded blockHealth uses dedicated shardedBh (default 1e9)!
+jump L_ar_bh_other notEqual tval 1
+setrule blockHealth shardedBh tval 0 0 0
+jump L_ar_rest always 0 0
+L_ar_bh_other:
 setrule blockHealth p0 tval 0 0 0
+L_ar_rest:
 setrule blockDamage p1 tval 0 0 0
 setrule buildSpeed p2 tval 0 0 0
 setrule unitHealth p3 tval 0 0 0
@@ -740,13 +914,48 @@ L_ar_next:
 op add ti ti 1
 jump L_ar_loop always 0 0
 
-# --- 5. Refresh UI value & chip highlight markers ---
 L_chk_refresh:
-jump L_sleep equal needRefresh 0
+# Update Universal Eraser button status from cell2 slot 5
+set armedCnt 0
+jump L_arm_chk strictEqual cell2 null
+read armedCnt cell2 5
+L_arm_chk:
+jump L_do_ref_chk equal armedCnt lastArmedShown
+set lastArmedShown armedCnt
+jump L_arm_on greaterThan armedCnt 0
+print "[#80e8ff]万能擦除(关)"
+jump L_arm_f always 0 0
+L_arm_on:
+print "[#ff7070]万能擦除(开)"
+L_arm_f:
+setmarker flushText 2093 0 0 0
+
+L_do_ref_chk:
+jump L_reticle equal needRefresh 0
 set needRefresh 0
 
+# Row 0 display reflects shardedBh MAX properly
+jump L_r0_all equal selTeam 0
+jump L_r0_sh equal selTeam 1
 print p0
+jump L_r0_f always 0 0
+L_r0_sh:
+jump L_r0_sh_max greaterThanEq shardedBh 100000000
+print shardedBh
+jump L_r0_f always 0 0
+L_r0_sh_max:
+print "[#ffd37f]MAX"
+jump L_r0_f always 0 0
+L_r0_all:
+jump L_r0_all_p0 lessThan shardedBh 100000000
+print p0
+print "/MAX"
+jump L_r0_f always 0 0
+L_r0_all_p0:
+print p0
+L_r0_f:
 setmarker flushText 2060 0 0 0
+
 print p1
 setmarker flushText 2061 0 0 0
 print p2
@@ -768,7 +977,14 @@ setmarker flushText 2069 0 0 0
 print p10
 setmarker flushText 2070 0 0 0
 
-# Highlight active team selector chip
+jump L_eco_on equal ecoOn 1
+print "[#7dff6e]多诺生态: 关"
+jump L_eco_f always 0 0
+L_eco_on:
+print "[#ff9a52]多诺生态: 开"
+L_eco_f:
+setmarker flushText 2090 0 0 0
+
 jump L_tc0 equal selTeam 0
 print "[gray]全部"
 jump L_tc0_f always 0 0
@@ -825,9 +1041,21 @@ print "[#60dc8c]>孤10~13<"
 L_tc10_f:
 setmarker flushText 2086 0 0 0
 
-L_sleep:
+# Local hover reticle driven by @clientUnit (smooth per-client, zero server chatter!)
+L_reticle:
+set hx -10
+set hy -10
+jump L_ret_set strictEqual @clientUnit null
+sensor csx @clientUnit @shootX
+sensor csy @clientUnit @shootY
+jump L_ret_set lessThan csx 203
+jump L_ret_set greaterThan csx 251
+jump L_ret_set lessThan csy 247.5
+jump L_ret_set greaterThan csy 268.5
+set hx csx
+set hy csy
+L_ret_set:
+setmarker pos 2095 hx hy 0
+
 wait 0
 jump L_poll always 0 0
-
-L_idle:
-stop

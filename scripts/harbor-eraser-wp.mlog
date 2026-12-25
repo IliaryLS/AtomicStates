@@ -1,0 +1,601 @@
+# Atomic States Harbor v3.0 - Universal Eraser Tool Controller (IDs 7000..7099)
+# Links:
+#   cell1:   Shared eraserCell at (9,2)
+#            slot 0 = reqSeq (monotonic trigger for UTF-16 terrain restore WPs)
+#            slot 1..4 = rx0, ry0, rx1, ry1 (inclusive, strictly <= 16x16!)
+#            slot 5 = armedCount (0..4, read by harbor-ui-hub-wp.mlog for button state)
+#   switch1: Backup edge-triggered switch at (198,246) (arms nearest player)
+# Features:
+#   - Supports up to 4 simultaneously armed players (eu0..eu3)
+#   - Toggle via HUB console button [万能擦除] (x=238..250, y=247.5..250.5)
+#   - Continuously disarms armed players so dragging never fires bullets
+#   - Drag or tap rectangle strictly clamped to max 16x16; skips hidden WP vaults
+#   - Protects cores, WPs, cells, switches, messages, illuminators, payload-routers
+#   - Local client preview QuadMarker (7001, layer=83) + border Lines (7002..7005, layer=85.5) + readout (7006, layer=87)
+setrate 1000
+
+jump L_mk_init equal @client 1
+jump L_c_init strictEqual switch1 null
+control enabled switch1 0 0 0 0
+L_c_init:
+jump L_mk_init strictEqual cell1 null
+write 0 cell1 0
+write 0 cell1 5
+
+L_mk_init:
+# Preview markers (hidden at -100, -100)
+makemarker quad 7001 0 0 true
+setmarker posi 7001 0 -100 -100
+setmarker posi 7001 1 -100 -100
+setmarker posi 7001 2 -100 -100
+setmarker posi 7001 3 -100 -100
+setmarker color 7001 %80e8ff40 0 0
+setmarker drawLayer 7001 83 0 0
+
+makemarker line 7002 0 0 true
+setmarker posi 7002 0 -100 -100
+setmarker posi 7002 1 -100 -100
+setmarker color 7002 %80e8ffdd 0 0
+setmarker stroke 7002 2.0 0 0
+setmarker outline 7002 0 0 0
+setmarker drawLayer 7002 85.5 0 0
+
+makemarker line 7003 0 0 true
+setmarker posi 7003 0 -100 -100
+setmarker posi 7003 1 -100 -100
+setmarker color 7003 %80e8ffdd 0 0
+setmarker stroke 7003 2.0 0 0
+setmarker outline 7003 0 0 0
+setmarker drawLayer 7003 85.5 0 0
+
+makemarker line 7004 0 0 true
+setmarker posi 7004 0 -100 -100
+setmarker posi 7004 1 -100 -100
+setmarker color 7004 %80e8ffdd 0 0
+setmarker stroke 7004 2.0 0 0
+setmarker outline 7004 0 0 0
+setmarker drawLayer 7004 85.5 0 0
+
+makemarker line 7005 0 0 true
+setmarker posi 7005 0 -100 -100
+setmarker posi 7005 1 -100 -100
+setmarker color 7005 %80e8ffdd 0 0
+setmarker stroke 7005 2.0 0 0
+setmarker outline 7005 0 0 0
+setmarker drawLayer 7005 85.5 0 0
+
+makemarker text 7006 -100 -100 true
+print ""
+setmarker flushText 7006 0 0 0
+setmarker fontSize 7006 0.95 0 0
+setmarker drawLayer 7006 87 0 0
+
+set eu0 null
+set eu1 null
+set eu2 null
+set eu3 null
+set ed0 0
+set ed1 0
+set ed2 0
+set ed3 0
+set ax0 0
+set ay0 0
+set ax1 0
+set ay1 0
+set ax2 0
+set ay2 0
+set ax3 0
+set ay3 0
+set bx0 0
+set by0 0
+set bx1 0
+set by1 0
+set bx2 0
+set by2 0
+set bx3 0
+set by3 0
+set et0 0
+set et1 0
+set et2 0
+set et3 0
+set lclk0 0
+set lclk1 0
+set lclk2 0
+set lclk3 0
+set reqSeq 0
+set lastSwTick 0
+set armedCount 0
+set prevArmedCount -1
+set syncTick 0
+set lDrag 0
+set lAx 0
+set lAy 0
+
+L_poll:
+jump L_client_render equal @client 1
+
+# --- SERVER: 1. Backup switch arms nearest player ---
+jump L_btn_scan strictEqual switch1 null
+sensor s1 switch1 @enabled
+jump L_btn_scan equal s1 0
+control enabled switch1 0 0 0 0
+set bestP null
+set bestD 99999
+set ti 0
+L_sw_t:
+jump L_sw_pick greaterThanEq ti 9
+set tval 1
+jump L_swt_ok equal ti 0
+set tval 2
+jump L_swt_ok equal ti 1
+set tval 3
+jump L_swt_ok equal ti 2
+set tval 5
+jump L_swt_ok equal ti 3
+set tval 6
+jump L_swt_ok equal ti 4
+set tval 10
+jump L_swt_ok equal ti 5
+set tval 11
+jump L_swt_ok equal ti 6
+set tval 12
+jump L_swt_ok equal ti 7
+set tval 13
+L_swt_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_sw_p:
+jump L_sw_tn greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_sw_pn strictEqual pu null
+sensor px pu @x
+sensor py pu @y
+op sub dx px 198
+op sub dy py 246
+op len dd dx dy
+jump L_sw_pn greaterThanEq dd bestD
+set bestD dd
+set bestP pu
+L_sw_pn:
+op add pi pi 1
+jump L_sw_p always 0 0
+L_sw_tn:
+op add ti ti 1
+jump L_sw_t always 0 0
+L_sw_pick:
+jump L_btn_scan strictEqual bestP null
+set togP bestP
+set retTog 0
+jump L_toggle always 0 0
+L_tog_r0:
+
+# --- SERVER: 2. Scan HUB [万能擦除] button clicks (x=238..250, y=247.5..250.5) ---
+L_btn_scan:
+set ti 0
+L_bt_l:
+jump L_slots greaterThanEq ti 9
+set tval 1
+jump L_btt_ok equal ti 0
+set tval 2
+jump L_btt_ok equal ti 1
+set tval 3
+jump L_btt_ok equal ti 2
+set tval 5
+jump L_btt_ok equal ti 3
+set tval 6
+jump L_btt_ok equal ti 4
+set tval 10
+jump L_btt_ok equal ti 5
+set tval 11
+jump L_btt_ok equal ti 6
+set tval 12
+jump L_btt_ok equal ti 7
+set tval 13
+L_btt_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_bp_l:
+jump L_bt_n greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_bp_n strictEqual pu null
+sensor sh pu @shooting
+jump L_bp_n equal sh 0
+sensor sx pu @shootX
+sensor sy pu @shootY
+jump L_bp_n lessThan sx 238
+jump L_bp_n greaterThan sx 250
+jump L_bp_n lessThan sy 247.5
+jump L_bp_n greaterThan sy 250.5
+op sub dt @tick lastSwTick
+jump L_bp_n lessThan dt 14
+set lastSwTick @tick
+set togP pu
+set retTog 1
+jump L_toggle always 0 0
+L_tog_r1:
+L_bp_n:
+op add pi pi 1
+jump L_bp_l always 0 0
+L_bt_n:
+op add ti ti 1
+jump L_bt_l always 0 0
+
+# --- SERVER: 3. Process up to 4 armed eraser slots ---
+L_slots:
+set armedCount 0
+
+# Slot 0
+set curU eu0
+set curD ed0
+set curAx ax0
+set curAy ay0
+set curBx bx0
+set curBy by0
+set curEt et0
+set slotIdx 0
+jump L_proc_slot always 0 0
+L_ps_r0:
+set eu0 curU
+set ed0 curD
+set ax0 curAx
+set ay0 curAy
+set bx0 curBx
+set by0 curBy
+set et0 curEt
+
+# Slot 1
+set curU eu1
+set curD ed1
+set curAx ax1
+set curAy ay1
+set curBx bx1
+set curBy by1
+set curEt et1
+set slotIdx 1
+jump L_proc_slot always 0 0
+L_ps_r1:
+set eu1 curU
+set ed1 curD
+set ax1 curAx
+set ay1 curAy
+set bx1 curBx
+set by1 curBy
+set et1 curEt
+
+# Slot 2
+set curU eu2
+set curD ed2
+set curAx ax2
+set curAy ay2
+set curBx bx2
+set curBy by2
+set curEt et2
+set slotIdx 2
+jump L_proc_slot always 0 0
+L_ps_r2:
+set eu2 curU
+set ed2 curD
+set ax2 curAx
+set ay2 curAy
+set bx2 curBx
+set by2 curBy
+set et2 curEt
+
+# Slot 3
+set curU eu3
+set curD ed3
+set curAx ax3
+set curAy ay3
+set curBx bx3
+set curBy by3
+set curEt et3
+set slotIdx 3
+jump L_proc_slot always 0 0
+L_ps_r3:
+set eu3 curU
+set ed3 curD
+set ax3 curAx
+set ay3 curAy
+set bx3 curBx
+set by3 curBy
+set et3 curEt
+
+# Write armedCount to cell1 slot 5
+jump L_sync_srv strictEqual cell1 null
+jump L_sync_srv equal armedCount prevArmedCount
+set prevArmedCount armedCount
+write armedCount cell1 5
+
+# --- SERVER: 4. Sync armed slots to clients ---
+L_sync_srv:
+op add syncTick syncTick 1
+jump L_client_render lessThan syncTick 10
+set syncTick 0
+sync eu0
+sync eu1
+sync eu2
+sync eu3
+sync armedCount
+jump L_client_render always 0 0
+
+# --- Subroutine: Toggle arm/disarm for togP ---
+L_toggle:
+jump L_tg_dis0 strictEqual eu0 togP
+jump L_tg_dis1 strictEqual eu1 togP
+jump L_tg_dis2 strictEqual eu2 togP
+jump L_tg_dis3 strictEqual eu3 togP
+# Arm in first free slot
+jump L_tg_arm0 strictEqual eu0 null
+jump L_tg_arm1 strictEqual eu1 null
+jump L_tg_arm2 strictEqual eu2 null
+jump L_tg_arm3 strictEqual eu3 null
+jump L_tg_end always 0 0
+L_tg_dis0:
+set eu0 null
+set ed0 0
+jump L_tg_end always 0 0
+L_tg_dis1:
+set eu1 null
+set ed1 0
+jump L_tg_end always 0 0
+L_tg_dis2:
+set eu2 null
+set ed2 0
+jump L_tg_end always 0 0
+L_tg_dis3:
+set eu3 null
+set ed3 0
+jump L_tg_end always 0 0
+L_tg_arm0:
+set eu0 togP
+set ed0 0
+op add et0 @tick 5400
+jump L_tg_end always 0 0
+L_tg_arm1:
+set eu1 togP
+set ed1 0
+op add et1 @tick 5400
+jump L_tg_end always 0 0
+L_tg_arm2:
+set eu2 togP
+set ed2 0
+op add et2 @tick 5400
+jump L_tg_end always 0 0
+L_tg_arm3:
+set eu3 togP
+set ed3 0
+op add et3 @tick 5400
+L_tg_end:
+sync eu0
+sync eu1
+sync eu2
+sync eu3
+jump L_tog_r0 equal retTog 0
+jump L_tog_r1 always 0 0
+
+# --- Subroutine: Process one armed slot ---
+L_proc_slot:
+jump L_ps_ret strictEqual curU null
+sensor dead curU @dead
+jump L_ps_drop equal dead 1
+sensor ctrl curU @controlled
+jump L_ps_drop notEqual ctrl 2
+jump L_ps_drop greaterThan @tick curEt
+op add armedCount armedCount 1
+status false @status-disarmed curU 0.3
+
+sensor sh curU @shooting
+sensor rawX curU @shootX
+sensor rawY curU @shootY
+op floor sx rawX 0
+op floor sy rawY 0
+op max sx sx 0
+op min sx sx 447
+op max sy sy 0
+op min sy sy 447
+
+# Don't start an erase drag over the HUB console rectangle!
+jump L_ps_rel equal sh 0
+jump L_ps_dragging equal curD 1
+jump L_ps_ok_start lessThan rawX 202
+jump L_ps_ok_start greaterThan rawX 252
+jump L_ps_ok_start lessThan rawY 246.5
+jump L_ps_ok_start greaterThan rawY 269.5
+jump L_ps_ret always 0 0
+L_ps_ok_start:
+set curD 1
+set curAx sx
+set curAy sy
+set curBx sx
+set curBy sy
+op add curEt @tick 5400
+jump L_ps_ret always 0 0
+
+L_ps_dragging:
+# Clamp drag strictly to max 16x16 (diff <= 15)
+op sub loX curAx 15
+op add hiX curAx 15
+op max curBx sx loX
+op min curBx curBx hiX
+op sub loY curAy 15
+op add hiY curAy 15
+op max curBy sy loY
+op min curBy curBy hiY
+op max curBx curBx 0
+op min curBx curBx 447
+op max curBy curBy 0
+op min curBy curBy 447
+jump L_ps_ret always 0 0
+
+L_ps_rel:
+jump L_ps_ret equal curD 0
+set curD 0
+op add curEt @tick 5400
+op min rx0 curAx curBx
+op max rx1 curAx curBx
+op min ry0 curAy curBy
+op max ry1 curAy curBy
+
+# Double-check 16x16 hard cap
+op add capX rx0 15
+op min rx1 rx1 capX
+op add capY ry0 15
+op min ry1 ry1 capY
+
+# Pass 1: Clear non-protected blocks & all ores
+set ey ry0
+L_er_y:
+jump L_er_trig greaterThan ey ry1
+set ex rx0
+L_er_x:
+jump L_er_ny greaterThan ex rx1
+# Skip hidden WP vaults (SW x<=15,y<=15 and SE x>=432,y<=15)
+jump L_er_v2 greaterThan ex 15
+jump L_er_nx lessThanEq ey 15
+L_er_v2:
+jump L_er_do lessThan ex 432
+jump L_er_nx lessThanEq ey 15
+L_er_do:
+setblock ore @air ex ey @derelict 0
+getblock block blk ex ey
+jump L_er_nx strictEqual blk null
+jump L_er_nx equal blk @air
+jump L_er_nx equal blk @world-processor
+jump L_er_nx equal blk @world-cell
+jump L_er_nx equal blk @world-switch
+jump L_er_nx equal blk @world-message
+jump L_er_nx equal blk @illuminator
+jump L_er_nx equal blk @payload-router
+jump L_er_nx equal blk @core-shard
+jump L_er_nx equal blk @core-foundation
+jump L_er_nx equal blk @core-nucleus
+jump L_er_nx equal blk @dp-core-marine
+setblock block @air ex ey @derelict 0
+L_er_nx:
+op add ex ex 1
+jump L_er_x always 0 0
+L_er_ny:
+op add ey ey 1
+jump L_er_y always 0 0
+
+L_er_trig:
+jump L_er_fx strictEqual cell1 null
+write rx0 cell1 1
+write ry0 cell1 2
+write rx1 cell1 3
+write ry1 cell1 4
+op add reqSeq reqSeq 1
+write reqSeq cell1 0
+L_er_fx:
+op add fxX rx0 rx1
+op div fxX fxX 2
+op add fxY ry0 ry1
+op div fxY fxY 2
+effect placeBlock fxX fxY 2.0 %80e8ff
+jump L_ps_ret always 0 0
+
+L_ps_drop:
+set curU null
+set curD 0
+L_ps_ret:
+jump L_ps_r0 equal slotIdx 0
+jump L_ps_r1 equal slotIdx 1
+jump L_ps_r2 equal slotIdx 2
+jump L_ps_r3 always 0 0
+
+# ================= LOCAL CLIENT / SINGLEPLAYER PREVIEW =================
+L_client_render:
+jump L_hide_prev strictEqual @clientUnit null
+jump L_show_prev strictEqual @clientUnit eu0
+jump L_show_prev strictEqual @clientUnit eu1
+jump L_show_prev strictEqual @clientUnit eu2
+jump L_show_prev strictEqual @clientUnit eu3
+jump L_hide_prev always 0 0
+
+L_show_prev:
+sensor lsh @clientUnit @shooting
+sensor lrX @clientUnit @shootX
+sensor lrY @clientUnit @shootY
+op floor lsx lrX 0
+op floor lsy lrY 0
+op max lsx lsx 0
+op min lsx lsx 447
+op max lsy lsy 0
+op min lsy lsy 447
+jump L_l_hover equal lsh 0
+jump L_l_upd equal lDrag 1
+set lDrag 1
+set lAx lsx
+set lAy lsy
+L_l_upd:
+op sub loX lAx 15
+op add hiX lAx 15
+op max lBx lsx loX
+op min lBx lBx hiX
+op sub loY lAy 15
+op add hiY lAy 15
+op max lBy lsy loY
+op min lBy lBy hiY
+op min px0 lAx lBx
+op max px1 lAx lBx
+op min py0 lAy lBy
+op max py1 lAy lBy
+jump L_l_draw always 0 0
+L_l_hover:
+set lDrag 0
+set px0 lsx
+set px1 lsx
+set py0 lsy
+set py1 lsy
+L_l_draw:
+op sub qL px0 0.5
+op add qR px1 0.5
+op sub qB py0 0.5
+op add qT py1 0.5
+setmarker posi 7001 0 qL qB
+setmarker posi 7001 1 qR qB
+setmarker posi 7001 2 qR qT
+setmarker posi 7001 3 qL qT
+setmarker posi 7002 0 qL qB
+setmarker posi 7002 1 qR qB
+setmarker posi 7003 0 qR qB
+setmarker posi 7003 1 qR qT
+setmarker posi 7004 0 qR qT
+setmarker posi 7004 1 qL qT
+setmarker posi 7005 0 qL qT
+setmarker posi 7005 1 qL qB
+op sub pw px1 px0
+op add pw pw 1
+op sub ph py1 py0
+op add ph ph 1
+op sub tY qB 1.8
+op add tX qL qR
+op div tX tX 2
+setmarker pos 7006 tX tY 0
+print "[#80e8ff]万能擦除 "
+print pw
+print "×"
+print ph
+print "[] (松手复原地形, 最大16×16)"
+setmarker flushText 7006 0 0 0
+jump L_sleep always 0 0
+
+L_hide_prev:
+set lDrag 0
+setmarker posi 7001 0 -100 -100
+setmarker posi 7001 1 -100 -100
+setmarker posi 7001 2 -100 -100
+setmarker posi 7001 3 -100 -100
+setmarker posi 7002 0 -100 -100
+setmarker posi 7002 1 -100 -100
+setmarker posi 7003 0 -100 -100
+setmarker posi 7003 1 -100 -100
+setmarker posi 7004 0 -100 -100
+setmarker posi 7004 1 -100 -100
+setmarker posi 7005 0 -100 -100
+setmarker posi 7005 1 -100 -100
+setmarker pos 7006 -100 -100 0
+
+L_sleep:
+wait 0
+jump L_poll always 0 0
