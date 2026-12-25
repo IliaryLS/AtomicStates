@@ -57,7 +57,7 @@ op add tbR x0 61
 op add tbB uiY -2.6
 op add tbT uiY 2.6
 
-jump L_mk_init equal @client 1
+# Init switch on BOTH Server & Client so switches bounce back visually!
 jump L_mk_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 
@@ -129,7 +129,15 @@ set unitSweepTick 0
 set syncTick 0
 
 L_poll:
-jump L_client_render equal @client 1
+# Client-side visual switch bounceback
+jump L_srv_main notEqual @client 1
+jump L_client_render strictEqual switch1 null
+sensor csw1 switch1 @enabled
+jump L_client_render equal csw1 0
+control enabled switch1 0 0 0 0
+jump L_client_render always 0 0
+
+L_srv_main:
 
 # --- SERVER: 1. Indestructible Core Guardian (every tick!) ---
 set tgtCore @core-shard

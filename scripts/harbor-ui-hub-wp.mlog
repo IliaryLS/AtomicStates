@@ -9,18 +9,27 @@
 # DrawLayers: backdrop=82, border=84, reticle=85.5, text/buttons=87 (ALL below flyingUnitLow=90 & effect=110).
 setrate 1000
 
-jump L_init_vars equal @client 1
+# Initialize switches on BOTH Server & Client so switches always bounce back visually!
 jump L_s2_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 L_s2_init:
 jump L_c1_init strictEqual switch2 null
 control enabled switch2 0 0 0 0
 L_c1_init:
+jump L_init_vars equal @client 1
 jump L_init_vars strictEqual cell1 null
 write 0 cell1 0
+write 0 cell1 1
+write 0 cell1 2
+write 0 cell1 3
+write 0 cell1 4
+write 0 cell1 5
 
 L_init_vars:
 set ecoOn 0
+set purgeSeq 0
+set purgeBusy 0
+set lastPurgeShown -1
 set selTeam 0
 set p0 1.0
 set shardedBh 1000000000
@@ -253,29 +262,35 @@ setmarker flushText 2086 0 0 0
 setmarker fontSize 2086 0.85 0 0
 setmarker drawLayer 2086 87 0 0
 
-# Action buttons row at y=249.0 (2090..2093): 4 evenly spaced buttons
-makemarker text 2090 209.5 249.0 true
-print "[#7dff6e]多诺生态: 关"
+# Action buttons row at y=249.0 (2090..2094): 5 evenly spaced buttons across x=203..251
+makemarker text 2090 207.8 249.0 true
+print "[#7dff6e]多诺生态:关"
 setmarker flushText 2090 0 0 0
-setmarker fontSize 2090 1.0 0 0
+setmarker fontSize 2090 0.88 0 0
 setmarker drawLayer 2090 87 0 0
 
-makemarker text 2091 221.0 249.0 true
+makemarker text 2094 217.5 249.0 true
+print "[#54d67d]清多诺矿"
+setmarker flushText 2094 0 0 0
+setmarker fontSize 2094 0.88 0 0
+setmarker drawLayer 2094 87 0 0
+
+makemarker text 2091 226.8 249.0 true
 print "[#ffd37f]重置系数"
 setmarker flushText 2091 0 0 0
-setmarker fontSize 2091 1.0 0 0
+setmarker fontSize 2091 0.88 0 0
 setmarker drawLayer 2091 87 0 0
 
-makemarker text 2092 232.5 249.0 true
+makemarker text 2092 236.0 249.0 true
 print "[#ffb6c1]还原公共区"
 setmarker flushText 2092 0 0 0
-setmarker fontSize 2092 1.0 0 0
+setmarker fontSize 2092 0.88 0 0
 setmarker drawLayer 2092 87 0 0
 
-makemarker text 2093 244.0 249.0 true
+makemarker text 2093 245.5 249.0 true
 print "[#80e8ff]万能擦除(关)"
 setmarker flushText 2093 0 0 0
-setmarker fontSize 2093 1.0 0 0
+setmarker fontSize 2093 0.88 0 0
 setmarker drawLayer 2093 87 0 0
 
 # Hover highlight reticle (2095, drawLayer=85.5, local @clientUnit driven!)
@@ -294,8 +309,20 @@ set needRestore 0
 
 # ================= MAIN LOOP =================
 L_poll:
-# Client branch: only apply synced state & local hover reticle
-jump L_client_render equal @client 1
+# Client-side visual switch bounceback (control enabled is local-only!)
+jump L_srv_main notEqual @client 1
+jump L_c_sw2 strictEqual switch1 null
+sensor cs1 switch1 @enabled
+jump L_c_sw2 equal cs1 0
+control enabled switch1 0 0 0 0
+L_c_sw2:
+jump L_client_render strictEqual switch2 null
+sensor cs2 switch2 @enabled
+jump L_client_render equal cs2 0
+control enabled switch2 0 0 0 0
+jump L_client_render always 0 0
+
+L_srv_main:
 
 # --- SERVER: 0. Central Core (224,224) Instant Auto-Restore Guardian ---
 getblock block curCB 224 224
@@ -435,16 +462,25 @@ set needRefresh 1
 effect placeBlock sx sy 1.2 %8abcd1
 jump L_p_next always 0 0
 
-# Action Row (y=247.5..250.5): 4 buttons
+# Action Row (y=247.5..250.5): 5 buttons
 L_chk_grid:
 jump L_chk_params greaterThan sy 250.5
-jump L_act_rst greaterThan sx 215.2
+jump L_act_purge greaterThan sx 212.8
 op xor ecoOn ecoOn 1
 set needEcoSync 1
-effect placeBlock 209.5 249.0 1.3 %7dff6e
+effect placeBlock 207.8 249.0 1.2 %7dff6e
+jump L_p_next always 0 0
+L_act_purge:
+jump L_act_rst greaterThan sx 222.2
+op add purgeSeq purgeSeq 1
+jump L_ap_fx strictEqual cell1 null
+write purgeSeq cell1 1
+L_ap_fx:
+set purgeBusy 1
+effect placeBlock 217.5 249.0 1.3 %54d67d
 jump L_p_next always 0 0
 L_act_rst:
-jump L_act_hub greaterThan sx 226.8
+jump L_act_hub greaterThan sx 231.4
 set p0 1.0
 set shardedBh 1000000000
 set p1 1.0
@@ -459,16 +495,16 @@ set p9 1.0
 set p10 64
 set needApplyRules 1
 set needRefresh 1
-effect placeBlock 221.0 249.0 1.3 %ffd37f
+effect placeBlock 226.8 249.0 1.2 %ffd37f
 jump L_p_next always 0 0
 L_act_hub:
-jump L_act_erase greaterThan sx 238.2
+jump L_act_erase greaterThan sx 240.8
 set needRestore 1
-effect placeBlock 232.5 249.0 1.3 %ffb6c1
+effect placeBlock 236.0 249.0 1.2 %ffb6c1
 jump L_p_next always 0 0
 L_act_erase:
-# Eraser arm/disarm click itself is handled by harbor-eraser-wp.mlog at x=238..250, y=247.5..250.5
-effect placeBlock 244.0 249.0 1.3 %80e8ff
+# Eraser arm/disarm click handled by harbor-eraser-wp.mlog at x=240.8..251, y=247.5..250.5
+effect placeBlock 245.5 249.0 1.2 %80e8ff
 jump L_p_next always 0 0
 
 # 2-column Parameter Grid (y=250.5..263.8)
@@ -722,8 +758,20 @@ L_rg_n:
 op add gi gi 1
 jump L_rg_loop always 0 0
 
-# --- SERVER: 5. Sync state variables (on change + slow heartbeat every 30 ticks) ---
+# --- SERVER: 5. Sync state variables (on change + slow heartbeat) ---
 L_chk_sync:
+set purgeBusy 0
+jump L_pb_done strictEqual cell1 null
+read b0 cell1 2
+read b1 cell1 3
+read b2 cell1 4
+read b3 cell1 5
+op add bSum b0 b1
+op add bSum bSum b2
+op add bSum bSum b3
+jump L_pb_done equal bSum 0
+set purgeBusy 1
+L_pb_done:
 op add syncTick syncTick 1
 jump L_client_render lessThan syncTick 15
 set syncTick 0
@@ -741,6 +789,7 @@ sync p9
 sync p10
 sync selTeam
 sync ecoOn
+sync purgeBusy
 sync ambMode
 sync ambPct
 sync ambR
@@ -915,6 +964,18 @@ op add ti ti 1
 jump L_ar_loop always 0 0
 
 L_chk_refresh:
+# Update Doralia Purge button status from purgeBusy
+jump L_pb_chk equal purgeBusy lastPurgeShown
+set lastPurgeShown purgeBusy
+jump L_pb_on equal purgeBusy 1
+print "[#54d67d]清多诺矿"
+jump L_pb_f always 0 0
+L_pb_on:
+print "[#ffa048]清理中..."
+L_pb_f:
+setmarker flushText 2094 0 0 0
+
+L_pb_chk:
 # Update Universal Eraser button status from cell2 slot 5
 set armedCnt 0
 jump L_arm_chk strictEqual cell2 null
@@ -978,10 +1039,10 @@ print p10
 setmarker flushText 2070 0 0 0
 
 jump L_eco_on equal ecoOn 1
-print "[#7dff6e]多诺生态: 关"
+print "[#7dff6e]多诺生态:关"
 jump L_eco_f always 0 0
 L_eco_on:
-print "[#ff9a52]多诺生态: 开"
+print "[#ff9a52]多诺生态:开"
 L_eco_f:
 setmarker flushText 2090 0 0 0
 

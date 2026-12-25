@@ -1,0 +1,83 @@
+# Atomic States Harbor v3.1 - Parallel Doralia Ore & Activated Doralia Purge Band WP
+# Links:
+#   cell1: Shared ecoCell at (3,2)
+#          slot 0 = ecoOn (ecology gate)
+#          slot 1 = purgeSeq (monotonic trigger incremented by HUB [清多诺矿] button)
+#          slots 2..5 = busy0..busy3 (1 while band is purging, 0 when idle)
+# Placeholders: __Y0__, __Y1__, __BUSY_SLOT__, __KILL_SEEDS__
+setrate 1000
+jump L_done equal @client 1
+
+set y0 __Y0__
+set y1 __Y1__
+set bSlot __BUSY_SLOT__
+set killSeeds __KILL_SEEDS__
+set lastSeq 0
+jump L_wait strictEqual cell1 null
+write 0 cell1 bSlot
+
+L_wait:
+jump L_sleep strictEqual cell1 null
+read seq cell1 1
+jump L_sleep equal seq lastSeq
+set lastSeq seq
+write 1 cell1 bSlot
+
+# Sweep x=16..431, y=y0..y1 removing all 4 Doralia ore tiers + activated-doralia
+set y y0
+L_row:
+jump L_after_rows greaterThan y y1
+set x 16
+L_col:
+jump L_next_row greaterThan x 431
+getblock ore o x y
+jump L_chk_blk strictEqual o null
+jump L_chk_blk equal o @air
+jump L_clr_ore equal o @dp-ore-doralia
+jump L_clr_ore equal o @dp-ore-doralia-normal
+jump L_clr_ore equal o @dp-ore-doralia-poor
+jump L_clr_ore equal o @dp-ore-doralia-trace
+jump L_chk_blk always 0 0
+L_clr_ore:
+setblock ore @air x y @derelict 0
+L_chk_blk:
+getblock block b x y
+jump L_nx notEqual b @dp-activated-doralia
+setblock block @air x y @derelict 0
+L_nx:
+op add x x 1
+jump L_col always 0 0
+L_next_row:
+op add y y 1
+jump L_row always 0 0
+
+L_after_rows:
+jump L_finish equal killSeeds 0
+jump L_finish strictEqual @dp-doralia-seed null
+set ti 1
+L_ks_t:
+jump L_finish greaterThan ti 13
+fetch unitCount uc ti 0 @dp-doralia-seed
+set ui 0
+L_ks_u:
+jump L_ks_tn greaterThanEq ui uc
+fetch unit cu ti ui @dp-doralia-seed
+jump L_ks_un strictEqual cu null
+setprop @health cu 0
+L_ks_un:
+op add ui ui 1
+jump L_ks_u always 0 0
+L_ks_tn:
+op add ti ti 1
+jump L_ks_t always 0 0
+
+L_finish:
+jump L_sleep strictEqual cell1 null
+write 0 cell1 bSlot
+
+L_sleep:
+wait 0.08
+jump L_wait always 0 0
+
+L_done:
+stop
