@@ -1,18 +1,24 @@
-# Atomic States Harbor v2.0 - SE 4-Lane Firing Range Controller (IDs 5000..5099)
-# ZERO large-logic-display! Pure Marker Live DPS Telemetry HUD (IDs 5050..5079)
-# Clickable Marker UI buttons (aim + left-click) + edge-triggered backup switches:
-#   switch1 / UI#0 (289,150): Spawn / cycle moving strafe target (auto-respawns 2.5s after death!)
-#   switch2 / UI#1 (289,112): Rebuild dual-layer plastanium + surge + crystal-thorium walls
-#   switch3 / UI#2 (289, 74): Ignite 7x7 tar fire patch (also auto-ignites when shooting tar!)
-#   switch4 / UI#3 (289, 36): Spawn / cycle T1..T5 target (dagger/mace/fortress/scepter/reign)
-#   switch5 / UI#4 (293, 94): Clear all range targets
+# Atomic States Harbor v3.0 - SE 4-Lane Firing Range Controller (IDs 5000..5199)
+# Links:
+#   switch1..switch5: Backup edge-triggered switches (mode / swarm / walls / fire / reset)
+#   router1:          @payload-router at (284,152) for choosing ANY target UnitType
+#   cell1:            world-cell at (7,3) holding 20-slot 0.25s rolling DPS ring buffer
+# Features:
+#   - Merged Fixed/Moving target cycle (0=off, 1=fixed, 2=moving)
+#   - Configurable Swarm target (mode=3, count 1..20, spacing 1..8)
+#   - Survive-hit heal-to-full + exact rolling DPS ring buffer (window 0.25s..5.0s, scale 500..200k, peak reset)
+#   - One-shot kill counter + auto-respawn
+#   - Lane 2 dual-layer wall rebuild, Lane 3 tar fire auto-reignite, Lane 4 right-side clear, Full Range Reset
+#   - Cursor-hover disarm over all Range UI controls
+#   - DrawLayers: backdrop=82, borders/tracks=84, live bars=85.5, text/buttons=87 (ALL below units/effects!)
+#   - Runs on BOTH Server & Client (server-authoritative state + sync + client rendering).
 setrate 1000
-jump L_idle equal @client 1
 
-# Initialize all backup switches to 0 (strict edge-triggered)
+jump L_ui_init equal @client 1
+# Initialize backup switches to 0
 set si 0
 L_sw_init:
-jump L_ui_init greaterThanEq si 5
+jump L_cell_init greaterThanEq si 5
 getlink sw si
 jump L_sw_in strictEqual sw null
 control enabled sw 0 0 0 0
@@ -20,338 +26,680 @@ L_sw_in:
 op add si si 1
 jump L_sw_init always 0 0
 
-# --- Build Clickable Range UI Button Markers (IDs 5001..5010) ---
+L_cell_init:
+jump L_ui_init strictEqual cell1 null
+set ci 0
+L_ci_l:
+jump L_ui_init greaterThanEq ci 20
+write 0 cell1 ci
+op add ci ci 1
+jump L_ci_l always 0 0
+
+# --- Build Lane 1 Control Panel (x=287..315, y=137.5..154.5, IDs 5000..5019) ---
 L_ui_init:
-makemarker shapeText 5001 289 150 true
-print "[accent]切横移靶"
+makemarker quad 5000 0 0 true
+setmarker posi 5000 0 287 137.5
+setmarker posi 5000 1 315 137.5
+setmarker posi 5000 2 315 154.5
+setmarker posi 5000 3 287 154.5
+setmarker color 5000 %121824d8 0 0
+setmarker drawLayer 5000 82 0 0
+
+makemarker line 5006 0 0 true
+setmarker posi 5006 0 287 137.5
+setmarker posi 5006 1 315 137.5
+setmarker color 5006 %8abcd1cc 0 0
+setmarker stroke 5006 1.5 0 0
+setmarker outline 5006 0 0 0
+setmarker drawLayer 5006 84 0 0
+
+makemarker line 5007 0 0 true
+setmarker posi 5007 0 315 137.5
+setmarker posi 5007 1 315 154.5
+setmarker color 5007 %8abcd1cc 0 0
+setmarker stroke 5007 1.5 0 0
+setmarker outline 5007 0 0 0
+setmarker drawLayer 5007 84 0 0
+
+makemarker line 5008 0 0 true
+setmarker posi 5008 0 315 154.5
+setmarker posi 5008 1 287 154.5
+setmarker color 5008 %8abcd1cc 0 0
+setmarker stroke 5008 1.5 0 0
+setmarker outline 5008 0 0 0
+setmarker drawLayer 5008 84 0 0
+
+makemarker line 5009 0 0 true
+setmarker posi 5009 0 287 154.5
+setmarker posi 5009 1 287 137.5
+setmarker color 5009 %8abcd1cc 0 0
+setmarker stroke 5009 1.5 0 0
+setmarker outline 5009 0 0 0
+setmarker drawLayer 5009 84 0 0
+
+# Buttons & labels inside Lane 1 panel (drawLayer=87)
+makemarker text 5001 294.5 152.0 true
+print "[gray]靶模式: 关"
 setmarker flushText 5001 0 0 0
-setmarker shape 5001 4 1 1
-setmarker radius 5001 2.2 0 0
-setmarker rotation 5001 45 0 0
-setmarker color 5001 %2a3444cc 0 0
-setmarker textHeight 5001 0 0 0
-setmarker fontSize 5001 0.9 0 0
-setmarker drawLayer 5001 139 0 0
+setmarker fontSize 5001 0.92 0 0
+setmarker drawLayer 5001 87 0 0
 
-makemarker shapeText 5002 289 112 true
-print "[accent]重建双层墙"
+makemarker text 5002 308.0 152.0 true
+print "[#f25555]重置靶场"
 setmarker flushText 5002 0 0 0
-setmarker shape 5002 4 1 1
-setmarker radius 5002 2.2 0 0
-setmarker rotation 5002 45 0 0
-setmarker color 5002 %2a3444cc 0 0
-setmarker textHeight 5002 0 0 0
-setmarker fontSize 5002 0.9 0 0
-setmarker drawLayer 5002 139 0 0
+setmarker fontSize 5002 0.92 0 0
+setmarker drawLayer 5002 87 0 0
 
-makemarker shapeText 5003 289 74 true
-print "[accent]引燃烈火"
+makemarker text 5003 301.0 148.6 true
+print "[#8abcd1]单位: fortress"
 setmarker flushText 5003 0 0 0
-setmarker shape 5003 4 1 1
-setmarker radius 5003 2.2 0 0
-setmarker rotation 5003 45 0 0
-setmarker color 5003 %442e1ecc 0 0
-setmarker textHeight 5003 0 0 0
-setmarker fontSize 5003 0.9 0 0
-setmarker drawLayer 5003 139 0 0
+setmarker fontSize 5003 0.85 0 0
+setmarker drawLayer 5003 87 0 0
 
-makemarker shapeText 5004 289 36 true
-print "[accent]切T1~T5"
+makemarker text 5004 301.0 145.3 true
+print "[#ff9a52]单位群靶: 关"
 setmarker flushText 5004 0 0 0
-setmarker shape 5004 4 1 1
-setmarker radius 5004 2.2 0 0
-setmarker rotation 5004 45 0 0
-setmarker color 5004 %2a3444cc 0 0
-setmarker textHeight 5004 0 0 0
-setmarker fontSize 5004 0.9 0 0
-setmarker drawLayer 5004 139 0 0
+setmarker fontSize 5004 0.92 0 0
+setmarker drawLayer 5004 87 0 0
 
-makemarker shapeText 5005 293 94 true
-print "[scarlet]清靶场"
-setmarker flushText 5005 0 0 0
-setmarker shape 5005 4 1 1
-setmarker radius 5005 2.0 0 0
-setmarker rotation 5005 45 0 0
-setmarker color 5005 %442024cc 0 0
-setmarker textHeight 5005 0 0 0
-setmarker fontSize 5005 0.9 0 0
-setmarker drawLayer 5005 139 0 0
+makemarker text 5014 291.5 142.1 true
+print "[#c0ceff]数量:"
+setmarker flushText 5014 0 0 0
+setmarker fontSize 5014 0.88 0 0
+setmarker drawLayer 5014 87 0 0
 
-# --- Build Pure Marker Live DPS Telemetry HUD (IDs 5050..5065) ---
-# Panel bounds: x=296..322, y=38..49
+makemarker text 5015 296.5 142.1 true
+print "[#f25555]-"
+setmarker flushText 5015 0 0 0
+setmarker fontSize 5015 1.15 0 0
+setmarker drawLayer 5015 87 0 0
+
+makemarker text 5016 301.0 142.1 true
+print "6"
+setmarker flushText 5016 0 0 0
+setmarker fontSize 5016 0.95 0 0
+setmarker drawLayer 5016 87 0 0
+
+makemarker text 5017 305.5 142.1 true
+print "[#60dc8c]+"
+setmarker flushText 5017 0 0 0
+setmarker fontSize 5017 1.15 0 0
+setmarker drawLayer 5017 87 0 0
+
+makemarker text 5018 291.5 139.3 true
+print "[#c0ceff]间隔:"
+setmarker flushText 5018 0 0 0
+setmarker fontSize 5018 0.88 0 0
+setmarker drawLayer 5018 87 0 0
+
+makemarker text 5019 296.5 139.3 true
+print "[#f25555]-"
+setmarker flushText 5019 0 0 0
+setmarker fontSize 5019 1.15 0 0
+setmarker drawLayer 5019 87 0 0
+
+makemarker text 5025 301.0 139.3 true
+print "3"
+setmarker flushText 5025 0 0 0
+setmarker fontSize 5025 0.95 0 0
+setmarker drawLayer 5025 87 0 0
+
+makemarker text 5026 305.5 139.3 true
+print "[#60dc8c]+"
+setmarker flushText 5026 0 0 0
+setmarker fontSize 5026 1.15 0 0
+setmarker drawLayer 5026 87 0 0
+
+# Lane 2/3/4 action buttons (drawLayer=87)
+makemarker shapeText 5011 289 98 true
+print "[accent]重建靶墙"
+setmarker flushText 5011 0 0 0
+setmarker shape 5011 4 1 1
+setmarker radius 5011 2.2 0 0
+setmarker rotation 5011 45 0 0
+setmarker color 5011 %2a3444cc 0 0
+setmarker textHeight 5011 0 0 0
+setmarker fontSize 5011 0.88 0 0
+setmarker drawLayer 5011 87 0 0
+
+makemarker shapeText 5012 289 72 true
+print "[accent]引燃烈火"
+setmarker flushText 5012 0 0 0
+setmarker shape 5012 4 1 1
+setmarker radius 5012 2.2 0 0
+setmarker rotation 5012 45 0 0
+setmarker color 5012 %442e1ecc 0 0
+setmarker textHeight 5012 0 0 0
+setmarker fontSize 5012 0.88 0 0
+setmarker drawLayer 5012 87 0 0
+
+makemarker shapeText 5013 351.5 55.5 true
+print "[#f25555]清右区"
+setmarker flushText 5013 0 0 0
+setmarker shape 5013 4 1 1
+setmarker radius 5013 1.9 0 0
+setmarker rotation 5013 45 0 0
+setmarker color 5013 %442024cc 0 0
+setmarker textHeight 5013 0 0 0
+setmarker fontSize 5013 0.82 0 0
+setmarker drawLayer 5013 87 0 0
+
+# --- Build Pure Marker Live DPS Telemetry HUD (x=282..315, y=116..136.5, IDs 5050..5062, 5020..5022) ---
 makemarker quad 5050 0 0 true
-setmarker posi 5050 0 296 38
-setmarker posi 5050 1 322 38
-setmarker posi 5050 2 322 49
-setmarker posi 5050 3 296 49
+setmarker posi 5050 0 282 116
+setmarker posi 5050 1 315 116
+setmarker posi 5050 2 315 136.5
+setmarker posi 5050 3 282 136.5
 setmarker color 5050 %121824d8 0 0
-setmarker drawLayer 5050 130 0 0
+setmarker drawLayer 5050 82 0 0
 
-# Panel borders (5051..5054)
 makemarker line 5051 0 0 true
-setmarker posi 5051 0 296 38
-setmarker posi 5051 1 322 38
+setmarker posi 5051 0 282 116
+setmarker posi 5051 1 315 116
 setmarker color 5051 %ffb6c1cc 0 0
-setmarker stroke 5051 1.6 0 0
+setmarker stroke 5051 1.5 0 0
 setmarker outline 5051 0 0 0
-setmarker drawLayer 5051 133 0 0
+setmarker drawLayer 5051 84 0 0
 
 makemarker line 5052 0 0 true
-setmarker posi 5052 0 322 38
-setmarker posi 5052 1 322 49
+setmarker posi 5052 0 315 116
+setmarker posi 5052 1 315 136.5
 setmarker color 5052 %ffb6c1cc 0 0
-setmarker stroke 5052 1.6 0 0
+setmarker stroke 5052 1.5 0 0
 setmarker outline 5052 0 0 0
-setmarker drawLayer 5052 133 0 0
+setmarker drawLayer 5052 84 0 0
 
 makemarker line 5053 0 0 true
-setmarker posi 5053 0 322 49
-setmarker posi 5053 1 296 49
+setmarker posi 5053 0 315 136.5
+setmarker posi 5053 1 282 136.5
 setmarker color 5053 %ffb6c1cc 0 0
-setmarker stroke 5053 1.6 0 0
+setmarker stroke 5053 1.5 0 0
 setmarker outline 5053 0 0 0
-setmarker drawLayer 5053 133 0 0
+setmarker drawLayer 5053 84 0 0
 
 makemarker line 5054 0 0 true
-setmarker posi 5054 0 296 49
-setmarker posi 5054 1 296 38
+setmarker posi 5054 0 282 136.5
+setmarker posi 5054 1 282 116
 setmarker color 5054 %ffb6c1cc 0 0
-setmarker stroke 5054 1.6 0 0
+setmarker stroke 5054 1.5 0 0
 setmarker outline 5054 0 0 0
-setmarker drawLayer 5054 133 0 0
+setmarker drawLayer 5054 84 0 0
 
-# 3 dark track backgrounds behind dynamic progress bars (5060..5062)
+# DPS Adjustment Row inside top of HUD (y=134.0)
+makemarker text 5020 288.0 134.0 true
+print "[#8abcd1]窗口:1.0s"
+setmarker flushText 5020 0 0 0
+setmarker fontSize 5020 0.85 0 0
+setmarker drawLayer 5020 87 0 0
+
+makemarker text 5021 299.5 134.0 true
+print "[#ffd37f]量程:5k"
+setmarker flushText 5021 0 0 0
+setmarker fontSize 5021 0.85 0 0
+setmarker drawLayer 5021 87 0 0
+
+makemarker text 5022 310.0 134.0 true
+print "[#f25555]清峰值"
+setmarker flushText 5022 0 0 0
+setmarker fontSize 5022 0.85 0 0
+setmarker drawLayer 5022 87 0 0
+
+# Bar tracks (x=284..313, maxLen=29 tiles, drawLayer=84)
 makemarker line 5060 0 0 true
-setmarker posi 5060 0 298 44.6
-setmarker posi 5060 1 320 44.6
+setmarker posi 5060 0 284 127.0
+setmarker posi 5060 1 313 127.0
 setmarker color 5060 %2a3444cc 0 0
 setmarker stroke 5060 7.0 0 0
 setmarker outline 5060 0 0 0
-setmarker drawLayer 5060 134 0 0
+setmarker drawLayer 5060 84 0 0
 
 makemarker line 5061 0 0 true
-setmarker posi 5061 0 298 42.4
-setmarker posi 5061 1 320 42.4
+setmarker posi 5061 0 284 124.2
+setmarker posi 5061 1 313 124.2
 setmarker color 5061 %2a3444cc 0 0
 setmarker stroke 5061 7.0 0 0
 setmarker outline 5061 0 0 0
-setmarker drawLayer 5061 134 0 0
+setmarker drawLayer 5061 84 0 0
 
 makemarker line 5062 0 0 true
-setmarker posi 5062 0 298 40.2
-setmarker posi 5062 1 320 40.2
+setmarker posi 5062 0 284 121.4
+setmarker posi 5062 1 313 121.4
 setmarker color 5062 %2a3444cc 0 0
 setmarker stroke 5062 7.0 0 0
 setmarker outline 5062 0 0 0
-setmarker drawLayer 5062 134 0 0
+setmarker drawLayer 5062 84 0 0
 
-# 3 dynamic horizontal progress bars (x=298..320, maxLen=22 tiles)
-# 5055: Current DPS bar (emerald)
+# Dynamic progress bars (drawLayer=85.5)
 makemarker line 5055 0 0 true
-setmarker posi 5055 0 298 44.6
-setmarker posi 5055 1 298.1 44.6
+setmarker posi 5055 0 284 127.0
+setmarker posi 5055 1 284.1 127.0
 setmarker color 5055 %60dc8cff 0 0
 setmarker stroke 5055 7.0 0 0
 setmarker outline 5055 0 0 0
-setmarker drawLayer 5055 136 0 0
+setmarker drawLayer 5055 85.5 0 0
 
-# 5056: Peak DPS bar (amber)
 makemarker line 5056 0 0 true
-setmarker posi 5056 0 298 42.4
-setmarker posi 5056 1 298.1 42.4
+setmarker posi 5056 0 284 124.2
+setmarker posi 5056 1 284.1 124.2
 setmarker color 5056 %ffa048ff 0 0
 setmarker stroke 5056 7.0 0 0
 setmarker outline 5056 0 0 0
-setmarker drawLayer 5056 136 0 0
+setmarker drawLayer 5056 85.5 0 0
 
-# 5057: Target HP bar (crimson)
 makemarker line 5057 0 0 true
-setmarker posi 5057 0 298 40.2
-setmarker posi 5057 1 298.1 40.2
+setmarker posi 5057 0 284 121.4
+setmarker posi 5057 1 284.1 121.4
 setmarker color 5057 %f25555ff 0 0
 setmarker stroke 5057 7.0 0 0
 setmarker outline 5057 0 0 0
-setmarker drawLayer 5057 136 0 0
+setmarker drawLayer 5057 85.5 0 0
 
-# 5058: Live header & numeric readout
-makemarker text 5058 309 47.4 true
-print "[#ffb6c1]DPS 遥测[] | 靶标: 无"
+makemarker text 5058 298.5 130.6 true
+print "[#ffb6c1]DPS 遥测[] | 存活:0 击杀:0"
 setmarker flushText 5058 0 0 0
-setmarker fontSize 5058 1.2 0 0
-setmarker drawLayer 5058 140 0 0
+setmarker fontSize 5058 1.05 0 0
+setmarker drawLayer 5058 87 0 0
 
-# 5059: Exact numeric stats line (inside bottom border!)
-makemarker text 5059 309 38.9 true
-print "[#60dc8c]当前: 0[] | [#ffa048]峰值: 0[] | [#f25555]HP: 0/0"
+makemarker text 5059 298.5 118.2 true
+print "[#60dc8c]当前:0[] | [#ffa048]峰值:0[] | [#8abcd1]累计:0"
 setmarker flushText 5059 0 0 0
-setmarker fontSize 5059 1.05 0 0
-setmarker drawLayer 5059 140 0 0
+setmarker fontSize 5059 0.92 0 0
+setmarker drawLayer 5059 87 0 0
 
-set movType 0
-set movDir 1
+# --- State variables ---
+set rangeMode 0
+set swarmN 6
+set swarmGap 3
+set winIdx 2
+set scaleIdx 2
+set selUnit @fortress
+set selName "fortress"
+set lastUnit @fortress
 set movU null
-set movActive 0
-set movRespawnAt 0
-set tierIdx 0
-set dpsU null
-set dpsName "无"
-set prevHp 0
+set movDir 1
+set respawnAt 0
+set curBucketDmg 0
+set ringIdx 0
 set curDps 0
 set peakDps 0
+set totalDmg 0
+set oneShotCnt 0
+set aliveCnt 0
+set lastMaxHp 0
+set lastHpSum 0
 set lastSample @tick
 set lastUiTick 0
 set lastTarTick 0
-set frame 0
+set syncTick 0
+set hudTick 0
+set prevMode -1
+set prevSwarmN -1
+set prevSwarmGap -1
+set prevWinIdx -1
+set prevScaleIdx -1
+set prevSelName ""
 
+# ================= MAIN LOOP =================
 L_poll:
-set req1 0
-set req2 0
-set req3 0
-set req4 0
-set req5 0
+jump L_client_render equal @client 1
 
-# --- Edge-triggered backup switches ---
+set reqCycleMode 0
+set reqToggleSwarm 0
+set reqWalls 0
+set reqFire 0
+set reqReset 0
+set reqClrRight 0
+set reqRespawn 0
+set reqClearPeak 0
+
+# --- SERVER: 1. Read payload-router (router1) unit selection ---
+jump L_r_def strictEqual router1 null
+sensor cfg router1 @config
+jump L_r_def strictEqual cfg null
+sensor cid cfg @id
+lookup unit chk cid
+jump L_r_ok strictEqual chk cfg
+L_r_def:
+set selUnit @fortress
+set selName "fortress"
+jump L_r_chg always 0 0
+L_r_ok:
+set selUnit cfg
+sensor selName selUnit @name
+L_r_chg:
+jump L_sw_read strictEqual selUnit lastUnit
+set lastUnit selUnit
+jump L_sw_read equal rangeMode 0
+set reqRespawn 1
+
+# --- SERVER: 2. Edge-triggered backup switches ---
+L_sw_read:
+jump L_s2 strictEqual switch1 null
 sensor s1 switch1 @enabled
 jump L_s2 equal s1 0
 control enabled switch1 0 0 0 0
-set req1 1
+set reqCycleMode 1
 L_s2:
+jump L_s3 strictEqual switch2 null
 sensor s2 switch2 @enabled
 jump L_s3 equal s2 0
 control enabled switch2 0 0 0 0
-set req2 1
+set reqToggleSwarm 1
 L_s3:
+jump L_s4 strictEqual switch3 null
 sensor s3 switch3 @enabled
 jump L_s4 equal s3 0
 control enabled switch3 0 0 0 0
-set req3 1
+set reqWalls 1
 L_s4:
+jump L_s5 strictEqual switch4 null
 sensor s4 switch4 @enabled
 jump L_s5 equal s4 0
 control enabled switch4 0 0 0 0
-set req4 1
+set reqFire 1
 L_s5:
+jump L_gestures strictEqual switch5 null
 sensor s5 switch5 @enabled
 jump L_gestures equal s5 0
 control enabled switch5 0 0 0 0
-set req5 1
+set reqReset 1
 
-# --- Gesture & UI Button Click Scan (Team 1 players) ---
+# --- SERVER: 3. Hover Disarm & Click Scan (active teams 1,2,3,5,6,10..13) ---
 L_gestures:
-fetch playerCount pc @sharded 0 0
+set ti 0
+L_t_loop:
+jump L_exec greaterThanEq ti 9
+set tval 1
+jump L_tv_ok equal ti 0
+set tval 2
+jump L_tv_ok equal ti 1
+set tval 3
+jump L_tv_ok equal ti 2
+set tval 5
+jump L_tv_ok equal ti 3
+set tval 6
+jump L_tv_ok equal ti 4
+set tval 10
+jump L_tv_ok equal ti 5
+set tval 11
+jump L_tv_ok equal ti 6
+set tval 12
+jump L_tv_ok equal ti 7
+set tval 13
+L_tv_ok:
+fetch playerCount pc tval 0 0
 set pi 0
 L_p_loop:
-jump L_exec greaterThanEq pi pc
-fetch player pu @sharded pi 0
+jump L_t_next greaterThanEq pi pc
+fetch player pu tval pi 0
 jump L_p_next strictEqual pu null
-sensor sh pu @shooting
-jump L_p_next equal sh 0
 sensor sx pu @shootX
 sensor sy pu @shootY
-# Quick bounds reject outside SE range
-jump L_p_next lessThan sx 282
-jump L_p_next greaterThan sx 370
-jump L_p_next lessThan sy 30
-jump L_p_next greaterThan sy 158
 
-# Shoot-on-tar auto-reignite (x=355..363, y=70..78, 3s cooldown)
-jump L_chk_ui lessThan sx 355
-jump L_chk_ui greaterThan sx 363
-jump L_chk_ui lessThan sy 70
-jump L_chk_ui greaterThan sy 78
+# Quick bounds check for SE range
+jump L_p_next lessThan sx 280
+jump L_p_next greaterThan sx 366
+jump L_p_next lessThan sy 51
+jump L_p_next greaterThan sy 157
+
+# Cursor-hover disarm over Lane 1 panel + DPS HUD (280..316, 115..156)
+jump L_hd_btns lessThan sy 115
+jump L_hd_btns greaterThan sy 156
+jump L_hd_btns greaterThan sx 316
+status false @status-disarmed pu 0.3
+jump L_chk_click always 0 0
+
+L_hd_btns:
+# Hover disarm over Lane 2/3 buttons (284..294, 67..103) or Lane 4 button (346..357, 51..58)
+jump L_hd_l4 greaterThan sy 103
+jump L_hd_l4 lessThan sy 67
+jump L_hd_l4 lessThan sx 284
+jump L_hd_l4 greaterThan sx 294
+status false @status-disarmed pu 0.3
+jump L_chk_click always 0 0
+L_hd_l4:
+jump L_chk_tar lessThan sy 51
+jump L_chk_tar greaterThan sy 58
+jump L_chk_tar lessThan sx 346
+jump L_chk_tar greaterThan sx 357
+status false @status-disarmed pu 0.3
+jump L_chk_click always 0 0
+
+# Shoot-on-tar auto-reignite (355..363, 67..75, 3s cooldown)
+L_chk_tar:
+sensor sh pu @shooting
+jump L_p_next equal sh 0
+jump L_p_next lessThan sx 355
+jump L_p_next greaterThan sx 363
+jump L_p_next lessThan sy 67
+jump L_p_next greaterThan sy 75
 op sub tdt @tick lastTarTick
 jump L_p_next lessThan tdt 180
 set lastTarTick @tick
-set req3 1
+set reqFire 1
 effect placeBlock sx sy 1.5 %ffa048
 jump L_p_next always 0 0
 
-L_chk_ui:
+L_chk_click:
+sensor sh pu @shooting
+jump L_p_next equal sh 0
 op sub udt @tick lastUiTick
 jump L_p_next lessThan udt 14
-jump L_p_next greaterThan sx 296
-# UI#1 (289,150)
+
+# Lane 1 Control Panel clicks (287..315, 137.5..154.5)
+jump L_chk_hud_clk lessThan sy 137.5
+jump L_chk_hud_clk greaterThan sy 154.5
+jump L_chk_hud_clk lessThan sx 287
+jump L_chk_hud_clk greaterThan sx 315
+# Row 1: y=150.2..154.5 -> [靶模式] / [重置靶场]
+jump L_lp_r2 lessThan sy 150.2
+set lastUiTick @tick
+jump L_lp_rst greaterThan sx 301.5
+set reqCycleMode 1
+effect placeBlock 294.5 152.0 1.3 %8abcd1
+jump L_p_next always 0 0
+L_lp_rst:
+set reqReset 1
+effect placeBlock 308.0 152.0 1.3 %f25555
+jump L_p_next always 0 0
+# Row 3: y=143.7..147.0 -> [单位群靶]
+L_lp_r2:
+jump L_lp_r3 lessThan sy 143.7
+jump L_p_next greaterThan sy 147.0
+set lastUiTick @tick
+set reqToggleSwarm 1
+effect placeBlock 301.0 145.3 1.3 %ff9a52
+jump L_p_next always 0 0
+# Row 4: y=140.7..143.6 -> 数量 [-] / [+]
+L_lp_r3:
+jump L_lp_r4 lessThan sy 140.7
+jump L_lp_r3_p greaterThan sx 301.0
+set lastUiTick @tick
+op add swarmN swarmN -1
+op max swarmN swarmN 1
+effect placeBlock 296.5 142.1 1.0 %f25555
+jump L_lp_r3_r always 0 0
+L_lp_r3_p:
+set lastUiTick @tick
+op add swarmN swarmN 1
+op min swarmN swarmN 20
+effect placeBlock 305.5 142.1 1.0 %60dc8c
+L_lp_r3_r:
+jump L_p_next notEqual rangeMode 3
+set reqRespawn 1
+jump L_p_next always 0 0
+# Row 5: y=137.5..140.6 -> 间隔 [-] / [+]
+L_lp_r4:
+jump L_lp_r4_p greaterThan sx 301.0
+set lastUiTick @tick
+op add swarmGap swarmGap -1
+op max swarmGap swarmGap 1
+effect placeBlock 296.5 139.3 1.0 %f25555
+jump L_lp_r4_r always 0 0
+L_lp_r4_p:
+set lastUiTick @tick
+op add swarmGap swarmGap 1
+op min swarmGap swarmGap 8
+effect placeBlock 305.5 139.3 1.0 %60dc8c
+L_lp_r4_r:
+jump L_p_next notEqual rangeMode 3
+set reqRespawn 1
+jump L_p_next always 0 0
+
+# DPS HUD Adjustment Row clicks (282..315, 132.0..136.5)
+L_chk_hud_clk:
+jump L_chk_btn_l23 lessThan sy 132.0
+jump L_chk_btn_l23 greaterThan sy 136.5
+jump L_chk_btn_l23 lessThan sx 282
+jump L_chk_btn_l23 greaterThan sx 315
+set lastUiTick @tick
+jump L_hud_sc greaterThan sx 293.5
+op add winIdx winIdx 1
+op mod winIdx winIdx 5
+effect placeBlock 288.0 134.0 1.2 %8abcd1
+jump L_p_next always 0 0
+L_hud_sc:
+jump L_hud_cp greaterThan sx 305.0
+op add scaleIdx scaleIdx 1
+op mod scaleIdx scaleIdx 6
+effect placeBlock 299.5 134.0 1.2 %ffd37f
+jump L_p_next always 0 0
+L_hud_cp:
+set reqClearPeak 1
+effect placeBlock 310.0 134.0 1.2 %f25555
+jump L_p_next always 0 0
+
+# Lane 2/3/4 buttons
+L_chk_btn_l23:
 op sub dx sx 289
 op abs dx dx 0
-jump L_u2 greaterThan dx 2.5
-op sub dy sy 150
+jump L_chk_b3 greaterThan dx 2.6
+op sub dy sy 98
 op abs dy dy 0
-jump L_u2 greaterThan dy 2.5
-set req1 1
+jump L_chk_b3 greaterThan dy 2.6
 set lastUiTick @tick
-effect placeBlock 289 150 1.4 %8abcd1
+set reqWalls 1
+effect placeBlock 289 98 1.3 %8abcd1
 jump L_p_next always 0 0
-L_u2:
-jump L_u3 greaterThan dx 2.5
-op sub dy sy 112
+L_chk_b3:
+jump L_chk_b4 greaterThan dx 2.6
+op sub dy sy 72
 op abs dy dy 0
-jump L_u3 greaterThan dy 2.5
-set req2 1
+jump L_chk_b4 greaterThan dy 2.6
 set lastUiTick @tick
-effect placeBlock 289 112 1.4 %8abcd1
+set reqFire 1
+effect placeBlock 289 72 1.3 %ffa048
 jump L_p_next always 0 0
-L_u3:
-jump L_u4 greaterThan dx 2.5
-op sub dy sy 74
-op abs dy dy 0
-jump L_u4 greaterThan dy 2.5
-set req3 1
-set lastUiTick @tick
-effect placeBlock 289 74 1.4 %ffa048
-jump L_p_next always 0 0
-L_u4:
-jump L_u5 greaterThan dx 2.5
-op sub dy sy 36
-op abs dy dy 0
-jump L_u5 greaterThan dy 2.5
-set req4 1
-set lastUiTick @tick
-effect placeBlock 289 36 1.4 %8abcd1
-jump L_p_next always 0 0
-L_u5:
-op sub dx2 sx 293
+L_chk_b4:
+op sub dx2 sx 351.5
 op abs dx2 dx2 0
-jump L_p_next greaterThan dx2 2.4
-op sub dy sy 94
+jump L_p_next greaterThan dx2 3.2
+op sub dy sy 55.5
 op abs dy dy 0
-jump L_p_next greaterThan dy 2.4
-set req5 1
+jump L_p_next greaterThan dy 2.5
 set lastUiTick @tick
-effect placeBlock 293 94 1.4 %f25555
+set reqClrRight 1
+effect placeBlock 351.5 55.5 1.3 %f25555
+
 L_p_next:
 op add pi pi 1
 jump L_p_loop always 0 0
+L_t_next:
+op add ti ti 1
+jump L_t_loop always 0 0
 
+# --- SERVER: 4. Execute Requests ---
 L_exec:
-# --- Action 1: Spawn / cycle moving strafe target (Lane 1) ---
-jump L_do2 equal req1 0
-jump L_m_keep strictEqual movU null
-sensor mDead movU @dead
-jump L_m_keep equal mDead 1
-setprop @health movU 0
-L_m_keep:
-op add movType movType 1
-op mod movType movType 3
-set movActive 1
-set movRespawnAt 0
-jump L_m_spawn always 0 0
+jump L_chk_cp equal reqClearPeak 0
+set peakDps 0
+set totalDmg 0
+set oneShotCnt 0
+set curBucketDmg 0
+set curDps 0
+jump L_chk_cp strictEqual cell1 null
+set ci 0
+L_cp_l:
+jump L_chk_cp greaterThanEq ci 20
+write 0 cell1 ci
+op add ci ci 1
+jump L_cp_l always 0 0
 
-L_m_spawn:
-set ut @fortress
-jump L_m_sp equal movType 0
-set ut @dagger
-jump L_m_sp equal movType 1
-set ut @zenith
-L_m_sp:
-spawn ut 366 140 90 @crux movU false
+L_chk_cp:
+jump L_chk_ts equal reqCycleMode 0
+# Cycle 0 -> 1 -> 2 -> 0 (from 3 -> 1)
+jump L_cm_f3 equal rangeMode 3
+op add rangeMode rangeMode 1
+op mod rangeMode rangeMode 3
+jump L_cm_go always 0 0
+L_cm_f3:
+set rangeMode 1
+L_cm_go:
+set reqRespawn 1
+
+L_chk_ts:
+jump L_chk_resp equal reqToggleSwarm 0
+jump L_ts_off equal rangeMode 3
+set rangeMode 3
+set reqRespawn 1
+jump L_chk_resp always 0 0
+L_ts_off:
+set rangeMode 0
+set reqRespawn 1
+
+L_chk_resp:
+jump L_do_walls equal reqRespawn 0
+# Clear Lane 1 @crux units first
+fetch unitCount uc @crux 0 0
+set ui 0
+L_cl1_l:
+jump L_cl1_done greaterThanEq ui uc
+fetch unit cu @crux ui 0
+jump L_cl1_n strictEqual cu null
+sensor ux cu @x
+sensor uy cu @y
+jump L_cl1_n lessThan ux 316
+jump L_cl1_n greaterThan ux 428
+jump L_cl1_n lessThan uy 114
+jump L_cl1_n greaterThan uy 169
+setprop @health cu 0
+L_cl1_n:
+op add ui ui 1
+jump L_cl1_l always 0 0
+L_cl1_done:
+set movU null
+set respawnAt 0
+jump L_do_walls equal rangeMode 0
+jump L_sp_swarm equal rangeMode 3
+# Single Fixed/Moving target
+spawn selUnit 362 141 180 @crux movU false
 set movDir 1
+jump L_do_walls always 0 0
+L_sp_swarm:
+# Centered grid around (368, 141), max 5 rows per column
+set si 0
+L_sw_sp_l:
+jump L_do_walls greaterThanEq si swarmN
+op div col si 5
+op floor col col 0
+op mod row si 5
+op mul sdx col swarmGap
+op add sdx sdx 358
+op min sdx sdx 422
+op sub rOff row 2
+op mul sdy rOff swarmGap
+op add sdy sdy 141
+op max sdy sdy 118
+op min sdy sdy 164
+spawn selUnit sdx sdy 180 @crux tmpU false
+op add si si 1
+jump L_sw_sp_l always 0 0
 
-# --- Action 2: Rebuild dual-layer walls (Lane 2) ---
-L_do2:
-jump L_do3 equal req2 0
-set y 100
+# --- Action: Rebuild Lane 2 Dual-Layer Walls (y=89..109) ---
+L_do_walls:
+jump L_do_fire equal reqWalls 0
+set y 86
 L_w_clr:
-jump L_w_build greaterThan y 125
+jump L_w_build greaterThan y 111
 set x 336
 L_w_clrx:
 jump L_w_clrn greaterThan x 368
@@ -362,44 +710,44 @@ L_w_clrn:
 op add y y 1
 jump L_w_clr always 0 0
 L_w_build:
-set wy 102
+set wy 89
 L_wl1:
-jump L_wl2 greaterThan wy 122
+jump L_wl2 greaterThan wy 109
 setblock block @plastanium-wall-large 344 wy @crux 0
 op add wy wy 2
 jump L_wl1 always 0 0
 L_wl2:
-set wy 102
+set wy 89
 L_wl2_l:
-jump L_wl3 greaterThan wy 122
+jump L_wl3 greaterThan wy 109
 setblock block @plastanium-wall-large 348 wy @crux 0
 op add wy wy 2
 jump L_wl2_l always 0 0
 L_wl3:
-set wy 102
+set wy 89
 L_wl3_l:
-jump L_wl4 greaterThan wy 122
+jump L_wl4 greaterThan wy 109
 setblock block @surge-wall-large 354 wy @crux 0
 op add wy wy 2
 jump L_wl3_l always 0 0
 L_wl4:
 jump L_wl4_skip strictEqual @dp-crystal-thorium-wall null
-set wy 104
+set wy 89
 L_wl4_l:
-jump L_wl4_r greaterThan wy 120
+jump L_wl4_r greaterThan wy 109
 setblock block @dp-crystal-thorium-wall 360 wy @crux 0
 op add wy wy 1
 jump L_wl4_l always 0 0
 L_wl4_r:
-setblock block @thorium-reactor 364 112 @crux 0
+setblock block @thorium-reactor 364 98 @crux 0
 L_wl4_skip:
 
-# --- Action 3: Lay 7x7 tar & ignite roaring fire patch (Lane 3) ---
-L_do3:
-jump L_do4 equal req3 0
-set fy 71
+# --- Action: Lay 7x7 tar & ignite roaring fire patch (Lane 3, y=68..74) ---
+L_do_fire:
+jump L_do_clr_right equal reqFire 0
+set fy 68
 L_f_r:
-jump L_f_ig greaterThan fy 77
+jump L_f_ig greaterThan fy 74
 set fx 356
 L_f_c:
 jump L_f_nr greaterThan fx 362
@@ -411,216 +759,481 @@ L_f_nr:
 op add fy fy 1
 jump L_f_r always 0 0
 L_f_ig:
-setblock block @vault 357 72 @crux 0
-getblock building vb1 357 72
+setblock block @vault 357 69 @crux 0
+getblock building vb1 357 69
 setprop @pyratite vb1 300
-setblock block @vault 361 72 @crux 0
-getblock building vb2 361 72
+setblock block @vault 361 69 @crux 0
+getblock building vb2 361 69
 setprop @pyratite vb2 300
-setblock block @vault 357 76 @crux 0
-getblock building vb3 357 76
+setblock block @vault 357 73 @crux 0
+getblock building vb3 357 73
 setprop @pyratite vb3 300
-setblock block @vault 361 76 @crux 0
-getblock building vb4 361 76
+setblock block @vault 361 73 @crux 0
+getblock building vb4 361 73
 setprop @pyratite vb4 300
-explosion @sharded 359 74 7 50000 false true true false
+explosion @sharded 359 71 7 50000 false true true false
 
-# --- Action 4: Spawn / cycle T1..T5 target (Lane 4) ---
-L_do4:
-jump L_do5 equal req4 0
-jump L_d_ok strictEqual dpsU null
-sensor dDead dpsU @dead
-jump L_d_ok equal dDead 1
-setprop @health dpsU 0
-L_d_ok:
-op add tierIdx tierIdx 1
-op mod tierIdx tierIdx 5
-set dt @dagger
-set dpsName "T1 dagger"
-jump L_d_sp equal tierIdx 0
-set dt @mace
-set dpsName "T2 mace"
-jump L_d_sp equal tierIdx 1
-set dt @fortress
-set dpsName "T3 fortress"
-jump L_d_sp equal tierIdx 2
-set dt @scepter
-set dpsName "T4 scepter"
-jump L_d_sp equal tierIdx 3
-set dt @reign
-set dpsName "T5 reign"
-L_d_sp:
-spawn dt 348 36 180 @crux dpsU false
-sensor prevHp dpsU @maxHealth
-set curDps 0
-set peakDps 0
-set lastSample @tick
-
-# --- Action 5: Clear all range targets ---
-L_do5:
-jump L_drive equal req5 0
-set movActive 0
-set movRespawnAt 0
+# --- Action: Clear Lane 4 Right Custom Target Zone (353..427, 20..57) ---
+L_do_clr_right:
+jump L_do_reset equal reqClrRight 0
 set cy 20
-L_cr_y:
-jump L_cr_u greaterThan cy 167
-set cx 318
-L_cr_x:
-jump L_cr_ny greaterThan cx 426
+L_cr4_y:
+jump L_cr4_u greaterThan cy 57
+set cx 353
+L_cr4_x:
+jump L_cr4_ny greaterThan cx 427
 getblock building rb cx cy
-jump L_cr_nx strictEqual rb null
-sensor rt rb @team
-jump L_cr_nx notEqual rt @crux
+jump L_cr4_nx strictEqual rb null
 setblock block @air cx cy @derelict 0
-L_cr_nx:
+L_cr4_nx:
 op add cx cx 1
-jump L_cr_x always 0 0
-L_cr_ny:
+jump L_cr4_x always 0 0
+L_cr4_ny:
 op add cy cy 1
-jump L_cr_y always 0 0
-L_cr_u:
-fetch unitCount uc @crux 0 @unit
+jump L_cr4_y always 0 0
+L_cr4_u:
+fetch unitCount uc @crux 0 0
 set ui 0
-L_cu_l:
-jump L_cu_done greaterThanEq ui uc
-fetch unit cu @crux ui @unit
-jump L_cu_n strictEqual cu null
+L_cu4_l:
+jump L_do_reset greaterThanEq ui uc
+fetch unit cu @crux ui 0
+jump L_cu4_n strictEqual cu null
 sensor ux cu @x
 sensor uy cu @y
-jump L_cu_n lessThan ux 316
-jump L_cu_n greaterThan ux 428
-jump L_cu_n lessThan uy 18
-jump L_cu_n greaterThan uy 170
+jump L_cu4_n lessThan ux 352
+jump L_cu4_n greaterThan ux 428
+jump L_cu4_n lessThan uy 19
+jump L_cu4_n greaterThan uy 58
 setprop @health cu 0
-L_cu_n:
+L_cu4_n:
 op add ui ui 1
-jump L_cu_l always 0 0
-L_cu_done:
+jump L_cu4_l always 0 0
+
+# --- Action: Full Range Reset ---
+L_do_reset:
+jump L_drive equal reqReset 0
+set rangeMode 0
 set movU null
-set dpsU null
-set dpsName "无"
-set curDps 0
+set respawnAt 0
 set peakDps 0
+set totalDmg 0
+set oneShotCnt 0
+set curBucketDmg 0
+set curDps 0
+# Zero DPS ring cell
+jump L_rst_clr strictEqual cell1 null
+set ci 0
+L_rc_l:
+jump L_rst_clr greaterThanEq ci 20
+write 0 cell1 ci
+op add ci ci 1
+jump L_rc_l always 0 0
+L_rst_clr:
+# Clear all @crux units across SE range
+fetch unitCount uc @crux 0 0
+set ui 0
+L_ru_l:
+jump L_ru_done greaterThanEq ui uc
+fetch unit cu @crux ui 0
+jump L_ru_n strictEqual cu null
+sensor ux cu @x
+sensor uy cu @y
+jump L_ru_n lessThan ux 316
+jump L_ru_n greaterThan ux 428
+jump L_ru_n lessThan uy 19
+jump L_ru_n greaterThan uy 170
+setprop @health cu 0
+L_ru_n:
+op add ui ui 1
+jump L_ru_l always 0 0
+L_ru_done:
+# Clear @crux blocks in Lanes 1..4 right side
+set cy 20
+L_rb_y:
+jump L_rb_done greaterThan cy 168
+set cx 318
+L_rb_x:
+jump L_rb_ny greaterThan cx 427
+getblock building rb cx cy
+jump L_rb_nx strictEqual rb null
+sensor rt rb @team
+jump L_rb_nx notEqual rt @crux
+setblock block @air cx cy @derelict 0
+L_rb_nx:
+op add cx cx 1
+jump L_rb_x always 0 0
+L_rb_ny:
+op add cy cy 1
+jump L_rb_y always 0 0
+L_rb_done:
+# Rebuild Lane 2 walls & Lane 3 tar + restore router1 if destroyed
+getblock block rblk 284 152
+jump L_rst_w equal rblk @payload-router
+setblock block @payload-router 284 152 @sharded 0
+L_rst_w:
+set wy 89
+L_rw1:
+jump L_rw2 greaterThan wy 109
+setblock block @plastanium-wall-large 344 wy @crux 0
+setblock block @plastanium-wall-large 348 wy @crux 0
+setblock block @surge-wall-large 354 wy @crux 0
+op add wy wy 2
+jump L_rw1 always 0 0
+L_rw2:
+jump L_rw3 strictEqual @dp-crystal-thorium-wall null
+set wy 89
+L_rw2_l:
+jump L_rw3 greaterThan wy 109
+setblock block @dp-crystal-thorium-wall 360 wy @crux 0
+op add wy wy 1
+jump L_rw2_l always 0 0
+L_rw3:
+setblock block @thorium-reactor 364 98 @crux 0
+set fy 68
+L_rt_y:
+jump L_drive greaterThan fy 74
+set fx 356
+L_rt_x:
+jump L_rt_ny greaterThan fx 362
+setblock floor @tar fx fy @derelict 0
+op add fx fx 1
+jump L_rt_x always 0 0
+L_rt_ny:
+op add fy fy 1
+jump L_rt_y always 0 0
 
-# --- Continuous moving target drive + 2.5s auto-respawn (Lane 1) ---
+# --- SERVER: 5. Survive-Hit Heal-to-Full DPS Accounting & Target Driving (every tick!) ---
 L_drive:
-jump L_dps equal movActive 0
-jump L_m_check_dead strictEqual movU null
-sensor mDead movU @dead
-jump L_m_alive equal mDead 0
-L_m_check_dead:
-jump L_m_arm equal movRespawnAt 0
-jump L_dps lessThan @tick movRespawnAt
-set movRespawnAt 0
-jump L_m_spawn_auto always 0 0
-L_m_arm:
-op add movRespawnAt @tick 150
-jump L_dps always 0 0
-L_m_spawn_auto:
-set ut @fortress
-jump L_msa equal movType 0
-set ut @dagger
-jump L_msa equal movType 1
-set ut @zenith
-L_msa:
-spawn ut 366 140 90 @crux movU false
-set movDir 1
-jump L_dps always 0 0
-L_m_alive:
-set movRespawnAt 0
-sensor my movU @y
-jump L_flip_dn greaterThanEq my 162
-jump L_flip_up lessThanEq my 139
-jump L_move_do always 0 0
-L_flip_dn:
-set movDir -1
-jump L_move_do always 0 0
-L_flip_up:
-set movDir 1
-L_move_do:
-set aimY 164
-jump L_move_go equal movDir 1
-set aimY 137
-L_move_go:
-ubind movU
-ucontrol move 366 aimY 0 0 0
+set aliveCnt 0
+set lastMaxHp 0
+set lastHpSum 0
+fetch unitCount uc @crux 0 0
+set ui 0
+L_h_loop:
+jump L_h_done greaterThanEq ui uc
+fetch unit cu @crux ui 0
+jump L_h_n strictEqual cu null
+sensor ud cu @dead
+jump L_h_n equal ud 1
+sensor ux cu @x
+sensor uy cu @y
+jump L_h_n lessThan ux 316
+jump L_h_n greaterThan ux 428
+jump L_h_n lessThan uy 114
+jump L_h_n greaterThan uy 169
+op add aliveCnt aliveCnt 1
+sensor dh cu @health
+sensor dm cu @maxHealth
+set lastMaxHp dm
+op sub lost dm dh
+jump L_h_noheal lessThanEq lost 0.001
+op add curBucketDmg curBucketDmg lost
+op add totalDmg totalDmg lost
+setprop @health cu dm
+set dh dm
+L_h_noheal:
+op add lastHpSum lastHpSum dh
+L_h_n:
+op add ui ui 1
+jump L_h_loop always 0 0
+L_h_done:
 
-# --- DPS sampling (every 30 ticks = 0.5s) & Live Marker HUD update ---
+# Drive moving target (mode 2) or gentle respawn (modes 1,2,3)
+jump L_dps equal rangeMode 0
+jump L_chk_alive_swarm equal rangeMode 3
+# Mode 1 or 2: single target
+jump L_s_dead strictEqual movU null
+sensor mDead movU @dead
+jump L_s_alive equal mDead 0
+L_s_dead:
+jump L_s_arm equal respawnAt 0
+jump L_dps lessThan @tick respawnAt
+set respawnAt 0
+spawn selUnit 362 141 180 @crux movU false
+set movDir 1
+jump L_dps always 0 0
+L_s_arm:
+op add oneShotCnt oneShotCnt 1
+op add respawnAt @tick 120
+jump L_dps always 0 0
+L_s_alive:
+set respawnAt 0
+jump L_dps notEqual rangeMode 2
+sensor my movU @y
+jump L_fl_dn greaterThanEq my 160
+jump L_fl_up lessThanEq my 123
+jump L_mv_do always 0 0
+L_fl_dn:
+set movDir -1
+jump L_mv_do always 0 0
+L_fl_up:
+set movDir 1
+L_mv_do:
+set aimY 162
+jump L_mv_go equal movDir 1
+set aimY 121
+L_mv_go:
+ubind movU
+ucontrol move 362 aimY 0 0 0
+jump L_dps always 0 0
+
+L_chk_alive_swarm:
+jump L_sw_alive_ok greaterThan aliveCnt 0
+jump L_sw_arm equal respawnAt 0
+jump L_dps lessThan @tick respawnAt
+set respawnAt 0
+set si 0
+L_sw_ar_l:
+jump L_dps greaterThanEq si swarmN
+op div col si 5
+op floor col col 0
+op mod row si 5
+op mul sdx col swarmGap
+op add sdx sdx 358
+op min sdx sdx 422
+op sub rOff row 2
+op mul sdy rOff swarmGap
+op add sdy sdy 141
+op max sdy sdy 118
+op min sdy sdy 164
+spawn selUnit sdx sdy 180 @crux tmpU false
+op add si si 1
+jump L_sw_ar_l always 0 0
+L_sw_arm:
+op add oneShotCnt oneShotCnt 1
+op add respawnAt @tick 150
+jump L_dps always 0 0
+L_sw_alive_ok:
+set respawnAt 0
+
+# --- SERVER: 6. Rolling DPS Ring Buffer (flushes every 15 ticks = 0.25s!) ---
 L_dps:
 op sub dticks @tick lastSample
-jump L_sleep lessThan dticks 30
+jump L_sync_srv lessThan dticks 15
 set lastSample @tick
-set dh 0
-set dm 0
-jump L_d_dead strictEqual dpsU null
-sensor dDead dpsU @dead
-jump L_d_dead equal dDead 1
-sensor dh dpsU @health
-sensor dm dpsU @maxHealth
-op sub lost prevHp dh
-jump L_d_noheal greaterThanEq lost 0
-set lost 0
-L_d_noheal:
-op mul curDps lost 2
-set prevHp dh
-jump L_d_peak_ok lessThanEq curDps peakDps
+set winSlots 4
+set winSec 1.0
+jump L_win_ok equal winIdx 2
+set winSlots 1
+set winSec 0.25
+jump L_win_ok equal winIdx 0
+set winSlots 2
+set winSec 0.5
+jump L_win_ok equal winIdx 1
+set winSlots 8
+set winSec 2.0
+jump L_win_ok equal winIdx 3
+set winSlots 20
+set winSec 5.0
+L_win_ok:
+jump L_ring_nocell strictEqual cell1 null
+write curBucketDmg cell1 ringIdx
+set sumDmg 0
+set wi 0
+L_sum_l:
+jump L_sum_done greaterThanEq wi winSlots
+op sub idxR ringIdx wi
+op add idxR idxR 20
+op mod idxR idxR 20
+read bval cell1 idxR
+op add sumDmg sumDmg bval
+op add wi wi 1
+jump L_sum_l always 0 0
+L_sum_done:
+op add ringIdx ringIdx 1
+op mod ringIdx ringIdx 20
+set curBucketDmg 0
+op div curDps sumDmg winSec
+jump L_pk_chk always 0 0
+L_ring_nocell:
+op mul curDps curBucketDmg 4
+set curBucketDmg 0
+L_pk_chk:
+jump L_sync_srv lessThanEq curDps peakDps
 set peakDps curDps
-jump L_d_peak_ok always 0 0
-L_d_dead:
-set curDps 0
-L_d_peak_ok:
 
-# Update 3 dynamic LineMarker progress bars (x=298..320, maxLen=22)
-op div frac curDps 2000
+# --- SERVER: 7. Sync state to clients (every 12 ticks) ---
+L_sync_srv:
+op add syncTick syncTick 1
+jump L_client_render lessThan syncTick 12
+set syncTick 0
+sync rangeMode
+sync swarmN
+sync swarmGap
+sync winIdx
+sync scaleIdx
+sync selName
+sync curDps
+sync peakDps
+sync totalDmg
+sync oneShotCnt
+sync aliveCnt
+sync lastMaxHp
+sync lastHpSum
+
+# ================= CLIENT + SERVER RENDER =================
+L_client_render:
+# Update Lane 1 panel buttons if changed
+jump L_cr_unit equal rangeMode prevMode
+set prevMode rangeMode
+jump L_rm1 equal rangeMode 1
+jump L_rm2 equal rangeMode 2
+jump L_rm3 equal rangeMode 3
+print "[gray]靶模式: 关"
+jump L_rm_f always 0 0
+L_rm1:
+print "[#60dc8c]靶模式: 固定"
+jump L_rm_f always 0 0
+L_rm2:
+print "[#ffd37f]靶模式: 移动"
+jump L_rm_f always 0 0
+L_rm3:
+print "[#ff9a52]靶模式: 群靶"
+L_rm_f:
+setmarker flushText 5001 0 0 0
+jump L_sm_on equal rangeMode 3
+print "[#ff9a52]单位群靶: 关"
+jump L_sm_f always 0 0
+L_sm_on:
+print "[#60dc8c]单位群靶: 开"
+L_sm_f:
+setmarker flushText 5004 0 0 0
+
+L_cr_unit:
+jump L_cr_sn strictEqual selName prevSelName
+set prevSelName selName
+print "[#8abcd1]单位: "
+print selName
+setmarker flushText 5003 0 0 0
+
+L_cr_sn:
+jump L_cr_sg equal swarmN prevSwarmN
+set prevSwarmN swarmN
+print swarmN
+setmarker flushText 5016 0 0 0
+
+L_cr_sg:
+jump L_cr_win equal swarmGap prevSwarmGap
+set prevSwarmGap swarmGap
+print swarmGap
+setmarker flushText 5025 0 0 0
+
+L_cr_win:
+jump L_cr_sc equal winIdx prevWinIdx
+set prevWinIdx winIdx
+jump L_wt0 equal winIdx 0
+jump L_wt1 equal winIdx 1
+jump L_wt2 equal winIdx 2
+jump L_wt3 equal winIdx 3
+print "[#8abcd1]窗口:5.0s"
+jump L_wt_f always 0 0
+L_wt0:
+print "[#8abcd1]窗口:0.25s"
+jump L_wt_f always 0 0
+L_wt1:
+print "[#8abcd1]窗口:0.5s"
+jump L_wt_f always 0 0
+L_wt2:
+print "[#8abcd1]窗口:1.0s"
+jump L_wt_f always 0 0
+L_wt3:
+print "[#8abcd1]窗口:2.0s"
+L_wt_f:
+setmarker flushText 5020 0 0 0
+
+L_cr_sc:
+jump L_cr_hud equal scaleIdx prevScaleIdx
+set prevScaleIdx scaleIdx
+jump L_st0 equal scaleIdx 0
+jump L_st1 equal scaleIdx 1
+jump L_st2 equal scaleIdx 2
+jump L_st3 equal scaleIdx 3
+jump L_st4 equal scaleIdx 4
+print "[#ffd37f]量程:200k"
+jump L_st_f always 0 0
+L_st0:
+print "[#ffd37f]量程:500"
+jump L_st_f always 0 0
+L_st1:
+print "[#ffd37f]量程:2k"
+jump L_st_f always 0 0
+L_st2:
+print "[#ffd37f]量程:5k"
+jump L_st_f always 0 0
+L_st3:
+print "[#ffd37f]量程:20k"
+jump L_st_f always 0 0
+L_st4:
+print "[#ffd37f]量程:50k"
+L_st_f:
+setmarker flushText 5021 0 0 0
+
+L_cr_hud:
+op add hudTick hudTick 1
+jump L_sleep lessThan hudTick 12
+set hudTick 0
+
+set scaleMax 5000
+jump L_sm_ok equal scaleIdx 2
+set scaleMax 500
+jump L_sm_ok equal scaleIdx 0
+set scaleMax 2000
+jump L_sm_ok equal scaleIdx 1
+set scaleMax 20000
+jump L_sm_ok equal scaleIdx 3
+set scaleMax 50000
+jump L_sm_ok equal scaleIdx 4
+set scaleMax 200000
+L_sm_ok:
+
+op div frac curDps scaleMax
 op min frac frac 1
 op max frac frac 0
-op mul blen frac 22
+op mul blen frac 29
 op max blen blen 0.1
-op add bx1 298 blen
-setmarker posi 5055 1 bx1 44.6
+op add bx1 284 blen
+setmarker posi 5055 1 bx1 127.0
 
-op div pfrac peakDps 2000
+op div pfrac peakDps scaleMax
 op min pfrac pfrac 1
 op max pfrac pfrac 0
-op mul plen pfrac 22
+op mul plen pfrac 29
 op max plen plen 0.1
-op add px1 298 plen
-setmarker posi 5056 1 px1 42.4
+op add px1 284 plen
+setmarker posi 5056 1 px1 124.2
 
 set hfrac 0
-jump L_hp_z lessThanEq dm 0
-op div hfrac dh dm
+jump L_hp_z lessThanEq lastMaxHp 0
+op mul totMax lastMaxHp aliveCnt
+jump L_hp_z lessThanEq totMax 0
+op div hfrac lastHpSum totMax
 op min hfrac hfrac 1
 op max hfrac hfrac 0
 L_hp_z:
-op mul hlen hfrac 22
+op mul hlen hfrac 29
 op max hlen hlen 0.1
-op add hx1 298 hlen
-setmarker posi 5057 1 hx1 40.2
+op add hx1 284 hlen
+setmarker posi 5057 1 hx1 121.4
 
-# Update text readouts (rounded integers)
 op floor rCur curDps 0
 op floor rPeak peakDps 0
-op floor rDh dh 0
-op floor rDm dm 0
+op floor rTot totalDmg 0
+op floor rShot oneShotCnt 0
 
-print "[#ffb6c1]DPS 遥测[] | 靶标: "
-print dpsName
+print "[#ffb6c1]DPS 遥测[] | 存活:"
+print aliveCnt
+print " 一击死:"
+print rShot
 setmarker flushText 5058 0 0 0
 
-print "[#60dc8c]当前: "
+print "[#60dc8c]当前:"
 print rCur
-print "[] | [#ffa048]峰值: "
+print "[] | [#ffa048]峰值:"
 print rPeak
-print "[] | [#f25555]HP: "
-print rDh
-print "/"
-print rDm
+print "[] | [#8abcd1]累计:"
+print rTot
 setmarker flushText 5059 0 0 0
 
 L_sleep:
 wait 0
 jump L_poll always 0 0
-
-L_idle:
-stop

@@ -1,14 +1,14 @@
-# Atomic States Harbor v2.0 - NW 4-Team PvP Arena Controller (P1..P4 = Teams 2, 3, 5, 6)
+# Atomic States Harbor v3.0 - NW 4-Team PvP Arena Controller & Local Team-Change FX Observer
 # Features:
-#   - Auto-enter team switch when Team 1 player enters P1/P2/P3/P4
-#   - Keeps PvP team across all 4 quadrants so players can fight freely!
-#   - Auto-returns to Team 1 (@sharded) when leaving outer NW arena (17..174, 273..430)
-#   - Normal destructible PvP cores (rebuildable via UI toolbar or reset switch)
-#   - Compact clickable Marker UI toolbar at y=272 (x=76..116, IDs 4001..4003)
-#   - Edge-triggered backup reset switch (switch1 at 173,351)
+#   - Wide entry/exit hysteresis on P1..P4 (Teams 2, 3, 5, 6) + outer NW return (14..177, 270..433)
+#   - ZERO duplicate team-switch FX: single local @clientUnit team-change observer fires EXACTLY ONCE
+#     per genuine team change (with 45-tick cooldown), covering BOTH NW PvP AND NE C1..C4!
+#   - Cursor-hover disarm over PvP toolbar (x=73..119, y=269.5..274.5)
+#   - Toolbar Marker drawLayer = 87 (cleanly below flyingUnitLow=90 & effect=110)
+#   - Runs on BOTH Server & Client (no @client skip).
 setrate 1000
-jump L_idle equal @client 1
 
+jump L_ui_init equal @client 1
 jump L_ui_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 
@@ -17,29 +17,67 @@ makemarker text 4001 80 272 true
 print "[#8abcd1]重建四队核心"
 setmarker flushText 4001 0 0 0
 setmarker fontSize 4001 1.0 0 0
-setmarker drawLayer 4001 140 0 0
+setmarker drawLayer 4001 87 0 0
 
 makemarker text 4002 96 272 true
 print "[#f25555]清空战场与单位"
 setmarker flushText 4002 0 0 0
 setmarker fontSize 4002 1.0 0 0
-setmarker drawLayer 4002 140 0 0
+setmarker drawLayer 4002 87 0 0
 
 makemarker text 4003 112 272 true
 print "[#ffd37f]切换核心规格"
 setmarker flushText 4003 0 0 0
 setmarker fontSize 4003 1.0 0 0
-setmarker drawLayer 4003 140 0 0
+setmarker drawLayer 4003 87 0 0
 
 set coreTier 1
 set lastUiTick 0
+set prevLocalTeam -1
+set lastTeamFxTick 0
 
 L_poll:
+# --- LOCAL CLIENT / SINGLEPLAYER: Single-Shot Team-Change FX Observer ---
+jump L_srv_chk strictEqual @clientUnit null
+sensor lt @clientUnit @team
+jump L_lt_init equal prevLocalTeam -1
+jump L_srv_chk equal lt prevLocalTeam
+op sub ldt @tick lastTeamFxTick
+jump L_lt_upd lessThan ldt 45
+set lastTeamFxTick @tick
+sensor lux @clientUnit @x
+sensor luy @clientUnit @y
+set lcol %ffd37f
+jump L_lt_fx equal lt 1
+set lcol %f25555
+jump L_lt_fx equal lt 2
+set lcol %a27ce5
+jump L_lt_fx equal lt 3
+set lcol %6c87fd
+jump L_lt_fx equal lt 5
+set lcol %e05438
+jump L_lt_fx equal lt 6
+set lcol %6063d9
+jump L_lt_fx equal lt 10
+set lcol %bf5c09
+jump L_lt_fx equal lt 11
+set lcol %6818a3
+jump L_lt_fx equal lt 12
+set lcol %3ab651
+L_lt_fx:
+effect placeBlock lux luy 1.8 lcol
+L_lt_upd:
+L_lt_init:
+set prevLocalTeam lt
+
+L_srv_chk:
+jump L_sleep equal @client 1
+
+# --- SERVER ONLY ---
 set reqRebuild 0
 set reqReset 0
 set reqCycle 0
 
-# --- 1. Edge-triggered reset switch ---
 jump L_team_scan strictEqual switch1 null
 sensor s1 switch1 @enabled
 jump L_team_scan equal s1 0
@@ -49,7 +87,6 @@ sensor sy switch1 @y
 effect placeBlock sx sy 1.5 %ffb6c1
 set reqReset 1
 
-# --- 2. Auto Gesture Team Switch & UI Click Scan ---
 L_team_scan:
 set ti 0
 L_t_loop:
@@ -74,16 +111,18 @@ sensor px pu @x
 sensor py pu @y
 sensor pt pu @team
 
-# Check UI toolbar click (y=269.5..274.5, x=73..119)
-sensor sh pu @shooting
-jump L_chk_zone equal sh 0
+# Toolbar hover disarm & click detection (y=269.5..274.5, x=73..119)
 sensor sx pu @shootX
 sensor sy pu @shootY
+jump L_chk_zone lessThan sx 73
+jump L_chk_zone greaterThan sx 119
+jump L_chk_zone lessThan sy 269.5
+jump L_chk_zone greaterThan sy 274.5
+status false @status-disarmed pu 0.3
+sensor sh pu @shooting
+jump L_chk_zone equal sh 0
 op sub dt @tick lastUiTick
 jump L_chk_zone lessThan dt 14
-op sub dy sy 272
-op abs dy dy 0
-jump L_chk_zone greaterThan dy 2.4
 op sub dx sx 80
 op abs dx dx 0
 jump L_u2 greaterThan dx 6.0
@@ -108,45 +147,42 @@ set reqCycle 1
 effect placeBlock 112 272 1.4 %ffd37f
 
 L_chk_zone:
-# If player is Team 2/3/5/6 and exits outer NW arena -> return to Team 1!
+# Wide outer hysteresis for returning PvP teams (2,3,5,6) to Team 1
 jump L_chk_enter equal pt 1
-jump L_do_ret greaterThan px 175
-jump L_do_ret lessThan py 272
-jump L_do_ret lessThan px 16
-jump L_do_ret greaterThan py 431
+jump L_do_ret greaterThan px 177
+jump L_do_ret lessThan py 270
+jump L_do_ret lessThan px 14
+jump L_do_ret greaterThan py 433
 jump L_p_next always 0 0
 L_do_ret:
 setprop @team pu @sharded
-effect placeBlock px py 1.5 %ffd37f
 jump L_p_next always 0 0
 
 L_chk_enter:
-# If player is Team 1 and enters P1/P2/P3/P4 -> switch to Team 2/3/5/6!
-jump L_p_next lessThan px 20
-jump L_p_next greaterThan px 171
-jump L_p_next lessThan py 276
-jump L_p_next greaterThan py 427
-# Exclude dividing walkway strip
-jump L_x_ok lessThanEq px 91
-jump L_p_next lessThan px 100
+# Wide inner hysteresis: require stepping 1 tile inside quadrant
+jump L_p_next lessThan px 21
+jump L_p_next greaterThan px 170
+jump L_p_next lessThan py 277
+jump L_p_next greaterThan py 426
+jump L_x_ok lessThanEq px 90
+jump L_p_next lessThan px 101
 L_x_ok:
-jump L_y_ok lessThanEq py 347
-jump L_p_next lessThan py 356
+jump L_y_ok lessThanEq py 346
+jump L_p_next lessThan py 357
 L_y_ok:
 set newT 2
-jump L_p_west lessThanEq px 91
+jump L_p_west lessThanEq px 90
 jump L_p_east always 0 0
 L_p_west:
-jump L_do_sw greaterThanEq py 356
+jump L_do_sw greaterThanEq py 357
 set newT 5
 jump L_do_sw always 0 0
 L_p_east:
 set newT 3
-jump L_do_sw greaterThanEq py 356
+jump L_do_sw greaterThanEq py 357
 set newT 6
 L_do_sw:
 setprop @team pu newT
-effect placeBlock px py 1.8 %ffb6c1
 
 L_p_next:
 op add pi pi 1
@@ -155,7 +191,6 @@ L_t_next:
 op add ti ti 1
 jump L_t_loop always 0 0
 
-# --- 3. Execute Actions ---
 L_exec:
 jump L_chk_rst equal reqCycle 0
 op add coreTier coreTier 1
@@ -164,7 +199,6 @@ set reqRebuild 1
 
 L_chk_rst:
 jump L_chk_reb equal reqReset 0
-# Kill non-player units for Teams 2,3,5,6
 set ti 0
 L_ku_t:
 jump L_clr_blocks greaterThanEq ti 4
@@ -193,7 +227,6 @@ op add ti ti 1
 jump L_ku_t always 0 0
 
 L_clr_blocks:
-# Clear 4 quadrants (preserving rims)
 set qIdx 0
 L_qb_l:
 jump L_qb_done greaterThanEq qIdx 4
@@ -251,7 +284,6 @@ setblock block cBlk 55 391 2 0
 setblock block cBlk 135 391 3 0
 setblock block cBlk 55 311 5 0
 setblock block cBlk 135 311 6 0
-# Fill all 4 PvP cores with 999999 resources
 set qi 0
 L_rf_q:
 jump L_sleep greaterThanEq qi 4
@@ -283,6 +315,3 @@ jump L_rf_q always 0 0
 L_sleep:
 wait 0
 jump L_poll always 0 0
-
-L_idle:
-stop

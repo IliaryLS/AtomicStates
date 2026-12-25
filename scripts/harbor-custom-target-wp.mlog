@@ -1,0 +1,58 @@
+# Atomic States Harbor v3.0 - Lane 4 Custom Target Zone Auto-Team-Flipper
+# Right half of Lane 4: x=353..427, y=20..57 (2,850 tiles).
+# Runs on BOTH Server & Client (Building.setProp @team is local on both!).
+# Scans 4 rows/tick (300 tiles) -> full sweep every ~10 ticks (~0.16s).
+# Skips unfinished ConstructBlock ("build1".."build16") and protected logic blocks.
+setrate 1000
+set sy 20
+
+L_loop:
+set rowCnt 0
+L_row:
+jump L_sleep greaterThanEq rowCnt 4
+set sx 353
+L_col:
+jump L_next_row greaterThan sx 427
+getblock building b sx sy
+jump L_nx strictEqual b null
+sensor bt b @team
+jump L_nx equal bt 2
+jump L_nx equal bt 0
+getblock block blk sx sy
+jump L_nx strictEqual blk null
+jump L_nx equal blk @world-processor
+jump L_nx equal blk @world-switch
+jump L_nx equal blk @world-cell
+jump L_nx equal blk @world-message
+# ConstructBlock guard: skip if name starts with "build" + ASCII digit '0'..'9' (48..57)
+sensor bname blk @name
+read c0 bname 0
+jump L_flip notEqual c0 98
+read c1 bname 1
+jump L_flip notEqual c1 117
+read c2 bname 2
+jump L_flip notEqual c2 105
+read c3 bname 3
+jump L_flip notEqual c3 108
+read c4 bname 4
+jump L_flip notEqual c4 100
+read c5 bname 5
+jump L_flip lessThan c5 48
+jump L_flip greaterThan c5 57
+jump L_nx always 0 0
+L_flip:
+setprop @team b @crux
+L_nx:
+op add sx sx 1
+jump L_col always 0 0
+L_next_row:
+op add sy sy 1
+jump L_wrap lessThanEq sy 57
+set sy 20
+L_wrap:
+op add rowCnt rowCnt 1
+jump L_row always 0 0
+
+L_sleep:
+wait 0
+jump L_loop always 0 0

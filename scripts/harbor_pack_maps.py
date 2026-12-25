@@ -1,11 +1,11 @@
 """Compile & run HarborMapBuilder.java, then pack AtomicStatesAssets-compact.zip +
-map-local patch-harbor-sandbox-palette.json (tid=0) into both Harbor maps (< 750 KB each).
+map-local patch-harbor-sandbox-palette.json (tid=0) into both Harbor v3.0 maps (< 780 KB each).
 """
-import os, pathlib, struct, subprocess, sys, zipfile, zlib
+import os, pathlib, struct, subprocess, sys, zlib
 
 SCRATCH = pathlib.Path(r"C:\Users\lliary\.gemini\antigravity\brain\c1aa2172-79bb-4c48-97d3-99b3874fd73c\scratch")
 REPO = pathlib.Path(r"D:\Develop\AtomicStates")
-WT = SCRATCH / "wt-harbor-v2"
+WT = pathlib.Path(__file__).resolve().parent.parent
 DIST = REPO / "dist/AtomicStates-v3.12"
 OUT_DIR = DIST / "compact-latest"
 
@@ -19,7 +19,7 @@ env = os.environ.copy()
 env["MINDUSTRY_DATA_DIR"] = str(SCRATCH / "mdt-data-terrain")
 
 # 1. Compile HarborMapBuilder.java
-print("Compiling HarborMapBuilder.java...")
+print(f"Compiling HarborMapBuilder.java from {WT}...")
 subprocess.run([JAVAC, "-encoding", "UTF-8", "-cp", JAR, "-d", str(CLS), str(WT / "tools/HarborMapBuilder.java")], check=True)
 
 seed_map = OUT_DIR / "S-原子物态-恒存城（测试）.msav"
@@ -45,7 +45,6 @@ seed_raw, s_start, s_end = a._read_map(seed_map.read_bytes())
 dp_entries = a._entries(seed_raw[s_start + 4 : s_end])
 palette_bytes = (WT / "tools/harbor-sandbox-palette.json").read_bytes()
 dp_entries[(0, "patch-harbor-sandbox-palette.json")] = (None, palette_bytes)
-# Keep ONLY Harbor-safe patches (never leak sandbox palette into other maps, and keep all standard AS patches!)
 new_reg = a._encode(dp_entries)
 dp_chunk = struct.pack(">I", len(new_reg)) + new_reg
 
