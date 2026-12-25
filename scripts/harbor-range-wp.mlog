@@ -1,57 +1,354 @@
-# Atomic States Harbor - SE 4-Lane DP Combat Firing Range Controller (v1.0)
-# SE Zone: x=272..431, y=16..175
-#   Lane 1 (y=134..167): Moving strafe target (Lancer fire-control test)
-#   Lane 2 (y=96..129):  Dual-layer plastanium + surge + crystal-thorium wall target
-#   Lane 3 (y=58..91):   7x7 tar + roaring fire patch (Cutstream firefighting test)
-#   Lane 4 (y=20..53):   T1..T5 knockback/status target + live DPS display
-# Links:
-#   switch1: Spawn / cycle moving target (Lane 1: fortress -> dagger -> zenith)
-#   switch2: Rebuild dual-layer wall array (Lane 2)
-#   switch3: Ignite 7x7 fire patch on tar (Lane 3)
-#   switch4: Spawn / cycle T1..T5 target (Lane 4: dagger/mace/fortress/scepter/reign)
-#   switch5: Clear all range targets (units + Team 2 blocks)
-#   display1: logic-display-large (176x176) live DPS readout
+# Atomic States Harbor v2.0 - SE 4-Lane Firing Range Controller (IDs 5000..5099)
+# ZERO large-logic-display! Pure Marker Live DPS Telemetry HUD (IDs 5050..5079)
+# Clickable Marker UI buttons (aim + left-click) + edge-triggered backup switches:
+#   switch1 / UI#0 (289,150): Spawn / cycle moving strafe target (auto-respawns 2.5s after death!)
+#   switch2 / UI#1 (289,112): Rebuild dual-layer plastanium + surge + crystal-thorium walls
+#   switch3 / UI#2 (289, 74): Ignite 7x7 tar fire patch (also auto-ignites when shooting tar!)
+#   switch4 / UI#3 (289, 36): Spawn / cycle T1..T5 target (dagger/mace/fortress/scepter/reign)
+#   switch5 / UI#4 (293, 94): Clear all range targets
 setrate 1000
 jump L_idle equal @client 1
+
+# Initialize all backup switches to 0 (strict edge-triggered)
+set si 0
+L_sw_init:
+jump L_ui_init greaterThanEq si 5
+getlink sw si
+jump L_sw_in strictEqual sw null
+control enabled sw 0 0 0 0
+L_sw_in:
+op add si si 1
+jump L_sw_init always 0 0
+
+# --- Build Clickable Range UI Button Markers (IDs 5001..5010) ---
+L_ui_init:
+makemarker shapeText 5001 289 150 true
+print "[accent]切横移靶"
+setmarker flushText 5001 0 0 0
+setmarker shape 5001 4 1 1
+setmarker radius 5001 2.2 0 0
+setmarker rotation 5001 45 0 0
+setmarker color 5001 %2a3444cc 0 0
+setmarker textHeight 5001 0 0 0
+setmarker fontSize 5001 0.9 0 0
+setmarker drawLayer 5001 139 0 0
+
+makemarker shapeText 5002 289 112 true
+print "[accent]重建双层墙"
+setmarker flushText 5002 0 0 0
+setmarker shape 5002 4 1 1
+setmarker radius 5002 2.2 0 0
+setmarker rotation 5002 45 0 0
+setmarker color 5002 %2a3444cc 0 0
+setmarker textHeight 5002 0 0 0
+setmarker fontSize 5002 0.9 0 0
+setmarker drawLayer 5002 139 0 0
+
+makemarker shapeText 5003 289 74 true
+print "[accent]引燃烈火"
+setmarker flushText 5003 0 0 0
+setmarker shape 5003 4 1 1
+setmarker radius 5003 2.2 0 0
+setmarker rotation 5003 45 0 0
+setmarker color 5003 %442e1ecc 0 0
+setmarker textHeight 5003 0 0 0
+setmarker fontSize 5003 0.9 0 0
+setmarker drawLayer 5003 139 0 0
+
+makemarker shapeText 5004 289 36 true
+print "[accent]切T1~T5"
+setmarker flushText 5004 0 0 0
+setmarker shape 5004 4 1 1
+setmarker radius 5004 2.2 0 0
+setmarker rotation 5004 45 0 0
+setmarker color 5004 %2a3444cc 0 0
+setmarker textHeight 5004 0 0 0
+setmarker fontSize 5004 0.9 0 0
+setmarker drawLayer 5004 139 0 0
+
+makemarker shapeText 5005 293 94 true
+print "[scarlet]清靶场"
+setmarker flushText 5005 0 0 0
+setmarker shape 5005 4 1 1
+setmarker radius 5005 2.0 0 0
+setmarker rotation 5005 45 0 0
+setmarker color 5005 %442024cc 0 0
+setmarker textHeight 5005 0 0 0
+setmarker fontSize 5005 0.9 0 0
+setmarker drawLayer 5005 139 0 0
+
+# --- Build Pure Marker Live DPS Telemetry HUD (IDs 5050..5065) ---
+# Panel bounds: x=296..322, y=38..49
+makemarker quad 5050 0 0 true
+setmarker posi 5050 0 296 38
+setmarker posi 5050 1 322 38
+setmarker posi 5050 2 322 49
+setmarker posi 5050 3 296 49
+setmarker color 5050 %121824d8 0 0
+setmarker drawLayer 5050 130 0 0
+
+# Panel borders (5051..5054)
+makemarker line 5051 0 0 true
+setmarker posi 5051 0 296 38
+setmarker posi 5051 1 322 38
+setmarker color 5051 %ffb6c1cc 0 0
+setmarker stroke 5051 1.6 0 0
+setmarker outline 5051 0 0 0
+setmarker drawLayer 5051 133 0 0
+
+makemarker line 5052 0 0 true
+setmarker posi 5052 0 322 38
+setmarker posi 5052 1 322 49
+setmarker color 5052 %ffb6c1cc 0 0
+setmarker stroke 5052 1.6 0 0
+setmarker outline 5052 0 0 0
+setmarker drawLayer 5052 133 0 0
+
+makemarker line 5053 0 0 true
+setmarker posi 5053 0 322 49
+setmarker posi 5053 1 296 49
+setmarker color 5053 %ffb6c1cc 0 0
+setmarker stroke 5053 1.6 0 0
+setmarker outline 5053 0 0 0
+setmarker drawLayer 5053 133 0 0
+
+makemarker line 5054 0 0 true
+setmarker posi 5054 0 296 49
+setmarker posi 5054 1 296 38
+setmarker color 5054 %ffb6c1cc 0 0
+setmarker stroke 5054 1.6 0 0
+setmarker outline 5054 0 0 0
+setmarker drawLayer 5054 133 0 0
+
+# 3 dark track backgrounds behind dynamic progress bars (5060..5062)
+makemarker line 5060 0 0 true
+setmarker posi 5060 0 298 44.6
+setmarker posi 5060 1 320 44.6
+setmarker color 5060 %2a3444cc 0 0
+setmarker stroke 5060 7.0 0 0
+setmarker outline 5060 0 0 0
+setmarker drawLayer 5060 134 0 0
+
+makemarker line 5061 0 0 true
+setmarker posi 5061 0 298 42.4
+setmarker posi 5061 1 320 42.4
+setmarker color 5061 %2a3444cc 0 0
+setmarker stroke 5061 7.0 0 0
+setmarker outline 5061 0 0 0
+setmarker drawLayer 5061 134 0 0
+
+makemarker line 5062 0 0 true
+setmarker posi 5062 0 298 40.2
+setmarker posi 5062 1 320 40.2
+setmarker color 5062 %2a3444cc 0 0
+setmarker stroke 5062 7.0 0 0
+setmarker outline 5062 0 0 0
+setmarker drawLayer 5062 134 0 0
+
+# 3 dynamic horizontal progress bars (x=298..320, maxLen=22 tiles)
+# 5055: Current DPS bar (emerald)
+makemarker line 5055 0 0 true
+setmarker posi 5055 0 298 44.6
+setmarker posi 5055 1 298.1 44.6
+setmarker color 5055 %60dc8cff 0 0
+setmarker stroke 5055 7.0 0 0
+setmarker outline 5055 0 0 0
+setmarker drawLayer 5055 136 0 0
+
+# 5056: Peak DPS bar (amber)
+makemarker line 5056 0 0 true
+setmarker posi 5056 0 298 42.4
+setmarker posi 5056 1 298.1 42.4
+setmarker color 5056 %ffa048ff 0 0
+setmarker stroke 5056 7.0 0 0
+setmarker outline 5056 0 0 0
+setmarker drawLayer 5056 136 0 0
+
+# 5057: Target HP bar (crimson)
+makemarker line 5057 0 0 true
+setmarker posi 5057 0 298 40.2
+setmarker posi 5057 1 298.1 40.2
+setmarker color 5057 %f25555ff 0 0
+setmarker stroke 5057 7.0 0 0
+setmarker outline 5057 0 0 0
+setmarker drawLayer 5057 136 0 0
+
+# 5058: Live header & numeric readout
+makemarker text 5058 309 47.4 true
+print "[#ffb6c1]DPS 遥测[] | 靶标: 无"
+setmarker flushText 5058 0 0 0
+setmarker fontSize 5058 1.2 0 0
+setmarker drawLayer 5058 140 0 0
+
+# 5059: Exact numeric stats line (inside bottom border!)
+makemarker text 5059 309 38.9 true
+print "[#60dc8c]当前: 0[] | [#ffa048]峰值: 0[] | [#f25555]HP: 0/0"
+setmarker flushText 5059 0 0 0
+setmarker fontSize 5059 1.05 0 0
+setmarker drawLayer 5059 140 0 0
 
 set movType 0
 set movDir 1
 set movU null
+set movActive 0
+set movRespawnAt 0
 set tierIdx 0
 set dpsU null
+set dpsName "无"
 set prevHp 0
 set curDps 0
 set peakDps 0
 set lastSample @tick
+set lastUiTick 0
+set lastTarTick 0
 set frame 0
 
 L_poll:
-# --- switch1: Spawn / cycle moving strafe target in Lane 1 (x=366, y=138..162) ---
+set req1 0
+set req2 0
+set req3 0
+set req4 0
+set req5 0
+
+# --- Edge-triggered backup switches ---
 sensor s1 switch1 @enabled
-jump L_chk2 equal s1 0
+jump L_s2 equal s1 0
 control enabled switch1 0 0 0 0
+set req1 1
+L_s2:
+sensor s2 switch2 @enabled
+jump L_s3 equal s2 0
+control enabled switch2 0 0 0 0
+set req2 1
+L_s3:
+sensor s3 switch3 @enabled
+jump L_s4 equal s3 0
+control enabled switch3 0 0 0 0
+set req3 1
+L_s4:
+sensor s4 switch4 @enabled
+jump L_s5 equal s4 0
+control enabled switch4 0 0 0 0
+set req4 1
+L_s5:
+sensor s5 switch5 @enabled
+jump L_gestures equal s5 0
+control enabled switch5 0 0 0 0
+set req5 1
+
+# --- Gesture & UI Button Click Scan (Team 1 players) ---
+L_gestures:
+fetch playerCount pc @sharded 0 0
+set pi 0
+L_p_loop:
+jump L_exec greaterThanEq pi pc
+fetch player pu @sharded pi 0
+jump L_p_next strictEqual pu null
+sensor sh pu @shooting
+jump L_p_next equal sh 0
+sensor sx pu @shootX
+sensor sy pu @shootY
+# Quick bounds reject outside SE range
+jump L_p_next lessThan sx 282
+jump L_p_next greaterThan sx 370
+jump L_p_next lessThan sy 30
+jump L_p_next greaterThan sy 158
+
+# Shoot-on-tar auto-reignite (x=355..363, y=70..78, 3s cooldown)
+jump L_chk_ui lessThan sx 355
+jump L_chk_ui greaterThan sx 363
+jump L_chk_ui lessThan sy 70
+jump L_chk_ui greaterThan sy 78
+op sub tdt @tick lastTarTick
+jump L_p_next lessThan tdt 180
+set lastTarTick @tick
+set req3 1
+effect placeBlock sx sy 1.5 %ffa048
+jump L_p_next always 0 0
+
+L_chk_ui:
+op sub udt @tick lastUiTick
+jump L_p_next lessThan udt 14
+jump L_p_next greaterThan sx 296
+# UI#1 (289,150)
+op sub dx sx 289
+op abs dx dx 0
+jump L_u2 greaterThan dx 2.5
+op sub dy sy 150
+op abs dy dy 0
+jump L_u2 greaterThan dy 2.5
+set req1 1
+set lastUiTick @tick
+effect placeBlock 289 150 1.4 %8abcd1
+jump L_p_next always 0 0
+L_u2:
+jump L_u3 greaterThan dx 2.5
+op sub dy sy 112
+op abs dy dy 0
+jump L_u3 greaterThan dy 2.5
+set req2 1
+set lastUiTick @tick
+effect placeBlock 289 112 1.4 %8abcd1
+jump L_p_next always 0 0
+L_u3:
+jump L_u4 greaterThan dx 2.5
+op sub dy sy 74
+op abs dy dy 0
+jump L_u4 greaterThan dy 2.5
+set req3 1
+set lastUiTick @tick
+effect placeBlock 289 74 1.4 %ffa048
+jump L_p_next always 0 0
+L_u4:
+jump L_u5 greaterThan dx 2.5
+op sub dy sy 36
+op abs dy dy 0
+jump L_u5 greaterThan dy 2.5
+set req4 1
+set lastUiTick @tick
+effect placeBlock 289 36 1.4 %8abcd1
+jump L_p_next always 0 0
+L_u5:
+op sub dx2 sx 293
+op abs dx2 dx2 0
+jump L_p_next greaterThan dx2 2.4
+op sub dy sy 94
+op abs dy dy 0
+jump L_p_next greaterThan dy 2.4
+set req5 1
+set lastUiTick @tick
+effect placeBlock 293 94 1.4 %f25555
+L_p_next:
+op add pi pi 1
+jump L_p_loop always 0 0
+
+L_exec:
+# --- Action 1: Spawn / cycle moving strafe target (Lane 1) ---
+jump L_do2 equal req1 0
 jump L_m_keep strictEqual movU null
 sensor mDead movU @dead
 jump L_m_keep equal mDead 1
-ucontrol unbind 0 0 0 0 0
 setprop @health movU 0
 L_m_keep:
 op add movType movType 1
 op mod movType movType 3
+set movActive 1
+set movRespawnAt 0
+jump L_m_spawn always 0 0
+
+L_m_spawn:
 set ut @fortress
 jump L_m_sp equal movType 0
 set ut @dagger
 jump L_m_sp equal movType 1
 set ut @zenith
 L_m_sp:
-spawn ut 366 140 90 @crux movU true
+spawn ut 366 140 90 @crux movU false
 set movDir 1
 
-# --- switch2: Rebuild dual-layer plastanium + surge + crystal-thorium walls in Lane 2 ---
-L_chk2:
-sensor s2 switch2 @enabled
-jump L_chk3 equal s2 0
-control enabled switch2 0 0 0 0
+# --- Action 2: Rebuild dual-layer walls (Lane 2) ---
+L_do2:
+jump L_do3 equal req2 0
 set y 100
 L_w_clr:
 jump L_w_build greaterThan y 125
@@ -65,14 +362,12 @@ L_w_clrn:
 op add y y 1
 jump L_w_clr always 0 0
 L_w_build:
-# Layer 1: plastanium-wall-large column (x=344)
 set wy 102
 L_wl1:
 jump L_wl2 greaterThan wy 122
 setblock block @plastanium-wall-large 344 wy @crux 0
 op add wy wy 2
 jump L_wl1 always 0 0
-# Layer 2: plastanium-wall-large column (x=348)
 L_wl2:
 set wy 102
 L_wl2_l:
@@ -80,7 +375,6 @@ jump L_wl3 greaterThan wy 122
 setblock block @plastanium-wall-large 348 wy @crux 0
 op add wy wy 2
 jump L_wl2_l always 0 0
-# Layer 3: surge-wall-large column (x=354)
 L_wl3:
 set wy 102
 L_wl3_l:
@@ -88,7 +382,6 @@ jump L_wl4 greaterThan wy 122
 setblock block @surge-wall-large 354 wy @crux 0
 op add wy wy 2
 jump L_wl3_l always 0 0
-# Layer 4: crystal-thorium-wall + thorium-reactor probe behind (x=360)
 L_wl4:
 jump L_wl4_skip strictEqual @dp-crystal-thorium-wall null
 set wy 104
@@ -101,11 +394,9 @@ L_wl4_r:
 setblock block @thorium-reactor 364 112 @crux 0
 L_wl4_skip:
 
-# --- switch3: Lay 7x7 tar pad & ignite roaring fire patch in Lane 3 (x=356..362, y=71..77) ---
-L_chk3:
-sensor s3 switch3 @enabled
-jump L_chk4 equal s3 0
-control enabled switch3 0 0 0 0
+# --- Action 3: Lay 7x7 tar & ignite roaring fire patch (Lane 3) ---
+L_do3:
+jump L_do4 equal req3 0
 set fy 71
 L_f_r:
 jump L_f_ig greaterThan fy 77
@@ -120,7 +411,6 @@ L_f_nr:
 op add fy fy 1
 jump L_f_r always 0 0
 L_f_ig:
-# Place 4 crux vaults packed with pyratite and detonate to deterministically ignite all 49 tiles
 setblock block @vault 357 72 @crux 0
 getblock building vb1 357 72
 setprop @pyratite vb1 300
@@ -135,11 +425,9 @@ getblock building vb4 361 76
 setprop @pyratite vb4 300
 explosion @sharded 359 74 7 50000 false true true false
 
-# --- switch4: Spawn / cycle T1..T5 target in Lane 4 (x=348, y=36) ---
-L_chk4:
-sensor s4 switch4 @enabled
-jump L_chk5 equal s4 0
-control enabled switch4 0 0 0 0
+# --- Action 4: Spawn / cycle T1..T5 target (Lane 4) ---
+L_do4:
+jump L_do5 equal req4 0
 jump L_d_ok strictEqual dpsU null
 sensor dDead dpsU @dead
 jump L_d_ok equal dDead 1
@@ -148,26 +436,31 @@ L_d_ok:
 op add tierIdx tierIdx 1
 op mod tierIdx tierIdx 5
 set dt @dagger
+set dpsName "T1 dagger"
 jump L_d_sp equal tierIdx 0
 set dt @mace
+set dpsName "T2 mace"
 jump L_d_sp equal tierIdx 1
 set dt @fortress
+set dpsName "T3 fortress"
 jump L_d_sp equal tierIdx 2
 set dt @scepter
+set dpsName "T4 scepter"
 jump L_d_sp equal tierIdx 3
 set dt @reign
+set dpsName "T5 reign"
 L_d_sp:
-spawn dt 348 36 180 @crux dpsU true
+spawn dt 348 36 180 @crux dpsU false
 sensor prevHp dpsU @maxHealth
 set curDps 0
 set peakDps 0
 set lastSample @tick
 
-# --- switch5: Clear all range targets ---
-L_chk5:
-sensor s5 switch5 @enabled
-jump L_drive equal s5 0
-control enabled switch5 0 0 0 0
+# --- Action 5: Clear all range targets ---
+L_do5:
+jump L_drive equal req5 0
+set movActive 0
+set movRespawnAt 0
 set cy 20
 L_cr_y:
 jump L_cr_u greaterThan cy 167
@@ -205,14 +498,36 @@ jump L_cu_l always 0 0
 L_cu_done:
 set movU null
 set dpsU null
+set dpsName "无"
 set curDps 0
 set peakDps 0
 
-# --- Continuous moving target drive (Lane 1) ---
+# --- Continuous moving target drive + 2.5s auto-respawn (Lane 1) ---
 L_drive:
-jump L_dps strictEqual movU null
+jump L_dps equal movActive 0
+jump L_m_check_dead strictEqual movU null
 sensor mDead movU @dead
-jump L_dps equal mDead 1
+jump L_m_alive equal mDead 0
+L_m_check_dead:
+jump L_m_arm equal movRespawnAt 0
+jump L_dps lessThan @tick movRespawnAt
+set movRespawnAt 0
+jump L_m_spawn_auto always 0 0
+L_m_arm:
+op add movRespawnAt @tick 150
+jump L_dps always 0 0
+L_m_spawn_auto:
+set ut @fortress
+jump L_msa equal movType 0
+set ut @dagger
+jump L_msa equal movType 1
+set ut @zenith
+L_msa:
+spawn ut 366 140 90 @crux movU false
+set movDir 1
+jump L_dps always 0 0
+L_m_alive:
+set movRespawnAt 0
 sensor my movU @y
 jump L_flip_dn greaterThanEq my 162
 jump L_flip_up lessThanEq my 139
@@ -230,75 +545,81 @@ L_move_go:
 ubind movU
 ucontrol move 366 aimY 0 0 0
 
-# --- DPS sampling (every 30 ticks = 0.5s) ---
+# --- DPS sampling (every 30 ticks = 0.5s) & Live Marker HUD update ---
 L_dps:
 op sub dticks @tick lastSample
-jump L_draw lessThan dticks 30
+jump L_sleep lessThan dticks 30
 set lastSample @tick
-jump L_draw strictEqual dpsU null
+set dh 0
+set dm 0
+jump L_d_dead strictEqual dpsU null
 sensor dDead dpsU @dead
 jump L_d_dead equal dDead 1
-sensor hp dpsU @health
-op sub lost prevHp hp
+sensor dh dpsU @health
+sensor dm dpsU @maxHealth
+op sub lost prevHp dh
 jump L_d_noheal greaterThanEq lost 0
 set lost 0
 L_d_noheal:
 op mul curDps lost 2
-set prevHp hp
-jump L_draw lessThanEq curDps peakDps
+set prevHp dh
+jump L_d_peak_ok lessThanEq curDps peakDps
 set peakDps curDps
-jump L_draw always 0 0
+jump L_d_peak_ok always 0 0
 L_d_dead:
 set curDps 0
-L_draw:
-op add frame frame 1
-op mod df frame 6
-jump L_sleep notEqual df 0
-jump L_sleep strictEqual display1 null
-draw clear 18 22 30 0 0 0
-draw color 138 188 209 255 0 0
-draw stroke 2 0 0 0 0 0
-draw lineRect 4 4 168 168 0 0
-# Header bars
-draw color 255 182 193 255 0 0
-draw rect 12 146 152 16 0 0
-# Current DPS bar (scaled to 2000 DPS full width)
+L_d_peak_ok:
+
+# Update 3 dynamic LineMarker progress bars (x=298..320, maxLen=22)
 op div frac curDps 2000
 op min frac frac 1
 op max frac frac 0
-op mul bw frac 144
-draw color 96 220 140 255 0 0
-draw rect 16 96 bw 22 0 0
-draw color 220 230 245 255 0 0
-draw lineRect 16 96 144 22 0 0
-# Peak DPS bar
+op mul blen frac 22
+op max blen blen 0.1
+op add bx1 298 blen
+setmarker posi 5055 1 bx1 44.6
+
 op div pfrac peakDps 2000
 op min pfrac pfrac 1
 op max pfrac pfrac 0
-op mul pw pfrac 144
-draw color 255 160 72 255 0 0
-draw rect 16 58 pw 18 0 0
-draw color 220 230 245 255 0 0
-draw lineRect 16 58 144 18 0 0
-# Target HP bar
+op mul plen pfrac 22
+op max plen plen 0.1
+op add px1 298 plen
+setmarker posi 5056 1 px1 42.4
+
 set hfrac 0
-jump L_hp_draw strictEqual dpsU null
-sensor dh dpsU @health
-sensor dm dpsU @maxHealth
-op max dm dm 1
+jump L_hp_z lessThanEq dm 0
 op div hfrac dh dm
 op min hfrac hfrac 1
 op max hfrac hfrac 0
-L_hp_draw:
-op mul hw hfrac 144
-draw color 242 85 85 255 0 0
-draw rect 16 20 hw 18 0 0
-draw color 220 230 245 255 0 0
-draw lineRect 16 20 144 18 0 0
-drawflush display1
+L_hp_z:
+op mul hlen hfrac 22
+op max hlen hlen 0.1
+op add hx1 298 hlen
+setmarker posi 5057 1 hx1 40.2
+
+# Update text readouts (rounded integers)
+op floor rCur curDps 0
+op floor rPeak peakDps 0
+op floor rDh dh 0
+op floor rDm dm 0
+
+print "[#ffb6c1]DPS 遥测[] | 靶标: "
+print dpsName
+setmarker flushText 5058 0 0 0
+
+print "[#60dc8c]当前: "
+print rCur
+print "[] | [#ffa048]峰值: "
+print rPeak
+print "[] | [#f25555]HP: "
+print rDh
+print "/"
+print rDm
+setmarker flushText 5059 0 0 0
 
 L_sleep:
-wait 0.05
+wait 0
 jump L_poll always 0 0
 
 L_idle:

@@ -1,18 +1,20 @@
-# Atomic States Harbor - Isolated Team Core Bay Controller (v1.0)
-# Parameterized per-bay template (replaced by HarborMapBuilder.java):
-#   BAY_TEAM  (3 / 5 / 6 / 7)
-#   BAY_X0, BAY_Y0, BAY_X1, BAY_Y1 (72x72 interior bounds)
-#   BAY_CX, BAY_CY (center core anchor tile)
-#   BAY_INIT_TIER (0=shard, 1=foundation, 2=nucleus, 3=dp-core-marine)
-# Linked switches (exact order):
-#   switch1: Enter bay team (closest player unit within 16 tiles)
-#   switch2: Return to sharded (closest player unit on BAY_TEAM within 16 tiles)
-#   switch3: Cycle core tier (shard -> foundation -> nucleus -> dp-core-marine on 4x4 water)
-#   switch4: Toggle core inventory Full / Empty
-#   switch5: Clear bay interior (preserves center core + marine water pool)
+# Atomic States Harbor v2.0 - NE Private Isolated Blueprint Bay Template (C1..C4, Teams 10..13)
+# Features:
+#   - Indestructible core guardian (pins @health=@maxHealth + instant auto-restore every tick!)
+#   - Gesture auto-entry team switch + STRICT 1-player exclusive lock + gentle push-out for 2nd player
+#   - Auto-return to Team 1 (@sharded) when exiting past 2-tile hysteresis buffer
+#   - Personal floor-tint QuadMarker driven by illuminator1 (no switch!)
+#   - Compact clickable Marker UI toolbar (aim + left-click by owner):
+#       [切换核心] [满仓/清库] [持续满仓] [清单位]
+#   - Edge-triggered backup clear switch (switch1, auto-resets to 0)
+# Placeholders: __BAY_IDX__, __BAY_TEAM__, __BAY_COLOR__, __BAY_X0__, __BAY_Y0__, __BAY_X1__, __BAY_Y1__, __BAY_CX__, __BAY_CY__, __BAY_INIT_TIER__
 setrate 1000
 jump L_idle equal @client 1
+
+set bayIdx __BAY_IDX__
 set bayTeam __BAY_TEAM__
+sensor bayTeamObj @this @team
+set bayCol __BAY_COLOR__
 set x0 __BAY_X0__
 set y0 __BAY_Y0__
 set x1 __BAY_X1__
@@ -20,195 +22,445 @@ set y1 __BAY_Y1__
 set cx __BAY_CX__
 set cy __BAY_CY__
 set tier __BAY_INIT_TIER__
-set filled 0
+
+op mul idBase bayIdx 100
+op add idBase idBase 3000
+op add idQuad idBase 1
+op add idTitle idBase 2
+op add idBtnCore idBase 3
+op add idBtnFill idBase 4
+op add idBtnKeep idBase 5
+op add idBtnUnit idBase 6
+op add idTintLbl idBase 7
+
+op add xOutL x0 -2.5
+op add xOutR x1 2.5
+op add yOutB y0 -2.5
+op add yOutT y1 2.5
+op add xHysL x0 -2
+op add xHysR x1 2
+op add yHysB y0 -2
+op add yHysT y1 2
+
+op add uiY y0 -2
+op add bxCore x0 19
+op add bxFill x0 31
+op add bxKeep x0 43
+op add bxUnit x0 55
+
+# Initialize edge-triggered clear switch
+jump L_mk_init strictEqual switch1 null
+control enabled switch1 0 0 0 0
+
+L_mk_init:
+# Personal floor-tint QuadMarker (drawLayer=1)
+makemarker quad idQuad 0 0 true
+setmarker posi idQuad 0 x0 y0
+setmarker posi idQuad 1 x1 y0
+setmarker posi idQuad 2 x1 y1
+setmarker posi idQuad 3 x0 y1
+setmarker color idQuad %00000000 0 0
+setmarker drawLayer idQuad 1 0 0
+
+# Dynamic occupancy title banner at top of bay
+op add titleY y1 4.2
+op add midX cx 0.5
+makemarker text idTitle midX titleY true
+print "C"
+op add bayNum bayIdx 1
+print bayNum
+print " 隔离蓝图区 ("
+print bayTeam
+print "队) | 空闲"
+setmarker flushText idTitle 0 0 0
+setmarker fontSize idTitle 1.4 0 0
+setmarker drawLayer idTitle 139 0 0
+
+# Illuminator tint hint
+op add tintY y1 2.2
+makemarker text idTintLbl midX tintY true
+print "[gray]底色灯(透明度00=透明)"
+setmarker flushText idTintLbl 0 0 0
+setmarker fontSize idTintLbl 0.75 0 0
+setmarker drawLayer idTintLbl 138 0 0
+
+# Compact clickable UI toolbar markers along south walkway edge
+makemarker text idBtnCore bxCore uiY true
+print "[#8abcd1]切换核心"
+setmarker flushText idBtnCore 0 0 0
+setmarker fontSize idBtnCore 0.9 0 0
+setmarker drawLayer idBtnCore 140 0 0
+
+makemarker text idBtnFill bxFill uiY true
+print "[#ffd37f]满仓/清库"
+setmarker flushText idBtnFill 0 0 0
+setmarker fontSize idBtnFill 0.9 0 0
+setmarker drawLayer idBtnFill 140 0 0
+
+makemarker text idBtnKeep bxKeep uiY true
+print "[gray]持续满仓:关"
+setmarker flushText idBtnKeep 0 0 0
+setmarker fontSize idBtnKeep 0.9 0 0
+setmarker drawLayer idBtnKeep 140 0 0
+
+makemarker text idBtnUnit bxUnit uiY true
+print "[#f25555]清单位"
+setmarker flushText idBtnUnit 0 0 0
+setmarker fontSize idBtnUnit 0.9 0 0
+setmarker drawLayer idBtnUnit 140 0 0
+
+set owner null
+set keepFull 0
+set lastUiTick 0
+set lastOwnerName ""
+set lastTint -1
+set nextRefill 0
 
 L_poll:
-# --- switch1: Enter bay team ---
+# --- 1. Indestructible Core Guardian (every tick!) ---
+set tgtCore @core-shard
+jump L_cg_do equal tier 0
+set tgtCore @core-foundation
+jump L_cg_do equal tier 1
+set tgtCore @core-nucleus
+jump L_cg_do equal tier 2
+set tgtCore @dp-core-marine
+L_cg_do:
+jump L_tint strictEqual tgtCore null
+getblock block curB cx cy
+getblock building cb cx cy
+jump L_cg_restore notEqual curB tgtCore
+jump L_cg_restore strictEqual cb null
+sensor ct cb @team
+jump L_cg_restore notEqual ct bayTeamObj
+sensor mh cb @maxHealth
+setprop @health cb mh
+jump L_tint always 0 0
+L_cg_restore:
+jump L_cg_nowater notEqual tier 3
+op add wx0 cx -1
+op add wx1 cx 2
+op add wy0 cy -1
+op add wy1 cy 2
+set wy wy0
+L_cg_wy:
+jump L_cg_nowater greaterThan wy wy1
+set wx wx0
+L_cg_wx:
+jump L_cg_wny greaterThan wx wx1
+setblock floor @shallow-water wx wy @derelict 0
+op add wx wx 1
+jump L_cg_wx always 0 0
+L_cg_wny:
+op add wy wy 1
+jump L_cg_wy always 0 0
+L_cg_nowater:
+setblock block tgtCore cx cy bayTeam 0
+getblock building cb cx cy
+jump L_tint strictEqual cb null
+sensor mh cb @maxHealth
+setprop @health cb mh
+
+# --- 2. Floor-Tint Illuminator ---
+L_tint:
+jump L_sw strictEqual illuminator1 null
+sensor fc illuminator1 @color
+jump L_sw strictEqual fc lastTint
+set lastTint fc
+setmarker color idQuad fc 0 0
+
+# --- 3. Edge-triggered Clear Bay Switch (preserves core!) ---
+L_sw:
+jump L_owner_chk strictEqual switch1 null
 sensor s1 switch1 @enabled
-jump L_chk2 equal s1 0
+jump L_owner_chk equal s1 0
 control enabled switch1 0 0 0 0
 sensor sx switch1 @x
 sensor sy switch1 @y
-set bestU null
-set bestD 256
-set ti 1
-L_find_in_t:
-jump L_find_in_done greaterThan ti 7
-fetch playerCount pc ti 0 @unit
-set pi 0
-L_find_in_p:
-jump L_find_in_nextt greaterThanEq pi pc
-fetch player pu ti pi @unit
-jump L_find_in_nextp strictEqual pu null
-sensor ux pu @x
-sensor uy pu @y
-op sub dx ux sx
-op sub dy uy sy
-op mul dx2 dx dx
-op mul dy2 dy dy
-op add d2 dx2 dy2
-jump L_find_in_nextp greaterThanEq d2 bestD
-set bestD d2
-set bestU pu
-L_find_in_nextp:
-op add pi pi 1
-jump L_find_in_p always 0 0
-L_find_in_nextt:
-op add ti ti 1
-jump L_find_in_t always 0 0
-L_find_in_done:
-jump L_chk2 strictEqual bestU null
-setprop @team bestU bayTeam
-
-# --- switch2: Return to sharded ---
-L_chk2:
-sensor s2 switch2 @enabled
-jump L_chk3 equal s2 0
-control enabled switch2 0 0 0 0
-sensor sx switch2 @x
-sensor sy switch2 @y
-set bestU null
-set bestD 256
-fetch playerCount pc bayTeam 0 @unit
-set pi 0
-L_find_out_p:
-jump L_find_out_done greaterThanEq pi pc
-fetch player pu bayTeam pi @unit
-jump L_find_out_next strictEqual pu null
-sensor ux pu @x
-sensor uy pu @y
-op sub dx ux sx
-op sub dy uy sy
-op mul dx2 dx dx
-op mul dy2 dy dy
-op add d2 dx2 dy2
-jump L_find_out_next greaterThanEq d2 bestD
-set bestD d2
-set bestU pu
-L_find_out_next:
-op add pi pi 1
-jump L_find_out_p always 0 0
-L_find_out_done:
-jump L_chk3 strictEqual bestU null
-setprop @team bestU @sharded
-
-# --- switch3: Cycle core tier ---
-L_chk3:
-sensor s3 switch3 @enabled
-jump L_chk4 equal s3 0
-control enabled switch3 0 0 0 0
-op add tier tier 1
-op mod tier tier 4
-# Clear 6x6 pad around center (cx-2..cx+3, cy-2..cy+3)
-op sub px0 cx 2
-op sub py0 cy 2
-op add px1 cx 3
-op add py1 cy 3
-set py py0
-L_pad_r:
-jump L_pad_done greaterThan py py1
-set px px0
-L_pad_c:
-jump L_pad_nr greaterThan px px1
-setblock block @air px py @derelict 0
-setblock ore @air px py @derelict 0
-setblock floor @dark-panel-3 px py @derelict 0
-op add px px 1
-jump L_pad_c always 0 0
-L_pad_nr:
-op add py py 1
-jump L_pad_r always 0 0
-L_pad_done:
-jump L_t0 equal tier 0
-jump L_t1 equal tier 1
-jump L_t2 equal tier 2
-# Tier 3: dp-core-marine (2x2 on 4x4 water pool)
-jump L_t0 strictEqual @dp-core-marine null
-op sub wx0 cx 1
-op sub wy0 cy 1
-op add wx1 cx 2
-op add wy1 cy 2
-set wy wy0
-L_wp_r:
-jump L_wp_done greaterThan wy wy1
-set wx wx0
-L_wp_c:
-jump L_wp_nr greaterThan wx wx1
-setblock floor @shallow-water wx wy @derelict 0
-op add wx wx 1
-jump L_wp_c always 0 0
-L_wp_nr:
-op add wy wy 1
-jump L_wp_r always 0 0
-L_wp_done:
-setblock block @dp-core-marine cx cy bayTeam 0
-jump L_chk4 always 0 0
-L_t0:
-setblock block @core-shard cx cy bayTeam 0
-jump L_chk4 always 0 0
-L_t1:
-setblock block @core-foundation cx cy bayTeam 0
-jump L_chk4 always 0 0
-L_t2:
-setblock block @core-nucleus cx cy bayTeam 0
-
-# --- switch4: Toggle core inventory full / empty ---
-L_chk4:
-sensor s4 switch4 @enabled
-jump L_chk5 equal s4 0
-control enabled switch4 0 0 0 0
-fetch core coreB bayTeam 0 @core-shard
-jump L_chk5 strictEqual coreB null
-sensor cap coreB @itemCapacity
-op equal filled filled 0
-set targetAmt 0
-jump L_fill_loop equal filled 0
-set targetAmt cap
-L_fill_loop:
-set ii 0
-L_item_l:
-jump L_chk5 greaterThanEq ii @itemCount
-lookup item it ii
-jump L_item_n strictEqual it null
-setprop it coreB targetAmt
-L_item_n:
-op add ii ii 1
-jump L_item_l always 0 0
-
-# --- switch5: Clear bay interior (preserve center core) ---
-L_chk5:
-sensor s5 switch5 @enabled
-jump L_sleep equal s5 0
-control enabled switch5 0 0 0 0
-op sub kx0 cx 2
-op sub ky0 cy 2
-op add kx1 cx 2
-op add ky1 cy 2
+effect placeBlock sx sy 1.5 bayCol
 set y y0
-L_clr_r:
-jump L_clr_done greaterThan y y1
+L_cl_y:
+jump L_owner_chk greaterThan y y1
 set x x0
-L_clr_c:
-jump L_clr_nr greaterThan x x1
-jump L_clr_wipe lessThan x kx0
-jump L_clr_wipe greaterThan x kx1
-jump L_clr_wipe lessThan y ky0
-jump L_clr_wipe greaterThan y ky1
-jump L_clr_nc always 0 0
-L_clr_wipe:
+L_cl_x:
+jump L_cl_ny greaterThan x x1
+op sub cdx x cx
+op abs cdx cdx 0
+op sub cdy y cy
+op abs cdy cdy 0
+jump L_cl_wipe greaterThan cdx 2
+jump L_cl_next lessThanEq cdy 2
+L_cl_wipe:
 setblock block @air x y @derelict 0
 setblock ore @air x y @derelict 0
+op mod mx x 8
+jump L_cl_dark notEqual mx 0
+op mod my y 8
+jump L_cl_dark notEqual my 0
+setblock floor @dark-panel-2 x y @derelict 0
+jump L_cl_next always 0 0
+L_cl_dark:
 setblock floor @dark-panel-3 x y @derelict 0
-L_clr_nc:
+L_cl_next:
 op add x x 1
-jump L_clr_c always 0 0
-L_clr_nr:
+jump L_cl_x always 0 0
+L_cl_ny:
 op add y y 1
-jump L_clr_r always 0 0
-L_clr_done:
+jump L_cl_y always 0 0
+
+# --- 4. Verify Current Single-Player Owner & Auto-Return on Exit ---
+L_owner_chk:
+jump L_scan strictEqual owner null
+sensor oDead owner @dead
+jump L_rel equal oDead 1
+sensor oCtrl owner @controlled
+jump L_rel notEqual oCtrl 2
+sensor oTeam owner @team
+jump L_rel notEqual oTeam bayTeamObj
+sensor ox owner @x
+sensor oy owner @y
+jump L_exit lessThan ox xHysL
+jump L_exit greaterThan ox xHysR
+jump L_exit lessThan oy yHysB
+jump L_exit greaterThan oy yHysT
+jump L_scan always 0 0
+L_exit:
+setprop @team owner @sharded
+effect placeBlock ox oy 1.5 %ffd37f
+L_rel:
+set owner null
+
+# --- 5. Scan Active Players: Auto-Entry Claim OR Strict Push-Out Lock ---
+L_scan:
+set ti 0
+L_t_loop:
+jump L_ui_chk greaterThanEq ti 9
+set tval 1
+jump L_tv_ok equal ti 0
+set tval 2
+jump L_tv_ok equal ti 1
+set tval 3
+jump L_tv_ok equal ti 2
+set tval 5
+jump L_tv_ok equal ti 3
+set tval 6
+jump L_tv_ok equal ti 4
+set tval 10
+jump L_tv_ok equal ti 5
+set tval 11
+jump L_tv_ok equal ti 6
+set tval 12
+jump L_tv_ok equal ti 7
+set tval 13
+L_tv_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_p_loop:
+jump L_t_next greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_p_next strictEqual pu null
+jump L_p_next strictEqual pu owner
+sensor px pu @x
+sensor py pu @y
+sensor pt pu @team
+
+# Check if player is inside [x0..x1, y0..y1]
+set inBay 1
+jump L_out_bay lessThan px x0
+jump L_out_bay greaterThan px x1
+jump L_out_bay lessThan py y0
+jump L_out_bay greaterThan py y1
+jump L_in_bay always 0 0
+
+L_out_bay:
+set inBay 0
+# Also forbid any stray non-owner from sitting on bayTeam!
+jump L_p_next notEqual pt bayTeamObj
+setprop @team pu @sharded
+jump L_p_next always 0 0
+
+L_in_bay:
+jump L_claim strictEqual owner null
+# OCCUPIED! Push 2nd player outside nearest bay edge & deny team switch!
+jump L_push_ok notEqual pt bayTeamObj
+setprop @team pu @sharded
+L_push_ok:
+op sub dL px x0
+op sub dR x1 px
+op sub dB py y0
+op sub dT y1 py
+op min dMin dL dR
+op min dMin dMin dB
+op min dMin dMin dT
+jump L_pL equal dMin dL
+jump L_pR equal dMin dR
+jump L_pB equal dMin dB
+setprop @y pu yOutT
+jump L_pf always 0 0
+L_pL:
+setprop @x pu xOutL
+jump L_pf always 0 0
+L_pR:
+setprop @x pu xOutR
+jump L_pf always 0 0
+L_pB:
+setprop @y pu yOutB
+L_pf:
+effect breakBlock px py 1.5 %f25555
+jump L_p_next always 0 0
+
+L_claim:
+setprop @team pu bayTeam
+set owner pu
+effect placeBlock px py 2.0 bayCol
+
+L_p_next:
+op add pi pi 1
+jump L_p_loop always 0 0
+L_t_next:
+op add ti ti 1
+jump L_t_loop always 0 0
+
+# --- 6. Update Occupancy Title Marker if changed ---
+L_ui_chk:
+set curName "空闲"
+jump L_nm_cmp strictEqual owner null
+sensor curName owner @name
+L_nm_cmp:
+jump L_toolbar strictEqual curName lastOwnerName
+set lastOwnerName curName
+print "C"
+op add bayNum bayIdx 1
+print bayNum
+print " 隔离蓝图区 ("
+print bayTeam
+print "队) | 占有者: "
+print curName
+setmarker flushText idTitle 0 0 0
+
+# --- 7. Compact Bay UI Toolbar Click Detection (owner only!) ---
+L_toolbar:
+jump L_keep_refill strictEqual owner null
+sensor sh owner @shooting
+jump L_keep_refill equal sh 0
+op sub dt @tick lastUiTick
+jump L_keep_refill lessThan dt 14
+sensor sx owner @shootX
+sensor sy owner @shootY
+op sub dy sy uiY
+op abs dy dy 0
+jump L_keep_refill greaterThan dy 2.4
+
+# [切换核心]
+op sub dx sx bxCore
+op abs dx dx 0
+jump L_tb_fill greaterThan dx 5.0
+set lastUiTick @tick
+op add tier tier 1
+op mod tier tier 4
+# Clear water under old marine core if leaving tier 3
+jump L_tb_c_done equal tier 3
+op add wx0 cx -1
+op add wx1 cx 2
+op add wy0 cy -1
+op add wy1 cy 2
+set wy wy0
+L_uw_y:
+jump L_tb_c_done greaterThan wy wy1
+set wx wx0
+L_uw_x:
+jump L_uw_ny greaterThan wx wx1
+setblock floor @dark-panel-3 wx wy @derelict 0
+op add wx wx 1
+jump L_uw_x always 0 0
+L_uw_ny:
+op add wy wy 1
+jump L_uw_y always 0 0
+L_tb_c_done:
+# Force immediate core rebuild next tick
+setblock block @air cx cy @derelict 0
+effect placeBlock bxCore uiY 1.4 %8abcd1
+jump L_keep_refill always 0 0
+
+# [满仓/清库]
+L_tb_fill:
+op sub dx sx bxFill
+op abs dx dx 0
+jump L_tb_keep greaterThan dx 5.0
+set lastUiTick @tick
+getblock building cb cx cy
+jump L_keep_refill strictEqual cb null
+sensor tot cb @totalItems
+set amt 999999
+jump L_fi_go lessThan tot 2000
+set amt 0
+L_fi_go:
+set ii 0
+L_fi_l:
+lookup item it ii
+jump L_fi_done strictEqual it null
+setprop it cb amt
+op add ii ii 1
+jump L_fi_l always 0 0
+L_fi_done:
+effect placeBlock bxFill uiY 1.4 %ffd37f
+jump L_keep_refill always 0 0
+
+# [持续满仓]
+L_tb_keep:
+op sub dx sx bxKeep
+op abs dx dx 0
+jump L_tb_unit greaterThan dx 5.0
+set lastUiTick @tick
+op xor keepFull keepFull 1
+jump L_kp_on equal keepFull 1
+print "[gray]持续满仓:关"
+jump L_kp_f always 0 0
+L_kp_on:
+print "[#60dc8c]持续满仓:开"
+L_kp_f:
+setmarker flushText idBtnKeep 0 0 0
+effect placeBlock bxKeep uiY 1.4 %60dc8c
+jump L_keep_refill always 0 0
+
+# [清单位]
+L_tb_unit:
+op sub dx sx bxUnit
+op abs dx dx 0
+jump L_keep_refill greaterThan dx 4.5
+set lastUiTick @tick
+fetch unitCount uc bayTeam 0 0
+set ui 0
+L_ku_l:
+jump L_ku_done greaterThanEq ui uc
+fetch unit cu bayTeam ui 0
+jump L_ku_n strictEqual cu null
+sensor ct cu @controlled
+jump L_ku_n equal ct 2
+setprop @health cu 0
+L_ku_n:
+op add ui ui 1
+jump L_ku_l always 0 0
+L_ku_done:
+effect breakBlock bxUnit uiY 1.5 %f25555
+
+# --- 8. Auto-Refill when keepFull == 1 ---
+L_keep_refill:
+jump L_sleep equal keepFull 0
+jump L_sleep lessThan @tick nextRefill
+op add nextRefill @tick 30
+getblock building cb cx cy
+jump L_sleep strictEqual cb null
+set ii 0
+L_kr_l:
+lookup item it ii
+jump L_sleep strictEqual it null
+setprop it cb 999999
+op add ii ii 1
+jump L_kr_l always 0 0
 
 L_sleep:
-wait 0.15
+wait 0
 jump L_poll always 0 0
 
 L_idle:

@@ -1,0 +1,288 @@
+# Atomic States Harbor v2.0 - NW 4-Team PvP Arena Controller (P1..P4 = Teams 2, 3, 5, 6)
+# Features:
+#   - Auto-enter team switch when Team 1 player enters P1/P2/P3/P4
+#   - Keeps PvP team across all 4 quadrants so players can fight freely!
+#   - Auto-returns to Team 1 (@sharded) when leaving outer NW arena (17..174, 273..430)
+#   - Normal destructible PvP cores (rebuildable via UI toolbar or reset switch)
+#   - Compact clickable Marker UI toolbar at y=272 (x=76..116, IDs 4001..4003)
+#   - Edge-triggered backup reset switch (switch1 at 173,351)
+setrate 1000
+jump L_idle equal @client 1
+
+jump L_ui_init strictEqual switch1 null
+control enabled switch1 0 0 0 0
+
+L_ui_init:
+makemarker text 4001 80 272 true
+print "[#8abcd1]重建四队核心"
+setmarker flushText 4001 0 0 0
+setmarker fontSize 4001 1.0 0 0
+setmarker drawLayer 4001 140 0 0
+
+makemarker text 4002 96 272 true
+print "[#f25555]清空战场与单位"
+setmarker flushText 4002 0 0 0
+setmarker fontSize 4002 1.0 0 0
+setmarker drawLayer 4002 140 0 0
+
+makemarker text 4003 112 272 true
+print "[#ffd37f]切换核心规格"
+setmarker flushText 4003 0 0 0
+setmarker fontSize 4003 1.0 0 0
+setmarker drawLayer 4003 140 0 0
+
+set coreTier 1
+set lastUiTick 0
+
+L_poll:
+set reqRebuild 0
+set reqReset 0
+set reqCycle 0
+
+# --- 1. Edge-triggered reset switch ---
+jump L_team_scan strictEqual switch1 null
+sensor s1 switch1 @enabled
+jump L_team_scan equal s1 0
+control enabled switch1 0 0 0 0
+sensor sx switch1 @x
+sensor sy switch1 @y
+effect placeBlock sx sy 1.5 %ffb6c1
+set reqReset 1
+
+# --- 2. Auto Gesture Team Switch & UI Click Scan ---
+L_team_scan:
+set ti 0
+L_t_loop:
+jump L_exec greaterThanEq ti 5
+set tval 1
+jump L_tv_ok equal ti 0
+set tval 2
+jump L_tv_ok equal ti 1
+set tval 3
+jump L_tv_ok equal ti 2
+set tval 5
+jump L_tv_ok equal ti 3
+set tval 6
+L_tv_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_p_loop:
+jump L_t_next greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_p_next strictEqual pu null
+sensor px pu @x
+sensor py pu @y
+sensor pt pu @team
+
+# Check UI toolbar click (y=269.5..274.5, x=73..119)
+sensor sh pu @shooting
+jump L_chk_zone equal sh 0
+sensor sx pu @shootX
+sensor sy pu @shootY
+op sub dt @tick lastUiTick
+jump L_chk_zone lessThan dt 14
+op sub dy sy 272
+op abs dy dy 0
+jump L_chk_zone greaterThan dy 2.4
+op sub dx sx 80
+op abs dx dx 0
+jump L_u2 greaterThan dx 6.0
+set lastUiTick @tick
+set reqRebuild 1
+effect placeBlock 80 272 1.4 %8abcd1
+jump L_chk_zone always 0 0
+L_u2:
+op sub dx sx 96
+op abs dx dx 0
+jump L_u3 greaterThan dx 6.5
+set lastUiTick @tick
+set reqReset 1
+effect placeBlock 96 272 1.4 %f25555
+jump L_chk_zone always 0 0
+L_u3:
+op sub dx sx 112
+op abs dx dx 0
+jump L_chk_zone greaterThan dx 6.0
+set lastUiTick @tick
+set reqCycle 1
+effect placeBlock 112 272 1.4 %ffd37f
+
+L_chk_zone:
+# If player is Team 2/3/5/6 and exits outer NW arena -> return to Team 1!
+jump L_chk_enter equal pt 1
+jump L_do_ret greaterThan px 175
+jump L_do_ret lessThan py 272
+jump L_do_ret lessThan px 16
+jump L_do_ret greaterThan py 431
+jump L_p_next always 0 0
+L_do_ret:
+setprop @team pu @sharded
+effect placeBlock px py 1.5 %ffd37f
+jump L_p_next always 0 0
+
+L_chk_enter:
+# If player is Team 1 and enters P1/P2/P3/P4 -> switch to Team 2/3/5/6!
+jump L_p_next lessThan px 20
+jump L_p_next greaterThan px 171
+jump L_p_next lessThan py 276
+jump L_p_next greaterThan py 427
+# Exclude dividing walkway strip
+jump L_x_ok lessThanEq px 91
+jump L_p_next lessThan px 100
+L_x_ok:
+jump L_y_ok lessThanEq py 347
+jump L_p_next lessThan py 356
+L_y_ok:
+set newT 2
+jump L_p_west lessThanEq px 91
+jump L_p_east always 0 0
+L_p_west:
+jump L_do_sw greaterThanEq py 356
+set newT 5
+jump L_do_sw always 0 0
+L_p_east:
+set newT 3
+jump L_do_sw greaterThanEq py 356
+set newT 6
+L_do_sw:
+setprop @team pu newT
+effect placeBlock px py 1.8 %ffb6c1
+
+L_p_next:
+op add pi pi 1
+jump L_p_loop always 0 0
+L_t_next:
+op add ti ti 1
+jump L_t_loop always 0 0
+
+# --- 3. Execute Actions ---
+L_exec:
+jump L_chk_rst equal reqCycle 0
+op add coreTier coreTier 1
+op mod coreTier coreTier 3
+set reqRebuild 1
+
+L_chk_rst:
+jump L_chk_reb equal reqReset 0
+# Kill non-player units for Teams 2,3,5,6
+set ti 0
+L_ku_t:
+jump L_clr_blocks greaterThanEq ti 4
+set tval 2
+jump L_kt_ok equal ti 0
+set tval 3
+jump L_kt_ok equal ti 1
+set tval 5
+jump L_kt_ok equal ti 2
+set tval 6
+L_kt_ok:
+fetch unitCount uc tval 0 0
+set ui 0
+L_ku_u:
+jump L_ku_nt greaterThanEq ui uc
+fetch unit cu tval ui 0
+jump L_ku_nu strictEqual cu null
+sensor ct cu @controlled
+jump L_ku_nu equal ct 2
+setprop @health cu 0
+L_ku_nu:
+op add ui ui 1
+jump L_ku_u always 0 0
+L_ku_nt:
+op add ti ti 1
+jump L_ku_t always 0 0
+
+L_clr_blocks:
+# Clear 4 quadrants (preserving rims)
+set qIdx 0
+L_qb_l:
+jump L_qb_done greaterThanEq qIdx 4
+set qx0 20
+set qy0 356
+jump L_qb_s equal qIdx 0
+set qx0 100
+set qy0 356
+jump L_qb_s equal qIdx 1
+set qx0 20
+set qy0 276
+jump L_qb_s equal qIdx 2
+set qx0 100
+set qy0 276
+L_qb_s:
+op add qx1 qx0 71
+op add qy1 qy0 71
+set y qy0
+L_q_y:
+jump L_qb_n greaterThan y qy1
+set x qx0
+L_q_x:
+jump L_q_ny greaterThan x qx1
+setblock block @air x y @derelict 0
+setblock ore @air x y @derelict 0
+op mod mx x 8
+jump L_q_dk notEqual mx 0
+op mod my y 8
+jump L_q_dk notEqual my 0
+setblock floor @dark-panel-2 x y @derelict 0
+jump L_q_nx always 0 0
+L_q_dk:
+setblock floor @dark-panel-3 x y @derelict 0
+L_q_nx:
+op add x x 1
+jump L_q_x always 0 0
+L_q_ny:
+op add y y 1
+jump L_q_y always 0 0
+L_qb_n:
+op add qIdx qIdx 1
+jump L_qb_l always 0 0
+L_qb_done:
+set reqRebuild 1
+
+L_chk_reb:
+jump L_sleep equal reqRebuild 0
+set cBlk @core-shard
+jump L_rb_go equal coreTier 0
+set cBlk @core-foundation
+jump L_rb_go equal coreTier 1
+set cBlk @core-nucleus
+L_rb_go:
+setblock block cBlk 55 391 2 0
+setblock block cBlk 135 391 3 0
+setblock block cBlk 55 311 5 0
+setblock block cBlk 135 311 6 0
+# Fill all 4 PvP cores with 999999 resources
+set qi 0
+L_rf_q:
+jump L_sleep greaterThanEq qi 4
+set rcx 55
+set rcy 391
+jump L_rf_s equal qi 0
+set rcx 135
+set rcy 391
+jump L_rf_s equal qi 1
+set rcx 55
+set rcy 311
+jump L_rf_s equal qi 2
+set rcx 135
+set rcy 311
+L_rf_s:
+getblock building cb rcx rcy
+jump L_rf_n strictEqual cb null
+set ii 0
+L_rf_i:
+lookup item it ii
+jump L_rf_n strictEqual it null
+setprop it cb 999999
+op add ii ii 1
+jump L_rf_i always 0 0
+L_rf_n:
+op add qi qi 1
+jump L_rf_q always 0 0
+
+L_sleep:
+wait 0
+jump L_poll always 0 0
+
+L_idle:
+stop

@@ -5,7 +5,7 @@ import os, pathlib, struct, subprocess, sys, zipfile, zlib
 
 SCRATCH = pathlib.Path(r"C:\Users\lliary\.gemini\antigravity\brain\c1aa2172-79bb-4c48-97d3-99b3874fd73c\scratch")
 REPO = pathlib.Path(r"D:\Develop\AtomicStates")
-WT = SCRATCH / "wt-harbor-archive"
+WT = SCRATCH / "wt-harbor-v2"
 DIST = REPO / "dist/AtomicStates-v3.12"
 OUT_DIR = DIST / "compact-latest"
 
