@@ -153,6 +153,12 @@ public class HarborMapBuilder extends ClientLauncher {
         return lb;
     }
 
+    static LightBuild addSceneLight(List<LogicLink> links, int x, int y) {
+        LightBuild lb = placeIlluminator(x, y, Team.sharded, 0xFFE0B280);
+        links.add(link("illuminator" + (links.size() + 1), lb.tile));
+        return lb;
+    }
+
     static String readScript(String name) {
         return scriptsDir.child(name).readString("UTF-8");
     }
@@ -214,12 +220,12 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("name", isWp ? "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港(世处版)" : "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港");
         tags.put("author", "Iliary & AtomicStates");
         tags.put("description",
-            "[#8abcd1]原子物态 · 避风港 v3.1（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
+            "[#8abcd1]原子物态 · 避风港 v3.2（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
             "· 西北 P1~P4：4 队 PvP 区（红2/紫3/蓝5/瘤6，宽滞回切队 + 单次本地特效）\n" +
             "· 东北 C1~C4：4 座单人独占隔离蓝图区（10~13 队，不可摧毁核心，异队建筑/单位自动清理）\n" +
             "· 西南 B1~B4 & W/E：公共研究舱（清场 15s 标红倒计时，光标悬停提示，左键点击可阻止，开关本地即时回弹）\n" +
-            "· 中央广场：全息规则控制台（清理多诺矿/活化多诺矿、黄队建筑血量 MAX、中央核心秒恢复、万能擦除最大 16×16、免电照明器）\n" +
-            "· 东南靶场（上下均分）：上=单位靶（固定/移动、32 单位 Marker 列表+载荷路由 DP 识别、黄金角群靶、滚动 DPS） | 下=自定义靶（左黄1/右红2，人机建筑进右切队、默认墙阵+射油点火）" +
+            "· 中央广场：全息规则控制台 + 环境光照灯 + 全场照明配置灯（统一配色/亮度/开关，留白夜间氛围）+ 万能擦除最大 16×16（格心对齐、禁擦 PvP/隔离区、清非玩家单位）\n" +
+            "· 东南靶场（上下均分）：上=单位靶（修改配置后点击【确认生效】统一应用，32 单位列表+载荷路由 DP 识别、原版/处理器P1 状态配置、黄金角群靶、滚动 DPS） | 下=自定义靶（左黄1/右红2，默认墙阵+射油点火）" +
             (isWp ? "\n[accent]世处替换版：0 静态 DP 地块，UTF-16 字符串 RLE 开局无损还原并支持万能擦除[]" : ""));
         return tags;
     }
@@ -808,19 +814,58 @@ public class HarborMapBuilder extends ClientLauncher {
         world.tile(218, 220).setBlock(yumuB, Team.sharded, 0);
         world.tile(230, 220).setBlock(yumuG, Team.sharded, 0);
 
-        // Open Glass Console Deck + 4 subtle corner illuminators so UI stays legible in dark ambient light!
+        // Open Glass Console Deck + dual HUB config lamps:
+        //   - hubAmbLight  (198,258): global ambient darkness/lighting tint (UNLINKED from sceneLightLinks)
+        //   - hubSceneLight(198,266): master color/brightness/toggle for all 40 atmospheric scene lamps
         setRim(194, 246, 254, 270, metal7);
         setFloorRect(194, 246, 254, 270, darkPanel1);
         LightBuild hubAmbLight = placeIlluminator(198, 258, Team.sharded, 0xFFFFFFFF);
-        placeIlluminator(202, 247, Team.sharded, 0xDCEEFF88);
-        placeIlluminator(252, 247, Team.sharded, 0xDCEEFF88);
-        placeIlluminator(202, 269, Team.sharded, 0xDCEEFF88);
-        placeIlluminator(252, 269, Team.sharded, 0xDCEEFF88);
+        List<LogicLink> sceneLightLinks = new ArrayList<>();
+        addSceneLight(sceneLightLinks, 198, 266); // illuminator1 = master config lamp
+        // HUB Console corners (4)
+        addSceneLight(sceneLightLinks, 202, 247);
+        addSceneLight(sceneLightLinks, 252, 247);
+        addSceneLight(sceneLightLinks, 202, 269);
+        addSceneLight(sceneLightLinks, 252, 269);
+        // HUB Sanctuary dais light pedestals (4)
+        addSceneLight(sceneLightLinks, 208, 208);
+        addSceneLight(sceneLightLinks, 240, 208);
+        addSceneLight(sceneLightLinks, 208, 240);
+        addSceneLight(sceneLightLinks, 240, 240);
+        // North Thermal & Doralia Wing (5)
+        addSceneLight(sceneLightLinks, 186, 325);
+        addSceneLight(sceneLightLinks, 217, 325);
+        addSceneLight(sceneLightLinks, 245, 302);
+        addSceneLight(sceneLightLinks, 221, 366);
+        addSceneLight(sceneLightLinks, 227, 366);
+        // West Harbor & East Pad (6)
+        addSceneLight(sceneLightLinks, 64, 203);
+        addSceneLight(sceneLightLinks, 64, 244);
+        addSceneLight(sceneLightLinks, 173, 228);
+        addSceneLight(sceneLightLinks, 274, 220);
+        addSceneLight(sceneLightLinks, 274, 228);
+        addSceneLight(sceneLightLinks, 430, 224);
+        // SW B1..B4 crossroads & coast (3)
+        addSceneLight(sceneLightLinks, 95, 95);
+        addSceneLight(sceneLightLinks, 18, 173);
+        addSceneLight(sceneLightLinks, 95, 18);
+        // NW PvP crossroads & toolbar sconces (3)
+        addSceneLight(sceneLightLinks, 95, 351);
+        addSceneLight(sceneLightLinks, 74, 272);
+        addSceneLight(sceneLightLinks, 118, 272);
+        // NE C1..C4 crossroads & walkways (3) — bay tint lamps stay UNLINKED!
+        addSceneLight(sceneLightLinks, 351, 351);
+        addSceneLight(sceneLightLinks, 274, 351);
+        addSceneLight(sceneLightLinks, 351, 274);
+        // Cardinal N & W coastal lighthouses (2)
+        addSceneLight(sceneLightLinks, 224, 430);
+        addSceneLight(sceneLightLinks, 18, 224);
+
         SwitchBuild swEcoBack    = placeSwitch(198, 254, Team.sharded, false);
         SwitchBuild swRestBack   = placeSwitch(198, 250, Team.sharded, false);
         SwitchBuild swEraserBack = placeSwitch(198, 246, Team.sharded, false);
 
-        // 9. South Official Blueprint Archive Gallery
+        // 9. South Official Blueprint Archive Gallery (6 atmospheric promenade lamps)
         setFloorRect(220, 22, 227, 170, metal7);
         for (int col = 0; col < 2; col++) {
             int gx0 = col == 0 ? 182 : 228;
@@ -834,12 +879,16 @@ public class HarborMapBuilder extends ClientLauncher {
                 world.tile(gx1, gy0).setFloor(metal12);
                 world.tile(gx0, gy1).setFloor(metal12);
                 world.tile(gx1, gy1).setFloor(metal12);
-                placeIlluminator(gx0 + 1, gy1 - 1, Team.sharded, 0xC0CEFF88);
-                placeIlluminator(gx1 - 1, gy1 - 1, Team.sharded, 0xC0CEFF88);
             }
         }
+        addSceneLight(sceneLightLinks, 220, 38);
+        addSceneLight(sceneLightLinks, 227, 76);
+        addSceneLight(sceneLightLinks, 220, 114);
+        addSceneLight(sceneLightLinks, 227, 152);
+        addSceneLight(sceneLightLinks, 220, 18);
+        addSceneLight(sceneLightLinks, 227, 18);
 
-        // 10. SE Equal 2-Way DP Weapon Firing Range v3.1 (276..427, 20..169)
+        // 10. SE Equal 2-Way DP Weapon Firing Range v3.2 (276..427, 20..169)
         setRim(276, 20, 427, 169, metal1);
         setBayFloorWithGrid(276, 20, 427, 169, darkPanel3, darkPanel2);
         setFloorRect(284, 20, 310, 169, metalFloor2);
@@ -863,9 +912,23 @@ public class HarborMapBuilder extends ClientLauncher {
         if (prTile.build instanceof PayloadRouterBuild prb) {
             prb.sorted = UnitTypes.fortress;
         }
-        // 2 subtle HUD edge illuminators so SE Unit Picker & DPS HUD stay legible in dark ambient light
-        placeIlluminator(280, 98, Team.sharded, 0xDCEEFF88);
-        placeIlluminator(315, 137, Team.sharded, 0xDCEEFF88);
+        // Player-editable micro-processor at (284, 146) for custom status effect (`set effect @status-xxx`)
+        Tile stProcTile = world.tile(284, 146);
+        stProcTile.setBlock(Blocks.microProcessor, Team.sharded, 0);
+        if (stProcTile.build instanceof LogicBuild slb) {
+            slb.updateCode(
+                "# 自定义靶标状态处理器: 改 effect 后点【确认生效】\n" +
+                "# 例: set effect @status-overclock / @status-dp-wither\n" +
+                "# 设为 null 则使用面板原版状态\n" +
+                "set effect null\n" +
+                "stop\n",
+                false, null);
+        }
+        // 4 atmospheric SE Range HUD & landmark lights (leaving downrange firing bays moody at night)
+        addSceneLight(sceneLightLinks, 280, 98);
+        addSceneLight(sceneLightLinks, 315, 137);
+        addSceneLight(sceneLightLinks, 351, 94);
+        addSceneLight(sceneLightLinks, 379, 24);
 
         // Pre-seed Bottom-Right default wall array (y=58..80) + 7x7 tar patch (x=376..382, y=34..40)
         for (int wy = 58; wy <= 78; wy += 2) {
@@ -912,6 +975,11 @@ public class HarborMapBuilder extends ClientLauncher {
         placeWp(10, 2, Team.sharded, readScript("harbor-eraser-wp.mlog"), List.of(
             link("cell1", world.tile(9, 2)),
             link("switch1", swEraserBack.tile)
+        ));
+        placeWp(11, 3, Team.sharded, readScript("harbor-lighting-wp.mlog"), sceneLightLinks);
+        placeWp(12, 3, Team.sharded, readScript("harbor-range-status-wp.mlog"), List.of(
+            link("cell1", world.tile(7, 3)),
+            link("processor1", stProcTile)
         ));
 
         // 4x Parallel Doralia Ore & Activated Doralia Purge Band WPs (shared ecoCell at (3,2))
@@ -1125,7 +1193,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeRestoreBandWps(allRuns, true, "WP");
             saveCurrentMap(outWp, true);
 
-            System.out.println("HARBOR v3.1 MAP BUILD COMPLETE!");
+            System.out.println("HARBOR v3.2 MAP BUILD COMPLETE!");
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();
