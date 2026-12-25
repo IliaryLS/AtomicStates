@@ -1,11 +1,13 @@
-# Atomic States Harbor v3.1 - SE Equal 2-Way Firing Range Controller (IDs 5000..5199)
+# Atomic States Harbor v3.3 - SE Equal 2-Way Firing Range Controller (IDs 5000..5199)
 # Links:
 #   switch1..switch4: Backup edge-triggered switches (mode / swarm / full reset / custom array reset)
 #   router1:          @payload-router at (284,152) — detects ANY vanilla or DP UnitType via @flying!
 #   cell1:            world-cell at (7,3) holding 20-slot 0.25s rolling DPS ring buffer
+#                     slots 20..22: status WP handshake | slots 23..25: Ping numeric input (数量/间隔)
+# Dynamic/static markers (5000..5147) are owned & pre-created by harbor-markers-wp.mlog on tick 0.
 # Features:
-#   - Equal Top Half (y=96..169): Unit Target Range (fixed/moving cycle, Golden-Angle swarm, DPS HUD,
-#     AND 4-page × 8-unit clickable Marker UI Unit Picker List covering 16 vanilla + 16 DP units!)
+#   - Equal Top Half (y=96..169): Unit Target Range (fixed/moving cycle, Golden-Angle swarm, Current/Avg/Peak DPS HUD,
+#     AND 4-page × 8-unit clickable Marker UI Unit Picker List with real TextureMarker sprite badges!)
 #   - Equal Bottom Half (y=20..93): Merged Custom Target Bay (left=Team 1, right=Team 2 default wall+tar array)
 #   - Shooting 7x7 tar patch (375..383, 33..41) auto-ignites fire (3s cooldown)
 #   - Full client-side visual switch bounceback + sync + cursor-hover disarm + drawLayer 82..87
@@ -23,127 +25,14 @@ op add si si 1
 jump L_sw_init always 0 0
 
 L_cell_init:
-jump L_ui_init equal @client 1
-jump L_ui_init strictEqual cell1 null
+jump L_vars equal @client 1
+jump L_vars strictEqual cell1 null
 set ci 0
 L_ci_l:
-jump L_ui_init greaterThanEq ci 23
+jump L_vars greaterThanEq ci 26
 write 0 cell1 ci
 op add ci ci 1
 jump L_ci_l always 0 0
-
-# --- Lane 1 Control Panel dynamic markers (static backdrop/borders/labels/5002/5022/5011/5013 owned by harbor-markers-wp.mlog) ---
-L_ui_init:
-makemarker text 5001 294.5 153.0 true
-print "[gray]靶模式: 关"
-setmarker flushText 5001 0 0 0
-setmarker fontSize 5001 0.9 0 0
-setmarker drawLayer 5001 87 0 0
-
-makemarker text 5003 301.0 149.6 true
-print "[#8abcd1]单位: fortress"
-setmarker flushText 5003 0 0 0
-setmarker fontSize 5003 0.85 0 0
-setmarker drawLayer 5003 87 0 0
-
-makemarker text 5004 301.0 146.3 true
-print "[#ff9a52]黄金角群靶: 关"
-setmarker flushText 5004 0 0 0
-setmarker fontSize 5004 0.88 0 0
-setmarker drawLayer 5004 87 0 0
-
-makemarker text 5016 298.0 143.1 true
-print "8"
-setmarker flushText 5016 0 0 0
-setmarker fontSize 5016 0.95 0 0
-setmarker drawLayer 5016 87 0 0
-
-makemarker text 5025 298.0 140.3 true
-print "3"
-setmarker flushText 5025 0 0 0
-setmarker fontSize 5025 0.95 0 0
-setmarker drawLayer 5025 87 0 0
-
-makemarker text 5027 309.5 141.7 true
-print "[#60dc8c]确认生效"
-setmarker flushText 5027 0 0 0
-setmarker fontSize 5027 0.95 0 0
-setmarker drawLayer 5027 87 0 0
-
-# --- Live DPS Telemetry HUD dynamic markers ---
-makemarker text 5020 288.0 135.0 true
-print "[#8abcd1]窗口:1.0s"
-setmarker flushText 5020 0 0 0
-setmarker fontSize 5020 0.85 0 0
-setmarker drawLayer 5020 87 0 0
-
-makemarker text 5021 299.5 135.0 true
-print "[#ffd37f]量程:5k"
-setmarker flushText 5021 0 0 0
-setmarker fontSize 5021 0.85 0 0
-setmarker drawLayer 5021 87 0 0
-
-set bbi 0
-L_mk_bars:
-jump L_mk_bar_done greaterThanEq bbi 3
-op add bmid 5055 bbi
-op mul bby bbi -2.8
-op add bby bby 128.2
-set bcol %60dc8cff
-jump L_mb_c equal bbi 0
-set bcol %ffa048ff
-jump L_mb_c equal bbi 1
-set bcol %f25555ff
-L_mb_c:
-makemarker line bmid 0 0 true
-setmarker posi bmid 0 284 bby
-setmarker posi bmid 1 284.1 bby
-setmarker color bmid bcol 0 0
-setmarker stroke bmid 6.8 0 0
-setmarker outline bmid 0 0 0
-setmarker drawLayer bmid 85.5 0 0
-op add bbi bbi 1
-jump L_mk_bars always 0 0
-L_mk_bar_done:
-
-makemarker text 5058 298.5 131.6 true
-print "[#ffb6c1]DPS 遥测[] | 存活:0 击杀:0"
-setmarker flushText 5058 0 0 0
-setmarker fontSize 5058 1.0 0 0
-setmarker drawLayer 5058 87 0 0
-
-makemarker text 5059 298.5 119.5 true
-print "[#60dc8c]当前:0[] | [#ffa048]峰值:0[] | [#8abcd1]累计:0"
-setmarker flushText 5059 0 0 0
-setmarker fontSize 5059 0.9 0 0
-setmarker drawLayer 5059 87 0 0
-
-# --- Marker UI Unit Picker List title (arrows/frame owned by harbor-markers-wp.mlog) ---
-makemarker text 5106 298.5 114.6 true
-print "[#8abcd1]选单位 1/4: 原版经典"
-setmarker flushText 5106 0 0 0
-setmarker fontSize 5106 0.85 0 0
-setmarker drawLayer 5106 87 0 0
-
-# Create 8 unit chip text markers (2 cols x 4 rows: x=290.5 / 306.5, y=111.4, 108.2, 105.0, 101.8)
-set chi 0
-L_mk_chips:
-jump L_vars greaterThanEq chi 8
-op mod cc chi 2
-op div cr chi 2
-op floor cr cr 0
-op mul cx cc 16
-op add cx cx 290.5
-op mul cy cr -3.2
-op add cy cy 111.4
-op add cid 5108 chi
-makemarker text cid cx cy true
-print "-"
-setmarker flushText cid 0 0 0
-setmarker fontSize cid 0.84 0 0
-setmarker drawLayer cid 87 0 0
-op add chi chi 1
-jump L_mk_chips always 0 0
 
 # --- State variables (pending config vs active runtime config) ---
 L_vars:
@@ -158,6 +47,7 @@ set dirty 0
 set prevDirty -1
 set cfmSeq 0
 set rstSeq 0
+set lastPingNumSeq 0
 set winIdx 2
 set scaleIdx 2
 set pickerPage 0
@@ -171,12 +61,15 @@ set respawnAt 0
 set curBucketDmg 0
 set ringIdx 0
 set curDps 0
+set avgDps 0
 set peakDps 0
 set totalDmg 0
+set dmgStartTick 0
+set lastDmgTick 0
+set runTicks 0
+set dmgActiveTicks 0
 set oneShotCnt 0
 set aliveCnt 0
-set lastMaxHp 0
-set lastHpSum 0
 set lastSample @tick
 set lastUiTick 0
 set lastTarTick 0
@@ -190,6 +83,7 @@ set prevScaleIdx -1
 set prevSelName ""
 set prevPage -1
 set prevSelIdx -1
+wait 0.1
 
 # ================= MAIN LOOP =================
 L_poll:
@@ -218,10 +112,28 @@ set reqRespawn 0
 set reqConfirm 0
 set reqClearPeak 0
 
-# Poll status WP dirty flag (cell1 slot 22) so [确认生效] highlights on status edits
+# Poll status WP dirty flag (cell1 slot 22) & Ping numeric input (slots 23..25)
 jump L_r_router strictEqual cell1 null
 read sDirty cell1 22
-jump L_r_router notEqual sDirty 1
+jump L_r_pnum notEqual sDirty 1
+set dirty 1
+L_r_pnum:
+read pSeq cell1 23
+jump L_r_router equal pSeq lastPingNumSeq
+set lastPingNumSeq pSeq
+read pKind cell1 24
+read pVal cell1 25
+jump L_rp_gap equal pKind 2
+jump L_r_router notEqual pKind 1
+op floor swarmN pVal 0
+op max swarmN swarmN 1
+op min swarmN swarmN 20
+set dirty 1
+jump L_r_router always 0 0
+L_rp_gap:
+op floor swarmGap pVal 0
+op max swarmGap swarmGap 1
+op min swarmGap swarmGap 8
 set dirty 1
 
 # --- SERVER: 1. Read payload-router (router1) ONLY when @config changes (deferred until Confirm!) ---
@@ -485,18 +397,8 @@ jump L_t_loop always 0 0
 # --- SERVER: 4. Execute Requests ---
 L_exec:
 jump L_chk_cp equal reqClearPeak 0
-set peakDps 0
-set totalDmg 0
-set oneShotCnt 0
-set curBucketDmg 0
-set curDps 0
-jump L_chk_cp strictEqual cell1 null
-set ci 0
-L_cp_l:
-jump L_chk_cp greaterThanEq ci 20
-write 0 cell1 ci
-op add ci ci 1
-jump L_cp_l always 0 0
+set retCd 0
+jump L_sub_clr_dps always 0 0
 
 L_chk_cp:
 jump L_chk_ts equal reqCycleMode 0
@@ -527,6 +429,9 @@ set actSwarmN swarmN
 set actSwarmGap swarmGap
 set dirty 0
 set reqRespawn 1
+set retCd 1
+jump L_sub_clr_dps always 0 0
+L_cd_r1:
 op add cfmSeq cfmSeq 1
 jump L_chk_resp strictEqual cell1 null
 write cfmSeq cell1 20
@@ -625,19 +530,9 @@ write 0 cell1 22
 L_rs_cell:
 set movU null
 set respawnAt 0
-set peakDps 0
-set totalDmg 0
-set oneShotCnt 0
-set curBucketDmg 0
-set curDps 0
-jump L_rst_clr strictEqual cell1 null
-set ci 0
-L_rc_l:
-jump L_rst_clr greaterThanEq ci 20
-write 0 cell1 ci
-op add ci ci 1
-jump L_rc_l always 0 0
-L_rst_clr:
+set retCd 2
+jump L_sub_clr_dps always 0 0
+L_cd_r2:
 fetch unitCount uc @crux 0 0
 set ui 0
 L_ru_l:
@@ -745,8 +640,6 @@ jump L_rc_r1 always 0 0
 # --- SERVER: 5. Survive-Hit Heal-to-Full DPS Accounting & Target Driving (y=96..169) ---
 L_drive:
 set aliveCnt 0
-set lastMaxHp 0
-set lastHpSum 0
 fetch unitCount uc @crux 0 0
 set ui 0
 L_h_loop:
@@ -764,15 +657,17 @@ jump L_h_n greaterThan uy 169
 op add aliveCnt aliveCnt 1
 sensor dh cu @health
 sensor dm cu @maxHealth
-set lastMaxHp dm
 op sub lost dm dh
-jump L_h_noheal lessThanEq lost 0.001
+jump L_h_n lessThanEq lost 0.001
+jump L_h_ds_ok notEqual dmgStartTick 0
+set dmgStartTick @tick
+set runTicks 0
+set dmgActiveTicks 0
+L_h_ds_ok:
+set lastDmgTick @tick
 op add curBucketDmg curBucketDmg lost
 op add totalDmg totalDmg lost
 setprop @health cu dm
-set dh dm
-L_h_noheal:
-op add lastHpSum lastHpSum dh
 L_h_n:
 op add ui ui 1
 jump L_h_loop always 0 0
@@ -849,6 +744,7 @@ jump L_win_ok equal winIdx 3
 set winSlots 20
 set winSec 5.0
 L_win_ok:
+set curDmgNow curBucketDmg
 jump L_ring_nocell strictEqual cell1 null
 write curBucketDmg cell1 ringIdx
 set sumDmg 0
@@ -867,10 +763,28 @@ op add ringIdx ringIdx 1
 op mod ringIdx ringIdx 20
 set curBucketDmg 0
 op div curDps sumDmg winSec
-jump L_pk_chk always 0 0
+jump L_avg_start always 0 0
 L_ring_nocell:
 op mul curDps curBucketDmg 4
 set curBucketDmg 0
+L_avg_start:
+# Average DPS over active firing time (freezes cleanly after 3s idle with no tail dilution!)
+jump L_avg_zero equal dmgStartTick 0
+op sub idleT @tick lastDmgTick
+jump L_avg_idle greaterThan idleT 180
+op add runTicks runTicks dticks
+jump L_avg_calc lessThanEq curDmgNow 0
+op max dmgActiveTicks runTicks 15
+jump L_avg_calc always 0 0
+L_avg_idle:
+set runTicks dmgActiveTicks
+L_avg_calc:
+op max aTicks runTicks 15
+op div aSec aTicks 60
+op div avgDps totalDmg aSec
+jump L_pk_chk always 0 0
+L_avg_zero:
+set avgDps 0
 L_pk_chk:
 jump L_sync_srv lessThanEq curDps peakDps
 set peakDps curDps
@@ -888,14 +802,14 @@ sync winIdx
 sync scaleIdx
 sync pickerPage
 sync selIdx
+sync selUnit
 sync selName
 sync curDps
+sync avgDps
 sync peakDps
 sync totalDmg
 sync oneShotCnt
 sync aliveCnt
-sync lastMaxHp
-sync lastHpSum
 
 # ================= CLIENT + SERVER RENDER =================
 L_client_render:
@@ -927,9 +841,10 @@ setmarker flushText 5004 0 0 0
 L_cr_unit:
 jump L_cr_sn strictEqual selName prevSelName
 set prevSelName selName
-print "[#8abcd1]单位: "
+print "[#8abcd1]"
 print selName
 setmarker flushText 5003 0 0 0
+setmarker texture 5028 0 selUnit 0
 
 L_cr_sn:
 jump L_cr_sg equal swarmN prevSwarmN
@@ -1037,6 +952,8 @@ op add luIdx luIdx rci
 set retLu 1
 jump L_lookup_unit always 0 0
 L_lu_r1:
+op add iid 5140 rci
+setmarker texture iid 0 luObj 0
 op add cid 5108 rci
 jump L_rc_hi equal luIdx selIdx
 print "[white]"
@@ -1081,28 +998,24 @@ op max blen blen 0.1
 op add bx1 284 blen
 setmarker posi 5055 1 bx1 128.2
 
+op div afrac avgDps scaleMax
+op min afrac afrac 1
+op max afrac afrac 0
+op mul alen afrac 29
+op max alen alen 0.1
+op add ax1 284 alen
+setmarker posi 5056 1 ax1 125.4
+
 op div pfrac peakDps scaleMax
 op min pfrac pfrac 1
 op max pfrac pfrac 0
 op mul plen pfrac 29
 op max plen plen 0.1
 op add px1 284 plen
-setmarker posi 5056 1 px1 125.4
-
-set hfrac 0
-jump L_hp_z lessThanEq lastMaxHp 0
-op mul totMax lastMaxHp aliveCnt
-jump L_hp_z lessThanEq totMax 0
-op div hfrac lastHpSum totMax
-op min hfrac hfrac 1
-op max hfrac hfrac 0
-L_hp_z:
-op mul hlen hfrac 29
-op max hlen hlen 0.1
-op add hx1 284 hlen
-setmarker posi 5057 1 hx1 122.6
+setmarker posi 5057 1 px1 122.6
 
 op floor rCur curDps 0
+op floor rAvg avgDps 0
 op floor rPeak peakDps 0
 op floor rTot totalDmg 0
 op floor rShot oneShotCnt 0
@@ -1113,17 +1026,43 @@ print " 一击死:"
 print rShot
 setmarker flushText 5058 0 0 0
 
-print "[#60dc8c]当前:"
+print "[#60dc8c]现:"
 print rCur
-print "[] | [#ffa048]峰值:"
+print "[] [#ffd37f]均:"
+print rAvg
+print "[] [#ffa048]峰:"
 print rPeak
-print "[] | [#8abcd1]累计:"
+print "[] [#8abcd1]累:"
 print rTot
 setmarker flushText 5059 0 0 0
 
 L_sleep:
 wait 0
 jump L_poll always 0 0
+
+# --- Shared DPS Stats Reset Subroutine ---
+L_sub_clr_dps:
+set avgDps 0
+set peakDps 0
+set totalDmg 0
+set dmgStartTick 0
+set lastDmgTick 0
+set runTicks 0
+set dmgActiveTicks 0
+set oneShotCnt 0
+set curBucketDmg 0
+set curDps 0
+jump L_cd_ret strictEqual cell1 null
+set ci 0
+L_cd_l:
+jump L_cd_ret greaterThanEq ci 20
+write 0 cell1 ci
+op add ci ci 1
+jump L_cd_l always 0 0
+L_cd_ret:
+jump L_chk_cp equal retCd 0
+jump L_cd_r1 equal retCd 1
+jump L_cd_r2 always 0 0
 
 # --- Shared Golden-Angle Sunflower Swarm Spawner (137.507764 deg, r = actSwarmGap * sqrt(i)) ---
 L_sub_spawn_swarm:
