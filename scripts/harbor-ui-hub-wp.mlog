@@ -1,4 +1,4 @@
-# Atomic States Harbor v3.0 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
+# Atomic States Harbor v3.3 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
 # Links:
 #   illuminator1: HUB ambient light controller
 #   cell1:        Ecology gate memory cell (slot 0 = 0/1)
@@ -6,6 +6,7 @@
 #   switch2:      Edge-triggered backup restore for HUB plaza & S gallery frames
 #   cell2:        Shared eraserCell (slot 5 = armedCount, read-only here!)
 # Runs on BOTH Server & Client (server-authoritative state + sync + client local rules/reticle/UI).
+# Static frame (2000..2005) is owned by harbor-markers-wp.mlog (created on tick 0).
 # DrawLayers: backdrop=82, border=84, reticle=85.5, text/buttons=87 (ALL below flyingUnitLow=90 & effect=110).
 setrate 1000
 
@@ -44,6 +45,9 @@ set p8 1.0
 set p9 1.0
 set p10 64
 set lastUiTick 0
+set lastPingPx -999
+set lastPingPy -999
+set lastPingPt null
 set lastAmbCol -1
 set ambMode 0
 set ambPct 0
@@ -75,57 +79,10 @@ set prevAmbG ambG
 set prevAmbB ambB
 set prevAmbA ambA
 
-# --- Build Holographic UI Console Backdrop & Frame (2000..2005) ---
-makemarker quad 2000 0 0 true
-setmarker posi 2000 0 203 247.5
-setmarker posi 2000 1 251 247.5
-setmarker posi 2000 2 251 268.5
-setmarker posi 2000 3 203 268.5
-setmarker color 2000 %121824d8 0 0
-setmarker drawLayer 2000 82 0 0
-
-makemarker line 2001 0 0 true
-setmarker posi 2001 0 203 247.5
-setmarker posi 2001 1 251 247.5
-setmarker color 2001 %8abcd1cc 0 0
-setmarker stroke 2001 1.8 0 0
-setmarker outline 2001 0 0 0
-setmarker drawLayer 2001 84 0 0
-
-makemarker line 2002 0 0 true
-setmarker posi 2002 0 251 247.5
-setmarker posi 2002 1 251 268.5
-setmarker color 2002 %8abcd1cc 0 0
-setmarker stroke 2002 1.8 0 0
-setmarker outline 2002 0 0 0
-setmarker drawLayer 2002 84 0 0
-
-makemarker line 2003 0 0 true
-setmarker posi 2003 0 251 268.5
-setmarker posi 2003 1 203 268.5
-setmarker color 2003 %8abcd1cc 0 0
-setmarker stroke 2003 1.8 0 0
-setmarker outline 2003 0 0 0
-setmarker drawLayer 2003 84 0 0
-
-makemarker line 2004 0 0 true
-setmarker posi 2004 0 203 268.5
-setmarker posi 2004 1 203 247.5
-setmarker color 2004 %8abcd1cc 0 0
-setmarker stroke 2004 1.8 0 0
-setmarker outline 2004 0 0 0
-setmarker drawLayer 2004 84 0 0
-
-makemarker text 2005 227 267.3 true
-print "[#8abcd1]避风港 · 全息规则控制台[]  (准星指向按钮左键点击，悬停自动缴械)"
-setmarker flushText 2005 0 0 0
-setmarker fontSize 2005 1.15 0 0
-setmarker drawLayer 2005 87 0 0
-
-# Static row labels (2010..2020)
+# Static row labels (2010..2020) — backdrop 2000..2005 owned by harbor-markers-wp.mlog
 set rIdx 0
 L_mk_labels:
-jump L_mk_team_chips greaterThanEq rIdx 11
+jump L_mk_amb_lbl greaterThanEq rIdx 11
 op div colIdx rIdx 6
 op floor colIdx colIdx 0
 op mod rowIdx rIdx 6
@@ -211,7 +168,8 @@ setmarker drawLayer midV 87 0 0
 op add rIdx rIdx 1
 jump L_mk_labels always 0 0
 
-# Ambient light status text in Right Col Row 5 (2075)
+# Ambient light status text in Right Col Row 5 (2075) — fixed: reachable label!
+L_mk_amb_lbl:
 makemarker text 2075 239 251.6 true
 print "[#80e8ff]光影: 常亮(关)"
 setmarker flushText 2075 0 0 0
@@ -219,7 +177,6 @@ setmarker fontSize 2075 0.9 0 0
 setmarker drawLayer 2075 87 0 0
 
 # Team selector chips (2080..2086) at y=265.2
-L_mk_team_chips:
 makemarker text 2080 206.5 265.2 true
 print "全部"
 setmarker flushText 2080 0 0 0
@@ -306,6 +263,7 @@ set needRefresh 1
 set needApplyRules 1
 set needEcoSync 0
 set needRestore 0
+wait 0.1
 
 # ================= MAIN LOOP =================
 L_poll:
@@ -394,35 +352,169 @@ jump L_scan_players equal s2 0
 control enabled switch2 0 0 0 0
 set needRestore 1
 
-# --- SERVER: 3. Scan players for hover disarm & UI clicks ---
+# --- SERVER: 3. Scan players for Ping numeric input, hover disarm & UI clicks ---
 L_scan_players:
-set ti 0
-L_t_loop:
-jump L_do_actions greaterThanEq ti 9
+set seenPrevPing 0
 set tval 1
-jump L_tv_ok equal ti 0
-set tval 2
-jump L_tv_ok equal ti 1
-set tval 3
-jump L_tv_ok equal ti 2
-set tval 5
-jump L_tv_ok equal ti 3
-set tval 6
-jump L_tv_ok equal ti 4
-set tval 10
-jump L_tv_ok equal ti 5
-set tval 11
-jump L_tv_ok equal ti 6
-set tval 12
-jump L_tv_ok equal ti 7
-set tval 13
-L_tv_ok:
+L_t_loop:
+jump L_do_actions greaterThan tval 13
+jump L_t_next equal tval 4
+jump L_t_next equal tval 7
+jump L_t_next equal tval 8
+jump L_t_next equal tval 9
 fetch playerCount pc tval 0 0
 set pi 0
 L_p_loop:
 jump L_t_next greaterThanEq pi pc
 fetch player pu tval pi 0
 jump L_p_next strictEqual pu null
+
+# Check Ping direct numeric input on HUB parameter rows (203..251, 250.5..263.8)
+sensor ppx pu @pingX
+jump L_p_hover strictEqual ppx null
+sensor ppy pu @pingY
+jump L_p_hover lessThan ppx 203
+jump L_p_hover greaterThan ppx 251
+jump L_p_hover lessThan ppy 250.5
+jump L_p_hover greaterThan ppy 263.8
+sensor ppt pu @pingText
+jump L_p_hover strictEqual ppt null
+jump L_p_newping notEqual ppx lastPingPx
+jump L_p_newping notEqual ppy lastPingPy
+jump L_p_sameping strictEqual ppt lastPingPt
+jump L_p_newping always 0 0
+L_p_sameping:
+set seenPrevPing 1
+jump L_p_hover always 0 0
+L_p_newping:
+set colHit 0
+jump L_pc_ok lessThan ppx 227.5
+set colHit 1
+L_pc_ok:
+op sub rowF 263.7 ppy
+op div rowF rowF 2.2
+op floor rowHit rowF 0
+jump L_p_hover lessThan rowHit 0
+jump L_p_hover greaterThan rowHit 5
+op mul idxHit colHit 6
+op add idxHit idxHit rowHit
+jump L_p_hover greaterThanEq idxHit 11
+set lastPingPx ppx
+set lastPingPy ppy
+set lastPingPt ppt
+set seenPrevPing 1
+# Special shortcut: "max"/"MAX" on Sharded blockHealth
+jump L_pn_parse notEqual idxHit 0
+jump L_pn_parse notEqual selTeam 1
+jump L_p0_max strictEqual ppt "max"
+jump L_p0_max strictEqual ppt "MAX"
+jump L_pn_parse always 0 0
+L_p0_max:
+set shardedBh 1000000000
+set needApplyRules 1
+set needRefresh 1
+effect placeBlock ppx ppy 1.3 %ffd37f
+jump L_p_hover always 0 0
+L_pn_parse:
+sensor plen ppt @size
+set pval 0
+set hasDig 0
+set inFrac 0
+set fracMul 0.1
+set pi2 0
+L_pn_l:
+jump L_pn_done greaterThanEq pi2 plen
+read ch ppt pi2
+op add pi2 pi2 1
+jump L_pn_sp equal ch 32
+jump L_pn_dot equal ch 46
+jump L_p_hover lessThan ch 48
+jump L_p_hover greaterThan ch 57
+op sub dig ch 48
+set hasDig 1
+jump L_pn_frac equal inFrac 1
+op mul pval pval 10
+op add pval pval dig
+jump L_pn_l always 0 0
+L_pn_frac:
+op mul fd dig fracMul
+op add pval pval fd
+op mul fracMul fracMul 0.1
+jump L_pn_l always 0 0
+L_pn_dot:
+jump L_p_hover equal inFrac 1
+set inFrac 1
+jump L_pn_l always 0 0
+L_pn_sp:
+jump L_pn_l equal hasDig 0
+L_pn_done:
+jump L_p_hover equal hasDig 0
+effect placeBlock ppx ppy 1.3 %ffd37f
+jump L_pp0 equal idxHit 0
+jump L_pp1 equal idxHit 1
+jump L_pp2 equal idxHit 2
+jump L_pp3 equal idxHit 3
+jump L_pp4 equal idxHit 4
+jump L_pp5 equal idxHit 5
+jump L_pp6 equal idxHit 6
+jump L_pp7 equal idxHit 7
+jump L_pp8 equal idxHit 8
+jump L_pp9 equal idxHit 9
+op floor p10 pval 0
+op max p10 p10 0
+op min p10 p10 500
+jump L_pp_done always 0 0
+L_pp0:
+jump L_pp0_sh equal selTeam 1
+op max p0 pval 0.1
+op min p0 p0 1000
+jump L_pp_done always 0 0
+L_pp0_sh:
+op max shardedBh pval 0.1
+op min shardedBh shardedBh 1000000000
+jump L_pp_done lessThan shardedBh 100000000
+set shardedBh 1000000000
+jump L_pp_done always 0 0
+L_pp1:
+op max p1 pval 0
+op min p1 p1 1000
+jump L_pp_done always 0 0
+L_pp2:
+op max p2 pval 0.1
+op min p2 p2 100
+jump L_pp_done always 0 0
+L_pp3:
+op max p3 pval 0.1
+op min p3 p3 1000
+jump L_pp_done always 0 0
+L_pp4:
+op max p4 pval 0
+op min p4 p4 1000
+jump L_pp_done always 0 0
+L_pp5:
+op max p5 pval 0.1
+op min p5 p5 100
+jump L_pp_done always 0 0
+L_pp6:
+op max p6 pval 0
+op min p6 p6 100
+jump L_pp_done always 0 0
+L_pp7:
+op max p7 pval 0.1
+op min p7 p7 100
+jump L_pp_done always 0 0
+L_pp8:
+op max p8 pval 0
+op min p8 p8 1000
+jump L_pp_done always 0 0
+L_pp9:
+op max p9 pval 0
+op min p9 p9 100
+L_pp_done:
+set needApplyRules 1
+set needRefresh 1
+
+L_p_hover:
 sensor sx pu @shootX
 sensor sy pu @shootY
 jump L_p_next lessThan sx 202
@@ -696,11 +788,14 @@ L_p_next:
 op add pi pi 1
 jump L_p_loop always 0 0
 L_t_next:
-op add ti ti 1
+op add tval tval 1
 jump L_t_loop always 0 0
 
 # --- SERVER: 4. Execute Deferred Actions ---
 L_do_actions:
+jump L_da_go equal seenPrevPing 1
+set lastPingPt null
+L_da_go:
 jump L_chk_restore equal needEcoSync 0
 set needEcoSync 0
 set needRefresh 1
@@ -917,27 +1012,13 @@ setrule solarMultiplier p8 0 0 0 0
 setrule dragMultiplier p9 0 0 0 0
 setrule unitCap p10 0 0 0 0
 
-set ti 0
-L_ar_loop:
-jump L_chk_refresh greaterThanEq ti 9
 set tval 1
-jump L_arv_ok equal ti 0
-set tval 2
-jump L_arv_ok equal ti 1
-set tval 3
-jump L_arv_ok equal ti 2
-set tval 5
-jump L_arv_ok equal ti 3
-set tval 6
-jump L_arv_ok equal ti 4
-set tval 10
-jump L_arv_ok equal ti 5
-set tval 11
-jump L_arv_ok equal ti 6
-set tval 12
-jump L_arv_ok equal ti 7
-set tval 13
-L_arv_ok:
+L_ar_loop:
+jump L_chk_refresh greaterThan tval 13
+jump L_ar_next equal tval 4
+jump L_ar_next equal tval 7
+jump L_ar_next equal tval 8
+jump L_ar_next equal tval 9
 jump L_ar_apply equal selTeam 0
 jump L_ar_iso equal selTeam 10
 jump L_ar_next notEqual tval selTeam
@@ -960,7 +1041,7 @@ setrule unitBuildSpeed p5 tval 0 0 0
 setrule unitCost p6 tval 0 0 0
 setrule unitMineSpeed p7 tval 0 0 0
 L_ar_next:
-op add ti ti 1
+op add tval tval 1
 jump L_ar_loop always 0 0
 
 L_chk_refresh:
