@@ -33,6 +33,9 @@ setmarker drawLayer 4003 87 0 0
 
 set coreTier 1
 set lastUiTick 0
+set lastPingPx -999
+set lastPingPy -999
+set lastPingPt null
 set prevLocalTeam -1
 set lastTeamFxTick 0
 
@@ -96,6 +99,7 @@ effect placeBlock sx sy 1.5 %ffb6c1
 set reqReset 1
 
 L_team_scan:
+set seenPrevPing 0
 set ti 0
 L_t_loop:
 jump L_exec greaterThanEq ti 5
@@ -119,7 +123,46 @@ sensor px pu @x
 sensor py pu @y
 sensor pt pu @team
 
+# Ping core tier input on [切换核心规格] (106..118, 269.5..274.5): 1..3
+sensor ppx pu @pingX
+jump L_p_tb_clk strictEqual ppx null
+sensor ppy pu @pingY
+jump L_p_tb_clk lessThan ppx 106
+jump L_p_tb_clk greaterThan ppx 118
+jump L_p_tb_clk lessThan ppy 269.5
+jump L_p_tb_clk greaterThan ppy 274.5
+sensor ppt pu @pingText
+jump L_p_tb_clk strictEqual ppt null
+jump L_pp_new notEqual ppx lastPingPx
+jump L_pp_new notEqual ppy lastPingPy
+jump L_pp_same strictEqual ppt lastPingPt
+jump L_pp_new always 0 0
+L_pp_same:
+set seenPrevPing 1
+jump L_p_tb_clk always 0 0
+L_pp_new:
+set lastPingPx ppx
+set lastPingPy ppy
+set lastPingPt ppt
+set seenPrevPing 1
+jump L_pp_t0 strictEqual ppt "1"
+jump L_pp_t1 strictEqual ppt "2"
+jump L_pp_t2 strictEqual ppt "3"
+jump L_p_tb_clk always 0 0
+L_pp_t0:
+set coreTier 0
+jump L_pp_go always 0 0
+L_pp_t1:
+set coreTier 1
+jump L_pp_go always 0 0
+L_pp_t2:
+set coreTier 2
+L_pp_go:
+set reqRebuild 1
+effect placeBlock 112 272 1.4 %ffd37f
+
 # Toolbar hover disarm & click detection (y=269.5..274.5, x=73..119)
+L_p_tb_clk:
 sensor sx pu @shootX
 sensor sy pu @shootY
 jump L_chk_zone lessThan sx 73
@@ -208,6 +251,9 @@ op add ti ti 1
 jump L_t_loop always 0 0
 
 L_exec:
+jump L_ex_go equal seenPrevPing 1
+set lastPingPt null
+L_ex_go:
 jump L_chk_rst equal reqCycle 0
 op add coreTier coreTier 1
 op mod coreTier coreTier 3

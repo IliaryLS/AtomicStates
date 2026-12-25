@@ -1,4 +1,5 @@
-# Atomic States Harbor v3.3 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
+# Atomic States Harbor v3.4 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
+# Static frame (2000..2005), team chips (2080..2086), action buttons (2090..2094) & reticle (2095) owned by harbor-markers-wp.mlog.
 # Links:
 #   illuminator1: HUB ambient light controller
 #   cell1:        Ecology gate memory cell (slot 0 = 0/1)
@@ -176,89 +177,6 @@ setmarker flushText 2075 0 0 0
 setmarker fontSize 2075 0.9 0 0
 setmarker drawLayer 2075 87 0 0
 
-# Team selector chips (2080..2086) at y=265.2
-makemarker text 2080 206.5 265.2 true
-print "全部"
-setmarker flushText 2080 0 0 0
-setmarker fontSize 2080 0.85 0 0
-setmarker drawLayer 2080 87 0 0
-
-makemarker text 2081 212.5 265.2 true
-print "黄1"
-setmarker flushText 2081 0 0 0
-setmarker fontSize 2081 0.85 0 0
-setmarker drawLayer 2081 87 0 0
-
-makemarker text 2082 218 265.2 true
-print "红2"
-setmarker flushText 2082 0 0 0
-setmarker fontSize 2082 0.85 0 0
-setmarker drawLayer 2082 87 0 0
-
-makemarker text 2083 223.5 265.2 true
-print "紫3"
-setmarker flushText 2083 0 0 0
-setmarker fontSize 2083 0.85 0 0
-setmarker drawLayer 2083 87 0 0
-
-makemarker text 2084 229 265.2 true
-print "蓝5"
-setmarker flushText 2084 0 0 0
-setmarker fontSize 2084 0.85 0 0
-setmarker drawLayer 2084 87 0 0
-
-makemarker text 2085 234.5 265.2 true
-print "瘤6"
-setmarker flushText 2085 0 0 0
-setmarker fontSize 2085 0.85 0 0
-setmarker drawLayer 2085 87 0 0
-
-makemarker text 2086 243 265.2 true
-print "孤10~13"
-setmarker flushText 2086 0 0 0
-setmarker fontSize 2086 0.85 0 0
-setmarker drawLayer 2086 87 0 0
-
-# Action buttons row at y=249.0 (2090..2094): 5 evenly spaced buttons across x=203..251
-makemarker text 2090 207.8 249.0 true
-print "[#7dff6e]多诺生态:关"
-setmarker flushText 2090 0 0 0
-setmarker fontSize 2090 0.88 0 0
-setmarker drawLayer 2090 87 0 0
-
-makemarker text 2094 217.5 249.0 true
-print "[#54d67d]清多诺矿"
-setmarker flushText 2094 0 0 0
-setmarker fontSize 2094 0.88 0 0
-setmarker drawLayer 2094 87 0 0
-
-makemarker text 2091 226.8 249.0 true
-print "[#ffd37f]重置系数"
-setmarker flushText 2091 0 0 0
-setmarker fontSize 2091 0.88 0 0
-setmarker drawLayer 2091 87 0 0
-
-makemarker text 2092 236.0 249.0 true
-print "[#ffb6c1]还原公共区"
-setmarker flushText 2092 0 0 0
-setmarker fontSize 2092 0.88 0 0
-setmarker drawLayer 2092 87 0 0
-
-makemarker text 2093 245.5 249.0 true
-print "[#80e8ff]万能擦除(关)"
-setmarker flushText 2093 0 0 0
-setmarker fontSize 2093 0.88 0 0
-setmarker drawLayer 2093 87 0 0
-
-# Hover highlight reticle (2095, drawLayer=85.5, local @clientUnit driven!)
-makemarker shape 2095 -10 -10 true
-setmarker radius 2095 1.5 0 0
-setmarker shape 2095 4 0 1
-setmarker rotation 2095 45 0 0
-setmarker color 2095 %8abcd1cc 0 0
-setmarker stroke 2095 1.5 0 0
-setmarker drawLayer 2095 85.5 0 0
-
 set needRefresh 1
 set needApplyRules 1
 set needEcoSync 0
@@ -398,7 +316,7 @@ jump L_p_hover lessThan rowHit 0
 jump L_p_hover greaterThan rowHit 5
 op mul idxHit colHit 6
 op add idxHit idxHit rowHit
-jump L_p_hover greaterThanEq idxHit 11
+jump L_p_hover greaterThan idxHit 11
 set lastPingPx ppx
 set lastPingPy ppy
 set lastPingPt ppt
@@ -428,6 +346,8 @@ read ch ppt pi2
 op add pi2 pi2 1
 jump L_pn_sp equal ch 32
 jump L_pn_dot equal ch 46
+jump L_pn_k equal ch 107
+jump L_pn_k equal ch 75
 jump L_p_hover lessThan ch 48
 jump L_p_hover greaterThan ch 57
 op sub dig ch 48
@@ -441,6 +361,10 @@ op mul fd dig fracMul
 op add pval pval fd
 op mul fracMul fracMul 0.1
 jump L_pn_l always 0 0
+L_pn_k:
+jump L_p_hover equal hasDig 0
+op mul pval pval 1000
+jump L_pn_done always 0 0
 L_pn_dot:
 jump L_p_hover equal inFrac 1
 set inFrac 1
@@ -450,6 +374,7 @@ jump L_pn_l equal hasDig 0
 L_pn_done:
 jump L_p_hover equal hasDig 0
 effect placeBlock ppx ppy 1.3 %ffd37f
+jump L_pp_amb equal idxHit 11
 jump L_pp0 equal idxHit 0
 jump L_pp1 equal idxHit 1
 jump L_pp2 equal idxHit 2
@@ -464,6 +389,22 @@ op floor p10 pval 0
 op max p10 p10 0
 op min p10 p10 500
 jump L_pp_done always 0 0
+L_pp_amb:
+op floor pA pval 0
+op max pA pA 0
+op min pA pA 95
+set ambPct pA
+jump L_ppa_off equal pA 0
+set ambMode 1
+set ambR 0.08
+set ambG 0.10
+set ambB 0.16
+op div ambA pA 100
+jump L_p_hover always 0 0
+L_ppa_off:
+set ambMode 0
+set ambA 0
+jump L_p_hover always 0 0
 L_pp0:
 jump L_pp0_sh equal selTeam 1
 op max p0 pval 0.1
