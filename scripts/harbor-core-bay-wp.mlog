@@ -1,0 +1,215 @@
+# Atomic States Harbor - Isolated Team Core Bay Controller (v1.0)
+# Parameterized per-bay template (replaced by HarborMapBuilder.java):
+#   BAY_TEAM  (3 / 5 / 6 / 7)
+#   BAY_X0, BAY_Y0, BAY_X1, BAY_Y1 (72x72 interior bounds)
+#   BAY_CX, BAY_CY (center core anchor tile)
+#   BAY_INIT_TIER (0=shard, 1=foundation, 2=nucleus, 3=dp-core-marine)
+# Linked switches (exact order):
+#   switch1: Enter bay team (closest player unit within 16 tiles)
+#   switch2: Return to sharded (closest player unit on BAY_TEAM within 16 tiles)
+#   switch3: Cycle core tier (shard -> foundation -> nucleus -> dp-core-marine on 4x4 water)
+#   switch4: Toggle core inventory Full / Empty
+#   switch5: Clear bay interior (preserves center core + marine water pool)
+setrate 1000
+jump L_idle equal @client 1
+set bayTeam __BAY_TEAM__
+set x0 __BAY_X0__
+set y0 __BAY_Y0__
+set x1 __BAY_X1__
+set y1 __BAY_Y1__
+set cx __BAY_CX__
+set cy __BAY_CY__
+set tier __BAY_INIT_TIER__
+set filled 0
+
+L_poll:
+# --- switch1: Enter bay team ---
+sensor s1 switch1 @enabled
+jump L_chk2 equal s1 0
+control enabled switch1 0 0 0 0
+sensor sx switch1 @x
+sensor sy switch1 @y
+set bestU null
+set bestD 256
+set ti 1
+L_find_in_t:
+jump L_find_in_done greaterThan ti 7
+fetch playerCount pc ti 0 @unit
+set pi 0
+L_find_in_p:
+jump L_find_in_nextt greaterThanEq pi pc
+fetch player pu ti pi @unit
+jump L_find_in_nextp strictEqual pu null
+sensor ux pu @x
+sensor uy pu @y
+op sub dx ux sx
+op sub dy uy sy
+op mul dx2 dx dx
+op mul dy2 dy dy
+op add d2 dx2 dy2
+jump L_find_in_nextp greaterThanEq d2 bestD
+set bestD d2
+set bestU pu
+L_find_in_nextp:
+op add pi pi 1
+jump L_find_in_p always 0 0
+L_find_in_nextt:
+op add ti ti 1
+jump L_find_in_t always 0 0
+L_find_in_done:
+jump L_chk2 strictEqual bestU null
+setprop @team bestU bayTeam
+
+# --- switch2: Return to sharded ---
+L_chk2:
+sensor s2 switch2 @enabled
+jump L_chk3 equal s2 0
+control enabled switch2 0 0 0 0
+sensor sx switch2 @x
+sensor sy switch2 @y
+set bestU null
+set bestD 256
+fetch playerCount pc bayTeam 0 @unit
+set pi 0
+L_find_out_p:
+jump L_find_out_done greaterThanEq pi pc
+fetch player pu bayTeam pi @unit
+jump L_find_out_next strictEqual pu null
+sensor ux pu @x
+sensor uy pu @y
+op sub dx ux sx
+op sub dy uy sy
+op mul dx2 dx dx
+op mul dy2 dy dy
+op add d2 dx2 dy2
+jump L_find_out_next greaterThanEq d2 bestD
+set bestD d2
+set bestU pu
+L_find_out_next:
+op add pi pi 1
+jump L_find_out_p always 0 0
+L_find_out_done:
+jump L_chk3 strictEqual bestU null
+setprop @team bestU @sharded
+
+# --- switch3: Cycle core tier ---
+L_chk3:
+sensor s3 switch3 @enabled
+jump L_chk4 equal s3 0
+control enabled switch3 0 0 0 0
+op add tier tier 1
+op mod tier tier 4
+# Clear 6x6 pad around center (cx-2..cx+3, cy-2..cy+3)
+op sub px0 cx 2
+op sub py0 cy 2
+op add px1 cx 3
+op add py1 cy 3
+set py py0
+L_pad_r:
+jump L_pad_done greaterThan py py1
+set px px0
+L_pad_c:
+jump L_pad_nr greaterThan px px1
+setblock block @air px py @derelict 0
+setblock ore @air px py @derelict 0
+setblock floor @dark-panel-3 px py @derelict 0
+op add px px 1
+jump L_pad_c always 0 0
+L_pad_nr:
+op add py py 1
+jump L_pad_r always 0 0
+L_pad_done:
+jump L_t0 equal tier 0
+jump L_t1 equal tier 1
+jump L_t2 equal tier 2
+# Tier 3: dp-core-marine (2x2 on 4x4 water pool)
+jump L_t0 strictEqual @dp-core-marine null
+op sub wx0 cx 1
+op sub wy0 cy 1
+op add wx1 cx 2
+op add wy1 cy 2
+set wy wy0
+L_wp_r:
+jump L_wp_done greaterThan wy wy1
+set wx wx0
+L_wp_c:
+jump L_wp_nr greaterThan wx wx1
+setblock floor @shallow-water wx wy @derelict 0
+op add wx wx 1
+jump L_wp_c always 0 0
+L_wp_nr:
+op add wy wy 1
+jump L_wp_r always 0 0
+L_wp_done:
+setblock block @dp-core-marine cx cy bayTeam 0
+jump L_chk4 always 0 0
+L_t0:
+setblock block @core-shard cx cy bayTeam 0
+jump L_chk4 always 0 0
+L_t1:
+setblock block @core-foundation cx cy bayTeam 0
+jump L_chk4 always 0 0
+L_t2:
+setblock block @core-nucleus cx cy bayTeam 0
+
+# --- switch4: Toggle core inventory full / empty ---
+L_chk4:
+sensor s4 switch4 @enabled
+jump L_chk5 equal s4 0
+control enabled switch4 0 0 0 0
+fetch core coreB bayTeam 0 @core-shard
+jump L_chk5 strictEqual coreB null
+sensor cap coreB @itemCapacity
+op equal filled filled 0
+set targetAmt 0
+jump L_fill_loop equal filled 0
+set targetAmt cap
+L_fill_loop:
+set ii 0
+L_item_l:
+jump L_chk5 greaterThanEq ii @itemCount
+lookup item it ii
+jump L_item_n strictEqual it null
+setprop it coreB targetAmt
+L_item_n:
+op add ii ii 1
+jump L_item_l always 0 0
+
+# --- switch5: Clear bay interior (preserve center core) ---
+L_chk5:
+sensor s5 switch5 @enabled
+jump L_sleep equal s5 0
+control enabled switch5 0 0 0 0
+op sub kx0 cx 2
+op sub ky0 cy 2
+op add kx1 cx 2
+op add ky1 cy 2
+set y y0
+L_clr_r:
+jump L_clr_done greaterThan y y1
+set x x0
+L_clr_c:
+jump L_clr_nr greaterThan x x1
+jump L_clr_wipe lessThan x kx0
+jump L_clr_wipe greaterThan x kx1
+jump L_clr_wipe lessThan y ky0
+jump L_clr_wipe greaterThan y ky1
+jump L_clr_nc always 0 0
+L_clr_wipe:
+setblock block @air x y @derelict 0
+setblock ore @air x y @derelict 0
+setblock floor @dark-panel-3 x y @derelict 0
+L_clr_nc:
+op add x x 1
+jump L_clr_c always 0 0
+L_clr_nr:
+op add y y 1
+jump L_clr_r always 0 0
+L_clr_done:
+
+L_sleep:
+wait 0.15
+jump L_poll always 0 0
+
+L_idle:
+stop
