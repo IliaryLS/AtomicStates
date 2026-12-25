@@ -27,24 +27,18 @@ jump L_ui_init equal @client 1
 jump L_ui_init strictEqual cell1 null
 set ci 0
 L_ci_l:
-jump L_ui_init greaterThanEq ci 20
+jump L_ui_init greaterThanEq ci 23
 write 0 cell1 ci
 op add ci ci 1
 jump L_ci_l always 0 0
 
-# --- Lane 1 Control Panel dynamic markers (static backdrop/borders/labels owned by harbor-markers-wp.mlog) ---
+# --- Lane 1 Control Panel dynamic markers (static backdrop/borders/labels/5002/5022/5011/5013 owned by harbor-markers-wp.mlog) ---
 L_ui_init:
 makemarker text 5001 294.5 153.0 true
 print "[gray]靶模式: 关"
 setmarker flushText 5001 0 0 0
 setmarker fontSize 5001 0.9 0 0
 setmarker drawLayer 5001 87 0 0
-
-makemarker text 5002 308.0 153.0 true
-print "[#f25555]重置靶场"
-setmarker flushText 5002 0 0 0
-setmarker fontSize 5002 0.9 0 0
-setmarker drawLayer 5002 87 0 0
 
 makemarker text 5003 301.0 149.6 true
 print "[#8abcd1]单位: fortress"
@@ -58,17 +52,23 @@ setmarker flushText 5004 0 0 0
 setmarker fontSize 5004 0.88 0 0
 setmarker drawLayer 5004 87 0 0
 
-makemarker text 5016 301.0 143.1 true
+makemarker text 5016 298.0 143.1 true
 print "8"
 setmarker flushText 5016 0 0 0
 setmarker fontSize 5016 0.95 0 0
 setmarker drawLayer 5016 87 0 0
 
-makemarker text 5025 301.0 140.3 true
+makemarker text 5025 298.0 140.3 true
 print "3"
 setmarker flushText 5025 0 0 0
 setmarker fontSize 5025 0.95 0 0
 setmarker drawLayer 5025 87 0 0
+
+makemarker text 5027 309.5 141.7 true
+print "[#60dc8c]确认生效"
+setmarker flushText 5027 0 0 0
+setmarker fontSize 5027 0.95 0 0
+setmarker drawLayer 5027 87 0 0
 
 # --- Live DPS Telemetry HUD dynamic markers ---
 makemarker text 5020 288.0 135.0 true
@@ -82,12 +82,6 @@ print "[#ffd37f]量程:5k"
 setmarker flushText 5021 0 0 0
 setmarker fontSize 5021 0.85 0 0
 setmarker drawLayer 5021 87 0 0
-
-makemarker text 5022 310.0 135.0 true
-print "[#f25555]清峰值"
-setmarker flushText 5022 0 0 0
-setmarker fontSize 5022 0.85 0 0
-setmarker drawLayer 5022 87 0 0
 
 set bbi 0
 L_mk_bars:
@@ -134,7 +128,7 @@ setmarker drawLayer 5106 87 0 0
 # Create 8 unit chip text markers (2 cols x 4 rows: x=290.5 / 306.5, y=111.4, 108.2, 105.0, 101.8)
 set chi 0
 L_mk_chips:
-jump L_mk_div_btns greaterThanEq chi 8
+jump L_vars greaterThanEq chi 8
 op mod cc chi 2
 op div cr chi 2
 op floor cr cr 0
@@ -151,34 +145,19 @@ setmarker drawLayer cid 87 0 0
 op add chi chi 1
 jump L_mk_chips always 0 0
 
-# Divider action buttons on bottom Custom Target Bay (x=351.5, y=86.0 / 80.5)
-L_mk_div_btns:
-makemarker shapeText 5011 351.5 86.0 true
-print "[#8abcd1]重置靶阵"
-setmarker flushText 5011 0 0 0
-setmarker shape 5011 4 1 1
-setmarker radius 5011 1.9 0 0
-setmarker rotation 5011 45 0 0
-setmarker color 5011 %2a3444cc 0 0
-setmarker textHeight 5011 0 0 0
-setmarker fontSize 5011 0.8 0 0
-setmarker drawLayer 5011 87 0 0
-
-makemarker shapeText 5013 351.5 80.5 true
-print "[#f25555]清空右区"
-setmarker flushText 5013 0 0 0
-setmarker shape 5013 4 1 1
-setmarker radius 5013 1.9 0 0
-setmarker rotation 5013 45 0 0
-setmarker color 5013 %442024cc 0 0
-setmarker textHeight 5013 0 0 0
-setmarker fontSize 5013 0.8 0 0
-setmarker drawLayer 5013 87 0 0
-
-# --- State variables ---
+# --- State variables (pending config vs active runtime config) ---
+L_vars:
 set rangeMode 0
 set swarmN 8
 set swarmGap 3
+set actMode 0
+set actSwarmN 8
+set actSwarmGap 3
+set actUnit @fortress
+set dirty 0
+set prevDirty -1
+set cfmSeq 0
+set rstSeq 0
 set winIdx 2
 set scaleIdx 2
 set pickerPage 0
@@ -236,9 +215,17 @@ set reqReset 0
 set reqResetCustom 0
 set reqClrRight 0
 set reqRespawn 0
+set reqConfirm 0
 set reqClearPeak 0
 
-# --- SERVER: 1. Read payload-router (router1) ONLY when @config changes! ---
+# Poll status WP dirty flag (cell1 slot 22) so [确认生效] highlights on status edits
+jump L_r_router strictEqual cell1 null
+read sDirty cell1 22
+jump L_r_router notEqual sDirty 1
+set dirty 1
+
+# --- SERVER: 1. Read payload-router (router1) ONLY when @config changes (deferred until Confirm!) ---
+L_r_router:
 # Detects BOTH vanilla AND DP UnitTypes via unit-only property @flying!
 jump L_sw_read strictEqual router1 null
 sensor cfg router1 @config
@@ -256,8 +243,7 @@ set selUnit @fortress
 set selName "fortress"
 set selIdx 2
 L_r_resp:
-jump L_sw_read equal rangeMode 0
-set reqRespawn 1
+set dirty 1
 
 # --- SERVER: 2. Edge-triggered backup switches ---
 L_sw_read:
@@ -285,29 +271,11 @@ jump L_gestures equal s4 0
 control enabled switch4 0 0 0 0
 set reqResetCustom 1
 
-# --- SERVER: 3. Hover Disarm & Click Scan (active teams 1,2,3,5,6,10..13) ---
+# --- SERVER: 3. Hover Disarm & Click Scan (teams 1..13) ---
 L_gestures:
-set ti 0
-L_t_loop:
-jump L_exec greaterThanEq ti 9
 set tval 1
-jump L_tv_ok equal ti 0
-set tval 2
-jump L_tv_ok equal ti 1
-set tval 3
-jump L_tv_ok equal ti 2
-set tval 5
-jump L_tv_ok equal ti 3
-set tval 6
-jump L_tv_ok equal ti 4
-set tval 10
-jump L_tv_ok equal ti 5
-set tval 11
-jump L_tv_ok equal ti 6
-set tval 12
-jump L_tv_ok equal ti 7
-set tval 13
-L_tv_ok:
+L_t_loop:
+jump L_exec greaterThan tval 13
 fetch playerCount pc tval 0 0
 set pi 0
 L_p_loop:
@@ -383,37 +351,41 @@ set reqToggleSwarm 1
 effect placeBlock 301.0 146.3 1.3 %ff9a52
 jump L_p_next always 0 0
 L_lp_r3:
+jump L_lp_confirm lessThan sx 303.5
+set lastUiTick @tick
+set reqConfirm 1
+effect placeBlock 309.5 141.7 1.4 %60dc8c
+jump L_p_next always 0 0
+L_lp_confirm:
 jump L_lp_r4 lessThan sy 141.7
-jump L_lp_r3_p greaterThan sx 301.0
+jump L_lp_r3_p greaterThan sx 298.0
 set lastUiTick @tick
 op add swarmN swarmN -1
 op max swarmN swarmN 1
-effect placeBlock 296.5 143.1 1.0 %f25555
-jump L_lp_r3_r always 0 0
+set dirty 1
+effect placeBlock 294.5 143.1 1.0 %f25555
+jump L_p_next always 0 0
 L_lp_r3_p:
 set lastUiTick @tick
 op add swarmN swarmN 1
 op min swarmN swarmN 20
-effect placeBlock 305.5 143.1 1.0 %60dc8c
-L_lp_r3_r:
-jump L_p_next notEqual rangeMode 3
-set reqRespawn 1
+set dirty 1
+effect placeBlock 301.5 143.1 1.0 %60dc8c
 jump L_p_next always 0 0
 L_lp_r4:
-jump L_lp_r4_p greaterThan sx 301.0
+jump L_lp_r4_p greaterThan sx 298.0
 set lastUiTick @tick
 op add swarmGap swarmGap -1
 op max swarmGap swarmGap 1
-effect placeBlock 296.5 140.3 1.0 %f25555
-jump L_lp_r4_r always 0 0
+set dirty 1
+effect placeBlock 294.5 140.3 1.0 %f25555
+jump L_p_next always 0 0
 L_lp_r4_p:
 set lastUiTick @tick
 op add swarmGap swarmGap 1
 op min swarmGap swarmGap 8
-effect placeBlock 305.5 140.3 1.0 %60dc8c
-L_lp_r4_r:
-jump L_p_next notEqual rangeMode 3
-set reqRespawn 1
+set dirty 1
+effect placeBlock 301.5 140.3 1.0 %60dc8c
 jump L_p_next always 0 0
 
 # DPS HUD Adjustment Row clicks (282..315, 133.0..137.5)
@@ -479,9 +451,8 @@ jump L_lookup_unit always 0 0
 L_lu_r0:
 set selUnit luObj
 set selName luName
+set dirty 1
 effect placeBlock sx sy 1.1 %60dc8c
-jump L_p_next equal rangeMode 0
-set reqRespawn 1
 jump L_p_next always 0 0
 
 # Bottom Custom Target Divider buttons (x=351.5, y=86.0 / 80.5)
@@ -508,7 +479,7 @@ L_p_next:
 op add pi pi 1
 jump L_p_loop always 0 0
 L_t_next:
-op add ti ti 1
+op add tval tval 1
 jump L_t_loop always 0 0
 
 # --- SERVER: 4. Execute Requests ---
@@ -536,17 +507,30 @@ jump L_cm_go always 0 0
 L_cm_f3:
 set rangeMode 1
 L_cm_go:
-set reqRespawn 1
+set dirty 1
 
 L_chk_ts:
-jump L_chk_resp equal reqToggleSwarm 0
+jump L_chk_cfm equal reqToggleSwarm 0
 jump L_ts_off equal rangeMode 3
 set rangeMode 3
-set reqRespawn 1
-jump L_chk_resp always 0 0
+set dirty 1
+jump L_chk_cfm always 0 0
 L_ts_off:
 set rangeMode 0
+set dirty 1
+
+L_chk_cfm:
+jump L_chk_resp equal reqConfirm 0
+set actMode rangeMode
+set actUnit selUnit
+set actSwarmN swarmN
+set actSwarmGap swarmGap
+set dirty 0
 set reqRespawn 1
+op add cfmSeq cfmSeq 1
+jump L_chk_resp strictEqual cell1 null
+write cfmSeq cell1 20
+write 0 cell1 22
 
 L_chk_resp:
 jump L_do_fire equal reqRespawn 0
@@ -570,10 +554,10 @@ jump L_cl1_l always 0 0
 L_cl1_done:
 set movU null
 set respawnAt 0
-jump L_do_fire equal rangeMode 0
-jump L_sp_swarm equal rangeMode 3
+jump L_do_fire equal actMode 0
+jump L_sp_swarm equal actMode 3
 # Single Fixed/Moving target centered at (368, 132)
-spawn selUnit 368 132 180 @crux movU false
+spawn actUnit 368 132 180 @crux movU false
 set movDir 1
 jump L_do_fire always 0 0
 L_sp_swarm:
@@ -632,6 +616,13 @@ L_rc_r0:
 L_do_reset:
 jump L_drive equal reqReset 0
 set rangeMode 0
+set actMode 0
+set dirty 0
+op add rstSeq rstSeq 1
+jump L_rs_cell strictEqual cell1 null
+write rstSeq cell1 21
+write 0 cell1 22
+L_rs_cell:
 set movU null
 set respawnAt 0
 set peakDps 0
@@ -787,8 +778,8 @@ op add ui ui 1
 jump L_h_loop always 0 0
 L_h_done:
 
-jump L_dps equal rangeMode 0
-jump L_chk_alive_swarm equal rangeMode 3
+jump L_dps equal actMode 0
+jump L_chk_alive_swarm equal actMode 3
 jump L_s_dead strictEqual movU null
 sensor mDead movU @dead
 jump L_s_alive equal mDead 0
@@ -796,7 +787,7 @@ L_s_dead:
 jump L_s_arm equal respawnAt 0
 jump L_dps lessThan @tick respawnAt
 set respawnAt 0
-spawn selUnit 368 132 180 @crux movU false
+spawn actUnit 368 132 180 @crux movU false
 set movDir 1
 jump L_dps always 0 0
 L_s_arm:
@@ -805,7 +796,7 @@ op add respawnAt @tick 120
 jump L_dps always 0 0
 L_s_alive:
 set respawnAt 0
-jump L_dps notEqual rangeMode 2
+jump L_dps notEqual actMode 2
 sensor my movU @y
 jump L_fl_dn greaterThanEq my 158
 jump L_fl_up lessThanEq my 106
@@ -892,6 +883,7 @@ set syncTick 0
 sync rangeMode
 sync swarmN
 sync swarmGap
+sync dirty
 sync winIdx
 sync scaleIdx
 sync pickerPage
@@ -946,10 +938,21 @@ print swarmN
 setmarker flushText 5016 0 0 0
 
 L_cr_sg:
-jump L_cr_win equal swarmGap prevSwarmGap
+jump L_cr_dirty equal swarmGap prevSwarmGap
 set prevSwarmGap swarmGap
 print swarmGap
 setmarker flushText 5025 0 0 0
+
+L_cr_dirty:
+jump L_cr_win equal dirty prevDirty
+set prevDirty dirty
+jump L_cd_yes equal dirty 1
+print "[#60dc8c]确认生效"
+jump L_cd_f always 0 0
+L_cd_yes:
+print "[#ffd37f]*确认生效*"
+L_cd_f:
+setmarker flushText 5027 0 0 0
 
 L_cr_win:
 jump L_cr_sc equal winIdx prevWinIdx
@@ -1122,14 +1125,14 @@ L_sleep:
 wait 0
 jump L_poll always 0 0
 
-# --- Shared Golden-Angle Sunflower Swarm Spawner (137.507764 deg, r = swarmGap * sqrt(i)) ---
+# --- Shared Golden-Angle Sunflower Swarm Spawner (137.507764 deg, r = actSwarmGap * sqrt(i)) ---
 L_sub_spawn_swarm:
 set si 0
 L_sw_sp_l:
-jump L_sw_sp_done greaterThanEq si swarmN
+jump L_sw_sp_done greaterThanEq si actSwarmN
 op mul ang si 137.507764
 op sqrt rad si 0
-op mul rad rad swarmGap
+op mul rad rad actSwarmGap
 op cos cx ang 0
 op sin cy ang 0
 op mul dx cx rad
@@ -1140,7 +1143,7 @@ op max sdx sdx 322
 op min sdx sdx 422
 op max sdy sdy 98
 op min sdy sdy 165
-spawn selUnit sdx sdy 180 @crux tmpU false
+spawn actUnit sdx sdy 180 @crux tmpU false
 op add si si 1
 jump L_sw_sp_l always 0 0
 L_sw_sp_done:
