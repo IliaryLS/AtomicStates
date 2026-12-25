@@ -77,16 +77,16 @@ makemarker text idTitle midX titleY true
 print "C"
 op add bayNum bayIdx 1
 print bayNum
-print " 隔离蓝图区 ("
+print " ("
 print bayTeam
-print "队) | 空闲"
+print "队) · 空闲"
 setmarker flushText idTitle 0 0 0
 setmarker fontSize idTitle 1.4 0 0
 setmarker drawLayer idTitle 87 0 0
 
 op add tintY y1 2.2
 makemarker text idTintLbl midX tintY true
-print "[gray]底色灯(透明度00=透明)"
+print "[gray]底色灯"
 setmarker flushText idTintLbl 0 0 0
 setmarker fontSize idTintLbl 0.75 0 0
 setmarker drawLayer idTintLbl 87 0 0
@@ -659,9 +659,9 @@ set lastOwnerName curName
 print "C"
 op add bayNum bayIdx 1
 print bayNum
-print " 隔离蓝图区 ("
+print " ("
 print bayTeam
-print "队) | 占有者: "
+print "队) · "
 print curName
 setmarker flushText idTitle 0 0 0
 

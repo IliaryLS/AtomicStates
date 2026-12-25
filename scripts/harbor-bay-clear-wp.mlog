@@ -424,9 +424,9 @@ setmarker pos 6006 midX midY 0
 jump L_chk_tip equal cdRem prevCdRem
 set prevCdRem cdRem
 set prevCdZone cdZone
-print "[#ff4444]⚠ 公共区清场倒计时: "
+print "[#ff4444]清场倒计时: "
 print cdRem
-print "s ⚠[]\n[white]准星指入红区左键点击可阻止清场"
+print "s[]\n[white]点击红区可阻止"
 setmarker flushText 6006 0 0 0
 
 # Per-client cursor tooltip beneath @clientUnit cursor when hovering red zone
@@ -444,7 +444,7 @@ jump L_tip_set lessThan csy cdY0
 jump L_tip_set greaterThan csy byT
 set tx csx
 op sub ty csy 2.2
-print "[#ffd37f]点击区域可阻止清场 ("
+print "[#ffd37f]点击阻止 ("
 print cdRem
 print "s)"
 setmarker flushText 6010 0 0 0
@@ -475,7 +475,7 @@ jump L_hide_banner equal cdAbortTick 0
 op sub adt @tick cdAbortTick
 jump L_hide_banner greaterThan adt 150
 setmarker pos 6006 cdAbortX cdAbortY 0
-print "[#60dc8c]✓ 清场已阻止!"
+print "[#60dc8c]已阻止"
 setmarker flushText 6006 0 0 0
 jump L_sleep always 0 0
 
