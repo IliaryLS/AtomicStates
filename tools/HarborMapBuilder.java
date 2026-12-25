@@ -220,12 +220,12 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("name", isWp ? "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港(世处版)" : "[#8abcd1]原子[#ffb6c1]物态[white]——[#c0ceff]避风港");
         tags.put("author", "Iliary & AtomicStates");
         tags.put("description",
-            "[#8abcd1]原子物态 · 避风港 v3.2（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
+            "[#8abcd1]原子物态 · 避风港 v3.3（448×448 多人研究/PvP/蓝图档案馆）[]\n" +
             "· 西北 P1~P4：4 队 PvP 区（红2/紫3/蓝5/瘤6，宽滞回切队 + 单次本地特效）\n" +
             "· 东北 C1~C4：4 座单人独占隔离蓝图区（10~13 队，不可摧毁核心，异队建筑/单位自动清理）\n" +
             "· 西南 B1~B4 & W/E：公共研究舱（清场 15s 标红倒计时，光标悬停提示，左键点击可阻止，开关本地即时回弹）\n" +
-            "· 中央广场：全息规则控制台 + 环境光照灯 + 全场照明配置灯（统一配色/亮度/开关，留白夜间氛围）+ 万能擦除最大 16×16（格心对齐、禁擦 PvP/隔离区、清非玩家单位）\n" +
-            "· 东南靶场（上下均分）：上=单位靶（修改配置后点击【确认生效】统一应用，32 单位列表+载荷路由 DP 识别、原版/处理器P1 状态配置、黄金角群靶、滚动 DPS） | 下=自定义靶（左黄1/右红2，默认墙阵+射油点火）" +
+            "· 中央广场：全息规则控制台（支持 Ping 参数行直输数值）+ 环境光照灯 + 全场照明配置灯（统一配色/亮度/开关，留白夜间氛围）+ 万能擦除最大 16×16（格心对齐、禁擦 PvP/隔离区、清非玩家单位、无损复原网格点）\n" +
+            "· 东南靶场（上下均分）：上=单位靶（修改配置后点击【确认生效】统一应用，32 单位徽标列表+载荷路由 DP 识别、17 原版徽标独立叠加状态 + Ping 输入 DP/扩展状态与数量/间隔、黄金角群靶、当前/均值/峰值滚动 DPS） | 下=自定义靶（左黄1/右红2，默认墙阵+射油点火）" +
             (isWp ? "\n[accent]世处替换版：0 静态 DP 地块，UTF-16 字符串 RLE 开局无损还原并支持万能擦除[]" : ""));
         return tags;
     }
@@ -463,7 +463,27 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("jump L_er_nxt greaterThan x0 rx1\n");
         sb.append("op max sx x0 rx0\nop min ex ex1 rx1\nop add ex ex 1\nset x sx\nset tm @derelict\n");
         emitKindDispatch(sb, "LR");
-        sb.append("LR_wf:\nsetblock floor tgt x y @derelict 0\nop add x x 1\njump LR_wf lessThan x ex\njump L_er_nxt always 0 0\n");
+        sb.append("LR_wf:\n")
+          .append("set wfT tgt\n")
+          .append("jump LR_wf_set notEqual tgt @dark-panel-3\n")
+          .append("op mod gx x 8\n")
+          .append("jump LR_wf_set notEqual gx 0\n")
+          .append("op mod gy y 8\n")
+          .append("jump LR_wf_set notEqual gy 0\n")
+          .append("jump LR_wf_set lessThan y 20\n")
+          .append("jump LR_wf_set greaterThan y 427\n")
+          .append("jump LR_wf_dot lessThanEq x 171\n")
+          .append("jump LR_wf_set lessThan x 276\n")
+          .append("jump LR_wf_set greaterThan x 427\n")
+          .append("jump LR_wf_dot always 0 0\n")
+          .append("LR_wf_dot:\n")
+          .append("jump LR_wf_set lessThan x 20\n")
+          .append("set wfT @dark-panel-2\n")
+          .append("LR_wf_set:\n")
+          .append("setblock floor wfT x y @derelict 0\n")
+          .append("op add x x 1\n")
+          .append("jump LR_wf lessThan x ex\n")
+          .append("jump L_er_nxt always 0 0\n");
         sb.append("LR_wo:\nsetblock ore tgt x y @derelict 0\nop add x x 1\njump LR_wo lessThan x ex\njump L_er_nxt always 0 0\n");
         sb.append("LR_wb:\ngetblock block curBlk x y\njump LR_wbn notEqual curBlk @air\nsetblock block tgt x y tm 0\nLR_wbn:\nop add x x 1\njump LR_wb lessThan x ex\njump L_er_nxt always 0 0\n");
         sb.append("LR_nxt:\n");
@@ -912,18 +932,6 @@ public class HarborMapBuilder extends ClientLauncher {
         if (prTile.build instanceof PayloadRouterBuild prb) {
             prb.sorted = UnitTypes.fortress;
         }
-        // Player-editable micro-processor at (284, 146) for custom status effect (`set effect @status-xxx`)
-        Tile stProcTile = world.tile(284, 146);
-        stProcTile.setBlock(Blocks.microProcessor, Team.sharded, 0);
-        if (stProcTile.build instanceof LogicBuild slb) {
-            slb.updateCode(
-                "# 自定义靶标状态处理器: 改 effect 后点【确认生效】\n" +
-                "# 例: set effect @status-overclock / @status-dp-wither\n" +
-                "# 设为 null 则使用面板原版状态\n" +
-                "set effect null\n" +
-                "stop\n",
-                false, null);
-        }
         // 4 atmospheric SE Range HUD & landmark lights (leaving downrange firing bays moody at night)
         addSceneLight(sceneLightLinks, 280, 98);
         addSceneLight(sceneLightLinks, 315, 137);
@@ -978,8 +986,7 @@ public class HarborMapBuilder extends ClientLauncher {
         ));
         placeWp(11, 3, Team.sharded, readScript("harbor-lighting-wp.mlog"), sceneLightLinks);
         placeWp(12, 3, Team.sharded, readScript("harbor-range-status-wp.mlog"), List.of(
-            link("cell1", world.tile(7, 3)),
-            link("processor1", stProcTile)
+            link("cell1", world.tile(7, 3))
         ));
 
         // 4x Parallel Doralia Ore & Activated Doralia Purge Band WPs (shared ecoCell at (3,2))
@@ -1044,18 +1051,36 @@ public class HarborMapBuilder extends ClientLauncher {
         ));
     }
 
+    static boolean isBayGridDot(int x, int y) {
+        return (x % 8 == 0 && y % 8 == 0)
+            && y >= 20 && y <= 427
+            && ((x >= 20 && x <= 171) || (x >= 276 && x <= 427));
+    }
+
+    Integer effectiveFloorKind(int x, int y, Set<String> unknownFloors) {
+        String fn = world.tile(x, y).floor().name;
+        if (fn.equals("dark-panel-2") && isBayGridDot(x, y)) {
+            return FLOOR_KINDS.get("dark-panel-3");
+        }
+        if (fn.equals("dark-panel-3") && isBayGridDot(x, y)) {
+            throw new RuntimeException("Unexpected dark-panel-3 at bay grid dot (" + x + "," + y + ")");
+        }
+        Integer k = FLOOR_KINDS.get(fn);
+        if (k == null) unknownFloors.add(fn);
+        return k;
+    }
+
     List<Run> collectFullTerrainRuns() {
         List<Run> runs = new ArrayList<>();
         Set<String> unknownFloors = new TreeSet<>();
         for (int y = 0; y < H; y++) {
             int x = 0;
             while (x < W) {
-                Tile t = world.tile(x, y);
-                String fn = t.floor().name;
-                Integer k = FLOOR_KINDS.get(fn);
-                if (k == null) { unknownFloors.add(fn); x++; continue; }
+                Integer k = effectiveFloorKind(x, y, unknownFloors);
+                if (k == null) { x++; continue; }
                 int x0 = x;
-                while (x < W && Objects.equals(FLOOR_KINDS.get(world.tile(x, y).floor().name), k)) x++;
+                x++;
+                while (x < W && Objects.equals(effectiveFloorKind(x, y, unknownFloors), k)) x++;
                 addRunList(runs, k, x0, y, x - x0);
             }
             x = 0;
@@ -1193,7 +1218,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeRestoreBandWps(allRuns, true, "WP");
             saveCurrentMap(outWp, true);
 
-            System.out.println("HARBOR v3.2 MAP BUILD COMPLETE!");
+            System.out.println("HARBOR v3.3 MAP BUILD COMPLETE!");
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();
