@@ -20,7 +20,7 @@
   "rotateSpeed": 6,
   "length": 0,
   "knockback": 0,
-  "grabWidth": 5.5,
+  "grabWidth": 2.8,
   "grabHeight": 22,
   "shake": 0,
   "shootSound": "shootEnergyField",
