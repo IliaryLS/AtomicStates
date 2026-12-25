@@ -1,0 +1,601 @@
+# Atomic States Harbor v2.0 - Macro Dividers, Team Color Borders & Zone Labels (IDs 1000..1999)
+# Replaces world-message block clutter with crisp world+minimap Markers drawn once at map start.
+setrate 1000
+jump L_done equal @client 1
+
+set mid 1000
+
+# --- Helper macro pattern via inline subroutines ---
+# Macro 3x3 grid separator lines (drawLayer=25, stroke=2.0, outline=0, minimap=1)
+set lx0 175.5
+set ly0 16
+set lx1 175.5
+set ly1 431
+set col %8abcd166
+set st 2.0
+set dl 25
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set lx0 271.5
+set lx1 271.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set lx0 16
+set ly0 175.5
+set lx1 431
+set ly1 175.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set ly0 271.5
+set ly1 271.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+# --- Box Border Drawer (retAddr stored in ret) ---
+# Draws 4 LineMarkers around (bx0,by0)..(bx1,by1) with bcol, bstr, bdl
+set bstr 2.6
+set bdl 32
+
+# NW PvP Arena outer frame
+set bx0 18.5
+set by0 274.5
+set bx1 172.5
+set by1 428.5
+set bcol %ffb6c1aa
+set bstr 3.0
+set ret 0
+jump L_box always 0 0
+L_r0:
+
+# NW P1..P4 team-colored borders (Teams 2, 3, 5, 6)
+set bstr 2.4
+set bx0 19.5
+set by0 355.5
+set bx1 91.5
+set by1 427.5
+set bcol %f25555cc
+set ret 1
+jump L_box always 0 0
+L_r1:
+
+set bx0 99.5
+set by0 355.5
+set bx1 171.5
+set by1 427.5
+set bcol %a27ce5cc
+set ret 2
+jump L_box always 0 0
+L_r2:
+
+set bx0 19.5
+set by0 275.5
+set bx1 91.5
+set by1 347.5
+set bcol %6c87fdcc
+set ret 3
+jump L_box always 0 0
+L_r3:
+
+set bx0 99.5
+set by0 275.5
+set bx1 171.5
+set by1 347.5
+set bcol %e05438cc
+set ret 4
+jump L_box always 0 0
+L_r4:
+
+# NE C1..C4 isolated blueprint core bay borders (Teams 10, 11, 12, 13)
+set bx0 275.5
+set by0 355.5
+set bx1 347.5
+set by1 427.5
+set bcol %6063d9dd
+set ret 5
+jump L_box always 0 0
+L_r5:
+
+set bx0 355.5
+set by0 355.5
+set bx1 427.5
+set by1 427.5
+set bcol %bf5c09dd
+set ret 6
+jump L_box always 0 0
+L_r6:
+
+set bx0 275.5
+set by0 275.5
+set bx1 347.5
+set by1 347.5
+set bcol %6818a3dd
+set ret 7
+jump L_box always 0 0
+L_r7:
+
+set bx0 355.5
+set by0 275.5
+set bx1 427.5
+set by1 347.5
+set bcol %3ab651dd
+set ret 8
+jump L_box always 0 0
+L_r8:
+
+# SW B1..B4 general research bays (Team 1)
+set bstr 2.0
+set bcol %ffd37f99
+set bx0 19.5
+set by0 99.5
+set bx1 91.5
+set by1 171.5
+set ret 9
+jump L_box always 0 0
+L_r9:
+
+set bx0 99.5
+set by0 99.5
+set bx1 171.5
+set by1 171.5
+set ret 10
+jump L_box always 0 0
+L_r10:
+
+set bx0 19.5
+set by0 19.5
+set bx1 91.5
+set by1 91.5
+set ret 11
+jump L_box always 0 0
+L_r11:
+
+set bx0 99.5
+set by0 19.5
+set bx1 171.5
+set by1 91.5
+set ret 12
+jump L_box always 0 0
+L_r12:
+
+# W/E Cross-Map Bays
+set bcol %8abcd1aa
+set bx0 19.5
+set by0 179.5
+set bx1 171.5
+set by1 267.5
+set ret 13
+jump L_box always 0 0
+L_r13:
+
+set bx0 275.5
+set by0 179.5
+set bx1 427.5
+set by1 267.5
+set ret 14
+jump L_box always 0 0
+L_r14:
+
+# N Thermal Pool, Single Doralia Growth Plot, and Containment Bay
+set bcol %80e8ffbb
+set bx0 192
+set by0 314
+set bx1 214
+set by1 336
+set ret 15
+jump L_box always 0 0
+L_r15:
+
+set bcol %54d67ddd
+set bx0 231.5
+set by0 295.5
+set bx1 243.5
+set by1 307.5
+set ret 16
+jump L_box always 0 0
+L_r16:
+
+set bcol %ff9a52cc
+set bx0 187.5
+set by0 367.5
+set bx1 259.5
+set by1 415.5
+set ret 17
+jump L_box always 0 0
+L_r17:
+
+# SE Firing Range outer border & lane dividers
+set bcol %ffb6c1aa
+set bstr 2.4
+set bx0 275.5
+set by0 19.5
+set bx1 427.5
+set by1 169.5
+set ret 18
+jump L_box always 0 0
+L_r18:
+
+set dy 55.5
+set ret 0
+L_div_loop:
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 276 dy
+setmarker posi mid 1 427 dy
+setmarker color mid %ffb6c177 0 0
+setmarker stroke mid 1.5 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid 30 0 0
+op add dy dy 38
+jump L_div_loop lessThan dy 140
+
+# S Archive Gallery 8 plinth borders
+set bstr 1.6
+set bcol %c0ceff88
+set gi 0
+L_gal_loop:
+jump L_labels greaterThanEq gi 8
+op div colIdx gi 4
+op mod rowIdx gi 4
+op floor colIdx colIdx 0
+op mul gx0 colIdx 46
+op add gx0 gx0 182.5
+op add gx1 gx0 36.0
+op mul gy0 rowIdx 38
+op add gy0 gy0 24.5
+op add gy1 gy0 30.0
+set bx0 gx0
+set by0 gy0
+set bx1 gx1
+set by1 gy1
+set ret 100
+jump L_box always 0 0
+L_r100:
+# Plinth number TextMarker
+op add mid mid 1
+makemarker text mid 0 0 true
+op add tx gx0 18
+op add ty gy1 -1.5
+setmarker pos mid tx ty 0
+op add gnum gi 1
+print "[#c0ceff]归档展台 #0"
+print gnum
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.3 0 0
+setmarker drawLayer mid 138 0 0
+op add gi gi 1
+jump L_gal_loop always 0 0
+
+# --- Crisp TextMarker Zone Banners ---
+L_labels:
+# Macro HUB banner
+op add mid mid 1
+makemarker text mid 224 236.5 true
+print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港 (448×448)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.85 0 0
+setmarker drawLayer mid 138 0 0
+
+# HUB illuminator tooltip
+op add mid mid 1
+makemarker text mid 198 260.8 true
+print "[#ffd37f]环境光照灯[]\n调亮度调昼夜\n纯白/透明=常亮"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+# NW PvP labels
+op add mid mid 1
+makemarker text mid 55.5 424 true
+print "[#f25555]P1 · 红队 (2) PvP[]\n进入自动切队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 424 true
+print "[#a27ce5]P2 · 紫队 (3) PvP[]\n进入自动切队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 55.5 344 true
+print "[#6c87fd]P3 · 蓝队 (5) PvP[]\n进入自动切队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 344 true
+print "[#e05438]P4 · 瘤队 (6) PvP[]\n进入自动切队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 173 353.3 true
+print "[#ffb6c1]重置PvP"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.9 0 0
+setmarker drawLayer mid 138 0 0
+
+# SW General Bay labels & clear switch tooltips
+op add mid mid 1
+makemarker text mid 55.5 168 true
+print "[#ffd37f]B1 · 公共研究舱 (1队)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 168 true
+print "[#ffd37f]B2 · 公共研究舱 (1队)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 55.5 88 true
+print "[#ffd37f]B3 · 公共研究舱 (1队)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 88 true
+print "[#ffd37f]B4 · 公共研究舱 (1队)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 93 137.4 true
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 173 137.4 true
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 93 57.4 true
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 173 57.4 true
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+# W/E Cross-Map Banners
+op add mid mid 1
+makemarker text mid 118 263 true
+print "[#8abcd1]W · 跨区联调港 (40×40 深水港池 | 距东区 256 格)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.5 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 173 226.4 true
+print "[#8abcd1]清港"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 352 263 true
+print "[#8abcd1]E · 跨区远距联调场 (距西港 256 格)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.5 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 274 226.4 true
+print "[#8abcd1]清场"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+# N Thermal, Single Growth Plot, and Containment Bay
+op add mid mid 1
+makemarker text mid 203 341 true
+print "[#80e8ff]温泉热源池 (dp-hot-spring)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.2 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 237.5 310.5 true
+print "[#54d67d]多诺自然生长观察区[]\n(痕量→贫瘠→常规→富矿)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.15 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 237 290.8 true
+print "[#54d67d]重置观察区"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+op add mid mid 1
+makemarker text mid 224 420.5 true
+print "[#ff9a52]活化多诺生态隔离舱[] (总控默认关闭)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.35 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 220 360.5 true
+print "[#ff9a52]净化重置"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 138 0 0
+
+# NE C1..C4 switch/illuminator hints
+op add mid mid 1
+makemarker text mid 282 351.8 true
+print "[#6063d9]保核清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.8 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 362 351.8 true
+print "[#bf5c09]保核清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.8 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 282 271.8 true
+print "[#6818a3]保核清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.8 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 362 271.8 true
+print "[#3ab651]保核清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.8 0 0
+setmarker drawLayer mid 138 0 0
+
+# SE Range Lane headers & distance ruler ticks
+op add mid mid 1
+makemarker text mid 332 165 true
+print "[accent]靶道 1 · 横移靶 (蓝瑟火控预判 | 死后自动重生)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.25 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 332 127 true
+print "[accent]靶道 2 · 双层塑钢 + 巨浪 + 晶钍 + 钍堆靶阵"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.25 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 332 89 true
+print "[accent]靶道 3 · 7×7 沥青烈火场 (射击油面可自动复燃)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.25 0 0
+setmarker drawLayer mid 138 0 0
+op add mid mid 1
+makemarker text mid 332 51 true
+print "[accent]靶道 4 · T1~T5 推力与实时 DPS 遥测"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.25 0 0
+setmarker drawLayer mid 138 0 0
+
+# Distance markers along firing range ruler (firing line ~x=310)
+set ri 0
+L_dist_loop:
+jump L_done greaterThanEq ri 5
+op mul dval ri 20
+op add dval dval 20
+op add dx 310 dval
+op add mid mid 1
+makemarker text mid dx 133.5 true
+print dval
+print "m"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.9 0 0
+setmarker drawLayer mid 135 0 0
+op add ri ri 1
+jump L_dist_loop always 0 0
+
+# --- Box LineMarker subroutine ---
+L_box:
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx0 by0
+setmarker posi mid 1 bx1 by0
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx1 by0
+setmarker posi mid 1 bx1 by1
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx1 by1
+setmarker posi mid 1 bx0 by1
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx0 by1
+setmarker posi mid 1 bx0 by0
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+jump L_r0 equal ret 0
+jump L_r1 equal ret 1
+jump L_r2 equal ret 2
+jump L_r3 equal ret 3
+jump L_r4 equal ret 4
+jump L_r5 equal ret 5
+jump L_r6 equal ret 6
+jump L_r7 equal ret 7
+jump L_r8 equal ret 8
+jump L_r9 equal ret 9
+jump L_r10 equal ret 10
+jump L_r11 equal ret 11
+jump L_r12 equal ret 12
+jump L_r13 equal ret 13
+jump L_r14 equal ret 14
+jump L_r15 equal ret 15
+jump L_r16 equal ret 16
+jump L_r17 equal ret 17
+jump L_r18 equal ret 18
+jump L_r100 equal ret 100
+
+L_done:
+stop

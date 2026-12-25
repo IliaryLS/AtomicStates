@@ -1,0 +1,833 @@
+# Atomic States Harbor v2.0 - HUB Holographic Marker UI Console & Ambient Light (IDs 2000..2299)
+# Links:
+#   illuminator1: HUB ambient light controller (no switch needed!)
+#   cell1:        Ecology gate memory cell (slot 0 = 0/1)
+#   switch1:      Edge-triggered backup toggle for Doralia ecology gate
+#   switch2:      Edge-triggered backup restore for HUB plaza & S gallery frames
+# Zero eraser-mode switches (players use vanilla remove-wall & remove-ore natively).
+setrate 1000
+jump L_idle equal @client 1
+
+# Edge-triggered switch initialization
+jump L_s2_init strictEqual switch1 null
+control enabled switch1 0 0 0 0
+L_s2_init:
+jump L_vars_init strictEqual switch2 null
+control enabled switch2 0 0 0 0
+
+L_vars_init:
+set ecoOn 0
+jump L_cell_zero strictEqual cell1 null
+write 0 cell1 0
+L_cell_zero:
+
+# selTeam: 0 = ALL active teams (1,2,3,5,6,10,11,12,13), 1..6 = single, 10 = all isolated (10..13)
+set selTeam 0
+set p0 1.0
+set p1 1.0
+set p2 5.0
+set p3 1.0
+set p4 1.0
+set p5 1.0
+set p6 1.0
+set p7 1.0
+set p8 1.0
+set p9 1.0
+set p10 64
+set lastUiTick 0
+set lastAmbCol -1
+set ambText "[#80e8ff]常亮(已关光影)"
+
+# --- Build Holographic UI Console Backdrop & Frame (2000..2005) ---
+makemarker quad 2000 0 0 true
+setmarker posi 2000 0 203 247.5
+setmarker posi 2000 1 251 247.5
+setmarker posi 2000 2 251 268.5
+setmarker posi 2000 3 203 268.5
+setmarker color 2000 %121824d8 0 0
+setmarker drawLayer 2000 130 0 0
+
+makemarker line 2001 0 0 true
+setmarker posi 2001 0 203 247.5
+setmarker posi 2001 1 251 247.5
+setmarker color 2001 %8abcd1cc 0 0
+setmarker stroke 2001 1.8 0 0
+setmarker outline 2001 0 0 0
+setmarker drawLayer 2001 133 0 0
+
+makemarker line 2002 0 0 true
+setmarker posi 2002 0 251 247.5
+setmarker posi 2002 1 251 268.5
+setmarker color 2002 %8abcd1cc 0 0
+setmarker stroke 2002 1.8 0 0
+setmarker outline 2002 0 0 0
+setmarker drawLayer 2002 133 0 0
+
+makemarker line 2003 0 0 true
+setmarker posi 2003 0 251 268.5
+setmarker posi 2003 1 203 268.5
+setmarker color 2003 %8abcd1cc 0 0
+setmarker stroke 2003 1.8 0 0
+setmarker outline 2003 0 0 0
+setmarker drawLayer 2003 133 0 0
+
+makemarker line 2004 0 0 true
+setmarker posi 2004 0 203 268.5
+setmarker posi 2004 1 203 247.5
+setmarker color 2004 %8abcd1cc 0 0
+setmarker stroke 2004 1.8 0 0
+setmarker outline 2004 0 0 0
+setmarker drawLayer 2004 133 0 0
+
+makemarker text 2005 227 267.3 true
+print "[#8abcd1]避风港 · 全息规则控制台[]  (准星指向按钮左键点击)"
+setmarker flushText 2005 0 0 0
+setmarker fontSize 2005 1.25 0 0
+setmarker drawLayer 2005 140 0 0
+
+# Static row labels (2010..2020)
+set rIdx 0
+L_mk_labels:
+jump L_mk_team_chips greaterThanEq rIdx 11
+op div colIdx rIdx 6
+op floor colIdx colIdx 0
+op mod rowIdx rIdx 6
+op mul lx colIdx 24
+op add lx lx 208.5
+op mul ly rowIdx -2.2
+op add ly ly 262.6
+op add lid 2010 rIdx
+makemarker text lid lx ly true
+jump L_lbl0 equal rIdx 0
+jump L_lbl1 equal rIdx 1
+jump L_lbl2 equal rIdx 2
+jump L_lbl3 equal rIdx 3
+jump L_lbl4 equal rIdx 4
+jump L_lbl5 equal rIdx 5
+jump L_lbl6 equal rIdx 6
+jump L_lbl7 equal rIdx 7
+jump L_lbl8 equal rIdx 8
+jump L_lbl9 equal rIdx 9
+print "[#c0ceff]单位上限"
+jump L_lbl_f always 0 0
+L_lbl0:
+print "[acid]建筑生命"
+jump L_lbl_f always 0 0
+L_lbl1:
+print "[acid]建筑伤害"
+jump L_lbl_f always 0 0
+L_lbl2:
+print "[acid]建造速度"
+jump L_lbl_f always 0 0
+L_lbl3:
+print "[salmon]单位生命"
+jump L_lbl_f always 0 0
+L_lbl4:
+print "[salmon]单位伤害"
+jump L_lbl_f always 0 0
+L_lbl5:
+print "[salmon]单位产速"
+jump L_lbl_f always 0 0
+L_lbl6:
+print "[salmon]单位造价"
+jump L_lbl_f always 0 0
+L_lbl7:
+print "[salmon]采矿速率"
+jump L_lbl_f always 0 0
+L_lbl8:
+print "[violet]太阳能率"
+jump L_lbl_f always 0 0
+L_lbl9:
+print "[violet]阻力系数"
+L_lbl_f:
+setmarker flushText lid 0 0 0
+setmarker fontSize lid 1.1 0 0
+setmarker labelFlags lid 0 0 0
+setmarker drawLayer lid 140 0 0
+
+# Static [-] and [+] button markers (2030..2051)
+op add mx lx 7.5
+op add midM 2030 rIdx
+makemarker text midM mx ly true
+print "[#f25555]-"
+setmarker flushText midM 0 0 0
+setmarker fontSize midM 1.35 0 0
+setmarker drawLayer midM 140 0 0
+
+op add px lx 15.5
+op add midP 2042 rIdx
+makemarker text midP px ly true
+print "[#60dc8c]+"
+setmarker flushText midP 0 0 0
+setmarker fontSize midP 1.35 0 0
+setmarker drawLayer midP 140 0 0
+
+# Dynamic value marker (2060..2070)
+op add vx lx 11.5
+op add midV 2060 rIdx
+makemarker text midV vx ly true
+print "1"
+setmarker flushText midV 0 0 0
+setmarker fontSize midV 1.15 0 0
+setmarker drawLayer midV 140 0 0
+
+op add rIdx rIdx 1
+jump L_mk_labels always 0 0
+
+# Ambient light status text in Right Col Row 5 (2075)
+makemarker text 2075 239 251.6 true
+print "[#ffd37f]光照: 常亮"
+setmarker flushText 2075 0 0 0
+setmarker fontSize 2075 0.9 0 0
+setmarker drawLayer 2075 140 0 0
+
+# Team selector chips (2080..2086) at y=265.2
+L_mk_team_chips:
+makemarker text 2080 206.5 265.2 true
+print "全部"
+setmarker flushText 2080 0 0 0
+setmarker fontSize 2080 0.85 0 0
+setmarker drawLayer 2080 140 0 0
+
+makemarker text 2081 212.5 265.2 true
+print "黄1"
+setmarker flushText 2081 0 0 0
+setmarker fontSize 2081 0.85 0 0
+setmarker drawLayer 2081 140 0 0
+
+makemarker text 2082 218 265.2 true
+print "红2"
+setmarker flushText 2082 0 0 0
+setmarker fontSize 2082 0.85 0 0
+setmarker drawLayer 2082 140 0 0
+
+makemarker text 2083 223.5 265.2 true
+print "紫3"
+setmarker flushText 2083 0 0 0
+setmarker fontSize 2083 0.85 0 0
+setmarker drawLayer 2083 140 0 0
+
+makemarker text 2084 229 265.2 true
+print "蓝5"
+setmarker flushText 2084 0 0 0
+setmarker fontSize 2084 0.85 0 0
+setmarker drawLayer 2084 140 0 0
+
+makemarker text 2085 234.5 265.2 true
+print "瘤6"
+setmarker flushText 2085 0 0 0
+setmarker fontSize 2085 0.85 0 0
+setmarker drawLayer 2085 140 0 0
+
+makemarker text 2086 243 265.2 true
+print "孤10~13"
+setmarker flushText 2086 0 0 0
+setmarker fontSize 2086 0.85 0 0
+setmarker drawLayer 2086 140 0 0
+
+# Action buttons row at y=249.0 (2090..2092)
+makemarker text 2090 212 249.0 true
+print "[#7dff6e]多诺生态: 关"
+setmarker flushText 2090 0 0 0
+setmarker fontSize 2090 1.1 0 0
+setmarker drawLayer 2090 140 0 0
+
+makemarker text 2091 227 249.0 true
+print "[#ffd37f]重置全部系数"
+setmarker flushText 2091 0 0 0
+setmarker fontSize 2091 1.1 0 0
+setmarker drawLayer 2091 140 0 0
+
+makemarker text 2092 242 249.0 true
+print "[#ffb6c1]还原公共区"
+setmarker flushText 2092 0 0 0
+setmarker fontSize 2092 1.1 0 0
+setmarker drawLayer 2092 140 0 0
+
+# Hover highlight reticle (2095)
+makemarker shape 2095 -10 -10 true
+setmarker radius 2095 1.6 0 0
+setmarker shape 2095 4 0 1
+setmarker rotation 2095 45 0 0
+setmarker color 2095 %8abcd1cc 0 0
+setmarker stroke 2095 1.5 0 0
+setmarker drawLayer 2095 141 0 0
+
+# Initial apply + render
+set needRefresh 1
+set needApplyRules 1
+
+L_poll:
+# --- 1. Ambient Light Controller via illuminator1 (no switch!) ---
+jump L_chk_sw strictEqual illuminator1 null
+sensor ambCol illuminator1 @color
+jump L_chk_sw strictEqual ambCol lastAmbCol
+set lastAmbCol ambCol
+unpackcolor r g b a ambCol
+jump L_light_off lessThanEq a 0.02
+jump L_chk_white lessThan r 0.96
+jump L_chk_white lessThan g 0.96
+jump L_light_off greaterThanEq b 0.96
+L_chk_white:
+op sub da a 0.5
+op abs da da 0
+jump L_light_explicit greaterThanEq da 0.03
+# ColorPicker H/S/V slider mode (alpha ~ 0.5): brightness drives darkness alpha!
+op max lum r g
+op max lum lum b
+op sub inv 1 lum
+op mul darkA 0.92 inv
+op mul ar r 0.45
+op mul ag g 0.45
+op mul ab b 0.45
+packcolor ambOut ar ag ab darkA
+setrule lighting 1 0 0 0 0
+setrule ambientLight ambOut 0 0 0 0
+op mul pct darkA 100
+op floor pct pct 0
+print "[#ffd37f]光影: 暗度 "
+print pct
+print "%"
+setmarker flushText 2075 0 0 0
+jump L_chk_sw always 0 0
+L_light_explicit:
+setrule lighting 1 0 0 0 0
+setrule ambientLight ambCol 0 0 0 0
+op mul pct a 100
+op floor pct pct 0
+print "[#c0ceff]光影: 自定义 "
+print pct
+print "%"
+setmarker flushText 2075 0 0 0
+jump L_chk_sw always 0 0
+L_light_off:
+setrule lighting 0 0 0 0 0
+print "[#80e8ff]光影: 常亮(关)"
+setmarker flushText 2075 0 0 0
+
+# --- 2. Edge-triggered backup switches ---
+L_chk_sw:
+jump L_sw2 strictEqual switch1 null
+sensor s1 switch1 @enabled
+jump L_sw2 equal s1 0
+control enabled switch1 0 0 0 0
+op xor ecoOn ecoOn 1
+set needEcoSync 1
+L_sw2:
+jump L_scan_players strictEqual switch2 null
+sensor s2 switch2 @enabled
+jump L_scan_players equal s2 0
+control enabled switch2 0 0 0 0
+set needRestore 1
+
+# --- 3. Scan players for UI clicks (teams 1,2,3,5,6,10..13) ---
+L_scan_players:
+set hoverX -10
+set hoverY -10
+set ti 0
+L_t_loop:
+jump L_do_actions greaterThanEq ti 9
+set tval 1
+jump L_tv_ok equal ti 0
+set tval 2
+jump L_tv_ok equal ti 1
+set tval 3
+jump L_tv_ok equal ti 2
+set tval 5
+jump L_tv_ok equal ti 3
+set tval 6
+jump L_tv_ok equal ti 4
+set tval 10
+jump L_tv_ok equal ti 5
+set tval 11
+jump L_tv_ok equal ti 6
+set tval 12
+jump L_tv_ok equal ti 7
+set tval 13
+L_tv_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_p_loop:
+jump L_t_next greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_p_next strictEqual pu null
+sensor sh pu @shooting
+sensor sx pu @shootX
+sensor sy pu @shootY
+jump L_p_next lessThan sx 203
+jump L_p_next greaterThan sx 251
+jump L_p_next lessThan sy 247.5
+jump L_p_next greaterThan sy 268.5
+set hoverX sx
+set hoverY sy
+jump L_p_next equal sh 0
+op sub dt @tick lastUiTick
+jump L_p_next lessThan dt 12
+set lastUiTick @tick
+
+# Check Team Selector row (y=264.0..266.4)
+jump L_chk_grid lessThan sy 264.0
+jump L_chk_grid greaterThan sy 266.4
+set selTeam 0
+jump L_sel_done lessThan sx 209.5
+set selTeam 1
+jump L_sel_done lessThan sx 215.2
+set selTeam 2
+jump L_sel_done lessThan sx 220.8
+set selTeam 3
+jump L_sel_done lessThan sx 226.2
+set selTeam 5
+jump L_sel_done lessThan sx 231.8
+set selTeam 6
+jump L_sel_done lessThan sx 237.8
+set selTeam 10
+L_sel_done:
+set needRefresh 1
+effect placeBlock sx sy 1.3 %8abcd1
+jump L_p_next always 0 0
+
+# Check Action Row (y=247.8..250.2)
+L_chk_grid:
+jump L_chk_params greaterThan sy 250.2
+jump L_act_rst greaterThan sx 219.5
+op xor ecoOn ecoOn 1
+set needEcoSync 1
+effect placeBlock 212 249.0 1.4 %7dff6e
+jump L_p_next always 0 0
+L_act_rst:
+jump L_act_hub greaterThan sx 234.5
+set p0 1.0
+set p1 1.0
+set p2 5.0
+set p3 1.0
+set p4 1.0
+set p5 1.0
+set p6 1.0
+set p7 1.0
+set p8 1.0
+set p9 1.0
+set p10 64
+set needApplyRules 1
+set needRefresh 1
+effect placeBlock 227 249.0 1.4 %ffd37f
+jump L_p_next always 0 0
+L_act_hub:
+set needRestore 1
+effect placeBlock 242 249.0 1.4 %ffb6c1
+jump L_p_next always 0 0
+
+# Check 2-column Parameter Grid (y=250.5..263.8)
+L_chk_params:
+set colHit 0
+op sub relX sx 204
+jump L_col_ok lessThan sx 227.5
+set colHit 1
+op sub relX sx 228
+L_col_ok:
+op sub rowF 262.6 sy
+op add rowF rowF 1.1
+op div rowF rowF 2.2
+op floor rowHit rowF 0
+jump L_p_next lessThan rowHit 0
+jump L_p_next greaterThan rowHit 5
+op mul idxHit colHit 6
+op add idxHit idxHit rowHit
+jump L_p_next greaterThanEq idxHit 11
+
+# Determine delta: relX < 14 -> -1, 14..18 -> reset(0), > 18 -> +1
+set dir 0
+jump L_dir_ok lessThan relX 14
+jump L_dir_rst lessThan relX 18
+set dir 1
+jump L_dir_ok always 0 0
+L_dir_rst:
+set dir 2
+jump L_dir_ok always 0 0
+L_dir_ok:
+jump L_adj_minus notEqual dir 0
+set dir -1
+L_adj_minus:
+effect placeBlock sx sy 1.1 %8abcd1
+
+# Adjust parameter idxHit (dir = -1, +1, or 2=reset)
+jump L_ap0 equal idxHit 0
+jump L_ap1 equal idxHit 1
+jump L_ap2 equal idxHit 2
+jump L_ap3 equal idxHit 3
+jump L_ap4 equal idxHit 4
+jump L_ap5 equal idxHit 5
+jump L_ap6 equal idxHit 6
+jump L_ap7 equal idxHit 7
+jump L_ap8 equal idxHit 8
+jump L_ap9 equal idxHit 9
+# idxHit == 10: unitCap
+jump L_ap10_r equal dir 2
+op mul dv dir 10
+op add p10 p10 dv
+op max p10 p10 0
+op min p10 p10 500
+jump L_ap_done always 0 0
+L_ap10_r:
+set p10 64
+jump L_ap_done always 0 0
+L_ap0:
+jump L_ap0_r equal dir 2
+op mul dv dir 0.1
+op add p0 p0 dv
+op max p0 p0 0.1
+op min p0 p0 50
+jump L_ap_done always 0 0
+L_ap0_r:
+set p0 1.0
+jump L_ap_done always 0 0
+L_ap1:
+jump L_ap1_r equal dir 2
+op mul dv dir 0.1
+op add p1 p1 dv
+op max p1 p1 0
+op min p1 p1 50
+jump L_ap_done always 0 0
+L_ap1_r:
+set p1 1.0
+jump L_ap_done always 0 0
+L_ap2:
+jump L_ap2_r equal dir 2
+op mul dv dir 0.5
+op add p2 p2 dv
+op max p2 p2 0.5
+op min p2 p2 50
+jump L_ap_done always 0 0
+L_ap2_r:
+set p2 5.0
+jump L_ap_done always 0 0
+L_ap3:
+jump L_ap3_r equal dir 2
+op mul dv dir 0.1
+op add p3 p3 dv
+op max p3 p3 0.1
+op min p3 p3 50
+jump L_ap_done always 0 0
+L_ap3_r:
+set p3 1.0
+jump L_ap_done always 0 0
+L_ap4:
+jump L_ap4_r equal dir 2
+op mul dv dir 0.1
+op add p4 p4 dv
+op max p4 p4 0
+op min p4 p4 50
+jump L_ap_done always 0 0
+L_ap4_r:
+set p4 1.0
+jump L_ap_done always 0 0
+L_ap5:
+jump L_ap5_r equal dir 2
+op mul dv dir 0.5
+op add p5 p5 dv
+op max p5 p5 0.1
+op min p5 p5 50
+jump L_ap_done always 0 0
+L_ap5_r:
+set p5 1.0
+jump L_ap_done always 0 0
+L_ap6:
+jump L_ap6_r equal dir 2
+op mul dv dir 0.5
+op add p6 p6 dv
+op max p6 p6 0
+op min p6 p6 50
+jump L_ap_done always 0 0
+L_ap6_r:
+set p6 1.0
+jump L_ap_done always 0 0
+L_ap7:
+jump L_ap7_r equal dir 2
+op mul dv dir 0.2
+op add p7 p7 dv
+op max p7 p7 0.2
+op min p7 p7 50
+jump L_ap_done always 0 0
+L_ap7_r:
+set p7 1.0
+jump L_ap_done always 0 0
+L_ap8:
+jump L_ap8_r equal dir 2
+op mul dv dir 0.5
+op add p8 p8 dv
+op max p8 p8 0
+op min p8 p8 50
+jump L_ap_done always 0 0
+L_ap8_r:
+set p8 1.0
+jump L_ap_done always 0 0
+L_ap9:
+jump L_ap9_r equal dir 2
+op mul dv dir 0.5
+op add p9 p9 dv
+op max p9 p9 0
+op min p9 p9 50
+jump L_ap_done always 0 0
+L_ap9_r:
+set p9 1.0
+L_ap_done:
+set needApplyRules 1
+set needRefresh 1
+
+L_p_next:
+op add pi pi 1
+jump L_p_loop always 0 0
+L_t_next:
+op add ti ti 1
+jump L_t_loop always 0 0
+
+# --- 4. Execute Deferred Actions ---
+L_do_actions:
+setmarker pos 2095 hoverX hoverY 0
+
+jump L_chk_restore equal needEcoSync 0
+set needEcoSync 0
+jump L_eco_lbl strictEqual cell1 null
+write ecoOn cell1 0
+L_eco_lbl:
+jump L_eco_on equal ecoOn 1
+print "[#7dff6e]多诺生态: 关"
+jump L_eco_f always 0 0
+L_eco_on:
+print "[#ff9a52]多诺生态: 开"
+L_eco_f:
+setmarker flushText 2090 0 0 0
+
+L_chk_restore:
+jump L_chk_apply equal needRestore 0
+set needRestore 0
+# Restore HUB central sanctuary dais & S Archive Gallery frames
+set y 212
+L_rh_y:
+jump L_rh_gal greaterThan y 236
+set x 212
+L_rh_x:
+jump L_rh_ny greaterThan x 236
+setblock floor @dp-weathered-paving x y @derelict 0
+op add x x 1
+jump L_rh_x always 0 0
+L_rh_ny:
+op add y y 1
+jump L_rh_y always 0 0
+L_rh_gal:
+setblock block @core-nucleus 224 224 @sharded 0
+jump L_rh_done strictEqual @dp-AtomicStates null
+setblock block @dp-AtomicStates 224 232 @sharded 0
+L_rh_done:
+set gi 0
+L_rg_loop:
+jump L_chk_apply greaterThanEq gi 8
+op div gc gi 4
+op floor gc gc 0
+op mod gr gi 4
+op mul gx0 gc 46
+op add gx0 gx0 182
+op add gx1 gx0 37
+op mul gy0 gr 38
+op add gy0 gy0 24
+op add gy1 gy0 31
+set x gx0
+L_rg_h:
+jump L_rg_v greaterThan x gx1
+setblock floor @dp-weathered-paving x gy0 @derelict 0
+setblock floor @dp-weathered-paving x gy1 @derelict 0
+op add x x 1
+jump L_rg_h always 0 0
+L_rg_v:
+set y gy0
+L_rg_vl:
+jump L_rg_n greaterThan y gy1
+setblock floor @dp-weathered-paving gx0 y @derelict 0
+setblock floor @dp-weathered-paving gx1 y @derelict 0
+op add y y 1
+jump L_rg_vl always 0 0
+L_rg_n:
+op add gi gi 1
+jump L_rg_loop always 0 0
+
+L_chk_apply:
+jump L_chk_refresh equal needApplyRules 0
+set needApplyRules 0
+# Round values to 1 decimal
+op mul tmp p0 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p0 tmp 10
+op mul tmp p1 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p1 tmp 10
+op mul tmp p2 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p2 tmp 10
+op mul tmp p3 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p3 tmp 10
+op mul tmp p4 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p4 tmp 10
+op mul tmp p5 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p5 tmp 10
+op mul tmp p6 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p6 tmp 10
+op mul tmp p7 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p7 tmp 10
+op mul tmp p8 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p8 tmp 10
+op mul tmp p9 10
+op add tmp tmp 0.5
+op floor tmp tmp 0
+op div p9 tmp 10
+
+# Global rules
+setrule solarMultiplier p8 0 0 0 0
+setrule dragMultiplier p9 0 0 0 0
+setrule unitCap p10 0 0 0 0
+
+# Team-scoped rules
+set ti 0
+L_ar_loop:
+jump L_chk_refresh greaterThanEq ti 9
+set tval 1
+jump L_arv_ok equal ti 0
+set tval 2
+jump L_arv_ok equal ti 1
+set tval 3
+jump L_arv_ok equal ti 2
+set tval 5
+jump L_arv_ok equal ti 3
+set tval 6
+jump L_arv_ok equal ti 4
+set tval 10
+jump L_arv_ok equal ti 5
+set tval 11
+jump L_arv_ok equal ti 6
+set tval 12
+jump L_arv_ok equal ti 7
+set tval 13
+L_arv_ok:
+jump L_ar_apply equal selTeam 0
+jump L_ar_iso equal selTeam 10
+jump L_ar_next notEqual tval selTeam
+jump L_ar_apply always 0 0
+L_ar_iso:
+jump L_ar_next lessThan tval 10
+L_ar_apply:
+setrule blockHealth p0 tval 0 0 0
+setrule blockDamage p1 tval 0 0 0
+setrule buildSpeed p2 tval 0 0 0
+setrule unitHealth p3 tval 0 0 0
+setrule unitDamage p4 tval 0 0 0
+setrule unitBuildSpeed p5 tval 0 0 0
+setrule unitCost p6 tval 0 0 0
+setrule unitMineSpeed p7 tval 0 0 0
+L_ar_next:
+op add ti ti 1
+jump L_ar_loop always 0 0
+
+# --- 5. Refresh UI value & chip highlight markers ---
+L_chk_refresh:
+jump L_sleep equal needRefresh 0
+set needRefresh 0
+
+print p0
+setmarker flushText 2060 0 0 0
+print p1
+setmarker flushText 2061 0 0 0
+print p2
+setmarker flushText 2062 0 0 0
+print p3
+setmarker flushText 2063 0 0 0
+print p4
+setmarker flushText 2064 0 0 0
+print p5
+setmarker flushText 2065 0 0 0
+print p6
+setmarker flushText 2066 0 0 0
+print p7
+setmarker flushText 2067 0 0 0
+print p8
+setmarker flushText 2068 0 0 0
+print p9
+setmarker flushText 2069 0 0 0
+print p10
+setmarker flushText 2070 0 0 0
+
+# Highlight active team selector chip
+jump L_tc0 equal selTeam 0
+print "[gray]全部"
+jump L_tc0_f always 0 0
+L_tc0:
+print "[#8abcd1]>全部<"
+L_tc0_f:
+setmarker flushText 2080 0 0 0
+
+jump L_tc1 equal selTeam 1
+print "[gray]黄1"
+jump L_tc1_f always 0 0
+L_tc1:
+print "[#ffd37f]>黄1<"
+L_tc1_f:
+setmarker flushText 2081 0 0 0
+
+jump L_tc2 equal selTeam 2
+print "[gray]红2"
+jump L_tc2_f always 0 0
+L_tc2:
+print "[#f25555]>红2<"
+L_tc2_f:
+setmarker flushText 2082 0 0 0
+
+jump L_tc3 equal selTeam 3
+print "[gray]紫3"
+jump L_tc3_f always 0 0
+L_tc3:
+print "[#a27ce5]>紫3<"
+L_tc3_f:
+setmarker flushText 2083 0 0 0
+
+jump L_tc5 equal selTeam 5
+print "[gray]蓝5"
+jump L_tc5_f always 0 0
+L_tc5:
+print "[#6c87fd]>蓝5<"
+L_tc5_f:
+setmarker flushText 2084 0 0 0
+
+jump L_tc6 equal selTeam 6
+print "[gray]瘤6"
+jump L_tc6_f always 0 0
+L_tc6:
+print "[#e05438]>瘤6<"
+L_tc6_f:
+setmarker flushText 2085 0 0 0
+
+jump L_tc10 equal selTeam 10
+print "[gray]孤10~13"
+jump L_tc10_f always 0 0
+L_tc10:
+print "[#60dc8c]>孤10~13<"
+L_tc10_f:
+setmarker flushText 2086 0 0 0
+
+L_sleep:
+wait 0
+jump L_poll always 0 0
+
+L_idle:
+stop

@@ -1,22 +1,37 @@
-# Atomic States Harbor - Centralized Bay Clear Controller (v1.0)
-# Single world-processor servicing all 8 general bays (A1..A4, B1..B4),
-# W Cross-Map Harbor (preserving its 40x40 deepwater basin), E Long-Range Pad,
-# and N Doralia Containment Bay reset (re-seeds dp-activated-doralia).
-# Host-only execution; linked switch1..switch11 correspond to zones 0..10.
+# Atomic States Harbor v2.0 - Centralized Edge-Triggered Bay Clear Controller
+# Services:
+#   switch1..switch4: SW General Research Bays B1..B4
+#   switch5:          W Cross-Map Harbor (preserves 40x40 deep-water basin & deck piers)
+#   switch6:          E Long-Range Pad
+#   switch7:          N Single Doralia Growth Observation Plot (232..243, 296..307)
+#   switch8:          N Activated Doralia Containment Bay reset (188..259, 368..415)
+# Strictly edge-triggered: all switches initialized to 0 at boot and reset to 0 on trigger.
 setrate 1000
 jump L_idle equal @client 1
+
+set initIdx 0
+L_init:
+jump L_poll greaterThanEq initIdx 8
+getlink sw initIdx
+jump L_init_n strictEqual sw null
+control enabled sw 0 0 0 0
+L_init_n:
+op add initIdx initIdx 1
+jump L_init always 0 0
 
 L_poll:
 set idx 0
 L_sw_loop:
-jump L_sleep greaterThanEq idx 11
+jump L_sleep greaterThanEq idx 8
 getlink sw idx
 jump L_sw_next strictEqual sw null
 sensor en sw @enabled
 jump L_sw_next equal en 0
 control enabled sw 0 0 0 0
+sensor sx sw @x
+sensor sy sw @y
+effect placeBlock sx sy 1.5 %8abcd1
 
-# Default floor = @dark-panel-3, mode 0 = pure clear, mode 1 = preserve W water basin, mode 2 = reseed N doralia bay
 set mode 0
 jump L_z0 equal idx 0
 jump L_z1 equal idx 1
@@ -26,65 +41,36 @@ jump L_z4 equal idx 4
 jump L_z5 equal idx 5
 jump L_z6 equal idx 6
 jump L_z7 equal idx 7
-jump L_z8 equal idx 8
-jump L_z9 equal idx 9
-jump L_z10 equal idx 10
 jump L_sw_next always 0 0
 
-# NW A1..A4
+# SW B1..B4
 L_z0:
 set x0 20
-set y0 356
+set y0 100
 set x1 91
-set y1 427
+set y1 171
 jump L_clear always 0 0
 L_z1:
 set x0 100
-set y0 356
+set y0 100
 set x1 171
-set y1 427
+set y1 171
 jump L_clear always 0 0
 L_z2:
 set x0 20
-set y0 276
+set y0 20
 set x1 91
-set y1 347
+set y1 91
 jump L_clear always 0 0
 L_z3:
 set x0 100
-set y0 276
+set y0 20
 set x1 171
-set y1 347
+set y1 91
 jump L_clear always 0 0
 
-# SW B1..B4
+# W Harbor (preserve 40x40 deepwater basin x=24..63, y=204..243 & deck piers)
 L_z4:
-set x0 20
-set y0 100
-set x1 91
-set y1 171
-jump L_clear always 0 0
-L_z5:
-set x0 100
-set y0 100
-set x1 171
-set y1 171
-jump L_clear always 0 0
-L_z6:
-set x0 20
-set y0 20
-set x1 91
-set y1 91
-jump L_clear always 0 0
-L_z7:
-set x0 100
-set y0 20
-set x1 171
-set y1 91
-jump L_clear always 0 0
-
-# W Harbor (preserve deepwater basin x=24..63, y=204..243)
-L_z8:
 set x0 20
 set y0 180
 set x1 171
@@ -93,15 +79,50 @@ set mode 1
 jump L_clear always 0 0
 
 # E Long-Range Pad
-L_z9:
+L_z5:
 set x0 276
 set y0 180
 set x1 427
 set y1 267
 jump L_clear always 0 0
 
-# N Doralia Containment Bay reset (interior inside deepwater moat)
-L_z10:
+# N Single Doralia Growth Observation Plot (232..243, 296..307)
+L_z6:
+jump L_sw_next strictEqual @dp-ore-doralia null
+set y 296
+L_gp_y:
+jump L_gp_seed greaterThan y 307
+set x 232
+L_gp_x:
+jump L_gp_ny greaterThan x 243
+setblock block @air x y @derelict 0
+setblock floor @carbon-stone x y @derelict 0
+# Concentric Chebyshev distance from center (237.5, 301.5)
+op sub dx x 237.5
+op abs dx dx 0
+op sub dy y 301.5
+op abs dy dy 0
+op max dist dx dy
+set oreT @dp-ore-doralia-trace
+jump L_gp_set greaterThan dist 3.6
+set oreT @dp-ore-doralia-poor
+jump L_gp_set greaterThan dist 2.1
+set oreT @dp-ore-doralia-normal
+jump L_gp_set greaterThan dist 0.8
+set oreT @dp-ore-doralia
+L_gp_set:
+setblock ore oreT x y @derelict 0
+op add x x 1
+jump L_gp_x always 0 0
+L_gp_ny:
+op add y y 1
+jump L_gp_y always 0 0
+L_gp_seed:
+effect lightBlock 237.5 301.5 3 %54d67d
+jump L_sw_next always 0 0
+
+# N Doralia Containment Bay reset (188..259, 368..415)
+L_z7:
 set x0 188
 set y0 368
 set x1 259
@@ -118,14 +139,28 @@ jump L_next_row greaterThan x x1
 setblock block @air x y @derelict 0
 setblock ore @air x y @derelict 0
 jump L_floor_water equal mode 1
-setblock floor @dark-panel-3 x y @derelict 0
-jump L_col_end always 0 0
+jump L_floor_grid always 0 0
 L_floor_water:
-jump L_floor_dark lessThan x 24
-jump L_floor_dark greaterThan x 63
-jump L_floor_dark lessThan y 204
-jump L_floor_dark greaterThan y 243
+jump L_floor_grid lessThan x 23
+jump L_floor_grid greaterThan x 64
+jump L_floor_grid lessThan y 203
+jump L_floor_grid greaterThan y 244
+jump L_floor_dw lessThan x 24
+jump L_floor_dw greaterThan x 63
+jump L_floor_dw lessThan y 204
+jump L_floor_dw greaterThan y 243
 setblock floor @deep-water x y @derelict 0
+jump L_col_end always 0 0
+L_floor_dw:
+setblock floor @dp-weathered-deck x y @derelict 0
+jump L_col_end always 0 0
+L_floor_grid:
+jump L_floor_dark equal mode 2
+op mod mx x 8
+jump L_floor_dark notEqual mx 0
+op mod my y 8
+jump L_floor_dark notEqual my 0
+setblock floor @dark-panel-2 x y @derelict 0
 jump L_col_end always 0 0
 L_floor_dark:
 setblock floor @dark-panel-3 x y @derelict 0
@@ -140,7 +175,6 @@ L_after_clear:
 jump L_sw_next notEqual mode 2
 jump L_sw_next strictEqual @dp-activated-doralia null
 jump L_sw_next strictEqual @dp-ore-doralia null
-# Re-seed clean central Doralia sample cross inside N containment bay
 setblock floor @dark-panel-3 224 392 @derelict 0
 setblock ore @dp-ore-doralia 224 392 @green 0
 setblock ore @dp-ore-doralia 223 392 @green 0
@@ -156,7 +190,7 @@ op add idx idx 1
 jump L_sw_loop always 0 0
 
 L_sleep:
-wait 0.15
+wait 0.12
 jump L_poll always 0 0
 
 L_idle:
