@@ -1,17 +1,18 @@
-# Atomic States Harbor v2.0 - Centralized Edge-Triggered Bay Clear Controller
+# Atomic States Harbor v3.0 - Centralized Bay Clear Controller with 15s Red Warning Abort (IDs 6000..6099)
 # Services:
-#   switch1..switch4: SW General Research Bays B1..B4
-#   switch5:          W Cross-Map Harbor (preserves 40x40 deep-water basin & deck piers)
-#   switch6:          E Long-Range Pad
-#   switch7:          N Single Doralia Growth Observation Plot (232..243, 296..307)
-#   switch8:          N Activated Doralia Containment Bay reset (188..259, 368..415)
-# Strictly edge-triggered: all switches initialized to 0 at boot and reset to 0 on trigger.
+#   switch1..switch4: SW General Research Bays B1..B4 (15s red countdown + click-to-abort!)
+#   switch5:          W Cross-Map Harbor (15s red countdown + click-to-abort!)
+#   switch6:          E Long-Range Pad (15s red countdown + click-to-abort!)
+#   switch7:          N Single Doralia Growth Observation Plot (instant reset)
+#   switch8:          N Activated Doralia Containment Bay (instant reset)
+# Runs on BOTH Server & Client (server-authoritative countdown + sync + local cursor tooltip).
+# DrawLayers: red quad=81, red borders=84, countdown text & cursor tooltip=87 (ALL below units/effects!).
 setrate 1000
-jump L_idle equal @client 1
 
+jump L_mk_init equal @client 1
 set initIdx 0
 L_init:
-jump L_poll greaterThanEq initIdx 8
+jump L_mk_init greaterThanEq initIdx 8
 getlink sw initIdx
 jump L_init_n strictEqual sw null
 control enabled sw 0 0 0 0
@@ -19,10 +20,81 @@ L_init_n:
 op add initIdx initIdx 1
 jump L_init always 0 0
 
+L_mk_init:
+# Reusable warning overlay markers (hidden at -100, -100)
+makemarker quad 6001 0 0 true
+setmarker posi 6001 0 -100 -100
+setmarker posi 6001 1 -100 -100
+setmarker posi 6001 2 -100 -100
+setmarker posi 6001 3 -100 -100
+setmarker color 6001 %f2303050 0 0
+setmarker drawLayer 6001 81 0 0
+
+makemarker line 6002 0 0 true
+setmarker posi 6002 0 -100 -100
+setmarker posi 6002 1 -100 -100
+setmarker color 6002 %ff3030ee 0 0
+setmarker stroke 6002 3.0 0 0
+setmarker outline 6002 0 0 0
+setmarker drawLayer 6002 84 0 0
+
+makemarker line 6003 0 0 true
+setmarker posi 6003 0 -100 -100
+setmarker posi 6003 1 -100 -100
+setmarker color 6003 %ff3030ee 0 0
+setmarker stroke 6003 3.0 0 0
+setmarker outline 6003 0 0 0
+setmarker drawLayer 6003 84 0 0
+
+makemarker line 6004 0 0 true
+setmarker posi 6004 0 -100 -100
+setmarker posi 6004 1 -100 -100
+setmarker color 6004 %ff3030ee 0 0
+setmarker stroke 6004 3.0 0 0
+setmarker outline 6004 0 0 0
+setmarker drawLayer 6004 84 0 0
+
+makemarker line 6005 0 0 true
+setmarker posi 6005 0 -100 -100
+setmarker posi 6005 1 -100 -100
+setmarker color 6005 %ff3030ee 0 0
+setmarker stroke 6005 3.0 0 0
+setmarker outline 6005 0 0 0
+setmarker drawLayer 6005 84 0 0
+
+makemarker text 6006 -100 -100 true
+print ""
+setmarker flushText 6006 0 0 0
+setmarker fontSize 6006 1.7 0 0
+setmarker drawLayer 6006 87 0 0
+
+makemarker text 6010 -100 -100 true
+print ""
+setmarker flushText 6010 0 0 0
+setmarker fontSize 6010 1.05 0 0
+setmarker drawLayer 6010 87 0 0
+
+set cdZone -1
+set cdX0 0
+set cdY0 0
+set cdX1 0
+set cdY1 0
+set cdEnd 0
+set cdRem 0
+set cdAbortTick 0
+set cdAbortX -100
+set cdAbortY -100
+set prevCdZone -2
+set prevCdRem -1
+set syncTick 0
+
 L_poll:
+jump L_client_render equal @client 1
+
+# --- SERVER: 1. Poll backup clear switches 0..7 ---
 set idx 0
 L_sw_loop:
-jump L_sleep greaterThanEq idx 8
+jump L_cd_tick greaterThanEq idx 8
 getlink sw idx
 jump L_sw_next strictEqual sw null
 sensor en sw @enabled
@@ -30,64 +102,69 @@ jump L_sw_next equal en 0
 control enabled sw 0 0 0 0
 sensor sx sw @x
 sensor sy sw @y
-effect placeBlock sx sy 1.5 %8abcd1
 
-set mode 0
-jump L_z0 equal idx 0
-jump L_z1 equal idx 1
-jump L_z2 equal idx 2
-jump L_z3 equal idx 3
-jump L_z4 equal idx 4
-jump L_z5 equal idx 5
 jump L_z6 equal idx 6
 jump L_z7 equal idx 7
+
+# Public zones 0..5 -> arm 15s red countdown (only if idle)
+jump L_sw_next greaterThanEq cdZone 0
+effect placeBlock sx sy 1.6 %ff4040
+set cdZone idx
+jump L_az0 equal idx 0
+jump L_az1 equal idx 1
+jump L_az2 equal idx 2
+jump L_az3 equal idx 3
+jump L_az4 equal idx 4
+set cdX0 276
+set cdY0 180
+set cdX1 427
+set cdY1 267
+jump L_arm_cd always 0 0
+L_az0:
+set cdX0 20
+set cdY0 100
+set cdX1 91
+set cdY1 171
+jump L_arm_cd always 0 0
+L_az1:
+set cdX0 100
+set cdY0 100
+set cdX1 171
+set cdY1 171
+jump L_arm_cd always 0 0
+L_az2:
+set cdX0 20
+set cdY0 20
+set cdX1 91
+set cdY1 91
+jump L_arm_cd always 0 0
+L_az3:
+set cdX0 100
+set cdY0 20
+set cdX1 171
+set cdY1 91
+jump L_arm_cd always 0 0
+L_az4:
+set cdX0 20
+set cdY0 180
+set cdX1 171
+set cdY1 267
+L_arm_cd:
+op add cdEnd @tick 900
+set cdRem 15
+set cdAbortTick 0
+sync cdZone
+sync cdX0
+sync cdY0
+sync cdX1
+sync cdY1
+sync cdRem
+sync cdAbortTick
 jump L_sw_next always 0 0
 
-# SW B1..B4
-L_z0:
-set x0 20
-set y0 100
-set x1 91
-set y1 171
-jump L_clear always 0 0
-L_z1:
-set x0 100
-set y0 100
-set x1 171
-set y1 171
-jump L_clear always 0 0
-L_z2:
-set x0 20
-set y0 20
-set x1 91
-set y1 91
-jump L_clear always 0 0
-L_z3:
-set x0 100
-set y0 20
-set x1 171
-set y1 91
-jump L_clear always 0 0
-
-# W Harbor (preserve 40x40 deepwater basin x=24..63, y=204..243 & deck piers)
-L_z4:
-set x0 20
-set y0 180
-set x1 171
-set y1 267
-set mode 1
-jump L_clear always 0 0
-
-# E Long-Range Pad
-L_z5:
-set x0 276
-set y0 180
-set x1 427
-set y1 267
-jump L_clear always 0 0
-
-# N Single Doralia Growth Observation Plot (232..243, 296..307)
+# N Single Doralia Growth Observation Plot (instant reset)
 L_z6:
+effect placeBlock sx sy 1.5 %54d67d
 jump L_sw_next strictEqual @dp-ore-doralia null
 set y 296
 L_gp_y:
@@ -97,7 +174,6 @@ L_gp_x:
 jump L_gp_ny greaterThan x 243
 setblock block @air x y @derelict 0
 setblock floor @carbon-stone x y @derelict 0
-# Concentric Chebyshev distance from center (237.5, 301.5)
 op sub dx x 237.5
 op abs dx dx 0
 op sub dy y 301.5
@@ -121,14 +197,108 @@ L_gp_seed:
 effect lightBlock 237.5 301.5 3 %54d67d
 jump L_sw_next always 0 0
 
-# N Doralia Containment Bay reset (188..259, 368..415)
+# N Doralia Containment Bay reset (instant reset)
 L_z7:
+effect placeBlock sx sy 1.5 %ff9a52
 set x0 188
 set y0 368
 set x1 259
 set y1 415
 set mode 2
+set retClear 1
+jump L_clear always 0 0
 
+L_sw_next:
+op add idx idx 1
+jump L_sw_loop always 0 0
+
+# --- SERVER: 2. Active 15s Countdown Check, Disarm & Click-to-Abort ---
+L_cd_tick:
+jump L_sync_srv lessThan cdZone 0
+op sub remTicks cdEnd @tick
+jump L_do_cd_clear lessThanEq remTicks 0
+op div remF remTicks 60
+op ceil newRem remF 0
+op max newRem newRem 1
+jump L_cd_scan equal newRem cdRem
+set cdRem newRem
+sync cdRem
+
+# Scan ALL active players: disarm & abort on click inside red zone!
+L_cd_scan:
+op add bxR cdX1 1
+op add byT cdY1 1
+set ti 0
+L_t_loop:
+jump L_sync_srv greaterThanEq ti 9
+set tval 1
+jump L_tv_ok equal ti 0
+set tval 2
+jump L_tv_ok equal ti 1
+set tval 3
+jump L_tv_ok equal ti 2
+set tval 5
+jump L_tv_ok equal ti 3
+set tval 6
+jump L_tv_ok equal ti 4
+set tval 10
+jump L_tv_ok equal ti 5
+set tval 11
+jump L_tv_ok equal ti 6
+set tval 12
+jump L_tv_ok equal ti 7
+set tval 13
+L_tv_ok:
+fetch playerCount pc tval 0 0
+set pi 0
+L_p_loop:
+jump L_t_next greaterThanEq pi pc
+fetch player pu tval pi 0
+jump L_p_next strictEqual pu null
+sensor csx pu @shootX
+sensor csy pu @shootY
+jump L_p_next lessThan csx cdX0
+jump L_p_next greaterThan csx bxR
+jump L_p_next lessThan csy cdY0
+jump L_p_next greaterThan csy byT
+status false @status-disarmed pu 0.3
+sensor sh pu @shooting
+jump L_p_next equal sh 0
+# ABORT!
+op add cdAbortX cdX0 cdX1
+op div cdAbortX cdAbortX 2
+op add cdAbortY cdY0 cdY1
+op div cdAbortY cdAbortY 2
+set cdAbortTick @tick
+set cdZone -1
+effect placeBlock csx csy 2.0 %60dc8c
+sync cdZone
+sync cdAbortTick
+sync cdAbortX
+sync cdAbortY
+jump L_sync_srv always 0 0
+L_p_next:
+op add pi pi 1
+jump L_p_loop always 0 0
+L_t_next:
+op add ti ti 1
+jump L_t_loop always 0 0
+
+L_do_cd_clear:
+set x0 cdX0
+set y0 cdY0
+set x1 cdX1
+set y1 cdY1
+set mode 0
+jump L_cd_m_go notEqual cdZone 4
+set mode 1
+L_cd_m_go:
+set cdZone -1
+set retClear 0
+sync cdZone
+jump L_clear always 0 0
+
+# --- Shared Bay Clear Routine ---
 L_clear:
 set y y0
 L_row:
@@ -172,9 +342,9 @@ op add y y 1
 jump L_row always 0 0
 
 L_after_clear:
-jump L_sw_next notEqual mode 2
-jump L_sw_next strictEqual @dp-activated-doralia null
-jump L_sw_next strictEqual @dp-ore-doralia null
+jump L_clr_ret notEqual mode 2
+jump L_clr_ret strictEqual @dp-activated-doralia null
+jump L_clr_ret strictEqual @dp-ore-doralia null
 setblock floor @dark-panel-3 224 392 @derelict 0
 setblock ore @dp-ore-doralia 224 392 @green 0
 setblock ore @dp-ore-doralia 223 392 @green 0
@@ -184,14 +354,120 @@ setblock ore @dp-ore-doralia 224 393 @green 0
 setblock block @dp-activated-doralia 224 392 @green 0
 setblock ore @dp-ore-doralia-normal 212 392 @green 0
 setblock ore @dp-ore-doralia-poor 236 392 @green 0
+L_clr_ret:
+jump L_sw_next equal retClear 1
 
-L_sw_next:
-op add idx idx 1
-jump L_sw_loop always 0 0
+# --- SERVER: 3. Periodic Sync ---
+L_sync_srv:
+op add syncTick syncTick 1
+jump L_client_render lessThan syncTick 15
+set syncTick 0
+sync cdZone
+sync cdX0
+sync cdY0
+sync cdX1
+sync cdY1
+sync cdRem
+sync cdAbortTick
+sync cdAbortX
+sync cdAbortY
+
+# ================= CLIENT + SERVER RENDER =================
+L_client_render:
+jump L_render_idle lessThan cdZone 0
+
+# Active pulsing red warning overlay over [cdX0-0.5..cdX1+0.5, cdY0-0.5..cdY1+0.5]
+op sub qL cdX0 0.5
+op add qR cdX1 0.5
+op sub qB cdY0 0.5
+op add qT cdY1 0.5
+setmarker posi 6001 0 qL qB
+setmarker posi 6001 1 qR qB
+setmarker posi 6001 2 qR qT
+setmarker posi 6001 3 qL qT
+
+op mod pulse @tick 40
+jump L_p_hi lessThan pulse 20
+setmarker color 6001 %f2303050 0 0
+jump L_p_bd always 0 0
+L_p_hi:
+setmarker color 6001 %ff202078 0 0
+L_p_bd:
+setmarker posi 6002 0 qL qB
+setmarker posi 6002 1 qR qB
+setmarker posi 6003 0 qR qB
+setmarker posi 6003 1 qR qT
+setmarker posi 6004 0 qR qT
+setmarker posi 6004 1 qL qT
+setmarker posi 6005 0 qL qT
+setmarker posi 6005 1 qL qB
+
+op add midX qL qR
+op div midX midX 2
+op add midY qB qT
+op div midY midY 2
+setmarker pos 6006 midX midY 0
+jump L_chk_tip equal cdRem prevCdRem
+set prevCdRem cdRem
+set prevCdZone cdZone
+print "[#ff4444]⚠ 公共区清场倒计时: "
+print cdRem
+print "s ⚠[]\n[white]准星指入红区左键点击可阻止清场"
+setmarker flushText 6006 0 0 0
+
+# Per-client cursor tooltip beneath @clientUnit cursor when hovering red zone
+L_chk_tip:
+set tx -100
+set ty -100
+jump L_tip_set strictEqual @clientUnit null
+sensor csx @clientUnit @shootX
+sensor csy @clientUnit @shootY
+op add bxR cdX1 1
+op add byT cdY1 1
+jump L_tip_set lessThan csx cdX0
+jump L_tip_set greaterThan csx bxR
+jump L_tip_set lessThan csy cdY0
+jump L_tip_set greaterThan csy byT
+set tx csx
+op sub ty csy 2.2
+print "[#ffd37f]点击区域可阻止清场 ("
+print cdRem
+print "s)"
+setmarker flushText 6010 0 0 0
+L_tip_set:
+setmarker pos 6010 tx ty 0
+jump L_sleep always 0 0
+
+L_render_idle:
+jump L_chk_abort equal prevCdZone -1
+set prevCdZone -1
+set prevCdRem -1
+setmarker posi 6001 0 -100 -100
+setmarker posi 6001 1 -100 -100
+setmarker posi 6001 2 -100 -100
+setmarker posi 6001 3 -100 -100
+setmarker posi 6002 0 -100 -100
+setmarker posi 6002 1 -100 -100
+setmarker posi 6003 0 -100 -100
+setmarker posi 6003 1 -100 -100
+setmarker posi 6004 0 -100 -100
+setmarker posi 6004 1 -100 -100
+setmarker posi 6005 0 -100 -100
+setmarker posi 6005 1 -100 -100
+setmarker pos 6010 -100 -100 0
+
+L_chk_abort:
+jump L_hide_banner equal cdAbortTick 0
+op sub adt @tick cdAbortTick
+jump L_hide_banner greaterThan adt 150
+setmarker pos 6006 cdAbortX cdAbortY 0
+print "[#60dc8c]✓ 清场已阻止!"
+setmarker flushText 6006 0 0 0
+jump L_sleep always 0 0
+
+L_hide_banner:
+setmarker pos 6006 -100 -100 0
 
 L_sleep:
-wait 0.12
+wait 0
 jump L_poll always 0 0
-
-L_idle:
-stop

@@ -1,15 +1,15 @@
-# Atomic States Harbor v2.0 - NE Private Isolated Blueprint Bay Template (C1..C4, Teams 10..13)
+# Atomic States Harbor v3.0 - NE Private Isolated Blueprint Bay Template (C1..C4, Teams 10..13)
 # Features:
 #   - Indestructible core guardian (pins @health=@maxHealth + instant auto-restore every tick!)
-#   - Gesture auto-entry team switch + STRICT 1-player exclusive lock + gentle push-out for 2nd player
-#   - Auto-return to Team 1 (@sharded) when exiting past 2-tile hysteresis buffer
-#   - Personal floor-tint QuadMarker driven by illuminator1 (no switch!)
-#   - Compact clickable Marker UI toolbar (aim + left-click by owner):
-#       [切换核心] [满仓/清库] [持续满仓] [清单位]
-#   - Edge-triggered backup clear switch (switch1, auto-resets to 0)
+#   - Wide entry/exit hysteresis + strict 1-player exclusive lock + push-out for 2nd player
+#   - ZERO duplicate team-switch effects (team-change FX handled once locally in harbor-pvp-wp!)
+#   - Incremental foreign-team building sweeper (replaces non-bayTeam buildings with @air!)
+#   - Periodic foreign non-player unit sweeper (kills stray non-bayTeam AI units inside bay!)
+#   - Personal floor-tint QuadMarker driven by illuminator1 (drawLayer=1)
+#   - Compact clickable Marker UI toolbar (drawLayer=87) with cursor-hover disarm!
+#   - Runs on BOTH Server & Client (server-authoritative state + sync + client rendering).
 # Placeholders: __BAY_IDX__, __BAY_TEAM__, __BAY_COLOR__, __BAY_X0__, __BAY_Y0__, __BAY_X1__, __BAY_Y1__, __BAY_CX__, __BAY_CY__, __BAY_INIT_TIER__
 setrate 1000
-jump L_idle equal @client 1
 
 set bayIdx __BAY_IDX__
 set bayTeam __BAY_TEAM__
@@ -33,22 +33,31 @@ op add idBtnKeep idBase 5
 op add idBtnUnit idBase 6
 op add idTintLbl idBase 7
 
-op add xOutL x0 -2.5
-op add xOutR x1 2.5
-op add yOutB y0 -2.5
-op add yOutT y1 2.5
-op add xHysL x0 -2
-op add xHysR x1 2
-op add yHysB y0 -2
-op add yHysT y1 2
+# Wide entry/exit hysteresis to prevent boundary jitter
+op add xInL x0 1
+op add xInR x1 -1
+op add yInB y0 1
+op add yInT y1 -1
+op add xOutL x0 -3.5
+op add xOutR x1 3.5
+op add yOutB y0 -3.5
+op add yOutT y1 3.5
+op add xHysL x0 -3
+op add xHysR x1 3
+op add yHysB y0 -3
+op add yHysT y1 3
 
 op add uiY y0 -2
 op add bxCore x0 19
 op add bxFill x0 31
 op add bxKeep x0 43
 op add bxUnit x0 55
+op add tbL x0 13
+op add tbR x0 61
+op add tbB uiY -2.6
+op add tbT uiY 2.6
 
-# Initialize edge-triggered clear switch
+jump L_mk_init equal @client 1
 jump L_mk_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 
@@ -62,7 +71,6 @@ setmarker posi idQuad 3 x0 y1
 setmarker color idQuad %00000000 0 0
 setmarker drawLayer idQuad 1 0 0
 
-# Dynamic occupancy title banner at top of bay
 op add titleY y1 4.2
 op add midX cx 0.5
 makemarker text idTitle midX titleY true
@@ -74,50 +82,56 @@ print bayTeam
 print "队) | 空闲"
 setmarker flushText idTitle 0 0 0
 setmarker fontSize idTitle 1.4 0 0
-setmarker drawLayer idTitle 139 0 0
+setmarker drawLayer idTitle 87 0 0
 
-# Illuminator tint hint
 op add tintY y1 2.2
 makemarker text idTintLbl midX tintY true
 print "[gray]底色灯(透明度00=透明)"
 setmarker flushText idTintLbl 0 0 0
 setmarker fontSize idTintLbl 0.75 0 0
-setmarker drawLayer idTintLbl 138 0 0
+setmarker drawLayer idTintLbl 87 0 0
 
-# Compact clickable UI toolbar markers along south walkway edge
 makemarker text idBtnCore bxCore uiY true
 print "[#8abcd1]切换核心"
 setmarker flushText idBtnCore 0 0 0
 setmarker fontSize idBtnCore 0.9 0 0
-setmarker drawLayer idBtnCore 140 0 0
+setmarker drawLayer idBtnCore 87 0 0
 
 makemarker text idBtnFill bxFill uiY true
 print "[#ffd37f]满仓/清库"
 setmarker flushText idBtnFill 0 0 0
 setmarker fontSize idBtnFill 0.9 0 0
-setmarker drawLayer idBtnFill 140 0 0
+setmarker drawLayer idBtnFill 87 0 0
 
 makemarker text idBtnKeep bxKeep uiY true
 print "[gray]持续满仓:关"
 setmarker flushText idBtnKeep 0 0 0
 setmarker fontSize idBtnKeep 0.9 0 0
-setmarker drawLayer idBtnKeep 140 0 0
+setmarker drawLayer idBtnKeep 87 0 0
 
 makemarker text idBtnUnit bxUnit uiY true
 print "[#f25555]清单位"
 setmarker flushText idBtnUnit 0 0 0
 setmarker fontSize idBtnUnit 0.9 0 0
-setmarker drawLayer idBtnUnit 140 0 0
+setmarker drawLayer idBtnUnit 87 0 0
 
 set owner null
 set keepFull 0
+set prevKeepFull -1
 set lastUiTick 0
+set lastSwitchTick 0
+set curName "空闲"
 set lastOwnerName ""
 set lastTint -1
 set nextRefill 0
+set sweepY y0
+set unitSweepTick 0
+set syncTick 0
 
 L_poll:
-# --- 1. Indestructible Core Guardian (every tick!) ---
+jump L_client_render equal @client 1
+
+# --- SERVER: 1. Indestructible Core Guardian (every tick!) ---
 set tgtCore @core-shard
 jump L_cg_do equal tier 0
 set tgtCore @core-foundation
@@ -161,26 +175,25 @@ jump L_tint strictEqual cb null
 sensor mh cb @maxHealth
 setprop @health cb mh
 
-# --- 2. Floor-Tint Illuminator ---
+# --- SERVER: 2. Floor-Tint Illuminator ---
 L_tint:
 jump L_sw strictEqual illuminator1 null
 sensor fc illuminator1 @color
 jump L_sw strictEqual fc lastTint
 set lastTint fc
-setmarker color idQuad fc 0 0
 
-# --- 3. Edge-triggered Clear Bay Switch (preserves core!) ---
+# --- SERVER: 3. Edge-triggered Clear Bay Switch (preserves core!) ---
 L_sw:
-jump L_owner_chk strictEqual switch1 null
+jump L_sweep_blk strictEqual switch1 null
 sensor s1 switch1 @enabled
-jump L_owner_chk equal s1 0
+jump L_sweep_blk equal s1 0
 control enabled switch1 0 0 0 0
 sensor sx switch1 @x
 sensor sy switch1 @y
 effect placeBlock sx sy 1.5 bayCol
 set y y0
 L_cl_y:
-jump L_owner_chk greaterThan y y1
+jump L_sweep_blk greaterThan y y1
 set x x0
 L_cl_x:
 jump L_cl_ny greaterThan x x1
@@ -208,7 +221,83 @@ L_cl_ny:
 op add y y 1
 jump L_cl_y always 0 0
 
-# --- 4. Verify Current Single-Player Owner & Auto-Return on Exit ---
+# --- SERVER: 4. Foreign-Team Building Sweeper (2 rows/tick -> full sweep ~0.6s!) ---
+L_sweep_blk:
+set sr 0
+L_sb_row:
+jump L_sweep_unit greaterThanEq sr 2
+set sx x0
+L_sb_col:
+jump L_sb_nextrow greaterThan sx x1
+getblock building fb sx sweepY
+jump L_sb_nx strictEqual fb null
+sensor ft fb @team
+jump L_sb_nx equal ft bayTeamObj
+jump L_sb_nx equal ft 0
+setblock block @air sx sweepY @derelict 0
+L_sb_nx:
+op add sx sx 1
+jump L_sb_col always 0 0
+L_sb_nextrow:
+op add sweepY sweepY 1
+jump L_sb_wrap lessThanEq sweepY y1
+set sweepY y0
+L_sb_wrap:
+op add sr sr 1
+jump L_sb_row always 0 0
+
+# --- SERVER: 5. Foreign Non-Player Unit Sweeper (every 6 ticks) ---
+L_sweep_unit:
+op add unitSweepTick unitSweepTick 1
+jump L_owner_chk lessThan unitSweepTick 6
+set unitSweepTick 0
+set sti 0
+L_su_t:
+jump L_owner_chk greaterThanEq sti 10
+set stv 1
+jump L_su_tok equal sti 0
+set stv 2
+jump L_su_tok equal sti 1
+set stv 3
+jump L_su_tok equal sti 2
+set stv 4
+jump L_su_tok equal sti 3
+set stv 5
+jump L_su_tok equal sti 4
+set stv 6
+jump L_su_tok equal sti 5
+set stv 10
+jump L_su_tok equal sti 6
+set stv 11
+jump L_su_tok equal sti 7
+set stv 12
+jump L_su_tok equal sti 8
+set stv 13
+L_su_tok:
+jump L_su_tn equal stv bayTeam
+fetch unitCount uc stv 0 0
+set sui 0
+L_su_u:
+jump L_su_tn greaterThanEq sui uc
+fetch unit cu stv sui 0
+jump L_su_un strictEqual cu null
+sensor ct cu @controlled
+jump L_su_un equal ct 2
+sensor ux cu @x
+sensor uy cu @y
+jump L_su_un lessThan ux x0
+jump L_su_un greaterThan ux x1
+jump L_su_un lessThan uy y0
+jump L_su_un greaterThan uy y1
+setprop @health cu 0
+L_su_un:
+op add sui sui 1
+jump L_su_u always 0 0
+L_su_tn:
+op add sti sti 1
+jump L_su_t always 0 0
+
+# --- SERVER: 6. Verify Current Single-Player Owner & Auto-Return on Exit ---
 L_owner_chk:
 jump L_scan strictEqual owner null
 sensor oDead owner @dead
@@ -226,15 +315,15 @@ jump L_exit greaterThan oy yHysT
 jump L_scan always 0 0
 L_exit:
 setprop @team owner @sharded
-effect placeBlock ox oy 1.5 %ffd37f
+set lastSwitchTick @tick
 L_rel:
 set owner null
 
-# --- 5. Scan Active Players: Auto-Entry Claim OR Strict Push-Out Lock ---
+# --- SERVER: 7. Scan Active Players: Auto-Entry Claim, Exclusive Push-Out, Hover Disarm ---
 L_scan:
 set ti 0
 L_t_loop:
-jump L_ui_chk greaterThanEq ti 9
+jump L_upd_name greaterThanEq ti 9
 set tval 1
 jump L_tv_ok equal ti 0
 set tval 2
@@ -259,12 +348,23 @@ L_p_loop:
 jump L_t_next greaterThanEq pi pc
 fetch player pu tval pi 0
 jump L_p_next strictEqual pu null
+
+# Hover disarm over south toolbar for ANY player
+sensor csx pu @shootX
+sensor csy pu @shootY
+jump L_no_tb_dis lessThan csx tbL
+jump L_no_tb_dis greaterThan csx tbR
+jump L_no_tb_dis lessThan csy tbB
+jump L_no_tb_dis greaterThan csy tbT
+status false @status-disarmed pu 0.3
+L_no_tb_dis:
+
 jump L_p_next strictEqual pu owner
 sensor px pu @x
 sensor py pu @y
 sensor pt pu @team
 
-# Check if player is inside [x0..x1, y0..y1]
+# Inside bay?
 set inBay 1
 jump L_out_bay lessThan px x0
 jump L_out_bay greaterThan px x1
@@ -273,14 +373,12 @@ jump L_out_bay greaterThan py y1
 jump L_in_bay always 0 0
 
 L_out_bay:
-set inBay 0
-# Also forbid any stray non-owner from sitting on bayTeam!
 jump L_p_next notEqual pt bayTeamObj
 setprop @team pu @sharded
 jump L_p_next always 0 0
 
 L_in_bay:
-jump L_claim strictEqual owner null
+jump L_chk_claim strictEqual owner null
 # OCCUPIED! Push 2nd player outside nearest bay edge & deny team switch!
 jump L_push_ok notEqual pt bayTeamObj
 setprop @team pu @sharded
@@ -309,10 +407,17 @@ L_pf:
 effect breakBlock px py 1.5 %f25555
 jump L_p_next always 0 0
 
-L_claim:
+L_chk_claim:
+# Hysteresis: require stepping inside [xInL..xInR, yInB..yInT] to claim
+jump L_p_next lessThan px xInL
+jump L_p_next greaterThan px xInR
+jump L_p_next lessThan py yInB
+jump L_p_next greaterThan py yInT
+op sub sdt @tick lastSwitchTick
+jump L_p_next lessThan sdt 45
 setprop @team pu bayTeam
 set owner pu
-effect placeBlock px py 2.0 bayCol
+set lastSwitchTick @tick
 
 L_p_next:
 op add pi pi 1
@@ -321,24 +426,13 @@ L_t_next:
 op add ti ti 1
 jump L_t_loop always 0 0
 
-# --- 6. Update Occupancy Title Marker if changed ---
-L_ui_chk:
+# --- SERVER: 8. Track Owner Name ---
+L_upd_name:
 set curName "空闲"
-jump L_nm_cmp strictEqual owner null
+jump L_toolbar strictEqual owner null
 sensor curName owner @name
-L_nm_cmp:
-jump L_toolbar strictEqual curName lastOwnerName
-set lastOwnerName curName
-print "C"
-op add bayNum bayIdx 1
-print bayNum
-print " 隔离蓝图区 ("
-print bayTeam
-print "队) | 占有者: "
-print curName
-setmarker flushText idTitle 0 0 0
 
-# --- 7. Compact Bay UI Toolbar Click Detection (owner only!) ---
+# --- SERVER: 9. Compact Bay UI Toolbar Click Detection (owner only!) ---
 L_toolbar:
 jump L_keep_refill strictEqual owner null
 sensor sh owner @shooting
@@ -358,7 +452,6 @@ jump L_tb_fill greaterThan dx 5.0
 set lastUiTick @tick
 op add tier tier 1
 op mod tier tier 4
-# Clear water under old marine core if leaving tier 3
 jump L_tb_c_done equal tier 3
 op add wx0 cx -1
 op add wx1 cx 2
@@ -377,7 +470,6 @@ L_uw_ny:
 op add wy wy 1
 jump L_uw_y always 0 0
 L_tb_c_done:
-# Force immediate core rebuild next tick
 setblock block @air cx cy @derelict 0
 effect placeBlock bxCore uiY 1.4 %8abcd1
 jump L_keep_refill always 0 0
@@ -413,13 +505,6 @@ op abs dx dx 0
 jump L_tb_unit greaterThan dx 5.0
 set lastUiTick @tick
 op xor keepFull keepFull 1
-jump L_kp_on equal keepFull 1
-print "[gray]持续满仓:关"
-jump L_kp_f always 0 0
-L_kp_on:
-print "[#60dc8c]持续满仓:开"
-L_kp_f:
-setmarker flushText idBtnKeep 0 0 0
 effect placeBlock bxKeep uiY 1.4 %60dc8c
 jump L_keep_refill always 0 0
 
@@ -444,24 +529,56 @@ jump L_ku_l always 0 0
 L_ku_done:
 effect breakBlock bxUnit uiY 1.5 %f25555
 
-# --- 8. Auto-Refill when keepFull == 1 ---
+# --- SERVER: 10. Auto-Refill when keepFull == 1 ---
 L_keep_refill:
-jump L_sleep equal keepFull 0
-jump L_sleep lessThan @tick nextRefill
+jump L_sync_srv equal keepFull 0
+jump L_sync_srv lessThan @tick nextRefill
 op add nextRefill @tick 30
 getblock building cb cx cy
-jump L_sleep strictEqual cb null
+jump L_sync_srv strictEqual cb null
 set ii 0
 L_kr_l:
 lookup item it ii
-jump L_sleep strictEqual it null
+jump L_sync_srv strictEqual it null
 setprop it cb 999999
 op add ii ii 1
 jump L_kr_l always 0 0
 
+# --- SERVER: 11. Periodic Sync ---
+L_sync_srv:
+op add syncTick syncTick 1
+jump L_client_render lessThan syncTick 20
+set syncTick 0
+sync curName
+sync keepFull
+sync lastTint
+
+# ================= CLIENT + SERVER RENDER =================
+L_client_render:
+setmarker color idQuad lastTint 0 0
+
+jump L_chk_kp strictEqual curName lastOwnerName
+set lastOwnerName curName
+print "C"
+op add bayNum bayIdx 1
+print bayNum
+print " 隔离蓝图区 ("
+print bayTeam
+print "队) | 占有者: "
+print curName
+setmarker flushText idTitle 0 0 0
+
+L_chk_kp:
+jump L_sleep equal keepFull prevKeepFull
+set prevKeepFull keepFull
+jump L_kp_on equal keepFull 1
+print "[gray]持续满仓:关"
+jump L_kp_f always 0 0
+L_kp_on:
+print "[#60dc8c]持续满仓:开"
+L_kp_f:
+setmarker flushText idBtnKeep 0 0 0
+
 L_sleep:
 wait 0
 jump L_poll always 0 0
-
-L_idle:
-stop
