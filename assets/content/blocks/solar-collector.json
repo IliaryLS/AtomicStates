@@ -29,6 +29,11 @@
       "amount": 80.0
     }
   ],
+  "fullOverride": "dp-solar-collector-full",
+  "drawer": {
+    "type": "DrawRegion",
+    "suffix": "-full"
+  },
   "displayEfficiency": false,
   "warmupSpeed": 0.009,
   "craftTime": 120.0,
