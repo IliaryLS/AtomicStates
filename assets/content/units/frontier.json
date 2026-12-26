@@ -89,6 +89,7 @@
     },
     {
       "type": "RepairBeamWeapon",
+      "targetBuildings": true,
       "shootStatus": "slow",
       "y": 40.0,
       "x": -20.0,
@@ -101,6 +102,7 @@
     },
     {
       "type": "RepairBeamWeapon",
+      "targetBuildings": true,
       "shootStatus": "slow",
       "y": 50.0,
       "x": -20.0,

@@ -4,6 +4,7 @@
   "naval": true,
   "canDrown": false,
   "speed": 1.2,
+  "fogRadius": 32,
   "weapons": [
     {
       "reload": 250.0,
@@ -81,6 +82,7 @@
       "rotate": true,
       "useAttackRange": false,
       "autoTarget": true,
+      "controllable": false,
       "name": "dc-thrower",
       "y": -1.0
     },
