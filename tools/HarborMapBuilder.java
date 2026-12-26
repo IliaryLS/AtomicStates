@@ -1466,7 +1466,7 @@ public class HarborMapBuilder extends ClientLauncher {
         ));
 
         // Keep guards off the station and core loops. Their row-1 x coordinates
-        // reuse the station IDs, plus 10 for the four independent unit rosters.
+        // reuse the station IDs. At x=12..15 each fence scans one lane of all four PvP teams.
         String patrol = readScript("harbor-build-patrol-wp.mlog");
         String fence = readScript("harbor-pvp-fence-wp.mlog");
         for (int slot = 2; slot <= 10; slot++) {

@@ -69,6 +69,9 @@ for src_raw, out_name in [
     mraw, m_start, m_end = a._read_map(raw_bytes)
     rebuilt = mraw[:m_start] + dp_chunk + mraw[m_end:]
     comp = compress(rebuilt, numiterations=5) if args.strong else zlib.compress(rebuilt, 9)
+    # Reserve the slower pass for compressed maps close to the upload budget.
+    if args.strong and LIMIT < len(comp) <= 800_000:
+        comp = min(comp, compress(rebuilt, numiterations=50), key=len)
     if zlib.decompress(comp) != rebuilt:
         raise ValueError(f"Map roundtrip failed: {out_name}")
     dst = OUT_DIR / out_name

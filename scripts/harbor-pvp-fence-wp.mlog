@@ -1,81 +1,115 @@
-# One bounded, server-side roster per PvP team, including unmanned teams.
-# All four share center (95.5,351.5) and half-span 81.5. Only the outside
-# six tiles and a four-tile overrun strip apply force. Ignore SE red targets.
+# Slots x=12..15 stripe each team's roster across the four existing processors.
+# One pass per update at most. Larger passes resume on the next instruction slice.
 jump L_setup notEqual @client 1
 stop
 L_setup:
-setrate 900
-op floor side @thisx 0
-op sub side side 10
-jump L_start lessThan side 4
-op add side side 1
-L_start:
-set cursor 0
-L_roster:
+setrate 1000
+op floor lane @thisx 0
+op sub lane lane 12
+set began @tick
+L_pass:
+# Estimate likely travel before this lane revisits a unit, plus a small margin.
+op sub gap @tick began
+set began @tick
+op max gap gap 1
+op min gap gap 24
+op add lookahead gap 5
+op div lookahead lookahead 60
+op mul kick gap 0.65
+op add kick kick 4
+op div scale gap 5
+op max scale scale 1
+set side 2
+L_team:
 fetch unitCount count side 0 null
-jump L_idle lessThanEq count 0
-op min budget count 16
+set cursor lane
 L_next:
-jump L_end lessThanEq budget 0
-op sub budget budget 1
-op mod cursor cursor count
+jump L_next_team greaterThanEq cursor count
 fetch unit u side cursor null
-op add cursor cursor 1
+op add cursor cursor 4
 jump L_next strictEqual u null
-sensor ctrl u @controlled
-jump L_next equal ctrl @ctrlPlayer
-# Transport effects are not combatants. Let the invisible logistics carrier finish.
-sensor type u @type
-jump L_next equal type @dp-matter-flow-carrier
+
+# Discard units outside the arena's catchment before considering either axis.
+# In particular team 2 also supplies the SE range. Kilns are at x=211 and x=237.
+# The neighboring test area ends at y=267.5 (|dy|=84). Leave its edge alone.
+# A slice may end mid-read. Re-sample before writing stale data on the next tick.
+L_sample:
+set stamp @tick
 sensor ux u @x
 op sub dx ux 95.5
 op abs ax dx 0
-jump L_next greaterThan ax 85.5
+jump L_next greaterThanEq ax 84
 sensor uy u @y
 op sub dy uy 351.5
 op abs ay dy 0
-jump L_next greaterThan ay 85.5
-jump L_y lessThanEq ax 75.5
+jump L_next greaterThanEq ay 84
+op max dist ax ay
+jump L_next lessThanEq dist 48
+
+# Pink marker frame x=18.5..172.5, y=274.5..428.5. Allow for the hit radius.
+sensor diameter u @size
+op mul radius diameter 0.5
+op sub limit 77 radius
+# Speed and velocity are in tiles/s. Use a wider braking zone on slower sweeps.
+sensor speed u @speed
+op mul reach speed lookahead
+op max reach reach 4
+op min reach reach 18
+op sub start limit reach
+jump L_next lessThanEq dist start
+# Keep small rosters gentle and allow extra impulse when revisits are sparse.
+op max ceiling speed 8
+op mul ceiling ceiling scale
+sensor ctrl u @controlled
+jump L_next equal ctrl @ctrlPlayer
+sensor type u @type
+jump L_next equal type @dp-matter-flow-carrier
+jump L_y lessThanEq ax start
 sensor v u @velocityX
 set offset dx
 set dist ax
 op add back @counter 1
 jump L_normal always 0 0
+jump L_sample notEqual stamp @tick
 setprop @velocityX u result
+jump L_y lessThanEq ax limit
+op sub x 95.5 safe
+jump L_sample notEqual stamp @tick
+setprop @x u x
 L_y:
-jump L_next lessThanEq ay 75.5
+jump L_next lessThanEq ay start
 sensor v u @velocityY
 set offset dy
 set dist ay
 op add back @counter 1
 jump L_normal always 0 0
+jump L_sample notEqual stamp @tick
 setprop @velocityY u result
+jump L_next lessThanEq ay limit
+op sub y 351.5 safe
+jump L_sample notEqual stamp @tick
+setprop @y u y
 jump L_next always 0 0
 
-# Work in the inward normal frame, in tiles/s. Brake outbound motion and
-# increase push with penetration. Never slow a unit already heading home.
-# Along a straight edge the other component is not even written.
+# Only change the normal component. Return an overshoot to the nearest legal
+# center on that axis. Preserve any stronger inward motion already in progress.
 L_normal:
-set normal 1
-jump L_push lessThan offset 0
-set normal -1
-L_push:
+select normal lessThan offset 0 1 -1
 op mul inward v normal
-op sub depth dist 75.5
+op sub depth dist start
 op min depth depth 6
-op mul brake inward -0.48
-op max brake brake 0
-op add impulse depth 0.7
-op add impulse impulse brake
-op add candidate inward impulse
-op min candidate candidate 12
+op mul candidate depth kick
+op min candidate candidate ceiling
 op max candidate candidate inward
 op mul result candidate normal
+op mul safe limit normal
 set @counter back
-L_idle:
-set cursor 0
-wait 0.1
-jump L_roster always 0 0
-L_end:
+
+L_next_team:
+op add side side 1
+jump L_check notEqual side 4
+set side 5
+L_check:
+jump L_team lessThanEq side 6
 wait 0
-jump L_roster always 0 0
+jump L_pass always 0 0
