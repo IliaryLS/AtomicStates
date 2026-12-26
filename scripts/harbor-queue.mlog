@@ -1,33 +1,53 @@
-# cu = non-player unit, qRet = return PC, qBase = lane offset in the shared world cell.
-# Alternate the two north kilns by pair index, including immediate overflow.
+# Each sweep starts with qCount = 0. Two shared slots, one live unit per kiln.
+# Start each claim on a fresh instruction budget so the server can read and
+# publish it in one processor slice. Bulk removals never wait for a free slot.
 L_queue:
 sensor qKind cu @type
 jump L_q_return equal qKind @dp-matter-flow-carrier
+jump L_q_check greaterThanEq qCount 2
+wait 0
+L_q_check:
 sensor qDead cu @dead
 jump L_q_return equal qDead 1
 sensor qCtrl cu @controlled
 jump L_q_return equal qCtrl @ctrlPlayer
-op mod qPort qNext 4
-op mul qKiln qPort 13
-op add qKiln qKiln 211
-setprop @x cu qKiln
-setprop @y cu 434
-setprop @velocityX cu 0
-setprop @velocityY cu 0
-jump L_q_full strictEqual __CELL__ null
-op add qSlot qBase qNext
-read qDue __CELL__ qSlot
-jump L_q_full greaterThan qDue 0
-status false @status-unmoving cu 0.6
-status false @status-disarmed cu 0.6
+# Another sweep may already have picked up this unit.
+read qHeld __CELL__ 1
+jump L_q_return strictEqual qHeld cu
+read qHeld __CELL__ 3
+jump L_q_return strictEqual qHeld cu
+op mod qPort qCount 2
+op add qCount qCount 1
+jump L_q_fast greaterThan qCount 2
+jump L_q_fast strictEqual __CELL__ null
+read qDue __CELL__ 0
+jump L_q_left lessThanEq qDue 0
+read qDue __CELL__ 2
+jump L_q_fast greaterThan qDue 0
+set qPort 1
+jump L_q_hold always 0 0
+L_q_left:
+set qPort 0
+L_q_hold:
+op mul qSlot qPort 2
 op add qRef qSlot 1
 op add qDue @tick 24
 write cu __CELL__ qRef
 write qDue __CELL__ qSlot
-op add qNext qNext 2
-op mod qNext qNext 64
-jump L_q_return always 0 0
-L_q_full:
+status false @status-unmoving cu 0.6
+status false @status-disarmed cu 0.6
+jump L_q_move always 0 0
+L_q_fast:
+set qSlot -1
+L_q_move:
+select qKiln equal qPort 0 211 237
+setprop @x cu qKiln
+setprop @y cu 434
+setprop @velocityX cu 0
+setprop @velocityY cu 0
+jump L_q_return greaterThanEq qSlot 0
+sensor qCtrl cu @controlled
+jump L_q_return equal qCtrl @ctrlPlayer
 setprop @health cu 0
 L_q_return:
 set @counter qRet

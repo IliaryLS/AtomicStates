@@ -62,6 +62,7 @@ op add tid 5060 bi
 op mul ty bi -2.8
 op add ty ty 128.2
 makemarker line tid 0 0 true
+setmarker minimap tid 1 0 0
 setmarker posi tid 0 284 ty
 setmarker posi tid 1 313 ty
 setmarker color tid %2a3444cc 0 0
@@ -74,78 +75,91 @@ jump L_se_trk always 0 0
 L_se_lbls:
 # Static labels for Range Panel, Unit Picker arrows, Status arrows & bottom divider buttons
 makemarker text 5002 306.5 153.0 true
+setmarker minimap 5002 1 0 0
 print "[#f25555]重置"
 setmarker flushText 5002 0 0 0
 setmarker fontSize 5002 0.9 0 0
 setmarker drawLayer 5002 87 0 0
 
 makemarker text 5014 286.0 143.1 true
+setmarker minimap 5014 1 0 0
 print "[#c0ceff]数量:"
 setmarker flushText 5014 0 0 0
 setmarker fontSize 5014 0.86 0 0
 setmarker drawLayer 5014 87 0 0
 
 makemarker text 5015 291.0 143.1 true
+setmarker minimap 5015 1 0 0
 print "[#f25555]-"
 setmarker flushText 5015 0 0 0
 setmarker fontSize 5015 1.15 0 0
 setmarker drawLayer 5015 87 0 0
 
 makemarker text 5017 300.0 143.1 true
+setmarker minimap 5017 1 0 0
 print "[#60dc8c]+"
 setmarker flushText 5017 0 0 0
 setmarker fontSize 5017 1.15 0 0
 setmarker drawLayer 5017 87 0 0
 
 makemarker text 5018 286.0 140.3 true
+setmarker minimap 5018 1 0 0
 print "[#c0ceff]间隔:"
 setmarker flushText 5018 0 0 0
 setmarker fontSize 5018 0.86 0 0
 setmarker drawLayer 5018 87 0 0
 
 makemarker text 5019 291.0 140.3 true
+setmarker minimap 5019 1 0 0
 print "[#f25555]-"
 setmarker flushText 5019 0 0 0
 setmarker fontSize 5019 1.15 0 0
 setmarker drawLayer 5019 87 0 0
 
 makemarker text 5026 300.0 140.3 true
+setmarker minimap 5026 1 0 0
 print "[#60dc8c]+"
 setmarker flushText 5026 0 0 0
 setmarker fontSize 5026 1.15 0 0
 setmarker drawLayer 5026 87 0 0
 
 makemarker text 5022 310.0 135.0 true
+setmarker minimap 5022 1 0 0
 print "[#f25555]清统计"
 setmarker flushText 5022 0 0 0
 setmarker fontSize 5022 0.85 0 0
 setmarker drawLayer 5022 87 0 0
 
 makemarker text 5105 285.0 114.6 true
+setmarker minimap 5105 1 0 0
 print "[#8abcd1]<"
 setmarker flushText 5105 0 0 0
 setmarker fontSize 5105 1.1 0 0
 setmarker drawLayer 5105 87 0 0
 
 makemarker text 5107 312.0 114.6 true
+setmarker minimap 5107 1 0 0
 print "[#8abcd1]>"
 setmarker flushText 5107 0 0 0
 setmarker fontSize 5107 1.1 0 0
 setmarker drawLayer 5107 87 0 0
 
 makemarker text 5127 284.8 164.4 true
+setmarker minimap 5127 1 0 0
 print "[#ffd37f]<"
 setmarker flushText 5127 0 0 0
 setmarker fontSize 5127 1.0 0 0
 setmarker drawLayer 5127 87 0 0
 
 makemarker text 5129 312.2 164.4 true
+setmarker minimap 5129 1 0 0
 print "[#ffd37f]>"
 setmarker flushText 5129 0 0 0
 setmarker fontSize 5129 1.0 0 0
 setmarker drawLayer 5129 87 0 0
 
 makemarker shapeText 5011 351.5 86.0 true
+setmarker minimap 5011 1 0 0
 print "[#8abcd1]重置靶阵"
 setmarker flushText 5011 0 0 0
 setmarker shape 5011 4 1 1
@@ -157,6 +171,7 @@ setmarker fontSize 5011 0.8 0 0
 setmarker drawLayer 5011 87 0 0
 
 makemarker shapeText 5013 351.5 80.5 true
+setmarker minimap 5013 1 0 0
 print "[#f25555]清空右区"
 setmarker flushText 5013 0 0 0
 setmarker shape 5013 4 1 1
@@ -171,71 +186,83 @@ setmarker drawLayer 5013 87 0 0
 jump L_after_dyn equal pass 1
 
 makemarker text 5001 291.0 153.0 true
+setmarker minimap 5001 1 0 0
 print "[gray]靶模式: 关"
 setmarker flushText 5001 0 0 0
 setmarker fontSize 5001 0.9 0 0
 setmarker drawLayer 5001 87 0 0
 
 makemarker texture 5028 289.5 149.6 true
+setmarker minimap 5028 1 0 0
 setmarker textureSize 5028 2.1 2.1 0
 setmarker texture 5028 0 @fortress 0
 setmarker drawLayer 5028 87 0 0
 
 makemarker text 5003 301.5 149.6 true
+setmarker minimap 5003 1 0 0
 print "[#8abcd1]fortress"
 setmarker flushText 5003 0 0 0
 setmarker fontSize 5003 0.85 0 0
 setmarker drawLayer 5003 87 0 0
 
 makemarker text 5004 298.5 146.3 true
+setmarker minimap 5004 1 0 0
 print "[#ff9a52]群靶: 关"
 setmarker flushText 5004 0 0 0
 setmarker fontSize 5004 0.88 0 0
 setmarker drawLayer 5004 87 0 0
 
 makemarker text 5016 295.5 143.1 true
+setmarker minimap 5016 1 0 0
 print "8"
 setmarker flushText 5016 0 0 0
 setmarker fontSize 5016 0.95 0 0
 setmarker drawLayer 5016 87 0 0
 
 makemarker text 5025 295.5 140.3 true
+setmarker minimap 5025 1 0 0
 print "3"
 setmarker flushText 5025 0 0 0
 setmarker fontSize 5025 0.95 0 0
 setmarker drawLayer 5025 87 0 0
 
 makemarker text 5027 308.8 141.7 true
+setmarker minimap 5027 1 0 0
 print "[#60dc8c]确认生效"
 setmarker flushText 5027 0 0 0
 setmarker fontSize 5027 0.95 0 0
 setmarker drawLayer 5027 87 0 0
 
 makemarker text 5020 288.0 135.0 true
+setmarker minimap 5020 1 0 0
 print "[#8abcd1]窗口 [white]1s"
 setmarker flushText 5020 0 0 0
 setmarker fontSize 5020 0.85 0 0
 setmarker drawLayer 5020 87 0 0
 
 makemarker text 5021 299.5 135.0 true
+setmarker minimap 5021 1 0 0
 print "[#ffd37f]量程 [white]5k"
 setmarker flushText 5021 0 0 0
 setmarker fontSize 5021 0.85 0 0
 setmarker drawLayer 5021 87 0 0
 
 makemarker text 5058 298.5 131.6 true
+setmarker minimap 5058 1 0 0
 print "[#ffb6c1]DPS[] | 存活:0 击杀:0"
 setmarker flushText 5058 0 0 0
 setmarker fontSize 5058 0.95 0 0
 setmarker drawLayer 5058 87 0 0
 
 makemarker text 5059 298.5 119.5 true
+setmarker minimap 5059 1 0 0
 print "[#60dc8c]现:0[] [#ffd37f]均:0[] [#ffa048]峰:0[] [#8abcd1]累:0"
 setmarker flushText 5059 0 0 0
 setmarker fontSize 5059 0.80 0 0
 setmarker drawLayer 5059 87 0 0
 
 makemarker text 5106 298.5 114.6 true
+setmarker minimap 5106 1 0 0
 print "[#8abcd1]1/4 原版 I"
 setmarker flushText 5106 0 0 0
 setmarker fontSize 5106 0.85 0 0
@@ -255,6 +282,7 @@ jump L_mb_c equal bbi 1
 set bcol %ffa048ff
 L_mb_c:
 makemarker line bmid 0 0 true
+setmarker minimap bmid 1 0 0
 setmarker posi bmid 0 284 bby
 setmarker posi bmid 1 284.1 bby
 setmarker color bmid bcol 0 0
@@ -278,6 +306,7 @@ op mul ix cc 16.0
 op add ix ix 284.6
 op add iid 5140 chi
 makemarker texture iid ix cy true
+setmarker minimap iid 1 0 0
 setmarker textureSize iid 2.0 2.0 0
 setmarker texture iid 0 @fortress 0
 setmarker drawLayer iid 87 0 0
@@ -285,6 +314,7 @@ op mul tx cc 16.0
 op add tx tx 291.8
 op add cid 5108 chi
 makemarker text cid tx cy true
+setmarker minimap cid 1 0 0
 print "-"
 setmarker flushText cid 0 0 0
 setmarker fontSize cid 0.80 0 0
@@ -295,24 +325,28 @@ jump L_mk_uc_l always 0 0
 # Status Panel dynamic texts + custom TextureMarker badge (5139, alpha=0 initially)
 L_mk_st_dyn:
 makemarker text 5125 288.5 166.9 true
+setmarker minimap 5125 1 0 0
 print "[#60dc8c]状态: 开(0)"
 setmarker flushText 5125 0 0 0
 setmarker fontSize 5125 0.82 0 0
 setmarker drawLayer 5125 87 0 0
 
 makemarker texture 5139 298.5 166.9 true
+setmarker minimap 5139 1 0 0
 setmarker textureSize 5139 1.7 1.7 0
 setmarker texture 5139 0 @status-overclock 0
 setmarker color 5139 %ffffff00 0 0
 setmarker drawLayer 5139 87 0 0
 
 makemarker text 5126 307.5 166.9 true
+setmarker minimap 5126 1 0 0
 print "[#8abcd1]DP 状态 »"
 setmarker flushText 5126 0 0 0
 setmarker fontSize 5126 0.78 0 0
 setmarker drawLayer 5126 87 0 0
 
 makemarker text 5128 298.5 164.4 true
+setmarker minimap 5128 1 0 0
 print "[#ffd37f]1/6 增益 (0)"
 setmarker flushText 5128 0 0 0
 setmarker fontSize 5128 0.78 0 0
@@ -331,6 +365,7 @@ op mul sy sr -3.0
 op add sy sy 161.4
 op add scid 5130 sci
 makemarker text scid sx sy true
+setmarker minimap scid 1 0 0
 print "-"
 setmarker flushText scid 0 0 0
 setmarker fontSize scid 0.80 0 0
@@ -582,6 +617,7 @@ L_r18:
 
 op add mid mid 1
 makemarker line mid 0 0 true
+setmarker minimap mid 1 0 0
 setmarker posi mid 0 276 94.5
 setmarker posi mid 1 427 94.5
 setmarker color mid %ffb6c1aa 0 0
@@ -591,6 +627,7 @@ setmarker drawLayer mid 32 0 0
 
 op add mid mid 1
 makemarker line mid 0 0 true
+setmarker minimap mid 1 0 0
 setmarker posi mid 0 351.5 20
 setmarker posi mid 1 351.5 93.5
 setmarker color mid %17ac84cc 0 0
@@ -632,6 +669,7 @@ jump L_box always 0 0
 L_r100:
 op add mid mid 1
 makemarker text mid 0 0 true
+setmarker minimap mid 1 0 0
 op add tx gx0 18
 op add ty gy1 -1.5
 setmarker pos mid tx ty 0
@@ -648,6 +686,7 @@ jump L_gal_loop always 0 0
 L_labels:
 op add mid mid 1
 makemarker text mid 224 236.5 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.85 0 0
@@ -656,6 +695,7 @@ setmarker drawLayer mid 87 0 0
 # HUB illuminators & backup eraser switch tooltips
 op add mid mid 1
 makemarker text mid 198 269.2 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]全场照明"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.80 0 0
@@ -663,6 +703,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 198 260.8 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]环境光"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
@@ -670,6 +711,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 198 244.2 true
+setmarker minimap mid 1 0 0
 print "[#80e8ff]擦除"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.78 0 0
@@ -678,6 +720,7 @@ setmarker drawLayer mid 87 0 0
 # NW PvP labels
 op add mid mid 1
 makemarker text mid 55.5 424 true
+setmarker minimap mid 1 0 0
 print "[#f25555]P1 · 红队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
@@ -685,6 +728,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 424 true
+setmarker minimap mid 1 0 0
 print "[#a27ce5]P2 · 紫队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
@@ -692,6 +736,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 55.5 344 true
+setmarker minimap mid 1 0 0
 print "[#6c87fd]P3 · 蓝队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
@@ -699,6 +744,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 344 true
+setmarker minimap mid 1 0 0
 print "[#e05438]P4 · 瘤队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.65 0 0
@@ -706,6 +752,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 173 353.3 true
+setmarker minimap mid 1 0 0
 print "[#ffb6c1]重置PvP"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.9 0 0
@@ -714,6 +761,7 @@ setmarker drawLayer mid 87 0 0
 # SW General Bay labels & clear switch tooltips
 op add mid mid 1
 makemarker text mid 55.5 168 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]B1 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
@@ -721,6 +769,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 168 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]B2 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
@@ -728,6 +777,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 55.5 88 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]B3 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
@@ -735,6 +785,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 135.5 88 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]B4 · 研究舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.55 0 0
@@ -742,24 +793,28 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 93 137.4 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 137.4 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 93 57.4 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 57.4 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]清舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
@@ -768,12 +823,14 @@ setmarker drawLayer mid 87 0 0
 # W/E Cross-Map Banners
 op add mid mid 1
 makemarker text mid 118 263 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]W · 西港 (距东 256)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.5 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 173 226.4 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]清港"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
@@ -781,12 +838,14 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 352 263 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]E · 东场 (距西 256)"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.5 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 274 226.4 true
+setmarker minimap mid 1 0 0
 print "[#8abcd1]清场"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.82 0 0
@@ -795,6 +854,7 @@ setmarker drawLayer mid 87 0 0
 # N Thermal, Single Growth Plot, and Containment Bay
 op add mid mid 1
 makemarker text mid 203 341 true
+setmarker minimap mid 1 0 0
 print "[#80e8ff]温泉热源"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.2 0 0
@@ -802,12 +862,14 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 237.5 310.5 true
+setmarker minimap mid 1 0 0
 print "[#54d67d]多诺观察区"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.15 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 237 290.8 true
+setmarker minimap mid 1 0 0
 print "[#54d67d]重置"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.85 0 0
@@ -815,12 +877,14 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 224 420.5 true
+setmarker minimap mid 1 0 0
 print "[#ff9a52]活化多诺隔离舱"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.35 0 0
 setmarker drawLayer mid 87 0 0
 op add mid mid 1
 makemarker text mid 220 360.5 true
+setmarker minimap mid 1 0 0
 print "[#ff9a52]净化"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.85 0 0
@@ -833,6 +897,7 @@ op add mid mid 4
 # SE Range Equal 2-Way Banners
 op add mid mid 1
 makemarker text mid 376 166.5 true
+setmarker minimap mid 1 0 0
 print "[accent]单位靶区"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.05 0 0
@@ -840,6 +905,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 313 90.5 true
+setmarker minimap mid 1 0 0
 print "[#ffd37f]自定义靶 · 友军"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
@@ -847,6 +913,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 390 90.5 true
+setmarker minimap mid 1 0 0
 print "[#17ac84]自定义靶 · 14队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
@@ -854,6 +921,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 379 43.0 true
+setmarker minimap mid 1 0 0
 print "[#ffa048]射击点火"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.95 0 0
@@ -868,6 +936,7 @@ op add dval dval 20
 op add dx 310 dval
 op add mid mid 1
 makemarker text mid dx 96.5 true
+setmarker minimap mid 1 0 0
 print dval
 print "m"
 setmarker flushText mid 0 0 0
@@ -943,6 +1012,7 @@ jump L_r100 equal ret 100
 # --- Shared UI Box (quad + 4 border lines) subroutine ---
 L_se_box:
 makemarker quad spQ 0 0 true
+setmarker minimap spQ 1 0 0
 setmarker posi spQ 0 sx0 sy0
 setmarker posi spQ 1 sx1 sy0
 setmarker posi spQ 2 sx1 sy1
@@ -951,6 +1021,7 @@ setmarker color spQ %121824e4 0 0
 setmarker drawLayer spQ 82 0 0
 
 makemarker line spL 0 0 true
+setmarker minimap spL 1 0 0
 setmarker posi spL 0 sx0 sy0
 setmarker posi spL 1 sx1 sy0
 setmarker color spL spCol 0 0
@@ -960,6 +1031,7 @@ setmarker drawLayer spL 84 0 0
 
 op add spL spL 1
 makemarker line spL 0 0 true
+setmarker minimap spL 1 0 0
 setmarker posi spL 0 sx1 sy0
 setmarker posi spL 1 sx1 sy1
 setmarker color spL spCol 0 0
@@ -969,6 +1041,7 @@ setmarker drawLayer spL 84 0 0
 
 op add spL spL 1
 makemarker line spL 0 0 true
+setmarker minimap spL 1 0 0
 setmarker posi spL 0 sx1 sy1
 setmarker posi spL 1 sx0 sy1
 setmarker color spL spCol 0 0
@@ -978,6 +1051,7 @@ setmarker drawLayer spL 84 0 0
 
 op add spL spL 1
 makemarker line spL 0 0 true
+setmarker minimap spL 1 0 0
 setmarker posi spL 0 sx0 sy1
 setmarker posi spL 1 sx0 sy0
 setmarker color spL spCol 0 0

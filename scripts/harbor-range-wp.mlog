@@ -5,7 +5,7 @@
 #   cell1:            world-cell at (7,3) holding 20-slot 0.25s rolling DPS ring buffer
 #                     slots 20..22: status WP handshake | slots 23..25: numeric results (kinds 1..5)
 #   cell2:            SE marker keypad shared with status picker at (10,11)
-#   cell3:            delayed removal queue, SE partition [448..511]
+#   cell3:            shared north kiln slots (13,11)
 # Dynamic/static markers (5000..5147) are owned by harbor-markers-wp.mlog (strictly left-aligned x=282..315).
 # Features:
 #   - Equal Top Half (y=96..169): Unit Target Range (fixed/moving cycle, Golden-Angle swarm, Current/Avg/Peak DPS HUD,
@@ -14,8 +14,6 @@
 #   - Shooting 7x7 tar patch (375..383, 33..41) auto-ignites fire (3s cooldown)
 #   - Full client-side visual switch bounceback + sync + cursor-hover disarm + drawLayer 82..87
 setrate 1000
-set qBase 448
-set qNext 0
 
 # Boot switch init runs on BOTH Server & Client (never stuck ON!)
 set si 0
@@ -490,6 +488,7 @@ jump L_t_loop always 0 0
 
 # --- SERVER: 4. Execute Requests ---
 L_exec:
+set qCount 0
 jump L_chk_cp equal reqClearPeak 0
 set retCd 0
 jump L_sub_clr_dps always 0 0
@@ -535,6 +534,8 @@ L_chk_resp:
 jump L_do_fire equal reqRespawn 0
 # Confirm and reset share this sweep. Iterate backwards, since kill mutates the list.
 L_clear_upper:
+set qStart @tick
+L_rescan_cl1_done:
 fetch unitCount uc @crux 0 0
 op sub ui uc 1
 L_cl1_l:
@@ -555,6 +556,13 @@ L_cl1_n:
 op sub ui ui 1
 jump L_cl1_l always 0 0
 L_cl1_done:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_cl1_done lessThan qStart 0
+jump L_done_cl1_done equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_cl1_done always 0 0
+L_done_cl1_done:
 jump L_ru_done equal reqReset 1
 set movU null
 set respawnAt 0
@@ -670,6 +678,8 @@ L_cr_ny:
 op add cy cy 1
 jump L_cr_y always 0 0
 L_cr_u:
+set qStart @tick
+L_rescan_cr_ret:
 fetch unitCount uc 14 0 0
 op sub ui uc 1
 L_cu_l:
@@ -690,6 +700,13 @@ L_cu_n:
 op sub ui ui 1
 jump L_cu_l always 0 0
 L_cr_ret:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_cr_ret lessThan qStart 0
+jump L_done_cr_ret equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_cr_ret always 0 0
+L_done_cr_ret:
 jump L_cr_r0 equal retCr 0
 jump L_cr_r1 equal retCr 1
 jump L_cr_r2 always 0 0
@@ -1136,136 +1153,78 @@ jump L_dps always 0 0
 
 # ================= UNIT PICKER LOOKUP TABLE (32 units: 16 vanilla + 16 DP) =================
 L_lookup_unit:
-jump LU0 equal luIdx 0
-jump LU1 equal luIdx 1
-jump LU2 equal luIdx 2
-jump LU3 equal luIdx 3
-jump LU4 equal luIdx 4
-jump LU5 equal luIdx 5
-jump LU6 equal luIdx 6
-jump LU7 equal luIdx 7
-jump LU8 equal luIdx 8
-jump LU9 equal luIdx 9
-jump LU10 equal luIdx 10
-jump LU11 equal luIdx 11
-jump LU12 equal luIdx 12
-jump LU13 equal luIdx 13
-jump LU14 equal luIdx 14
-jump LU15 equal luIdx 15
-jump LU16 equal luIdx 16
-jump LU17 equal luIdx 17
-jump LU18 equal luIdx 18
-jump LU19 equal luIdx 19
-jump LU20 equal luIdx 20
-jump LU21 equal luIdx 21
-jump LU22 equal luIdx 22
-jump LU23 equal luIdx 23
-jump LU24 equal luIdx 24
-jump LU25 equal luIdx 25
-jump LU26 equal luIdx 26
-jump LU27 equal luIdx 27
-jump LU28 equal luIdx 28
-jump LU29 equal luIdx 29
-jump LU30 equal luIdx 30
-set luObj @dp-mygalix
-jump LU_ret always 0 0
-LU0:
+# Two instructions per slot. Both inputs are integer indices from the four picker pages.
+jump LU_last lessThan luIdx 0
+jump LU_last greaterThanEq luIdx 31
+op mul luOffset luIdx 2
+op add @counter @counter luOffset
 set luObj @dagger
 jump LU_ret always 0 0
-LU1:
 set luObj @mace
 jump LU_ret always 0 0
-LU2:
 set luObj @fortress
 jump LU_ret always 0 0
-LU3:
 set luObj @scepter
 jump LU_ret always 0 0
-LU4:
 set luObj @reign
 jump LU_ret always 0 0
-LU5:
 set luObj @flare
 jump LU_ret always 0 0
-LU6:
 set luObj @zenith
 jump LU_ret always 0 0
-LU7:
 set luObj @eclipse
 jump LU_ret always 0 0
-LU8:
 set luObj @crawler
 jump LU_ret always 0 0
-LU9:
 set luObj @atrax
 jump LU_ret always 0 0
-LU10:
 set luObj @spiroct
 jump LU_ret always 0 0
-LU11:
 set luObj @arkyid
 jump LU_ret always 0 0
-LU12:
 set luObj @toxopid
 jump LU_ret always 0 0
-LU13:
 set luObj @poly
 jump LU_ret always 0 0
-LU14:
 set luObj @oct
 jump LU_ret always 0 0
-LU15:
 set luObj @omura
 jump LU_ret always 0 0
-LU16:
 set luObj @dp-aleph
 jump LU_ret always 0 0
-LU17:
 set luObj @dp-bet
 jump LU_ret always 0 0
-LU18:
 set luObj @dp-gimel
 jump LU_ret always 0 0
-LU19:
 set luObj @dp-glint
 jump LU_ret always 0 0
-LU20:
 set luObj @dp-skim
 jump LU_ret always 0 0
-LU21:
 set luObj @dp-wake
 jump LU_ret always 0 0
-LU22:
 set luObj @dp-prelude
 jump LU_ret always 0 0
-LU23:
 set luObj @dp-equinox
 jump LU_ret always 0 0
-LU24:
 set luObj @dp-therap
 jump LU_ret always 0 0
-LU25:
 set luObj @dp-plantago
 jump LU_ret always 0 0
-LU26:
 set luObj @dp-frontier
 jump LU_ret always 0 0
-LU27:
 set luObj @dp-lilium
 jump LU_ret always 0 0
-LU28:
 set luObj @dp-lycoris
 jump LU_ret always 0 0
-LU29:
 set luObj @dp-nelumbo
 jump LU_ret always 0 0
-LU30:
 set luObj @dp-centaurea
+jump LU_ret always 0 0
+LU_last:
+set luObj @dp-mygalix
 LU_ret:
 sensor luName luObj @name
 jump L_lu_r0 equal retLu 0
 jump L_lu_r1 always 0 0
 
-# Move targets away and let clients receive the position before the shared
-# recycler kills them. Overflow still kills only after teleporting.
 __QUEUE__

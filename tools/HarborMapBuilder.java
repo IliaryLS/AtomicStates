@@ -900,6 +900,7 @@ public class HarborMapBuilder extends ClientLauncher {
 
     static void caption(StringBuilder s, double x, double y, double size, String text) {
         s.append("op add mid mid 1\nmakemarker text mid ").append(x).append(' ').append(y).append(" true\n")
+            .append("setmarker minimap mid 1 0 0\n")
             .append("print \"").append(text).append("\"\nsetmarker flushText mid 0 0 0\n")
             .append("setmarker fontSize mid ").append(size).append(" 0 0\nsetmarker drawLayer mid 87 0 0\n");
     }
@@ -1017,7 +1018,6 @@ public class HarborMapBuilder extends ClientLauncher {
         Block oreNorm    = blk("dp-ore-doralia-normal");
         Block orePoor    = blk("dp-ore-doralia-poor");
         Block oreTrace   = blk("dp-ore-doralia-trace");
-        Block signAS     = blk("dp-AtomicStates");
         Block yumu0      = blk("dp-Yumu");
         Block yumuW      = blk("dp-Yumu-working");
         Block yumuB      = blk("dp-Yumu-blinking");
@@ -1124,7 +1124,7 @@ public class HarborMapBuilder extends ClientLauncher {
             clearLinks.add(link("switch" + (clearLinks.size() + 1), world.tile(sx, sy)));
         }
 
-        // Eight clearing processors each own 32 (due tick, unit) pairs.
+        // All clearing processors share two (due tick, unit) pairs, one per kiln.
         world.tile(13, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
         LogicLink cleanup = link("cell1", world.tile(13, 11));
         placeHarborWp(13, 12, Team.sharded, readScript("harbor-cleanup-wp.mlog"), List.of(cleanup));
@@ -1296,8 +1296,7 @@ public class HarborMapBuilder extends ClientLauncher {
         incinerator();
         rainCourts();
         centralBasin(sceneLightLinks);
-        world.tile(224, 224).setBlock(Blocks.coreAcropolis, Team.sharded, 0);
-        world.tile(224, 232).setBlock(signAS, Team.sharded, 0);
+        world.tile(224, 224).setBlock(Blocks.coreCitadel, Team.sharded, 0);
         world.tile(218, 228).setBlock(yumu0, Team.sharded, 0);
         world.tile(230, 228).setBlock(yumuW, Team.sharded, 0);
         world.tile(218, 220).setBlock(yumuB, Team.sharded, 0);

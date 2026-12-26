@@ -458,7 +458,9 @@ op add top cy h
 op add rim bottom 0.18
 jump L_position notEqual visible 0
 makemarker quad 17000 0 0 true
+setmarker minimap 17000 1 0 0
 makemarker quad 17001 0 0 true
+setmarker minimap 17001 1 0 0
 set visible 1
 L_position:
 set bright -1

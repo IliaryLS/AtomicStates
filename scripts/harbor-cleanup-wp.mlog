@@ -1,6 +1,5 @@
-# Shared removal queue. Each lane owns 32 (due tick, unit) pairs in cell1 (13,11).
-# C1..C4 0/64/128/192, public 256, PvP 320, eraser 384, range 448.
-# The producer publishes the due tick last. Only the server releases a pair.
+# Two animation slots in cell1 (13,11): left [0,1], right [2,3].
+# Each stores a due tick and its unit. Only the server releases a pair.
 setrate 1000
 set port 0
 L_init:
@@ -35,6 +34,7 @@ setmarker drawLayer core 19.2 0 0
 op add port port 1
 jump L_init lessThan port 2
 makemarker text 17108 224 435 true
+setmarker minimap 17108 1 0 0
 print "[#ffd37f]焚烧场"
 setmarker flushText 17108 0 0 0
 setmarker fontSize 17108 1.28 0 0
@@ -51,8 +51,7 @@ set nextR rightDue
 L_check:
 read due cell1 slot
 jump L_next lessThanEq due 0
-op mod lane slot 4
-jump L_right notEqual lane 0
+jump L_right notEqual slot 0
 op max nextL nextL due
 set mouth 211
 jump L_checkTime always 0 0
@@ -85,7 +84,7 @@ write null cell1 ref
 write 0 cell1 slot
 L_next:
 op add slot slot 2
-jump L_check lessThan slot 512
+jump L_check lessThan slot 4
 # Only broadcast ignition times, never the contents of the queue.
 jump L_update notEqual nextL leftDue
 jump L_update notEqual nextR rightDue
