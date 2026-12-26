@@ -32,6 +32,56 @@
   "trailLength": 24,
   "targetAir": false,
   "targetGround": true,
+  "parts": [
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 4.5, "y": 1.625, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 4.5, "y": 2.875, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 4.5, "y": 4.125, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 4.5, "y": 5.375, "sides": 4, "rotation": 0, "radius": 0.78,
+      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 4.5, "y": -5.375, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 4.5, "y": -4.125, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 4.5, "y": -2.875, "sides": 4, "rotation": 45, "radius": 0.68,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 4.5, "y": -1.625, "sides": 4, "rotation": 0, "radius": 0.78,
+      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+    }
+  ],
   "weapons": [
     {
       "name": "flux-tubes",

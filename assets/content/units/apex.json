@@ -32,6 +32,80 @@
   "trailLength": 38,
   "targetAir": false,
   "targetGround": true,
+  "parts": [
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 9.5, "y": 25, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 9.5, "y": 27, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 9.5, "y": 29, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
+      "x": 9.5, "y": 31, "sides": 4, "rotation": 0, "radius": 1.28,
+      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 9.5, "y": 11, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 9.5, "y": 13, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 9.5, "y": 15, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
+      "x": 9.5, "y": 17, "sides": 4, "rotation": 0, "radius": 1.28,
+      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
+      "x": 9.5, "y": -28, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
+      "x": 9.5, "y": -26, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
+      "x": 9.5, "y": -24, "sides": 4, "rotation": 45, "radius": 1.03,
+      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+    },
+    {
+      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
+      "x": 9.5, "y": -22, "sides": 4, "rotation": 0, "radius": 1.28,
+      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
+      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+    }
+  ],
   "weapons": [
     {
       "name": "apex-gun",

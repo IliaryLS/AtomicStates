@@ -1,0 +1,355 @@
+# 试航湾。单人测试用。所有距离单位为格，时间为游戏 tick。
+# 地图生成器从此文件编译出一个有权限的世界处理器。
+setrate 750
+jump ready notEqual @client 1
+stop
+ready:
+getblock building fireKey 43 141
+getblock building nextKey 43 136
+getblock building resetKey 43 131
+getblock building moveKey 43 126
+set endpoint 161
+set pick @dp-apex
+# Keep the chosen class even if a save was made while the central target was sunk.
+read savedPick cell1 5
+jump restoredDD notEqual savedPick 1
+set pick @dp-flux
+restoredDD:
+jump restoredCA notEqual savedPick 2
+set pick @dp-momentum
+restoredCA:
+set due1 0
+set due2 0
+set due3 0
+# Give the game one frame to rebuild the team roster on map load.
+wait 0.1
+loop:
+sensor live fireKey @enabled
+sensor swap nextKey @enabled
+sensor reset resetKey @enabled
+sensor moving moveKey @enabled
+jump noReset equal reset 0
+control enabled resetKey 0 0 0 0
+control enabled nextKey 0 0 0 0
+control enabled moveKey 0 0 0 0
+control enabled fireKey 0 0 0 0
+set moving 0
+set live 0
+set swap 0
+set pick @dp-apex
+write 0 cell1 5
+set endpoint 161
+set due1 0
+set due2 0
+set due3 0
+# Restore the three rows of bombing targets. Leave player structures untouched.
+set xx 318
+wallRow:
+set yy 128
+wall:
+getblock block material xx yy
+jump wallCheck notEqual material @air
+op add xx1 xx 1
+op add yy1 yy 1
+getblock block material xx1 yy
+jump wallNext notEqual material @air
+getblock block material xx yy1
+jump wallNext notEqual material @air
+getblock block material xx1 yy1
+jump wallNext notEqual material @air
+setblock block @surge-wall-large xx yy @crux 0
+wallCheck:
+getblock building wallObj xx yy
+sensor side wallObj @team
+# @team returns the numeric ID (2 for crux).
+jump wallNext notEqual side 2
+sensor wallMax wallObj @maxHealth
+setprop @health wallObj wallMax
+wallNext:
+op add yy yy 4
+jump wall lessThanEq yy 144
+op add xx xx 12
+jump wallRow lessThanEq xx 342
+noReset:
+set pilot null
+# One hull per class. Never bind a friendly with ucontrol, so native possession stays available.
+set i 0
+berth:
+op mul offset i 2
+op add @counter @counter offset
+set kind @dp-wake
+jump findHull always 0 0
+set kind @dp-flux
+jump findHull always 0 0
+set kind @dp-momentum
+jump findHull always 0 0
+set kind @dp-apex
+jump findHull always 0 0
+set kind @dp-frontier
+jump findHull always 0 0
+findHull:
+op mul by i -14
+op add by by 164
+fetch unit ship @sharded 0 kind
+jump inUse notEqual ship null
+# Use a separate respawn clock for each dock.
+read due cell1 i
+jump replenish notEqual due 0
+op add due @tick 240
+write due cell1 i
+replenish:
+jump respawn equal reset 1
+jump nextBerth lessThan @tick due
+respawn:
+set ship null
+spawn kind 76 by 0 @sharded ship
+jump nextBerth strictEqual ship null
+inUse:
+write 0 cell1 i
+sensor ctrl ship @controlled
+jump dock equal reset 1
+jump dock notEqual ctrl @ctrlPlayer
+set pilot ship
+sensor px pilot @x
+sensor py pilot @y
+# Optional one-way jump through the two cyan chevrons.
+jump nextBerth lessThan px 103
+jump nextBerth greaterThan px 106
+jump nextBerth lessThan py 132
+jump nextBerth greaterThan py 140
+sensor vx pilot @velocityX
+jump nextBerth lessThanEq vx 0
+setprop @x pilot 174
+set px 174
+jump nextBerth always 0 0
+dock:
+setprop @velocityX ship 0
+setprop @velocityY ship 0
+setprop @x ship 76
+setprop @y ship by
+setprop @rotation ship 0
+sensor max ship @maxHealth
+setprop @health ship max
+status false @status-disarmed ship 0.15
+nextBerth:
+op add i i 1
+jump berth lessThan i 5
+
+# Discover existing targets by a persistent slot flag, even after SaveIO remaps entity IDs.
+set middle null
+set north null
+set south null
+fetch unitCount n @crux 0 null
+scan:
+op sub n n 1
+jump scanned lessThan n 0
+fetch unit enemy @crux n null
+sensor tag enemy @flag
+jump n1 notEqual tag 431
+set middle enemy
+n1:
+jump n2 notEqual tag 432
+set north enemy
+n2:
+jump scan notEqual tag 433
+set south enemy
+jump scan always 0 0
+scanned:
+jump selected equal reset 1
+jump noOld strictEqual middle null
+sensor pick middle @type
+noOld:
+jump selected equal swap 0
+control enabled nextKey 0 0 0 0
+jump nextDD equal pick @dp-apex
+jump nextCA equal pick @dp-flux
+set pick @dp-apex
+write 0 cell1 5
+jump selected always 0 0
+nextDD:
+set pick @dp-flux
+write 1 cell1 5
+jump selected always 0 0
+nextCA:
+set pick @dp-momentum
+write 2 cell1 5
+selected:
+jump newMid strictEqual middle null
+sensor midType middle @type
+jump midOK equal midType pick
+setprop @x middle 380
+setprop @y middle 4
+setprop @health middle 0
+set middle null
+newMid:
+jump spawnMid equal reset 1
+jump spawnMid equal swap 1
+jump checkMid notEqual due1 0
+op add due1 @tick 240
+checkMid:
+jump midOK lessThan @tick due1
+spawnMid:
+spawn pick 236 136 180 @crux middle
+setprop @flag middle 431
+midOK:
+jump northSlot strictEqual middle null
+set due1 0
+northSlot:
+jump northOK notEqual north null
+jump spawnNorth equal reset 1
+jump checkNorth notEqual due2 0
+op add due2 @tick 240
+checkNorth:
+jump northOK lessThan @tick due2
+spawnNorth:
+spawn @dp-cyanonorm 230 227 180 @crux north
+setprop @flag north 432
+northOK:
+jump southSlot strictEqual north null
+set due2 0
+southSlot:
+jump southOK notEqual south null
+jump spawnSouth equal reset 1
+jump checkSouth notEqual due3 0
+op add due3 @tick 240
+checkSouth:
+jump southOK lessThan @tick due3
+spawnSouth:
+spawn @dp-momentum 230 45 180 @crux south
+setprop @flag south 433
+southOK:
+jump controlAll strictEqual south null
+set due3 0
+
+controlAll:
+set slot 0
+eachTarget:
+set bot middle
+set bx 236
+set by 136
+jump northTarget equal slot 1
+jump southTarget equal slot 2
+jump drawBot always 0 0
+northTarget:
+set bot north
+set bx 230
+set by 227
+jump drawBot always 0 0
+southTarget:
+set bot south
+set bx 230
+set by 45
+drawBot:
+op add id slot 430
+jump afloat notEqual bot null
+print "[#9cbed1]补靶中"
+setmarker flushText id 0 0 0
+jump nextBot always 0 0
+afloat:
+ubind bot
+jump nextBot notEqual @unit bot
+sensor hp bot @health
+sensor cap bot @maxHealth
+sensor kind bot @type
+sensor sx bot @x
+sensor sy bot @y
+jump normal equal reset 0
+setprop @health bot cap
+setprop @rotation bot 180
+normal:
+jump anchor notEqual slot 0
+jump anchor equal moving 0
+jump down greaterThanEq sy 159
+jump up lessThanEq sy 113
+jump cross always 0 0
+down:
+set endpoint 111
+jump cross always 0 0
+up:
+set endpoint 161
+cross:
+ucontrol move bx endpoint 0 0 0
+jump aim always 0 0
+anchor:
+ucontrol stop 0 0 0 0 0
+setprop @velocityX bot 0
+setprop @velocityY bot 0
+setprop @x bot bx
+setprop @y bot by
+aim:
+set distance -1
+jump safe strictEqual pilot null
+op sub dx px sx
+op sub dy py sy
+op len distance dx dy
+jump safe equal live 0
+sensor reach bot @range
+jump safe greaterThan distance reach
+status true @status-disarmed bot 0
+ucontrol targetp pilot 1 0 0 0
+jump readout always 0 0
+safe:
+ucontrol target 0 0 0 0 0
+status false @status-disarmed bot 0.25
+readout:
+op add ty sy 7
+setmarker pos id sx ty 0
+print "[#ff9990]"
+jump labelDD equal kind @dp-flux
+jump labelBB equal kind @dp-apex
+jump labelSS equal kind @dp-cyanonorm
+print "潮涌"
+jump meter always 0 0
+labelDD:
+print "潮汐"
+jump meter always 0 0
+labelBB:
+print "潮极"
+jump meter always 0 0
+labelSS:
+print "黑藻"
+meter:
+print "  [white]"
+op ceil num hp 0
+print num
+jump flush lessThan distance 0
+op mul d distance 10
+op round d d 0
+op div d d 10
+print "  [#a1e4ff]"
+print d
+print " 格"
+flush:
+setmarker flushText id 0 0 0
+nextBot:
+op add slot slot 1
+jump eachTarget lessThan slot 3
+# Display persistent settings and identify the main target even when off screen.
+jump fireOn equal live 1
+print "[white]靶舰还击 [gray]关"
+jump fireText always 0 0
+fireOn:
+print "[white]靶舰还击 [salmon]开"
+fireText:
+setmarker flushText 434 0 0 0
+jump moveOn equal moving 1
+print "[white]靶舰横移 [gray]关"
+jump moveText always 0 0
+moveOn:
+print "[white]靶舰横移 [accent]开"
+moveText:
+setmarker flushText 437 0 0 0
+print "[white]当前靶舰  [accent]"
+jump mainDD equal pick @dp-flux
+jump mainCA equal pick @dp-momentum
+print "潮极"
+jump mainText always 0 0
+mainDD:
+print "潮汐"
+jump mainText always 0 0
+mainCA:
+print "潮涌"
+mainText:
+setmarker flushText 433 0 0 0
+wait 0.05
+jump loop always 0 0

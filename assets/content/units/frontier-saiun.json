@@ -9,6 +9,7 @@
   "squareShape": true,
   "hideDetails": false,
   "targetAir": true,
+  "targetGround": false,
   "logicControllable": false,
   "controlSelectGlobal": false,
   "controller": "MissileAI",
@@ -54,6 +55,7 @@
     {
       "type": "Weapon",
       "shootOnDeath": true,
+      "controllable": false,
       "bullet": {
         "type": "ExplosionBulletType",
         "splashDamageRadius": 60.0,
