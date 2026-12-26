@@ -170,7 +170,7 @@ setmarker flushText id.Name 0 0 0
 set linkAt @time
 set ringing 0
 set face @dp-Yumu-gracias
-# 中途加入（已合闸）直接跳过开局来电展开动画，并屏蔽此前已触发的遗迹/合闸/涨潮/波次台词
+# 中途加入（已合闸）直接跳过开局来电展开动画，并屏蔽此前已触发的遗迹/合闸/波次台词
 getflag jf1 "ec_open1"
 getflag jf2 "ec_open2"
 select joinPh equal jf2 1 2 jf1
@@ -191,9 +191,6 @@ op add joinRMask joinRMask j3
 op add joinRMask joinRMask j4
 op shl joinSeen joinRMask 10
 op or seen seen joinSeen
-getflag jfT "ec_ftide"
-op mul jT jfT 32768
-op or seen seen jT
 getflag jf40 "ec_w40"
 op mul j40 jf40 65536
 op or seen seen j40
@@ -203,6 +200,9 @@ op or seen seen j60
 getflag jf90 "ec_w90"
 op mul j90 jf90 262144
 op or seen seen j90
+getflag jfWin "ec_win"
+op mul jWin jfWin 524288
+op or seen seen jWin
 jump input lessThan joinPh 2
 op or seen seen 1048576
 
@@ -345,7 +345,6 @@ getflag rSW "ec_rsw"
 getflag rNE "ec_rne"
 getflag rE  "ec_re"
 getflag rSE "ec_rse"
-getflag cFirstTide "ec_ftide"
 getflag cWin "ec_win"
 
 # 优先 1：通关尾声 (scene 19)
@@ -433,18 +432,10 @@ jump stable always 0 0
 
 # 阶段 1/2：全图展开后亮灯合闸反应 (scene 20)
 chkGridLit:
-jump chkFirstTide notEqual cOpen 2
+jump chkRuinZones notEqual cOpen 2
 op and seenLit seen 1048576
-jump chkFirstTide notEqual seenLit 0
+jump chkRuinZones notEqual seenLit 0
 set found 20
-jump stable always 0 0
-
-# 首次涨潮矿洲提醒 (scene 15)
-chkFirstTide:
-jump chkRuinZones notEqual cFirstTide 1
-op and seen15 seen 32768
-jump chkRuinZones notEqual seen15 0
-set found 15
 jump stable always 0 0
 
 # 5 座外围遗迹岛就近精准施工虚影指引 (scenes 5..9)
@@ -677,7 +668,6 @@ jump sc11 equal scene 11
 jump sc12 equal scene 12
 jump sc13 equal scene 13
 jump sc14 equal scene 14
-jump sc15 equal scene 15
 jump sc16 equal scene 16
 jump sc17 equal scene 17
 jump sc18 equal scene 18
@@ -836,16 +826,7 @@ select line equal english 1 "Bus is back.\nStill standing after all those empty 
 jump speak always 0 0
 sc14:
 set face @dp-Yumu-gracias
-select line equal english 1 "Turrets are tracking.\nJust in time for the next high tide." "炮口转起来了。\n正好接下一轮涨潮。"
-jump speak always 0 0
-
-# Scene 15: 首次涨潮预警反应
-sc15:
-set face @dp-Yumu-working
-set pin 1
-set x.Ping 170
-set y.Ping 304
-select line equal english 1 "High tide's coming in.\nPull the drills off the sandbars before they flood." "涨潮了。\n沙洲要淹，上面的钻头趁早撤回来。"
+select line equal english 1 "The turrets are turning.\nThey've got the southeast covered." "炮口转起来了。\n东南边有人守了。"
 jump speak always 0 0
 
 # Scenes 16..19: W40 / W60 / W90 / 通关反应

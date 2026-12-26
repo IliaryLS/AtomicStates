@@ -21,7 +21,7 @@
 | 声道 | 载体 | 语调与文风规则 | 禁写项 |
 | --- | --- | --- | --- |
 | **副官 · 喻晓暮** | 本机 `makemarker` 副官窗（复用 `Yumu*.png` 5 帧立绘，可点按快进、可拖拽） | 延续《退潮以后》`dialogue.json` 口吻：自然口语短句、落到具体物件（灯、潮尺、沙洲、钻头、船坞），带一点日常感与分寸；单句 `< 80` 字、最多 `1` 次换行。 | 禁止翻译腔、抒情长独白、中二感叹词、口头禅堆砌、复述游戏数值公式。 |
-| **守望-04（旧城维护 AI）** | 顶部/左下 `announce` / `mission` 系统日志 + 实地 `derelict` 标牌 + 灯光/潮尺物理反馈 | 市政供电与水文监测站式的冷日志：短句、客观事实、编号与读数，不带情绪修饰，让时间跨度与空置记录自己说话。 | 禁止拟人化诉苦、煽情修辞、使用副官立绘位。 |
+| **守望-04（旧城维护 AI）** | `announce` 市政日志 + 实地 `derelict` 标牌 + 灯光/潮尺物理反馈 | 市政供电与水文监测站式的冷日志：短句、客观事实、编号与读数，不带情绪修饰，让时间跨度与空置记录自己说话。 | 禁止拟人化诉苦、煽情修辞、使用副官立绘位。 |
 
 ---
 
@@ -43,9 +43,11 @@
 
 | 触发条件 | 声道 | 表情 / 标点 | 中文 | English |
 | --- | --- | --- | --- | --- |
-| 首次涨潮预警（45s） | 守望-04 | — | `潮位上升。45 秒后低潮矿洲淹没，外围断桥浅滩转为深水航道。` | `Tide rising. Mineral sandbars flood in 45 s; broken fords open to ships.` |
-| 首次涨潮预警 +2s（仅一次） | 喻晓暮 | `工` · `[170, 304]` | `沙洲要涨水了。\n趁没淹，把上面的钻头先挪走。` | `The sandbars are going under.\nPull your drills off before the water hits.` |
-| 第 20 波（首次朔望大潮） | 守望-04 | — | `第 20 波与高潮重合。外海深水区检出水面舰艇特征。` | `Wave 20 coincides with high tide. Naval signatures in outer deep water.` |
+| 第 9 波起，每十波 | 潮间带 | 琥珀色上箭头 | `下波涨潮` | `Flood next wave` |
+| 第 10 波起，每十波 | 潮间带 | 蓝白浪缘向北 | `正在涨潮` | `Rising` |
+| 第 13 波起，每十波 | 潮间带 | 青色下箭头 | `下波退潮` | `Ebb next wave` |
+| 第 14 波起，每十波 | 潮间带 | 回沫向南 | `正在退潮` | `Falling` |
+| 第 20 波 | 守望-04 | — | `外海深水区检出水面舰艇特征。` | `Naval signatures in outer deep water.` |
 
 ### 第二幕 · 唤醒旧城（第 31～60 波）
 
@@ -63,7 +65,7 @@
 | 第 75 波 | 守望-04 | — | `外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。` | `Offshore fleet escalated to full blackout protocol. Verify anti-missile and warp lines.` |
 | 第 90 波（终局 Boss · 朔望大潮） | 守望-04 | — | `最终回收旗舰进入外海深水区。全部市政备用权限已移交。` | `Final reclamation flagship entering outer waters. All reserve grid overrides transferred.` |
 | 第 90 波 +2s | 喻晓暮 | `工` · `null` | `最后一批了，稳住中心广场。\n别让它把这儿的灯掐了。` | `Last push. Hold the central plaza.\nDon't let it cut the lights.` |
-| 通关（击毁第 90 波 Boss） | 守望-04 | — | `外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。` | `Offshore signals zeroed. Blackout protocol terminated. Standing order "Await Residents": handed over.` |
+| 通关（第 90 波出兵后清敌） | 守望-04 | — | `外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。` | `Offshore signals zeroed. Blackout protocol terminated. Standing order "Await Residents": handed over.` |
 | 通关 +3s | 喻晓暮 | `笑` · `null` | `外头安静了。\n这回的灯，算咱们自己点着的。` | `Quiet out there now.\nThis time, the lights are ours.` |
 
 ---
@@ -84,14 +86,12 @@
 
 ## 五、世处分工与演出技术规格
 
-所有演出均严格遵守 **静态 `.msav` 零 DP** 与 **多人联机本机无冲突** 原则：
-
-1. **三世处解耦结构（通过 `(4, 4)` 的 `cell1` 共享状态）**：
-   - `everlasting-tide-wp.mlog`（已实装）：负责低潮/涨潮/高潮/退潮状态机、RLE 潮间带切换、浸水伤害与南堤潮尺脉动，写入 `cell1[1] = tideState`。
-   - `everlasting-title-wp.mlog`（待建，复用 `tutorial-title-wp.mlog`）：本机监听玩家经过南堤长桥 `y = 112..176`，渲染非阻塞《恒存城》片头卡与桥墩灯柱序列。
-   - `everlasting-story-wp.mlog`（待建，复用 `tutorial-story-wp.mlog` + `tutorial_dialogue.py` 查表架构）：本机渲染副官喻晓暮 HUD（`drawLayer 153..157`）与世界全息泊位虚影（`drawLayer 112..113`），服务端/主机侧监听开波、波次节点与 5 座遗迹复燃，广播守望-04 日志、触发堤道灯浪（`effect lightBlock`）与大潮天色微调（`setrule ambientLight`）。
+1. **波次与画面分工**
+   - `everlasting-tide-wp.mlog` 在四座矿洲和十一处潮沟显示预警及换潮标记。稳定后撤去全部潮标，不向任务栏、公告或副官窗发送潮汐提示。具体时序见[地图说明](README.md#潮间带与潮汐)。
+   - `everlasting-title-wp.mlog` 在过桥时渲染片头和灯柱序列。`everlasting-host-wp.mlog` 负责开波及守望-04 的波次播报。
+   - `everlasting-story-wp.mlog` 渲染副官喻晓暮、泊位与修复虚影，`everlasting-ruins-wp.mlog` 监听五座遗迹复燃并调整灯光。
 2. **零 DP 降级兼容**：
    - 副官立绘（`Yumu*.png`）与徽标均以字符串贴图名调用 `setmarker texture`，不向静态地图写入任何 `dp-*` 方块、矿物或单位；若在无 DP 资源环境下打开，隐藏立绘框仍可完整显示文本与世界标点。
 3. **联机运镜安全**：
    - 日常波次与遗迹复燃**不抢镜头**，只靠指引线与灯浪提示方向；
-   - 仅第 90 波终局 Boss 登场前，先检测 `cutscene active`，对空闲客户端执行约 `2.5s` 的外海 `cutscene pan` 后立即归还镜头。
+   - 第 90 波终局保留玩家镜头，观察舰队、补充弹药和调整防线均可照常进行。
