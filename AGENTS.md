@@ -10,6 +10,12 @@
 
 - 新增或改写中英文图鉴时遵守[图鉴文案契约](docs/copy-style-contract.md)。简介参照原版同类条目，用一到两句话说清用途，省去额外描写。背景以 DP 初始提交的原文为例，可以详写。两栏都不写游戏机制、数值或操作指导。
 
+## 打包和地图站发布
+
+- 同一批次使用独立的新目录。把验收的标准 `AtomicStatesAssets.zip`、可选的 `AtomicStates-WorldProcessors.zip` 和本批 `Maps/*.msav` 放在 `Full/`，运行 `python tools/pack_variants.py <批次目录>`，同时生成无损 `Compact/`、轻量 `Lite/` 和待发布副本 `Publish/`。不再生成或分发双倍包。保留各地图内的珠芽参数和缓存路径。
+- 始终从同批原件生成，禁用 Lite 回灌源素材或后续打包底图。服务器沿用无损 Compact，按下方约定逐个核对目标、备份与哈希。普通打包不上传地图站或发布 Release。
+- 发布前运行 `python tools/pack_variants.py <批次目录> --check`。地图站逐张按成品字节数选择，Compact 不超过 800,000 字节就使用 Compact，超限才用同批合格的 Lite。两版都超限时报告对应地图并停止发布该图。只从 `Publish/Maps/` 取已验收且已核对站点映射的地图，独立资源包默认用 Compact。校验失败或文件另存后重新生成、验收。
+
 ## 服务器地图同步
 
 - 每次打包时，除原有同步目标外，运行 `python tools/additional_sync_maps.py <服务器地图目录>` 解析附加目标，将返回的地图一并纳入同步。目录取本机挂载的服务器 config/maps。若目录不可用或匹配异常，报告未同步的地图。

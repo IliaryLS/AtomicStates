@@ -66,35 +66,34 @@
 
 ## 打包
 
-在仓库根目录使用 PowerShell 执行以下命令。ZIP 顶层应直接包含 bundles、content、patches、sprites 和 sounds。
+每批使用一个新目录。以下 PowerShell 命令从仓库根目录生成标准资源包，ZIP 顶层直接包含 bundles、content、patches、sprites 和 sounds。已通过 PatchEditor 校验的同批标准包也可以直接放到 `Full/`。
 
 ```powershell
-New-Item -ItemType Directory -Force -Path dist | Out-Null
-Compress-Archive -Path .\assets\* -DestinationPath .\dist\AtomicStatesAssets.zip -Force
+$batch = "dist/build-001"
+New-Item -ItemType Directory -Path "$batch/Full/Maps" | Out-Null
+Compress-Archive -Path .\assets\* -DestinationPath "$batch/Full/AtomicStatesAssets.zip"
 ```
 
-以上是标准建造速度的资源包。为《辐射病》等双倍单位建造速度的地图导入资源时，用以下命令另存双倍版。工具只调整珠芽的寿命和对应的轮廓缓存路径，输出文件须使用新文件名。[放机间隔与存档兼容性](docs/issue-41/README.md#放机读档与旧图迁移)
+内容 JSON 变动后，先用 PatchEditor 回导检查生成缓存。将本批已更新的地图副本放入 `Full/Maps/`，有世处合集时将 `AtomicStates-WorldProcessors.zip` 放入 `Full/`。只打资源包时可以留空地图目录。每个版本只提供标准资源包，《辐射病》等地图单独保留自己的[放机参数](docs/issue-41/README.md#放机读档与旧图迁移)。
 
-```powershell
-python tools/prepare_bulbil_pack.py dist/AtomicStatesAssets.zip dist/AtomicStatesAssets-2x.zip
-```
-
-### 地图站压缩版
-
-先生成上面的标准包和双倍包，再把准备发布的地图副本和对应资源包一起传给工具。输出目录里的文件沿用原名，遇到同名文件会停止。请为每次打包选择新目录。
+### 生成与校验
 
 ```powershell
 python -m pip install Pillow zopfli
-python tools/compact_pack.py --strong --output-dir dist/compact `
-  dist/AtomicStatesAssets.zip dist/AtomicStatesAssets-2x.zip `
-  "maps/辐射病-原子物态4队PvP.msav"
+python tools/pack_variants.py $batch
+python tools/pack_variants.py $batch --check
 ```
 
-命令末尾可追加多张 `.msav`，也可以只传资源 ZIP。日常试包可去掉 `--strong`，只需 Pillow。强压模式额外尝试 Zopfli，游戏端无需安装依赖。
+| 目录 | 用途 |
+| --- | --- |
+| `Full/` | 原始资源与地图。作为下一次编辑的底本。 |
+| `Compact/` | 逐像素无损。保留透明像素下的 RGB，比较原有滤波方式、8 位索引和 RGBA 编码。用于常规分发及服务器同步。 |
+| `Lite/` | 轻量副本。保留尺寸与全部透明度，合并部分近色，可见像素每个 RGB 通道最多改变 4 级。保护队色、遮罩和低色数图案。 |
+| `Publish/` | 按体积选出的待发布副本。标准 ZIP 选 Compact。地图逐张选择，Compact 不超过 800,000 字节就用 Compact，超限才用 Lite。 |
 
-- 使用完整 RGBA 颜色表，最多 256 色的贴图可选用 8 位索引 PNG。更多颜色的贴图保持 RGBA。逐张比较尺寸和像素，包含透明像素的 RGB。原图更小时保留原图。
-- 地图只重编码与所给 ZIP **路径、原始字节都一致**的 PNG。原有 JSON、生成缓存路径、补丁、地图规则和世处保持不变。旧地图需要先单独更新内容。机械推进混合图仍按 [同步约定](AGENTS.md) 处理。
-- 上传时选输出目录里的 `.msav`。工具按每张图 800,000 字节检查，超限时保留文件并返回退出码 1，可用 `--limit` 调整。游戏或编辑器另存可能改变压缩率，发布前请核对最终文件大小。
+工具只在本地写文件。两版都超限的地图不进入 `Publish/Maps/`，命令返回 1 并列出文件和体积，其他合格地图仍可单独验收。批次根目录的 `variants.json` 记录字节数、SHA-256 和每个文件的选择。`--check` 在发布前复查实际文件和选版，另存或手动替换后需要重新生成。日常试包可用 `--fast` 跳过 Zopfli。
+
+压缩只处理与资源包中路径、尺寸及解码像素相符的贴图。编辑器生成的缓存路径允许同类型同文件名的摘要目录不同。地图内的资源名、JSON、其他补丁、地形、规则和世处都保持原样。旧图先更新内容，机械推进混合图仍按[同步约定](AGENTS.md)处理。请勿用 Lite 作为下次打包底本。单独做无损对照时仍可调用 `tools/compact_pack.py`。
 
 ## 开发流程
 
