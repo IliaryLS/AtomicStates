@@ -7,9 +7,6 @@
 #   - Toolbar Marker drawLayer = 87 (cleanly below flyingUnitLow=90 & effect=110)
 #   - Runs on BOTH Server & Client (no @client skip).
 setrate 1000
-# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
-set qBase 320
-set qNext 0
 
 # Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_ui_init strictEqual switch1 null
@@ -237,6 +234,7 @@ op mod coreTier coreTier 8
 set reqRebuild 1
 
 L_chk_rst:
+set qCount 0
 jump L_idle_check equal reqReset 0
 set ti 0
 L_ku_t:
@@ -249,6 +247,8 @@ set tval 5
 jump L_kt_ok equal ti 2
 set tval 6
 L_kt_ok:
+set qStart @tick
+L_rescan_ku_nt:
 fetch unitCount uc tval 0 0
 op sub ui uc 1
 L_ku_u:
@@ -270,6 +270,13 @@ L_ku_nu:
 op sub ui ui 1
 jump L_ku_u always 0 0
 L_ku_nt:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_ku_nt lessThan qStart 0
+jump L_done_ku_nt equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_ku_nt always 0 0
+L_done_ku_nt:
 op add ti ti 1
 jump L_ku_t always 0 0
 
@@ -607,5 +614,4 @@ L_wait:
 wait 0
 jump L_poll always 0 0
 
-# Publish a unit ref before its due tick. Fall back to immediate removal when full.
 __QUEUE__

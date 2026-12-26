@@ -16,9 +16,6 @@
 #   - Protects cores, WPs, cells, switches, messages, illuminators, payload-routers
 #   - Local client preview QuadMarker (7001, layer=83) + border Lines (7002..7005, layer=85.5) + readout (7006, layer=87)
 setrate 1000
-# cell3 (13,11): exclusive 32-entry lane for delayed unit removal.
-set qBase 384
-set qNext 0
 
 # Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_c_init strictEqual switch1 null
@@ -489,6 +486,7 @@ op add ey ey 1
 jump L_er_y always 0 0
 
 L_er_trig:
+set qCount 0
 # Pass 2: Clear non-player units inside [rx0-0.5..rx1+0.5] x [ry0-0.5..ry1+0.5] (skip @controlled==2!)
 op sub uX0 rx0 0.5
 op add uX1 rx1 0.5
@@ -497,6 +495,8 @@ op add uY1 ry1 0.5
 set uti 0
 L_eu_t:
 jump L_er_send greaterThan uti 14
+set qStart @tick
+L_rescan_eu_nt:
 fetch unitCount uc uti 0 0
 op sub ui uc 1
 L_eu_u:
@@ -517,6 +517,13 @@ L_eu_un:
 op add ui ui -1
 jump L_eu_u always 0 0
 L_eu_nt:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_eu_nt lessThan qStart 0
+jump L_done_eu_nt equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_eu_nt always 0 0
+L_done_eu_nt:
 op add uti uti 1
 jump L_eu_t always 0 0
 
@@ -681,5 +688,4 @@ L_sleep:
 wait 0
 jump L_poll always 0 0
 
-# Publish a unit ref before its due tick. Fall back to immediate removal when full.
 __QUEUE__

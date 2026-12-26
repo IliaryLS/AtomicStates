@@ -9,9 +9,6 @@
 # Shared cleanup also removes non-player units inside the selected area.
 # DrawLayers: red quad=81, red borders=84, countdown text & cursor tooltip=87 (ALL below units/effects!).
 setrate 1000
-# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
-set qBase 256
-set qNext 0
 
 # Boot switch init runs on BOTH Server & Client (so clients never stay stuck ON!)
 set initIdx 0
@@ -335,12 +332,15 @@ L_clear:
 # Sweep once before the long floor pass and again after factories are gone.
 set unitPass 0
 L_clear_units:
+set qCount 0
 op sub ux0 x0 0.5
 op sub uy0 y0 0.5
 op add ux1 x1 0.5
 op add uy1 y1 0.5
 set teamId 0
 L_units_team:
+set qStart @tick
+L_rescan_units_done:
 fetch unitCount ui teamId 0 0
 L_units_next:
 op sub ui ui 1
@@ -359,6 +359,13 @@ op add qRet @counter 1
 jump L_queue always 0 0
 jump L_units_next always 0 0
 L_units_done:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_units_done lessThan qStart 0
+jump L_done_units_done equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_units_done always 0 0
+L_done_units_done:
 op add teamId teamId 1
 jump L_units_team lessThanEq teamId 14
 jump L_sw_next equal unitPass 2
@@ -539,5 +546,4 @@ L_sleep:
 wait 0
 jump L_poll always 0 0
 
-# Publish a unit ref before its due tick. Fall back to immediate removal when full.
 __QUEUE__

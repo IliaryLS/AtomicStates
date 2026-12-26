@@ -1124,7 +1124,7 @@ public class HarborMapBuilder extends ClientLauncher {
             clearLinks.add(link("switch" + (clearLinks.size() + 1), world.tile(sx, sy)));
         }
 
-        // Eight clearing processors each own 32 (due tick, unit) pairs.
+        // All clearing processors share two (due tick, unit) pairs, one per kiln.
         world.tile(13, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
         LogicLink cleanup = link("cell1", world.tile(13, 11));
         placeHarborWp(13, 12, Team.sharded, readScript("harbor-cleanup-wp.mlog"), List.of(cleanup));

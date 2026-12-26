@@ -11,8 +11,6 @@
 setrate 1000
 
 set bayIdx __BAY_IDX__
-op mul qBase bayIdx 64
-set qNext 0
 set bayTeam __BAY_TEAM__
 sensor bayTeamObj @this @team
 set bayCol __BAY_COLOR__
@@ -314,6 +312,7 @@ jump L_owner_chk lessThan unitSweepTick 6
 set unitSweepTick 0
 # Public/combat teams 1..6, private 10..13, custom range 14.
 set stv 1
+set qCount 0
 L_su_t:
 jump L_owner_chk greaterThan stv 14
 jump L_su_tok notEqual stv 7
@@ -542,6 +541,9 @@ jump L_done greaterThan dx 4.5
 set lastUiTick @tick
 set cue bxUnit
 L_clear_units:
+set qCount 0
+set qStart @tick
+L_rescan_ku_done:
 fetch unitCount uc bayTeam 0 0
 op sub ui uc 1
 L_ku_l:
@@ -556,6 +558,13 @@ L_ku_n:
 op sub ui ui 1
 jump L_ku_l always 0 0
 L_ku_done:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_ku_done lessThan qStart 0
+jump L_done_ku_done equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_ku_done always 0 0
+L_done_ku_done:
 effect breakBlock cue uiY 1.5 %f25555
 jump L_done always 0 0
 

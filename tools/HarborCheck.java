@@ -154,6 +154,7 @@ public final class HarborCheck implements ApplicationListener {
         feedback(pilot, second);
         checkHub(pilot, second);
         for (int i = 0; i < 4; i++) stock(pilot, second, i);
+        concurrentKilns(pilot, second);
         checkIsolation(pilot, second);
         attribution(pilot, second);
         pvp(pilot, second);
@@ -800,14 +801,14 @@ public final class HarborCheck implements ApplicationListener {
         }
         var wp = logicAt(13, 12).executor;
         var bystander = cleanupTarget(Team.sharded, 211, 438);
-        var rescued = cleanupTarget(side, x + 12, y + 25);
-        var moved = cleanupTarget(side, x + 22, y + 25);
-        var expired = cleanupTarget(side, x + 32, y + 25);
-        var second = cleanupTarget(side, x + 42, y + 25);
+        var all = new ArrayList<Unit>();
+        for (int i = 0; i < 4; i++) all.add(cleanupTarget(side, x + 12 + i * 10, y + 25));
         aim(p, x + 55, y - 2, true, 8);
-        var all = List.of(rescued, moved, expired, second);
-        check(all.stream().allMatch(u -> !u.dead() && inKiln(u))
-            && all.stream().filter(u -> u.within(left, 16)).count() == 2, "Unbalanced twin kiln intake");
+        var held = all.stream().filter(u -> !u.dead()).toList();
+        check(held.size() == 2 && all.stream().allMatch(HarborCheck::inKiln)
+            && held.stream().filter(u -> u.within(left, 16)).count() == 1, "Expected one animation per kiln");
+        var rescued = held.get(0);
+        var moved = held.get(1);
         check(state.markers.has(17108) && wp.optionalVar("hotMask").numi() == 1
             && wp.optionalVar("leftDue").num() > state.tick && wp.optionalVar("rightDue").num() > state.tick,
             "Ignition did not match intake");
@@ -819,7 +820,7 @@ public final class HarborCheck implements ApplicationListener {
         moved.set(230 * 8, 427 * 8);
         moved.snapInterpolation();
         aim(p, x + 55, y - 2, false, 32);
-        check(expired.dead() && second.dead() && rescued.isPlayer() && !rescued.dead() && !moved.dead()
+        check(rescued.isPlayer() && !rescued.dead() && !moved.dead()
             && !bystander.dead() && !p.dead(), "Kiln harmed an unrelated, relocated or player-controlled unit");
         tick(40);
         check(wp.optionalVar("hotMask").numi() == 0, "Kiln did not cool");
@@ -828,8 +829,50 @@ public final class HarborCheck implements ApplicationListener {
         rescued.remove();
         moved.remove();
         bystander.remove();
-        for (int i = 0; i < 64; i += 2) check(cell(13, 11, i) == 0, "Queue pair not released " + i);
-        System.out.println("PASS twin kilns, delayed removal, player takeover, bystander, relocation and cooldown");
+        for (int i : new int[]{0, 2}) check(cell(13, 11, i) == 0, "Kiln slot not released " + i);
+        System.out.println("PASS twin kilns, two animated units, immediate overflow, player takeover, bystander, relocation and cooldown");
+    }
+
+    private static void concurrentKilns(Player a, Player b) {
+        var owners = new Player[]{a, b, pilot("C"), pilot("D")};
+        int[] xs = {276, 356, 276, 356}, ys = {356, 356, 276, 276};
+        for (int i = 0; i < 4; i++) {
+            move(owners[i], xs[i] + 19, ys[i] + 31);
+            check(owners[i].team() == Team.get(10 + i), "Concurrent cleanup missing owner " + i);
+        }
+        var targets = new ArrayList<Unit>();
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 48; j++) {
+                targets.add(cleanupTarget(owners[i].team(), xs[i] + 10 + 6 * (j % 8), ys[i] + 7 + 4 * (j / 8)));
+            }
+        }
+        var observer = cleanupTarget(Team.sharded, 237, 438);
+        int clearedAt = 0;
+        for (int frame = 1; frame <= 18; frame++) {
+            for (int i = 0; i < 4; i++) point(owners[i], xs[i] + 55, ys[i] - 2, frame < 14);
+            tick(1);
+            check(targets.stream().filter(u -> u.dead() && !inKiln(u)).findAny().isEmpty(), "Death outside the kilns");
+            check(targets.stream().filter(u -> !u.dead() && inKiln(u)).count() <= 2, "More than two animations");
+            if (clearedAt == 0 && targets.stream().allMatch(HarborCheck::inKiln)) clearedAt = frame;
+        }
+        long dead = targets.stream().filter(Unit::dead).count();
+        check(clearedAt > 0 && dead == 190 && cell(13, 11, 0) > 0 && cell(13, 11, 2) > 0,
+            "Concurrent cleanup dead=" + dead + ", cleared=" + clearedAt);
+        tick(46);
+        check(targets.stream().allMatch(Unit::dead) && !observer.dead(), "Missed unit or harmed a bystander");
+        observer.remove();
+        for (Player owner : owners) {
+            check(!owner.dead(), "Pilot killed by concurrent cleanup");
+            move(owner, 224, 218);
+            check(owner.team() == Team.sharded, "Failed to release player after cleanup");
+        }
+        for (int i = 2; i < 4; i++) {
+            var u = owners[i].unit();
+            owners[i].clearUnit();
+            owners[i].remove();
+            u.remove();
+        }
+        System.out.println("PASS four simultaneous clears, 192 moved in " + clearedAt + " ticks, 190 immediate + 2 animated");
     }
 
     private static void buildings(Player p, int slot, int xmin, int ymin, int xmax, int ymax) {
@@ -973,9 +1016,11 @@ public final class HarborCheck implements ApplicationListener {
             var batch = new ArrayList<Unit>();
             for (int i = 0; i < 35; i++) batch.add(cleanupTarget(team, x + 14 + i % 7 * 5, y + 9 + i / 7 * 4));
             aim(p, x + 55, bar, true, 6);
-            check(batch.stream().filter(Unit::dead).count() == 3, "Full removal queue did not handle overflow");
+            check(batch.stream().filter(Unit::dead).count() == 33 && batch.stream().allMatch(HarborCheck::inKiln),
+                "Batch must move before killing all but two, dead=" + batch.stream().filter(Unit::dead).count());
             aim(p, x + 55, bar, false, 70);
-            check(batch.stream().allMatch(Unit::dead) && !p.dead(), "Queued units survived cleanup");
+            check(batch.stream().allMatch(Unit::dead) && !p.dead(), "Animated units survived cleanup");
+            System.out.println("PASS 35 units, 33 immediate kills and 2 delayed");
         }
         privateClear(p, other, idx, panel, x, y);
         click(p, x + 43, bar);
@@ -1407,7 +1452,31 @@ public final class HarborCheck implements ApplicationListener {
         check(m != null && m.text.contains(text), "SE " + id + " expected " + text + " found " + (m == null ? "-" : m.text));
     }
 
+    private static void checkUnitPicker(Player p) {
+        String[] units = ("dagger mace fortress scepter reign flare zenith eclipse "
+            + "crawler atrax spiroct arkyid toxopid poly oct omura "
+            + "dp-aleph dp-bet dp-gimel dp-glint dp-skim dp-wake dp-prelude dp-equinox "
+            + "dp-therap dp-plantago dp-frontier dp-lilium dp-lycoris dp-nelumbo dp-centaurea dp-mygalix").split(" ");
+        var range = logicAt(7, 2).executor;
+        for (int page = 0; page < 4; page++) {
+            seText(5106, (page + 1) + "/4");
+            for (int slot = 0; slot < 8; slot++) {
+                var unit = content.unit(units[page * 8 + slot]);
+                check(unit != null && state.markers.get(5140 + slot) instanceof TextureMarker icon
+                    && icon.texture.value == unit, "Wrong picker icon for " + units[page * 8 + slot]);
+                click(p, 289 + 16 * (slot % 2), 111.4f - 3.2f * (slot / 2));
+                check(range.optionalVar("selUnit").obj() == unit, "Wrong picker selection for " + unit.name);
+                seText(5108 + slot, ">" + unit.name + "<");
+            }
+            click(p, 312, 114.6f);
+        }
+        click(p, 289, 108.2f);
+        check(range.optionalVar("selUnit").obj() == UnitTypes.fortress, "Picker did not wrap back to Fortress");
+        System.out.println("PASS 32 target icons, labels and selections across four pages");
+    }
+
     private static void checkSe(Player p, Player other) {
+        checkUnitPicker(p);
         var pad = new Panel(334, 140, 10);
         float[][] controls = {{295.5f,143.1f},{295.5f,140.3f},{290,135},{301,135},{298.5f,114.6f},{298.5f,164.4f}};
         String[] keys = {"17=", "2.37=", "2.75=", "12500=", "3=", "4="};
