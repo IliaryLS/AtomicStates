@@ -68,7 +68,8 @@ public class PlantagoGameplay extends GlintGameplay {
         for (int i = 1; i < machines.length; i++) {
             var prior = original.get(i - 1);
             var block = machines[i];
-            check(block.upgrades.size == prior.length + (i <= 2 ? 2 : 1), "upgrade count " + block);
+            int additions = 1 + (i <= 2 ? 1 : 0) + (i <= 3 ? 1 : 0); // Plantago, Glint, Wake
+            check(block.upgrades.size == prior.length + additions, "upgrade count " + block);
             for (var row : prior) verifyPair(block, row[0], row[1]);
         }
         check(machines[0].upgrades.size == 6, "specialization count");
