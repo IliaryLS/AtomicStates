@@ -214,6 +214,31 @@ public final class PlantagoSprites {
         write(p.body, out, "lilium-dwell");
     }
 
+    // Grayscale folds take the tint of each ParticleEffect. Keep square pixels at the edges.
+    static void petalFacet(BufferedImage img, int tone, int... xy) {
+        var shape = polygon(img.getWidth(), img.getHeight(), xy);
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if (shape.contains(x + 0.5, y + 0.5)) img.setRGB(x, y, 0xff000000 | tone * 0x010101);
+            }
+        }
+    }
+
+    private static void petals(Path out) throws IOException {
+        var open = image(20, 26);
+        petalFacet(open, 255, 0,7, 5,2, 8,2, 11,5, 16,0, 17,0, 20,3, 20,11,
+            17,14, 17,16, 7,26, 4,23, 4,18, 0,14);
+        petalFacet(open, 218, 7,26, 7,17, 11,13, 11,16, 20,7, 20,11, 17,14, 17,16);
+        petalFacet(open, 181, 7,26, 4,23, 4,19, 7,22, 7,19, 9,17, 9,21, 14,16, 14,19);
+        write(open, out, "plantago-petal");
+
+        var curled = image(14, 24);
+        petalFacet(curled, 255, 0,5, 4,1, 6,3, 9,0, 11,0, 14,3, 14,8, 10,12,
+            10,17, 3,24, 3,17, 5,15, 5,13, 0,8);
+        petalFacet(curled, 193, 3,24, 3,17, 7,13, 7,11, 14,4, 14,8, 10,12, 10,17);
+        write(curled, out, "plantago-petal-curled");
+    }
+
     // Amber palette and translucent ground shadow match ore-un1..3.
     static final class Ore {
         final BufferedImage image = image(32, 32);
@@ -281,6 +306,10 @@ public final class PlantagoSprites {
     }
 
     public static void main(String[] args) throws IOException {
+        if (args.length == 2 && args[0].equals("--petals")) {
+            petals(Files.createDirectories(Path.of(args[1])));
+            return;
+        }
         if (args.length == 2 && args[0].equals("--ores")) {
             ores(Files.createDirectories(Path.of(args[1], "blocks/environment")));
             return;
@@ -293,6 +322,7 @@ public final class PlantagoSprites {
         bulbil(dir);
         assemblyDrone(dir);
         dwell(dir);
+        petals(dir);
         ores(Files.createDirectories(dir.resolve("blocks/environment")));
     }
 }
