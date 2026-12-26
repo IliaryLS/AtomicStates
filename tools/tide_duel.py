@@ -34,11 +34,14 @@ def configure(name, ship):
                 name == "flux" and mount == "flux-gun"):
             assert bullet["type"] == "ArtilleryBulletType"
             weapon["inaccuracy"] = spread
-            # scaleLife already selects the aimed distance. Vary it symmetrically to
-            # straddle the target at constant speed, with more depth than width.
+            # Keep scaleLife for range finding. Vary muzzle velocity, never flight
+            # time, to place short and long rounds in the same arriving salvo.
             depth = round(1.6 * math.tan(math.radians(spread)), 5)
             bullet.update(lifetime=reach * 8 / bullet["speed"], damage=power, splashDamage=power,
-                          lifeScaleRandMin=1 - depth, lifeScaleRandMax=1 + depth)
+                          velocityScaleRandMin=1 - depth, velocityScaleRandMax=1 + depth)
+            if mount in {"momentum-gun", "apex-gun"}:
+                weapon["shoot"].pop("firstShotDelay", None)
+                weapon["shoot"].pop("shotDelay", None)
             main += 1
         elif mount == "flux-tubes":
             # Budget at most 12 pulses over the full run, in steps of the standard interval.

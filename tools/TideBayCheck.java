@@ -152,8 +152,10 @@ public class TideBayCheck implements ApplicationListener {
                 double width = Math.tan(Math.toRadians(w.inaccuracy));
                 double depth = duel ? 1.6 * width : 0;
                 check(b.scaleLife && (!duel || width > 0)
-                    && Math.abs(b.lifeScaleRandMin - (1 - depth)) < .00001
-                    && Math.abs(b.lifeScaleRandMax - (1 + depth)) < .00001,
+                    && b.lifeScaleRandMin == 1 && b.lifeScaleRandMax == 1 && w.lifeRnd == 0
+                    && Math.abs(b.velocityScaleRandMin - (1 - depth)) < .00001
+                    && Math.abs(b.velocityScaleRandMax - (1 + depth)) < .00001
+                    && (!duel || (w.shoot.firstShotDelay == 0 && w.shoot.shotDelay == 0)),
                     "wrong range dispersion on " + name);
                 guns++;
             }

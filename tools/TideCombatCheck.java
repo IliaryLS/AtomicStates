@@ -166,9 +166,13 @@ public class TideCombatCheck extends GlintGameplay {
         for (int i = 0; i < ships; i++) {
             var u = vessel(hull, blue, 20 + (i % 16) * 7);
             u.y = (20 + (i / 16) * 7) * tilesize;
-            u.rotation = arc.math.Angles.angle(4, 3) + (hull.equals("apex") ? 90 : 0);
+            // Give all barrels a broadside target and allow all turrets to train before opening fire.
+            u.rotation = arc.math.Angles.angle(4, 3) + 90;
             for (var m : u.mounts) {
-                if (!(m.weapon.controllable && m.weapon.bullet instanceof ArtilleryBulletType)) m.reload = 1000;
+                if (m.weapon.controllable && m.weapon.bullet instanceof ArtilleryBulletType b) {
+                    check(m.weapon.lifeRnd == 0 && b.lifeScaleRandMin == 1 && b.lifeScaleRandMax == 1,
+                        hull + " randomized shell lifetime");
+                } else m.reload = 1000;
             }
             u.aim(u.x + .8f * distance, u.y + .6f * distance);
             u.controlWeapons(true, false);
@@ -180,6 +184,7 @@ public class TideCombatCheck extends GlintGameplay {
         var shells = Groups.bullet.copy();
         int count = shells.size;
         check(count == ships * salvo, hull + " incomplete salvo, expected " + ships * salvo + ", got " + count);
+        var impacts = new java.util.IdentityHashMap<Unit, java.util.IntSummaryStatistics>();
         double along = 0, across = 0, along2 = 0, across2 = 0;
         for (int frame = 0; frame < 500 && !shells.isEmpty(); frame++) {
             tick();
@@ -189,6 +194,7 @@ public class TideCombatCheck extends GlintGameplay {
                 // Read the actual despawn position once, before the entity is recycled on the next tick.
                 shells.remove(i);
                 check(b.type instanceof ArtilleryBulletType && b.time >= b.lifetime, hull + " premature despawn");
+                impacts.computeIfAbsent((Unit)b.owner, u -> new java.util.IntSummaryStatistics()).accept(frame);
                 double dx = b.aimX - b.originX, dy = b.aimY - b.originY;
                 double length = Math.hypot(dx, dy);
                 double ex = (b.x - b.aimX) / tilesize, ey = (b.y - b.aimY) / tilesize;
@@ -200,10 +206,18 @@ public class TideCombatCheck extends GlintGameplay {
             }
         }
         check(shells.isEmpty(), hull + " unresolved shells");
+        check(impacts.size() == ships, hull + " missing firing ship");
+        int maxGap = 0;
+        for (var times : impacts.values()) {
+            check(times.getCount() == salvo, hull + " missing impacts from one ship");
+            maxGap = Math.max(maxGap, times.getMax() - times.getMin());
+        }
         double longitudinal = Math.sqrt((along2 - along * along / count) / (count - 1));
         double lateral = Math.sqrt((across2 - across * across / count) / (count - 1));
-        System.out.printf("%s at %.0f tiles, n=%d, SD along/across %.2f/%.2f tiles, mean along %+.2f tiles%n",
-            hull, distance / tilesize, count, longitudinal, lateral, along / count);
+        System.out.printf("%s at %.0f tiles, n=%d, SD along/across %.2f/%.2f tiles, mean along %+.2f tiles, "
+            + "%d salvos, max impact gap %d ticks%n",
+            hull, distance / tilesize, count, longitudinal, lateral, along / count, ships, maxGap);
+        check(maxGap <= 1, hull + " staggered broadside impacts");
         check(longitudinal > lateral && lateral > 0, hull + " expected greater longitudinal spread");
         check(Math.abs(along / count) < .35 * longitudinal, hull + " systematic range bias");
     }
