@@ -2658,10 +2658,26 @@ public class EverlastingCityDraft extends ClientLauncher {
                   memGet(verifyCtrl, 13) == 0 && !state.gameOver && !state.rules.objectiveFlags.contains("ec_win"),
                 "W90 must spawn bosses and withhold victory until they are gone");
             Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
-            for (int i = 0; i < 180 && !state.gameOver; i++) stepTicks(1, false);
-            check(memGet(verifyCtrl, 13) == 1 && state.rules.objectiveFlags.contains("ec_win"),
-                "Victory flag did not trigger after defeating Wave 90");
-            check(state.rules.waves && state.gameOver, "Expected the engine to settle W90 with waves still enabled");
+            // An instant clear must wait for WaveSpawner. Add the short-lived echo near the end of the guard.
+            stepTicks(100, false);
+            check(spawner.isSpawning() && !state.gameOver && memGet(verifyCtrl, 13) == 0 &&
+                  !state.rules.objectiveFlags.contains("ec_win"), "Victory during W90 spawn protection");
+            for (String name : List.of("mega", "dp-glint", "dp-skim", "dp-skim-echo")) {
+                var type = content.unit(name);
+                check(type != null && !type.isEnemy, "Review the W90 enemy count filter for " + name);
+                var leftover = type.spawn(Team.crux, 220f * 8f, 420f * 8f);
+                leftover.apply(StatusEffects.disarmed, 60f);
+                leftover.apply(StatusEffects.unmoving, 60f);
+            }
+            for (int i = 0; i < 25 && !state.gameOver; i++) {
+                stepTicks(1, false);
+                check((memGet(verifyCtrl, 13) == 1) == state.gameOver &&
+                      state.rules.objectiveFlags.contains("ec_win") == state.gameOver,
+                    "The W90 celebration and vanilla victory differed at tick " + state.tick);
+            }
+            check(state.rules.waves && state.gameOver && state.enemies == 0 && Team.sharded.core() != null &&
+                  Groups.unit.count(u -> u.team == Team.crux && !u.isEnemy()) == 4,
+                "W90 must settle while all four uncounted types remain");
             System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + wave20Bonus + ", W90 bosses=" + bosses + ", gameOver=true");
 
             // Forced deletion bypasses MCV preflight. The host can rebuild a missing core, but that does not

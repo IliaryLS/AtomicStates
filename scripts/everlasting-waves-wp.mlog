@@ -1,7 +1,7 @@
 # 《恒存城》潮汐联动刷兵 + 地图站兼容 DP 动态注入 + 90 波终局胜利判定世处
 # 链接：cell1（与潮汐/开场/遗迹世处共享 (4,4) 控制单元）
 #   cell1[10] openingPhase   (0=待展开, 1=全图展开中, 2=全图展开完成+已开波)
-#   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
+#   cell1[13] victoryFlag    (0=未胜利, 1=第90波后原版计数敌军清零并通关)
 #   cell1[14] ruinsMask      (bit2=NE天穹环台, bit3=E万机旧廊)
 #   cell1[16] dpActive       (0=纯原版运行, 1=已检测到原子物态 DP 并完成注入)
 #   cell1[17] lastWaveProc   (最近一次已出兵的实际波次，0 表示第一波尚未出兵)
@@ -19,7 +19,6 @@ set initDone 1
 set dpNeDone 0
 set dpEDone 0
 set lastWave 0
-set bossSpawned 0
 set victoryDone 0
 set bonusTotal 0
 write 0 cell1 16
@@ -71,7 +70,7 @@ effect wave 358 214 6 %8abcd1
 L_chk_waves:
 read openPh cell1 10
 jump L_end lessThan openPh 2
-jump L_victory_chk equal victoryDone 1
+jump L_end notEqual victoryDone 0
 
 # 引擎刷兵后才递增 @waveNumber。第 90 波对应 winWave=91，由原版负责结算。
 op sub curWave @waveNumber 1
@@ -80,11 +79,11 @@ set lastWave curWave
 write curWave cell1 17
 
 # 前九波、75 波前后与终局两波只出规则编队。第 90 波仍须进入通关检测。
-jump L_boss_mark lessThan curWave 10
-jump L_boss_mark equal curWave 74
-jump L_boss_mark equal curWave 75
-jump L_boss_mark equal curWave 76
-jump L_boss_mark greaterThanEq curWave 89
+jump L_victory_chk lessThan curWave 10
+jump L_victory_chk equal curWave 74
+jump L_victory_chk equal curWave 75
+jump L_victory_chk equal curWave 76
+jump L_victory_chk greaterThanEq curWave 89
 
 # 与潮间带共用十波周期，按波号选兵，避免读取尚未切换完的地形状态。
 op mod phase curWave 10
@@ -141,7 +140,7 @@ jump L_naval_loop always 0 0
 # 中后期（>=40波）原子物态 DP 特色敌军动态 spawn（仅当 DP 已加载时）
 L_dp_wave:
 write bonusTotal cell1 18
-jump L_boss_mark lessThan curWave 40
+jump L_victory_chk lessThan curWave 40
 jump L_dp_therap strictEqual @dp-glint null
 op mod gMod curWave 5
 jump L_dp_therap notEqual gMod 0
@@ -153,27 +152,58 @@ spawn @dp-skim 44 372 315 @crux uOut
 
 # 采矿型车前草会滞留在西礁并计入敌军。保留原有 W65、71、77、83 的独立增援。
 L_dp_therap:
-jump L_boss_mark strictEqual @dp-therap null
-jump L_boss_mark lessThan curWave 65
+jump L_victory_chk strictEqual @dp-therap null
+jump L_victory_chk lessThan curWave 65
 op mod tMod curWave 6
-jump L_boss_mark notEqual tMod 5
+jump L_victory_chk notEqual tMod 5
 spawn @dp-therap 396 152 180 @crux uOut
 
-L_boss_mark:
-jump L_victory_chk lessThan curWave 90
-set bossSpawned 1
-op add verifyAfter @tick 2
-
 # =========================================================================
-# 4. 第 90 波终局 Boss 歼灭与通关尾声（呼应 story-and-staging.md）
+# 4. 只同步通关演出，保留 waves 和原版 GameOverEvent。
 # =========================================================================
 L_victory_chk:
-jump L_end equal victoryDone 1
-jump L_end equal bossSpawned 0
-# 等待刷兵后的阵营计数刷新。保留 waves 开启，原版才能在清敌后触发 GameOverEvent。
+jump L_end lessThan curWave 89
+# Logic.update 在本帧世处运行前读取 canGameOver。MCV 在 (0,0) 先执行，
+# 因此沿用上帧的保护值，放核或取消收核的当帧仍处于保护期。
+jump L_guard_seen equal guardTick @tick
+set guardTick @tick
+set guarded nextGuard
+getblock building mcvProc 0 0
+read nextGuard mcvProc "protected"
+L_guard_seen:
+jump L_final greaterThanEq curWave 90
+# v160.8 先刷新 @waveNumber 再出兵。以最后一次读到旧波号的帧为起点，
+# 对齐 WaveSpawner 的 Time.run(121)，防止瞬间清场时提前庆祝。
+op add verifyAfter @tick 121
+end
+
+L_final:
+# 非保护期已判负则补核也不再庆祝。
+jump L_end equal guarded 1
+fetch coreCount coresLeft @sharded 0 0
+jump L_has_core greaterThan coresLeft 0
+set victoryDone -1
+end
+
+L_has_core:
 jump L_end lessThan @tick verifyAfter
+# fetch 包含整支红队。扣除本图编队及其衍生单位中 isEnemy=false 的型号。
 fetch unitCount cruxLeft @crux 0 0
-jump L_end greaterThan cruxLeft 0
+fetch unitCount ignored @crux 0 @mega
+op sub cruxLeft cruxLeft ignored
+jump L_skim strictEqual @dp-glint null
+fetch unitCount ignored @crux 0 @dp-glint
+op sub cruxLeft cruxLeft ignored
+L_skim:
+jump L_echo strictEqual @dp-skim null
+fetch unitCount ignored @crux 0 @dp-skim
+op sub cruxLeft cruxLeft ignored
+L_echo:
+jump L_counted strictEqual @dp-skim-echo null
+fetch unitCount ignored @crux 0 @dp-skim-echo
+op sub cruxLeft cruxLeft ignored
+L_counted:
+jump L_end notEqual cruxLeft 0
 
 set victoryDone 1
 write 1 cell1 13
