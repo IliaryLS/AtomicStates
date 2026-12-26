@@ -108,7 +108,7 @@
   - **双通道非线性 5 遗迹修复检测**：玩家**既可按虚影补齐 1～2 格精准缺口**（西北朝东脉冲导管、西南/东北大节点通电、东节点通电、东南朝南钛带），**也可直接给各遗迹既有残破电力节点通电/仓库供弹**，任一方式均触发复燃——主机写入 `cell1[14]` 并通过可靠 TCP `setflag`（`ec_rnw`～`ec_rse`）同步全客户端，主客两端实时同步执行 `setprop @team` 移交 `derelict` 附属设备、发射对应色系灯浪、播报守望-04 档案日志，并在东北天穹环台中心底座注入功能建筑（原版零 DP 占位 `overdrive-projector`，DP 接入后自动升级跃迁门）。
   - **暗色环境光逐级点亮与全城亮灯闪白**：开局及合闸扩图期间（`openingPhase = 0 / 1`）维持深蓝暮色暗光（`ambientLight.a = 0.78`）；全图展开完成（`ec_open2`）与五座遗迹全复燃（`litLevel = 6`）瞬间，主客两端同步将 `setrule ambientLight` 暗度瞬拉至 `0` 并通过 `ec_flash1` / `ec_flash2` 触发全屏冷白闪光（[lighting-flash.png](lighting-flash.png)），随后平滑落定至目标明度（合闸 `0.56`，每座遗迹 `-0.09`，全亮 `0.11`；高潮 `ec_thigh` 叠加 `+0.05` 海雾暗度；中途加入客户端直接对齐当前明度不重播旧闪白；[开局暗光 lighting-dark.png](lighting-dark.png) ↔ [全城点亮 lighting-lit.png](lighting-lit.png)）。
 
-- **90 波潮汐联动、海军分流、DP 注入与通关演出**由[波次世处](../../scripts/everlasting-waves-wp.mlog)执行，共 449 条指令，链接 `cell1`。
+- **90 波潮汐联动、海军分流、DP 注入与通关演出**由[波次世处](../../scripts/everlasting-waves-wp.mlog)执行，共 573 条指令，链接 `cell1`。
   - **海军航线**随出发方向分流。西侧与西南增援压西岸，东侧与东南增援压东岸，北路沿原版航线抵达南岸。沙洲实际覆水且入口空闲时才走内侧，退潮预警或入口被占用时走外侧。
   - **常规波次**采用 98 组显式绑定的 `SpawnGroup` 和 8 个刷点。开波后首轮倒计时 240 秒，后续间隔 120 秒。无跳波时第 10 分钟触发第 4 波。
   - **潮汐加刷**跟随实际波号。W10 起个位为 0～3 的波次走海军，其余走陆军。每侧最多 2 个单位，另有独立的原子物态增援。W1～9、W74～76 和 W89～90 停止全部加刷。
@@ -136,13 +136,19 @@
 | `(5, 5)` | [everlasting-title-wp.mlog](../../scripts/everlasting-title-wp.mlog) | 180 | 南堤过桥本机片头（`@dp-AtomicStates` 徽标 + `drawLayer=156/157`）+ 桥墩灯柱序列 |
 | `(6, 5)` | [everlasting-story-wp.mlog](../../scripts/everlasting-story-wp.mlog) | 871 | 纯本机 1:1 副官 HUD（可靠 `getflag ec_*` 联机同步、蓝框/悬停/眨眼/来电动画/颜色标签打字机/7 句空闲闲聊/全屏冷白闪光）+ 5 遗迹精准缺口施工虚影 |
 | `(7, 5)` | [everlasting-ruins-wp.mlog](../../scripts/everlasting-ruins-wp.mlog) | 456 | 五座遗迹岛双通道修复检测 + 联机客户端阵营移交/灯浪/守望播报与暗光逐级点亮镜像（`0.78 → 0 → 0.56 → 0.11`） |
-| `(8, 5)` | [everlasting-waves-wp.mlog](../../scripts/everlasting-waves-wp.mlog) | 449 | 潮汐增援、海军分流、DP 动态注入与第 90 波通关演出 |
+| `(8, 5)` | [everlasting-waves-wp.mlog](../../scripts/everlasting-waves-wp.mlog) | 573 | 潮汐增援、海军分流与错峰、DP 动态注入与第 90 波通关演出 |
 | `(9, 5)` | [everlasting-host-wp.mlog](../../scripts/everlasting-host-wp.mlog) | 347 | 主机控制：开局受限 `mapArea` → 过桥平滑扩图 → 任意位置放下核心先展全图再亮灯开波 + MCV 安全核心恢复 + 联机客户端 `setrule waves`/守望-04 播报镜像 |
 | `(10, 5)` | [everlasting-broadcast-wp.mlog](../../scripts/everlasting-broadcast-wp.mlog) | 264 | 蚀月沙洲同款独立副官态势播报（可靠 `getflag ec_*` 同步 + `localMode` 隔离 EMA 缓存：经纬核弹井 / 敌近核心动态追踪 / 19 资源 EMA / 电网，`cell2=(10,4)`） |
 | `(11, 5)` | [everlasting-terrain-wp.mlog](../../scripts/everlasting-terrain-wp.mlog) | 59 | 仅世处替换版。开局从 `(12..21, 4)` 的 10 个内存元读取 4,708 段地形数据，恢复遗迹铺装、温泉和植被等 |
 | `(12, 5)` | [everlasting-guardian-wp.mlog](../../scripts/everlasting-guardian-wp.mlog) | 302 | 守望-04 检疫巡航。开局 1 架灰队日蚀巡守南堤，扩图后 3 架分区巡逻 |
 
 ## 双版验证 · [#179](https://github.com/IliaryLS/AtomicStates/issues/179)
+
+### 第八轮 · 错开两岸的交火时间
+
+第 40 波东岸先接敌。第 74～76 波依次防西、东、西，西岸要留火力清残舰。第 90 波先防西侧远射，东侧四舰随后从北湾绕进来。波号、刷点、舰艇数量和出兵间隔都沿用原表。
+
+见[调防窗口和重舰通行实测](naval-stagger.md)、[90 波逐波数据](naval-stagger.csv)与[保留前波残敌的连续测试](naval-stagger-continuous.csv)。
 
 ### 第七轮 · 海军分流
 

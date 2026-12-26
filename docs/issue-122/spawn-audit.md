@@ -1,6 +1,6 @@
 # 恒存城刷点与离场检查
 
-> 这里记录第五轮的刷点修复。第七轮保留全部出生点和编队，另查了[侧翼舰艇的离场、潮间带与退潮](naval-routing.md)。
+> 这里记录第五轮的刷点修复。第七、八轮保留全部出生点和编队，另查了[侧翼舰艇的离场与潮间带](naval-routing.md)和[重舰通行与积兵](naval-stagger.md)。
 
 [地图与版本](README.md) · [逐波压力分析](wave-pressure.md) · [逐波数据](wave-current.csv)
 

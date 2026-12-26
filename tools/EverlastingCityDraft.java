@@ -2645,9 +2645,35 @@ public class EverlastingCityDraft extends ClientLauncher {
                 u.tileY() > 400 && u.flag() == 0);
             check(west == 3 && east == 9 && north == 4,
                 "W20 naval routes (W/E/N): " + west + "/" + east + "/" + north);
-            check(Groups.unit.count(u -> u.team == Team.crux && u.flag() >= 17901 && u.flag() <= 17933) == 12,
+            check(Groups.unit.count(u -> u.team == Team.crux && u.flag() >= 17901 && u.flag() <= 17935) == 12,
                 "Only flank ships should have route flags");
             Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
+            // The optional offshore legs start after leaving the spawn areas. Check the live
+            // wave processor switches wings without delaying either spawns or wave milestones.
+            var fleet = ((LogicBuild)world.build(WP_X + 4, WP_Y)).executor;
+            for (int wave : new int[]{40, 74, 75, 76}) {
+                state.wave = wave;
+                state.wavetime = 1f;
+                stepTicks(10, false);
+                boolean eastWide = wave == 75;
+                check(memGet(verifyCtrl, 17) == wave &&
+                      fleet.optionalVar("westNext").num() == (eastWide ? 17902 : 17913) &&
+                      fleet.optionalVar("eastNext").num() == (eastWide ? 17934 : 17923),
+                    "Unexpected offshore routing for W" + wave);
+                Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
+            }
+            // Reproduce two positions observed under different spawn offsets. A ship that
+            // slipped south of the west turn must keep going. North traffic passes the east pad.
+            var throughReef = UnitTypes.sei.spawn(Team.crux, 67.29f * 8f, 260.02f * 8f);
+            throughReef.flag(17915);
+            var passingEast = UnitTypes.cyerce.spawn(Team.crux, 413.51f * 8f, 224.33f * 8f);
+            stepTicks(6, false);
+            check(throughReef.isAdded() && throughReef.flag() == 17903,
+                "A ship already in the western channel turned back toward the queue");
+            check(passingEast.isAdded() && passingEast.flag() == 0,
+                "A passing northern ship was mistaken for an eastern spawn");
+            throughReef.remove();
+            passingEast.remove();
             state.wave = 89;
             state.wavetime = 30f;
             stepTicks(10, false);
@@ -2664,6 +2690,9 @@ public class EverlastingCityDraft extends ClientLauncher {
             stepTicks(10, false);
             check(state.wave == 91 && memGet(verifyCtrl, 17) == 90 && state.rules.objectiveFlags.contains("ec_w90"),
                 "Missing W90 wave event or milestone");
+            check(fleet.optionalVar("westNext").num() == 17902 && fleet.optionalVar("eastNext").num() == 17934 &&
+                  Groups.unit.count(u -> u.team == Team.crux && u.flag() == 17922) == 4,
+                "W90 should send the four eastern ships on the offshore route");
             int bosses = Groups.unit.count(u -> u.team == Team.crux && u.isBoss());
             check(bosses == 12 && Groups.unit.count(u -> u.team == Team.crux) == 16 &&
                   memGet(verifyCtrl, 13) == 0 && !state.gameOver && !state.rules.objectiveFlags.contains("ec_win"),

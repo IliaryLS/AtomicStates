@@ -1,6 +1,6 @@
 # 恒存城 · 哪些舰艇抵岸后能参战
 
-> 本文和逐舰表记录第六轮 `6d656ba` 的原版寻路。当前地图已分流，见[第七轮航迹、参战率与岸防压力](naval-routing.md)。
+> 本文和逐舰表记录第六轮 `6d656ba` 的原版寻路。后续见[第七轮分流](naval-routing.md)和[第八轮两岸错峰、参战率与岸防压力](naval-stagger.md)。
 
 [605 艘逐舰数据](naval-engagement.csv) · [波次压力](wave-pressure.md) · [末波判胜](wave-pressure.md#第六轮末波结算) · [刷点检查](spawn-audit.md)
 

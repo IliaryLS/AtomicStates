@@ -78,6 +78,37 @@ jump L_victory_chk lessThanEq curWave lastWave
 set lastWave curWave
 write curWave cell1 17
 
+# 只改变出港后的首个转向。按刷点、舰速和两岸首击顺序分配外海绕行，
+# 不延迟刷兵，不减速。提前叫波时，仍在出港的船按当前波的航线转入。
+# W40、74、76 西翼走远线，W75、90 东翼走远线。
+set westNext 17902
+set eastNext 17923
+op mod flankPhase curWave 10
+jump L_wideE equal curWave 33
+# 这三波东路仅有拦截舰，给西路主力留出抵岸间距。
+jump L_wideW equal curWave 54
+jump L_wideW equal curWave 66
+jump L_wideW equal curWave 78
+jump L_wideW equal curWave 74
+jump L_wideE equal curWave 75
+jump L_wideW equal curWave 76
+jump L_wideE equal curWave 90
+jump L_dispatch lessThan curWave 10
+jump L_dispatch greaterThan flankPhase 3
+op mod oddWing curWave 2
+jump L_earlySplit lessThan curWave 30
+jump L_wideW lessThan curWave 50
+jump L_wideW equal oddWing 1
+jump L_wideE always 0 0
+L_earlySplit:
+jump L_wideE equal oddWing 1
+L_wideW:
+set westNext 17913
+jump L_dispatch always 0 0
+L_wideE:
+set eastNext 17934
+L_dispatch:
+
 # 前九波、75 波前后与终局两波只出规则编队。第 90 波仍须进入通关检测。
 jump L_victory_chk lessThan curWave 10
 jump L_victory_chk equal curWave 74
@@ -279,7 +310,7 @@ jump L_ship strictEqual boat null
 sensor leg boat @flag
 jump L_claim equal leg 0
 jump L_ship lessThan leg 17901
-jump L_ship greaterThan leg 17933
+jump L_ship greaterThan leg 17935
 sensor bx boat @x
 sensor by boat @y
 jump L_course always 0 0
@@ -297,7 +328,7 @@ jump L_ship lessThan by 214
 jump L_ship greaterThan by 234
 set leg 17901
 jump L_westPad lessThanEq bx 36
-jump L_ship lessThan bx 413.5
+jump L_ship lessThan bx 417.5
 jump L_ship greaterThan bx 432
 set leg 17922
 jump L_flagShip always 0 0
@@ -326,10 +357,13 @@ set lastPass @tick
 jump L_yield always 0 0
 
 L_course:
-op sub navBudget navBudget 44
+op sub navBudget navBudget 48
 sensor captain boat @controlled
 jump L_ship notEqual captain 0
 jump L_east greaterThanEq leg 17921
+jump L_w17913 equal leg 17913
+jump L_w17914 equal leg 17914
+jump L_w17915 equal leg 17915
 # 关闭时，若碰撞把舰艇挤回沙洲，优先横向退出，再继续进攻。
 jump L_westPath lessThan leg 17905
 jump L_westPath equal westOpen 1
@@ -360,15 +394,76 @@ L_w17901:
 set tx 41
 set ty 253
 set radius 4
+set nextLeg westNext
+jump L_steer always 0 0
+# W40 和 W74、76 从远海转入，避开西北遗迹和窄口内的对向流量。
+L_w17913:
+set tx 14
+set ty 274
+jump L_farWest equal curWave 40
+jump L_farWest equal curWave 74
+jump L_westBuoy notEqual curWave 76
+L_farWest:
+set ty 304
+L_westBuoy:
+set radius 5
+set nextLeg 17914
+jump L_steer always 0 0
+L_w17914:
+set tx 43
+set ty 265
+set radius 5
 set nextLeg 17902
 jump L_steer always 0 0
 L_w17902:
+# 后期重舰从外侧依次进入五格宽的礁口，避免并排顶在 (65,259)、(71,261)。
+# 仅在入口拉开间距，前船若阵亡也会到时放行。
+jump L_reefNormal lessThan curWave 68
+jump L_waitReef lessThan bx 47
+jump L_lead greaterThanEq @tick passTick
+L_waitReef:
+set tx 49
+set ty 263
+set radius 0
+set nextLeg 17902
+jump L_steer always 0 0
+L_lead:
+# 通过的船保留独立航段，下一艘放行时不再回头。
+setprop @flag boat 17915
+op add passTick @tick 160
+L_w17915:
+# 贴南缘被挤过转向点时，直接进入下行水道，避免回头顶住下一艘。
+jump L_reefAim lessThan bx 66.5
+jump L_reefAim greaterThan by 263
+setprop @flag boat 17903
+jump L_w17903 always 0 0
+L_reefAim:
+set tx 68
+set ty 263
+set radius 1.9
+set nextLeg 17903
+jump L_steer always 0 0
+L_reefNormal:
 set tx 67.5
 set ty 263
 set radius 3.8
 set nextLeg 17903
 jump L_steer always 0 0
 L_w17903:
+jump L_reefExit lessThan curWave 68
+set tx 68
+set ty 256
+set radius 2
+set nextLeg 17904
+jump L_steer lessThan by 260
+jump L_realign lessThan bx 66.5
+jump L_steer lessThanEq bx 69.5
+L_realign:
+set ty 263
+set radius 0
+set nextLeg 17903
+jump L_steer always 0 0
+L_reefExit:
 set tx 69
 set ty 255
 set radius 3.7
@@ -431,6 +526,8 @@ set nextLeg 17905
 jump L_steer always 0 0
 
 L_east:
+jump L_e17934 equal leg 17934
+jump L_e17935 equal leg 17935
 jump L_eastPath lessThan leg 17924
 jump L_eastPath equal eastOpen 1
 jump L_eastPath greaterThan bx 318
@@ -442,6 +539,54 @@ set radius 0
 setprop @flag boat 17927
 jump L_steer always 0 0
 L_eastPath:
+# W90 两艘护卫与两艘主力从北湾单向绕行。入口关闭时沿北侧常水绕开沙洲。
+jump L_eastNormal lessThan leg 17924
+jump L_eastNormal notEqual curWave 90
+jump L_loop90 equal model @navanax
+jump L_eastNormal notEqual model @aegires
+L_loop90:
+jump L_loopA equal leg 17924
+jump L_loopB equal leg 17925
+jump L_loopC equal leg 17926
+jump L_loopD equal leg 17927
+jump L_loopE equal leg 17928
+set tx 322
+set ty 264
+set radius 3.5
+set nextLeg 17924
+jump L_steer always 0 0
+L_loopA:
+set tx 335
+set ty 278
+set radius 4
+set nextLeg 17925
+jump L_steer always 0 0
+L_loopB:
+set tx 304
+set ty 279
+set radius 4
+set nextLeg 17926
+jump L_steer always 0 0
+L_loopC:
+set tx 307
+set ty 266
+set radius 3.5
+set nextLeg 17927
+jump L_steer always 0 0
+L_loopD:
+select tx equal eastOpen 1 312 317
+select ty equal eastOpen 1 253 261
+set radius 2.5
+select nextLeg equal eastOpen 1 17928 17933
+jump L_steer always 0 0
+L_loopE:
+set tx 321
+set ty 254
+set radius 2.5
+set nextLeg 17933
+jump L_steer always 0 0
+
+L_eastNormal:
 # 东线绕过东北岸，靠内侧南下，沿海峡外侧北返。东南加刷先绕出岛角。
 jump L_e17921 equal leg 17921
 jump L_e17922 equal leg 17922
@@ -466,6 +611,23 @@ jump L_steer always 0 0
 L_e17922:
 set tx 415
 set ty 239
+set radius 5
+set nextLeg eastNext
+jump L_steer always 0 0
+L_e17934:
+set tx 436
+set ty 276
+jump L_farEast equal curWave 75
+jump L_eastBuoy notEqual curWave 90
+L_farEast:
+set ty 302
+L_eastBuoy:
+set radius 5
+set nextLeg 17935
+jump L_steer always 0 0
+L_e17935:
+set tx 404
+set ty 252
 set radius 5
 set nextLeg 17923
 jump L_steer always 0 0
