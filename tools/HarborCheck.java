@@ -1148,18 +1148,20 @@ public final class HarborCheck implements ApplicationListener {
         }
     }
 
-    private static void fence(Player p, int slot) {
-        var guard = logicAt(slot + 10, 1);
+    private static void fenceStep() {
+        for (int x = 12; x <= 15; x++) logicAt(x, 1).updateTile();
+    }
+
+    private static void fence(Player p) {
         var bot = UnitTypes.flare.spawn(p.team(), 95 * 8, 352 * 8);
         tick(12);
         var pilot = p.unit();
         float x = pilot.x, y = pilot.y;
-        // Run only the actual force processor, without AI, drag or team switches
-        // between the component measurements. Test pilots at the very same point.
+        // Isolate the four real processors from drag, AI and team switching.
         for (int edge = 0; edge < 4; edge++) {
             boolean horizontal = edge < 2;
             float sign = edge % 2 == 0 ? 1 : -1;
-            float boundary = (horizontal ? 95.5f : 351.5f) - 81.5f * sign;
+            float boundary = (horizontal ? 95.5f : 351.5f) - 77f * sign;
             float px = horizontal ? boundary + sign : 95;
             float py = horizontal ? 352 : boundary + sign;
             float vx = horizontal ? -sign * 0.8f : 0.45f, vy = horizontal ? 0.45f : -sign * 0.8f;
@@ -1167,7 +1169,7 @@ public final class HarborCheck implements ApplicationListener {
             pilot.vel.set(vx, vy);
             bot.set(px * 8, py * 8);
             bot.vel.set(vx, vy);
-            for (int n = 0; n < 3; n++) guard.updateTile();
+            fenceStep();
             float normal = horizontal ? bot.vel.x : bot.vel.y;
             float tangent = horizontal ? bot.vel.y : bot.vel.x;
             check(normal * sign > 0 && tangent == 0.45f && bot.x == px * 8 && bot.y == py * 8,
@@ -1175,19 +1177,98 @@ public final class HarborCheck implements ApplicationListener {
             check(pilot.vel.x == vx && pilot.vel.y == vy && pilot.x == px * 8 && pilot.y == py * 8,
                 "Fence pushed player " + p.team());
         }
-        bot.set(15 * 8, 432 * 8);
-        bot.vel.setZero();
-        guard.updateTile();
-        check(bot.vel.x > 0 && bot.vel.y < 0, "Corner did not push along both normals");
-        for (var pos : new int[][]{{92, 352}, {96, 346}, {368, 132}, {211, 434}, {237, 434}}) {
+        float radius = bot.hitSize / 2f;
+        for (int sx : new int[]{-1, 1}) for (int sy : new int[]{-1, 1}) {
+            bot.set((95.5f + sx * 80) * 8, (351.5f + sy * 80) * 8);
+            bot.vel.set(sx, sy);
+            fenceStep();
+            check(bot.vel.x * sx < 0 && bot.vel.y * sy < 0
+                && bot.x == 95.5f * 8 + sx * (77 * 8 - radius) && bot.y == 351.5f * 8 + sy * (77 * 8 - radius),
+                "Corner correction missed the hit radius: " + sx + ", " + sy);
+        }
+        bot.set(55 * 8, 271 * 8);
+        bot.vel.set(0.5f, 6f);
+        fenceStep();
+        check(bot.x == 55 * 8 && bot.y == 274.5f * 8 + radius && bot.vel.x == 0.5f && bot.vel.y == 6f,
+            "South correction changed speed along the fence or slowed an inbound unit");
+        for (var pos : new float[][]{{92, 352}, {96, 346}, {95, 267.5f}, {95, 260}, {368, 132}, {211, 434}, {237, 434}}) {
             bot.set(pos[0] * 8, pos[1] * 8);
             bot.vel.set(0.5f, -0.5f);
-            guard.updateTile();
-            check(bot.vel.x == 0.5f && bot.vel.y == -0.5f, "Fence reached an internal seam or another area");
+            fenceStep();
+            check(bot.vel.x == 0.5f && bot.vel.y == -0.5f && bot.x == pos[0] * 8 && bot.y == pos[1] * 8,
+                "Fence reached an internal seam or another area");
         }
+        // Index the real cargo unit before its AI looks for a tether.
+        var carrier = content.unit("dp-matter-flow-carrier").spawn(p.team(), 65 * 8, 273 * 8);
+        state.teams.updateTeamStats();
+        carrier.vel.set(0, -2f);
+        fenceStep();
+        check(carrier.y == 273 * 8 && carrier.vel.y == -2f, "Fence pulled a logistics carrier");
+        carrier.remove();
         pilot.set(x, y);
         pilot.vel.setZero();
         bot.remove();
+    }
+
+    private static void fenceMovement() {
+        int oldCap = state.rules.unitCap;
+        state.rules.unitCap = 512;
+        var attackers = new ArrayList<Unit>();
+        try {
+            // Keep issuing southbound motion, including on the frames between roster passes.
+            var walker = UnitTypes.dagger.spawn(Team.get(5), 70 * 8, 286 * 8);
+            walker.controller(new mindustry.entities.units.AIController() {
+                final arc.math.geom.Vec2 velocity = new arc.math.geom.Vec2();
+                @Override public void updateUnit() { unit.moveAt(velocity.set(0, -unit.speed())); }
+            });
+            // Start the slower heavy airframe closer, so it also reaches the frame.
+            attackers.add(UnitTypes.eclipse.spawn(Team.crux, 80 * 8, 290 * 8));
+            var glint = content.unit("dp-glint");
+            for (int i = 0; i < 512; i++) {
+                var team = Team.get(PVP_TEAMS[i % PVP_TEAMS.length]);
+                attackers.add(glint.spawn(team, (27 + i % 56 * 2.35f) * 8, (300 + i / 56 * 2) * 8));
+            }
+            for (var u : attackers) {
+                var ai = new mindustry.ai.types.CommandAI();
+                u.controller(ai);
+                // The two outer columns approach the southern corners diagonally.
+                float aimX = u.x < 28 * 8 ? 2 * 8 : u.x > 155 * 8 ? 189 * 8 : u.x;
+                ai.commandPosition(new arc.math.geom.Vec2(aimX, 220 * 8));
+            }
+            attackers.add(walker);
+            for (var u : attackers) {
+                u.apply(StatusEffects.invincible, 600);
+                u.apply(StatusEffects.disarmed, 600);
+            }
+            float[] low = new float[attackers.size()];
+            Arrays.fill(low, Float.POSITIVE_INFINITY);
+            boolean southwest = false, southeast = false;
+            for (int frame = 0; frame < 270; frame++) {
+                tick(1);
+                for (int i = 0; i < attackers.size(); i++) {
+                    var u = attackers.get(i);
+                    float left = (u.x - u.hitSize / 2f) / 8, right = (u.x + u.hitSize / 2f) / 8;
+                    float bottom = (u.y - u.hitSize / 2f) / 8;
+                    low[i] = Math.min(low[i], bottom);
+                    check(left >= 18.5f && right <= 172.5f, "Unit escaped across a side of the arena");
+                    southwest |= bottom < 284 && left < 28;
+                    southeast |= bottom < 284 && right > 163;
+                }
+            }
+            check(southwest && southeast, "Flights missed one of the two southern corners");
+            float lowest = Float.POSITIVE_INFINITY;
+            for (int i = 0; i < attackers.size(); i++) {
+                var u = attackers.get(i);
+                check(u.isAdded() && low[i] < 284, "Unit did not reach the fence: " + u + " y=" + low[i]);
+                check(low[i] >= 274.5f, "Unit crossed the south frame: " + u + " y=" + low[i]);
+                lowest = Math.min(lowest, low[i]);
+            }
+            System.out.printf("PASS south fence: 512 glints, eclipse, dagger, 270 ticks, lowest hit edge=%.3f%n", lowest);
+        } finally {
+            for (var u : attackers) u.remove();
+            state.rules.unitCap = oldCap;
+            tick(12);
+        }
     }
 
     private static void pvp(Player a, Player b) {
@@ -1211,7 +1292,7 @@ public final class HarborCheck implements ApplicationListener {
             move(a, x + 26, y + 33);
             check(a.team() == team && a.bestCore() == world.build(x + 35, y + 35), "PvP quadrant " + i);
             buildings(a, 2 + i, 14, 270, 177, 433);
-            fence(a, 2 + i);
+            fence(a);
             focus(a, x + 59, y + 73.5f, true);
             click(a, x + 59, y + 73.5f);
             panel.page(1);
@@ -1241,11 +1322,13 @@ public final class HarborCheck implements ApplicationListener {
             tick(145);
             check(team.core() != destroyed && team.core() == a.bestCore(), "PvP core destruction " + i);
             pvpCores(Blocks.coreFoundation);
-            move(a, 192, 320);
+            if (i == 2) move(a, 55, 269);
+            else move(a, 192, 320);
             check(a.team() == Team.sharded, "Pilot stuck in PvP quadrant " + i);
         }
         move(a, 55, 316);
         move(b, 135, 395);
+        fenceMovement();
         aim(a, 112, 272, true, 45);
         aim(a, 112, 272, false, 36);
         pvpCores(Blocks.coreNucleus);
