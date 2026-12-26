@@ -95,7 +95,8 @@
     "serpulo"
   ],
   "aimChangeSpeed": 30.0,
-  "shootSound": "beamParallax",
-  "loopSound": "beamParallax",
+  "shootSound": "none",
+  "loopSound": "dp-as-annealing",
+  "loopSoundVolume": 0.65,
   "fullOverride": "dp-annealing-full"
 }
