@@ -5,6 +5,7 @@ import arc.files.Fi;
 import arc.graphics.Gl;
 import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.Draw;
+import arc.graphics.gl.FrameBuffer;
 import arc.struct.Seq;
 import arc.util.ScreenUtils;
 import arc.util.Time;
@@ -60,15 +61,14 @@ public class HeatVisualCheck extends ClientLauncher {
     static void center(float wx, float wy, int x, int y, float scale) {
         Draw.flush();
         Draw.reset();
-        Draw.proj(wx-x/scale, wy-y/scale, Core.graphics.getWidth()/scale, Core.graphics.getHeight()/scale);
+        Draw.proj(wx-x/scale, wy-y/scale, 1280/scale, 640/scale);
     }
 
     static void capture(int frame) {
         Gl.clearColor(.125f,.127f,.165f,1);
         Gl.clear(Gl.colorBufferBit);
         Time.time=frame;
-        Block smelter = verify("phase-quench-smelter", "", "-bottom", "-liquid", "-doralian",
-            "-piston0", "-piston1", "-piston-icon", "-glow", "-full");
+        Block smelter = verify("phase-quench-smelter", "", "-bottom", "-liquid", "-doralian", "-glow", "-full");
         Block exchanger = verify("infinite-heat-exchanger", "", "-bottom", "-water", "-steam", "-rotor", "-heat", "-full");
         for (int i=0; i<2; i++) {
             var tile=world.tile(10+i*6,10);
@@ -171,15 +171,69 @@ public class HeatVisualCheck extends ClientLauncher {
         }
     }
 
+    static void captureSolar() {
+        var block=verify("solar-collector", "", "-full", "-glass");
+        var tile=world.tile(14,64);
+        tile.setBlock(block,Team.sharded);
+        var b=tile.build;
+        var steam=content.liquid("dp-steam-water");
+        var plan=new BuildPlan(tile.x,tile.y,0,block);
+        // Dry, half full, full, steam only, both liquids, plan and icon.
+        float[] water={0,.5f,1,0,1,0,0};
+        byte[][] samples=new byte[water.length][];
+        Gl.clear(Gl.colorBufferBit);
+        for (int i=0;i<water.length;i++) {
+            b.liquids.clear();
+            b.liquids.set(Liquids.water,water[i]*block.liquidCapacity);
+            if (i==3 || i==4) b.liquids.set(steam,block.liquidCapacity);
+            int x=80+i*150;
+            center(b.x,b.y,x,80,4);
+            if (i==5) block.drawPlanRegion(plan,new Seq<>());
+            else if (i==6) Draw.rect(block.uiIcon,b.x,b.y,32,32);
+            else b.draw();
+            Draw.flush();
+            samples[i]=ScreenUtils.getFrameBufferPixels(x-64,16,128,128,true);
+        }
+        ScreenUtils.saveScreenshot(dir.child("solar-window.png"),0,0,1060,160);
+        P1Gameplay.check(java.util.Arrays.equals(samples[0],samples[3]),"steam in dry window");
+        P1Gameplay.check(java.util.Arrays.equals(samples[0],samples[5]),"placement preview differs");
+        P1Gameplay.check(java.util.Arrays.equals(samples[2],samples[4]),"steam obscures water");
+        // The engine antialiases each atlas region separately. A composited edge may
+        // round one channel differently from the equivalent flat icon.
+        int wet=0;
+        for (int i=0;i<128*128;i++) {
+            int p=4*i, x=i%128, y=i/128;
+            for (int c=p;c<p+3;c++) {
+                P1Gameplay.check(Math.abs((samples[0][c]&255)-(samples[6][c]&255))<=1,"solar icon mismatch");
+                if (x<51 || x>=77 || y<51 || y>=77) {
+                    P1Gameplay.check(samples[0][c]==samples[1][c] && samples[0][c]==samples[2][c],"water outside window");
+                }
+            }
+            // Count the pane itself, excluding partially blended reflection edges.
+            int dry=samples[0][p+2]&255, mid=samples[1][p+2]&255, full=samples[2][p+2]&255;
+            if (full-dry>32) {
+                P1Gameplay.check(dry<mid && mid<full,"water level");
+                wet++;
+            }
+        }
+        P1Gameplay.check(wet==539,"wet window pixels "+wet);
+    }
+
     @Override public void update() {
         if (!clientLoaded) { super.update(); return; }
         try {
             logic.reset();
             P1Gameplay.loadPack(zip);
+            var target=new FrameBuffer(arc.graphics.Pixmap.Format.rgb888,1280,640);
+            target.begin();
+            Gl.clearColor(.125f,.127f,.165f,1);
+            captureSolar();
             capture(0);
             capture(7);
             capture(21);
             captureReleaser();
+            target.end();
+            target.dispose();
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();
