@@ -9,7 +9,7 @@ import zlib
 
 from PIL import Image
 
-from compact_pack import assemble, build, compact_png
+from compact_pack import assemble, build, chunk, compact_png, png_profile, rgba
 
 
 def sprite(colors, size=(121, 71)):
@@ -55,6 +55,43 @@ class CompactTest(unittest.TestCase):
         result = compact_png(original)
         self.assertEqual(result[24:26], b"\x08\x06")
         self.assertEqual(Image.open(BytesIO(result)).tobytes(), Image.open(BytesIO(original)).tobytes())
+
+    def test_preserve_profile_and_leave_annotations_alone(self):
+        profile = chunk(b"sRGB", b"\x00")
+        original = self.png[:33] + profile + self.png[33:]
+        result = compact_png(original)
+        self.assertLess(len(result), len(original))
+        self.assertEqual(png_profile(result), profile)
+        self.assertEqual(rgba(result).tobytes(), rgba(original).tobytes())
+        annotated = self.png[:33] + chunk(b"tEXt", b"Author\0test") + self.png[33:]
+        self.assertEqual(compact_png(annotated), annotated)
+
+    def test_match_decoded_rgba_and_generated_region_not_unrelated_skins(self):
+        def cache(digest):
+            return "generated/block_" + digest * 52 + "/example-full.png"
+        with ZipFile(self.pack, "a") as archive:
+            archive.writestr("sprites/" + cache("A"), self.png)
+            archive.writestr("sprites/local.png", self.png)
+        # Equal pixels but a different encoder and palette.
+        buf = BytesIO()
+        rgba(self.png).save(buf, "PNG", compress_level=1)
+        other = buf.getvalue()
+        self.assertNotEqual(other, self.png)
+        local = sprite([(10, 23, 42, 0), (71, 53, 67, 0), (12, 21, 34, 96), (12, 21, 34, 255)])
+        entries = {(3, "example.png"): (None, other), (3, cache("B")): (None, other),
+                   (3, "local.png"): (None, local), (3, "foreign.png"): (None, other)}
+        path = self.root / "edited.msav"
+        path.write_bytes(fixture(entries))
+        list(build([self.pack, path], self.dest))
+        raw, x, y = assemble._read_map((self.dest / path.name).read_bytes())
+        actual = assemble._entries(raw[x + 4:y])
+        self.assertEqual(list(actual), list(entries))
+        for name in ("example.png", cache("B")):
+            output = actual[3, name][1]
+            self.assertLess(len(output), len(other))
+            self.assertEqual(rgba(output).tobytes(), rgba(other).tobytes())
+        for name in ("local.png", "foreign.png"):
+            self.assertEqual(actual[3, name], entries[3, name])
 
     def test_zip_and_mixed_map(self):
         other = sprite([(7, 8, 9, 90)])
