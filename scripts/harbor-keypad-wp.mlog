@@ -61,7 +61,6 @@ jump L_rows greaterThanEq dy -5.25
 jump L_cancel equal col 3
 jump L_tick always 0 0
 L_rows:
-effect placeBlock xx yy 0.7 %8abcd1
 op add row dy 5.25
 op idiv row row 3.5
 jump L_side equal col 3
@@ -140,6 +139,8 @@ op add repeatAt @tick 90
 L_publish:
 sync active
 jump L_stamp equal active 0
+# A shared keyboard only reacts under its owner's cursor.
+sync pilot
 sync title
 sync initial
 sync maximum

@@ -212,9 +212,11 @@ public class HarborMapBuilder extends ClientLauncher {
         String gate =
             "L_43:\n" +
             "jump L_eco_gate_wait strictEqual cell1 null\n" +
+            // Publish the in-flight flag before sampling the gate, even across an IPT boundary.
+            "write 1 cell1 6\n" +
             "read eco.on cell1 0\n" +
-            "jump L_eco_gate_wait notEqual eco.on 1\n" +
-            "jump L_eco_gate_go always 0 0\n" +
+            "jump L_eco_gate_go equal eco.on 1\n" +
+            "write 0 cell1 6\n" +
             "L_eco_gate_wait:\n" +
             "wait 0.3\n" +
             "jump L_43 always 0 0\n" +
@@ -266,19 +268,19 @@ public class HarborMapBuilder extends ClientLauncher {
     static final String[] FLOOR_LIST = {
         // 0..4: DP floors
         "dp-hot-spring", "dp-weathered-paving", "dp-overgrown-plaza", "dp-submerged-tile", "dp-weathered-deck",
-        // 5..29: Vanilla floors (dark-panel-3 is base default skipped in WP boot)
+        // 5..35: Vanilla floors (dark-panel-3 is base default skipped in WP boot)
         "deep-water", "shallow-water", "sand-water", "darksand-water", "sand-floor",
         "darksand", "basalt", "stone", "shale", "dacite",
         "carbon-stone", "moss", "grass", "dark-panel-1", "dark-panel-2",
         "dark-panel-3", "metal-floor", "metal-floor-2", "metal-floor-4", "metal-floor-5",
         "metal-tiles-1", "metal-tiles-4", "metal-tiles-7", "metal-tiles-8", "metal-tiles-9",
-        "metal-tiles-12", "metal-tiles-13", "tar"
+        "metal-tiles-12", "metal-tiles-13", "tar", "char", "hotrock", "magmarock"
     };
     static final String[] ORE_LIST = {
-        // 33..36: DP ores
+        // 36..39: DP ores
         "dp-ore-doralia", "dp-ore-doralia-normal", "dp-ore-doralia-poor", "dp-ore-doralia-trace"
     };
-    // 37..52: DP + natural decor blocks (name, teamExpr)
+    // 40..55: DP + natural decor blocks (name, teamExpr)
     static final String[][] BLOCK_LIST = {
         {"dp-ruined-parapet", "@derelict"},
         {"dp-coastal-tree", "@derelict"},
@@ -299,11 +301,11 @@ public class HarborMapBuilder extends ClientLauncher {
     };
 
     static final int DP_FLOOR_MAX = 4;
-    static final int ORE_BASE = FLOOR_LIST.length; // 33
-    static final int ORE_MAX = ORE_BASE + ORE_LIST.length - 1; // 36
-    static final int BLOCK_BASE = ORE_BASE + ORE_LIST.length; // 37
-    static final int BLOCK_MAX = BLOCK_BASE + BLOCK_LIST.length - 1; // 52
-    static final int DP_BLOCK_MAX = BLOCK_BASE + 12; // 49 (dp-crystal-thorium-wall)
+    static final int ORE_BASE = FLOOR_LIST.length; // 36
+    static final int ORE_MAX = ORE_BASE + ORE_LIST.length - 1; // 39
+    static final int BLOCK_BASE = ORE_BASE + ORE_LIST.length; // 40
+    static final int BLOCK_MAX = BLOCK_BASE + BLOCK_LIST.length - 1; // 55
+    static final int DP_BLOCK_MAX = BLOCK_BASE + 12; // 52 (dp-crystal-thorium-wall)
 
     static final java.util.Map<String, Integer> FLOOR_KINDS = new HashMap<>();
     static final java.util.Map<String, Integer> ORE_KINDS = new HashMap<>();
@@ -420,7 +422,7 @@ public class HarborMapBuilder extends ClientLauncher {
             sb.append("jump L_bt_cn greaterThanEq i n\n");
             readRun(sb, "i");
             sb.append("op add i i 1\n");
-            // Filter: ONLY DP kinds (0..4, 33..36, 37..49)
+            // Filter: ONLY DP kinds (0..4, 36..39, 40..52)
             sb.append("jump L_bt_dp lessThanEq k ").append(DP_FLOOR_MAX).append("\n");
             sb.append("jump L_bt_l lessThan k ").append(ORE_BASE).append("\n");
             sb.append("jump L_bt_l greaterThan k ").append(DP_BLOCK_MAX).append("\n");
@@ -441,12 +443,19 @@ public class HarborMapBuilder extends ClientLauncher {
         // Wait & binary-search erase-restore loop
         sb.append("L_wait_init:\n");
         sb.append("set lastSeq 0\nset lastRestore 0\n");
+        if (minY <= 445 && maxY >= 423) sb.append("set lastNorth 0\n");
         sb.append("L_wait:\n");
         sb.append("jump L_wait_slp strictEqual cell1 null\n");
         // The public restore pulse is independent of simultaneous eraser requests.
         if (minY <= 270 && maxY >= 174) {
             sb.append("read serial cell1 6\njump L_erase equal serial lastRestore\nset lastRestore serial\n");
             sb.append("set rx0 179\nset rx1 269\nset ry0 174\nset ry1 270\njump L_scan always 0 0\nL_erase:\n");
+        }
+        // The same restore pulse repairs the twin kilns. Keep this rectangle
+        // separate so a harbor reset never reaches the lab or the adjacent bays.
+        if (minY <= 445 && maxY >= 423) {
+            sb.append("read serial cell1 6\njump L_after_kilns equal serial lastNorth\nset lastNorth serial\n");
+            sb.append("set rx0 192\nset rx1 256\nset ry0 423\nset ry1 445\njump L_scan always 0 0\nL_after_kilns:\n");
         }
         sb.append("read seq cell1 0\n");
         sb.append("jump L_wait_slp equal seq lastSeq\n");
@@ -741,6 +750,63 @@ public class HarborMapBuilder extends ClientLauncher {
 
     // Remains of the heat station's seawater feed. Keep the hot spring, ore pads,
     // reset switch, isolation moat and all working space inside the lab unchanged.
+    // The end of the north pier sits outside all five unit-clear rectangles.
+    // Tile floors keep the bowls clear for all hit sizes and for the terrain restorer.
+    static void incinerator() {
+        Floor deck = fl("dp-weathered-deck"), paving = fl("dp-weathered-paving"), wet = fl("dp-submerged-tile");
+        Floor steel = fl("metal-floor-2"), trim = fl("metal-floor"), shield = fl("metal-floor-5");
+        Floor grate = fl("metal-tiles-7"), dark = fl("dark-panel-1"), joint = fl("metal-tiles-4");
+        Floor charred = fl("char"), hot = fl("hotrock"), lava = fl("magmarock"), basalt = fl("basalt");
+        // Clip only the new quays. Leave the old access lamp and the moat to the south intact.
+        for (int y = 423; y <= 445; y++) for (int x = 192; x <= 256; x++) {
+            int u = Math.abs(x - 224), v = Math.abs(y - 434);
+            if (u + v > 37 || (u > 24 && v > 6)) continue;
+            Tile t = world.tile(x, y);
+            if (t.build != null) throw new IllegalStateException("Occupied furnace tile " + t);
+            t.setBlock(Blocks.air);
+            t.setOverlay(Blocks.air);
+            Floor f = deck;
+            if (u == 32 || u + v == 37 || v == 11) f = wet;
+            if (u <= 24 && u + v <= 31 && v <= 10) f = paving;
+            if (u <= 3) f = u == 3 ? trim : steel;
+            if (u <= 3 && y > 430 && y < 440) f = u == 3 ? shield : dark;
+            if (u <= 2 && y > 440) f = v == 10 ? joint : grate;
+            if (u >= 23 && v <= 5) {
+                // Twin exhaust flues, inspection bridges and an open water return.
+                f = switch (v) {
+                    case 5 -> u <= 30 ? trim : wet;
+                    case 4 -> u <= 30 ? shield : wet;
+                    case 3 -> u >= 30 ? wet : u == 25 || u == 29 ? joint : grate;
+                    case 2 -> u <= 30 ? dark : wet;
+                    case 1 -> u == 26 ? trim : wet;
+                    default -> u > 26 ? fl("deep-water") : shield;
+                };
+            }
+            t.setFloor(f);
+        }
+        for (int cx : new int[]{211, 237}) {
+            for (int dx = -10; dx <= 10; dx++) for (int dy = -10; dy <= 10; dy++) {
+                int a = Math.abs(dx), b = Math.abs(dy), minor = Math.min(a, b);
+                int r = Math.max(Math.max(a, b), (2 * (a + b) + 2) / 3);
+                if (r > 9 && (r > 10 || minor > 2)) continue;
+                Floor f = switch (r) {
+                    case 10 -> minor == 2 ? trim : grate;
+                    case 9 -> minor <= 1 ? joint : b >= a && dy > 0 ? steel : shield;
+                    case 8 -> minor <= 1 ? grate : trim;
+                    case 7 -> minor <= 1 ? joint : dark;
+                    case 6 -> minor == 0 || a == b ? grate : basalt;
+                    case 5 -> minor <= 1 ? charred : hot;
+                    case 4 -> minor == 0 ? hot : lava;
+                    case 3 -> minor == 0 ? hot : charred;
+                    default -> charred;
+                };
+                world.tile(cx + dx, 434 + dy).setFloor(f);
+            }
+        }
+        scatter("dp-ruined-parapet", 195, 438, 197, 430, 250, 438, 253, 430, 226, 443);
+        scatter("dp-wild-tuft", 194, 429, 198, 439, 203, 426, 222, 444, 245, 442, 252, 439);
+    }
+
     static void northAqueduct() {
         Floor wet = fl("dp-submerged-tile"), deck = fl("dp-weathered-deck");
         Floor paving = fl("dp-weathered-paving"), grass = fl("grass"), broken = fl("dp-overgrown-plaza");
@@ -1124,7 +1190,6 @@ public class HarborMapBuilder extends ClientLauncher {
             }
 
             LightBuild tintLight = placeIlluminator(cx, y1 + 2, team, 0x00000000);
-            SwitchBuild clrSw = placeSwitch(x0 + 6, y0 - 2, Team.sharded, false);
 
             String bayCode = coreTpl
                 .replace("__BAY_IDX__", String.valueOf(i))
@@ -1140,8 +1205,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeHarborWp(x0 + 4, y0 - 2, team, bayCode, List.of(
                 link("cell1", world.tile(6 + i, 11)),
                 link("cell2", world.tile(13, 11)),
-                link("illuminator1", tintLight.tile),
-                link("switch1", clrSw.tile)
+                link("illuminator1", tintLight.tile)
             ));
         }
 
@@ -1229,9 +1293,10 @@ public class HarborMapBuilder extends ClientLauncher {
         List<LogicLink> sceneLightLinks = new ArrayList<>();
         addSceneLight(sceneLightLinks, 198, 266); // Master color must be illuminator1.
         northAqueduct();
+        incinerator();
         rainCourts();
         centralBasin(sceneLightLinks);
-        world.tile(224, 224).setBlock(Blocks.coreNucleus, Team.sharded, 0);
+        world.tile(224, 224).setBlock(Blocks.coreAcropolis, Team.sharded, 0);
         world.tile(224, 232).setBlock(signAS, Team.sharded, 0);
         world.tile(218, 228).setBlock(yumu0, Team.sharded, 0);
         world.tile(230, 228).setBlock(yumuW, Team.sharded, 0);
@@ -1398,6 +1463,22 @@ public class HarborMapBuilder extends ClientLauncher {
             link("cell2", world.tile(10, 11)),
             link("cell1", world.tile(7, 3))
         ));
+
+        // Keep guards off the station and core loops. Their row-1 x coordinates
+        // reuse the station IDs, plus 10 for the four independent unit rosters.
+        String patrol = readScript("harbor-build-patrol-wp.mlog");
+        String fence = readScript("harbor-pvp-fence-wp.mlog");
+        for (int slot = 2; slot <= 10; slot++) {
+            if (world.build(slot, 1) != null) throw new IllegalStateException("Patrol slot occupied " + slot);
+            placeHarborWp(slot, 1, Team.sharded, patrol, List.of());
+            if (slot <= 5) {
+                if (world.build(slot + 10, 1) != null) throw new IllegalStateException("Fence slot occupied " + slot);
+                placeHarborWp(slot + 10, 1, Team.sharded, fence, List.of());
+            }
+        }
+
+        // One local pointer per client. The feedback processor only reads the displayed controls.
+        placeHarborWp(14, 3, Team.sharded, readScript("harbor-feedback-wp.mlog"), List.of());
 
         // 4x Parallel Doralia Ore & Activated Doralia Purge Band WPs (shared ecoCell at (3,2))
         String purgeTpl = readScript("harbor-doralia-purge-wp.mlog");

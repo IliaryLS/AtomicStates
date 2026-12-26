@@ -1,12 +1,17 @@
 # cu = non-player unit, qRet = return PC, qBase = lane offset in the shared world cell.
-# Move even overflow units out of the play area before setting health to zero.
+# Alternate the two north kilns by pair index, including immediate overflow.
 L_queue:
 sensor qKind cu @type
 jump L_q_return equal qKind @dp-matter-flow-carrier
 sensor qDead cu @dead
 jump L_q_return equal qDead 1
-setprop @x cu 446
-setprop @y cu 446
+sensor qCtrl cu @controlled
+jump L_q_return equal qCtrl @ctrlPlayer
+op mod qPort qNext 4
+op mul qKiln qPort 13
+op add qKiln qKiln 211
+setprop @x cu qKiln
+setprop @y cu 434
 setprop @velocityX cu 0
 setprop @velocityY cu 0
 jump L_q_full strictEqual __CELL__ null
@@ -16,7 +21,7 @@ jump L_q_full greaterThan qDue 0
 status false @status-unmoving cu 0.6
 status false @status-disarmed cu 0.6
 op add qRef qSlot 1
-op add qDue @tick 18
+op add qDue @tick 24
 write cu __CELL__ qRef
 write qDue __CELL__ qSlot
 op add qNext qNext 2

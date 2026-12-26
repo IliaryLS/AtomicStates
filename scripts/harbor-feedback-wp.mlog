@@ -1,0 +1,503 @@
+# Local feedback for Harbor's marker controls. Read the same view state the
+# player sees. Never submit actions, sync the cursor or alter the control cells.
+# IDs 17000..17001 are the body and underline of the single local focus.
+setrate 500
+set visible 0
+set held 0
+set lastPilot null
+set pressedUntil -1
+L_poll:
+set pilot @clientUnit
+jump L_absent strictEqual pilot null
+sensor dead pilot @dead
+jump L_absent notEqual dead 0
+sensor sx pilot @shootX
+sensor sy pilot @shootY
+sensor team pilot @team
+sensor down pilot @shooting
+op lessThan edge held down
+set held down
+jump L_same strictEqual lastPilot pilot
+set lastPilot pilot
+set pressedUntil -1
+L_same:
+set layer 85.5
+
+# A red countdown already has a map-sized overlay. Mark just the cancel tip.
+getblock building clearer 2 2
+read zone clearer "cdZone"
+jump L_route lessThan zone 0
+read left clearer "cdX0"
+jump L_route lessThan sx left
+read right clearer "cdX1"
+op add right right 1
+jump L_route greaterThan sx right
+read bottom clearer "cdY0"
+jump L_route lessThan sy bottom
+read top clearer "cdY1"
+op add top top 1
+jump L_route greaterThan sy top
+set cx sx
+op sub cy sy 2.2
+set w 5.7
+set h 1.2
+jump L_center always 0 0
+
+L_route:
+jump L_upper greaterThan sy 169
+jump L_range greaterThanEq sx 280
+L_upper:
+jump L_panel lessThan sy 269.5
+jump L_panel greaterThan sy 274.5
+jump L_panel lessThan sx 73
+jump L_panel greaterThan sx 119
+jump L_hide greaterThan team 6
+jump L_hide equal team 4
+set cy 272
+set h 2.5
+set w 6
+set cx 80
+jump L_box lessThanEq sx 86
+set w 6.5
+set cx 96
+jump L_box lessThanEq sx 102.5
+set cx 112
+set w 6
+jump L_box always 0 0
+
+# Stations use their own local view (row 9), not the host's command cell.
+L_panel:
+set slot team
+jump L_console lessThanEq team 3
+jump L_hide equal team 4
+op sub slot team 1
+jump L_console lessThanEq team 6
+jump L_hide lessThan team 10
+jump L_hide greaterThan team 13
+op sub slot team 4
+L_console:
+getblock building view slot 9
+jump L_hide strictEqual view null
+read x view "x"
+read y view "y"
+getblock building pad slot 14
+read active pad "active"
+jump L_keys equal active 1
+read page view "page"
+jump L_bounds equal slot 1
+read cx view "toggleX"
+read cy view "toggleY"
+op sub ax sx cx
+op abs ax ax 0
+jump L_south greaterThan ax 7
+op sub ay sy cy
+op abs ay ay 0
+jump L_south greaterThan ay 1.6
+set w 7
+set h 1.6
+jump L_center always 0 0
+L_south:
+jump L_bounds lessThan slot 6
+read cy view "y0"
+op sub cy cy 2
+op sub ay sy cy
+op abs ay ay 0
+jump L_bounds greaterThan ay 2.4
+read x0 view "x0"
+op sub u sx x0
+set h 1.35
+set w 4
+op add cx x0 8.5
+jump L_south_box lessThanEq u 12.5
+set w 5
+op add cx x0 19
+jump L_south_box lessThanEq u 24
+op add cx x0 31
+jump L_south_box lessThanEq u 36
+op add cx x0 43
+jump L_south_box lessThanEq u 48
+set w 4.5
+op add cx x0 55
+jump L_south_box lessThanEq u 59.5
+op add cx x0 66
+L_south_box:
+op sub ax sx cx
+op abs ax ax 0
+jump L_hide greaterThan ax w
+jump L_center always 0 0
+
+L_bounds:
+jump L_screen equal slot 1
+jump L_hide equal page 0
+L_screen:
+op sub u sx x
+op sub v sy y
+jump L_hide lessThan u -25
+jump L_hide greaterThanEq u 25
+jump L_hide lessThan v -10.8
+jump L_hide greaterThan v 10.8
+jump L_tabs greaterThanEq v 7.45
+jump L_footer lessThan v -7.15
+jump L_fields equal page 1
+jump L_items equal page 2
+jump L_hide always 0 0
+L_tabs:
+set h 1.6
+op add cy y 9
+jump L_team_tabs notEqual slot 1
+op add col u 25
+op idiv col col 12.5
+op mul cx col 12.5
+op sub cx cx 18.75
+set w 6.05
+jump L_x always 0 0
+L_team_tabs:
+set w 7.8
+set cx -16
+jump L_x lessThan u -8
+set cx 0
+jump L_x lessThan u 8
+set cx 16
+jump L_x always 0 0
+L_footer:
+op sub cy y 9
+set h 1.55
+jump L_team_footer notEqual slot 1
+read busy view "busy"
+jump L_public_bottom equal busy 0
+jump L_hide lessThan u -4.8
+L_public_bottom:
+set cx -19.2
+set w 4.65
+jump L_x lessThan u -14.2
+set cx -9.5
+set w 4.5
+jump L_x lessThan u -4.8
+set cx -0.2
+set w 4.4
+jump L_x lessThan u 4.4
+set cx 9
+jump L_x lessThan u 13.8
+set cx 18.5
+set w 4.55
+jump L_x always 0 0
+L_team_footer:
+set w 5.8
+set cx -18
+jump L_x lessThan u -12
+set cx -6
+jump L_x lessThan u 0
+set cx 6
+jump L_x lessThan u 12
+set cx 18
+jump L_x always 0 0
+
+# Each rate has three independent targets. The guide column is read-only.
+L_fields:
+jump L_hide greaterThan v 6.5
+jump L_hide lessThanEq v -5.5
+op add u u 24
+jump L_hide lessThan u 0
+jump L_hide greaterThanEq u 48
+op idiv col u 16
+jump L_row equal slot 1
+jump L_hide equal col 2
+L_row:
+op sub row 6.5 v
+op idiv row row 3
+op mul cy row -3
+op add cy cy 5
+op add cy cy y
+op mul cx col 16
+op sub cx cx 16
+op mod part u 16
+set h 1.29
+set w 1.78
+jump L_minus lessThan part 4
+jump L_plus greaterThan part 12
+set w 3.88
+jump L_x always 0 0
+L_minus:
+op sub cx cx 6
+jump L_x always 0 0
+L_plus:
+op add cx cx 6
+jump L_x always 0 0
+
+# Icons toggle stock. Counts open the keypad.
+L_items:
+jump L_hide lessThan v -6.375
+jump L_hide greaterThan v 7.375
+read coreX view "cx"
+read coreY view "cy"
+getblock building core coreX coreY
+jump L_hide strictEqual core null
+sensor belongs core @team
+jump L_hide notEqual belongs team
+op add u u 25
+op idiv col u 10
+op mul cx col 10
+op sub cx cx 20
+op sub row 7.375 v
+op idiv row row 2.75
+op mul cy row -2.75
+op add cy cy 6
+op add cy cy y
+op mod part u 10
+set h 1.18
+jump L_quantity greaterThanEq part 3.55
+op sub cx cx 3.05
+set w 1.55
+jump L_x always 0 0
+L_quantity:
+op add cx cx 1.7
+set w 2.97
+jump L_x always 0 0
+
+# Ten identical keypads. The owner alone sees a response, even when another
+# player's reticle happens to be over the same frontmost key.
+L_keys:
+read owner pad "pilot"
+jump L_hide notEqual owner pilot
+read x pad "x"
+read y pad "y"
+op sub u sx x
+op sub v y sy
+jump L_hide lessThan u -16
+jump L_hide greaterThanEq u 16
+jump L_hide lessThan v -9
+jump L_hide greaterThanEq v 8.75
+op add col u 16
+op idiv col col 8
+op mul cx col 8
+op sub cx cx 12
+set layer 90.6
+set w 3.76
+set h 1.53
+jump L_key_row greaterThanEq v -5.25
+jump L_hide notEqual col 3
+op add cy y 7
+jump L_x always 0 0
+L_key_row:
+op add row v 5.25
+op idiv row row 3.5
+op mul cy row -3.5
+op add cy cy 3.5
+op add cy cy y
+jump L_x notEqual row 3
+jump L_x notEqual col 2
+read maximum pad "maximum"
+jump L_hide lessThanEq maximum 0
+L_x:
+op add cx cx x
+jump L_center always 0 0
+
+# Southeast range. Keep the noninteractive space between the panels clear.
+L_range:
+jump L_hide greaterThan sx 385
+jump L_hide lessThan sy 32
+getblock building pad 10 14
+read active pad "active"
+jump L_keys equal active 1
+jump L_controls greaterThanEq sy 97
+jump L_tar lessThan sy 78
+set cx 351.5
+set w 3.2
+set h 2.5
+set cy 86
+jump L_box greaterThanEq sy 83.5
+set cy 80.5
+jump L_box always 0 0
+L_tar:
+set cx 379
+set cy 37
+set w 4
+set h 4
+jump L_box always 0 0
+L_controls:
+jump L_hide lessThan sx 282
+jump L_hide greaterThan sx 315
+jump L_hide greaterThan sy 168.5
+jump L_status greaterThanEq sy 156.5
+jump L_hide greaterThan sy 155.5
+jump L_mode greaterThanEq sy 151.2
+jump L_hide greaterThan sy 148
+jump L_swarm greaterThanEq sy 144.7
+jump L_targets greaterThanEq sy 138.5
+jump L_hide greaterThan sy 137.5
+jump L_dps greaterThanEq sy 133
+jump L_hide greaterThan sy 116.5
+jump L_hide lessThan sy 98
+set cy 114.7
+set h 1.48
+jump L_pager greaterThanEq sy 113
+op sub row 113 sy
+op idiv row row 3.2
+op min row row 3
+op mul cy row -3.2
+op add cy cy 111.4
+set h 1.43
+jump L_halves always 0 0
+
+L_status:
+set cy 166.95
+set h 1.4
+jump L_halves greaterThanEq sy 165.4
+set cy 164.2
+set h 1.09
+jump L_pager greaterThanEq sy 163
+set h 1.4
+set cy 161.4
+jump L_chip greaterThanEq sy 159.8
+set cy 158.15
+L_chip:
+op sub col sx 282
+op idiv col col 11
+op min col col 2
+op mul cx col 11
+op add cx cx 287.5
+set w 5.25
+jump L_center always 0 0
+L_pager:
+set w 3.8
+set cx 286
+jump L_center lessThan sx 290
+set cx 311
+jump L_center greaterThan sx 307
+set cx 298.5
+set w 8.25
+jump L_center always 0 0
+L_halves:
+set w 8
+set cx 290.25
+jump L_center lessThan sx 298.5
+set cx 306.75
+jump L_center always 0 0
+
+L_mode:
+set cy 153.35
+set h 1.99
+set w 8.5
+set cx 290.75
+jump L_center lessThanEq sx 299.5
+set w 7.5
+set cx 307.25
+jump L_center always 0 0
+L_swarm:
+set cy 146.35
+set h 1.5
+set cx 298.5
+set w 16.2
+jump L_center always 0 0
+L_targets:
+set cx 308.75
+set cy 141.6
+set w 6
+set h 2.9
+jump L_center greaterThanEq sx 302.5
+set h 1.32
+set cy 143.2
+jump L_count greaterThanEq sy 141.7
+set cy 140.1
+L_count:
+set cx 287.625
+set w 5.4
+jump L_center lessThan sx 293.25
+set cx 295.5
+set w 2.12
+jump L_center lessThanEq sx 297.75
+set cx 300.125
+set w 2.2
+jump L_center always 0 0
+L_dps:
+set cy 135.25
+set h 2
+set cx 284.75
+set w 2.61
+jump L_center lessThan sx 287.5
+set cx 290.5
+set w 2.84
+jump L_center lessThanEq sx 293.5
+set cx 296
+set w 2.34
+jump L_center lessThan sx 298.5
+set cx 301.75
+set w 3.09
+jump L_center lessThanEq sx 305
+set cx 310
+set w 4.8
+jump L_center always 0 0
+
+# Corners are set only when focus moves. A rising edge gives one local sound
+# and a short gold flash. Staying on the control returns to the blue hover.
+L_box:
+op sub ax sx cx
+op abs ax ax 0
+jump L_hide greaterThan ax w
+op sub ay sy cy
+op abs ay ay 0
+jump L_hide greaterThan ay h
+L_center:
+jump L_move equal visible 0
+jump L_move notEqual prevX cx
+jump L_move notEqual prevY cy
+jump L_move notEqual prevW w
+jump L_move notEqual prevH h
+jump L_state equal prevZ layer
+L_move:
+set pressedUntil -1
+set prevX cx
+set prevY cy
+set prevW w
+set prevH h
+set prevZ layer
+op sub left cx w
+op add right cx w
+op sub bottom cy h
+op add top cy h
+op add rim bottom 0.18
+jump L_position notEqual visible 0
+makemarker quad 17000 0 0 true
+makemarker quad 17001 0 0 true
+set visible 1
+L_position:
+set bright -1
+setmarker posi 17000 0 left bottom
+setmarker posi 17000 1 right bottom
+setmarker posi 17000 2 right top
+setmarker posi 17000 3 left top
+setmarker drawLayer 17000 layer 0 0
+setmarker posi 17001 0 left bottom
+setmarker posi 17001 1 right bottom
+setmarker posi 17001 2 right rim
+setmarker posi 17001 3 left rim
+op add lineLayer layer 0.1
+setmarker drawLayer 17001 lineLayer 0 0
+L_state:
+jump L_color equal edge 0
+op add pressedUntil @tick 7
+playsound false @sfx-uiButton 0.42 1.04 0 0 0 1
+L_color:
+op lessThan activeFlash @tick pressedUntil
+jump L_sleep equal activeFlash bright
+set bright activeFlash
+jump L_hover equal bright 0
+setmarker color 17000 %ffd37f69 0 0
+setmarker color 17001 %ffe6b5ff 0 0
+jump L_sleep always 0 0
+L_hover:
+setmarker color 17000 %8abcd13d 0 0
+setmarker color 17001 %8fdcf4f0 0 0
+jump L_sleep always 0 0
+
+L_absent:
+set held 0
+set lastPilot null
+L_hide:
+jump L_sleep equal visible 0
+setmarker remove 17000 1 0 0
+setmarker remove 17001 1 0 0
+set visible 0
+L_sleep:
+wait 0
+jump L_poll always 0 0

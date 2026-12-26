@@ -1,33 +1,84 @@
-# Server-only removal after network snapshots can show the move to (446,446).
-# cell1 (13,11) is a 512-slot world cell. Each producer owns 32 pairs.
-# C1..C4 use bases 0,64,128,192. Public bays 256, PvP 320, eraser 384, range 448.
-# Even slots hold due ticks (zero means free), odd slots hold unit references.
-# Producers publish the due tick last. This consumer frees the due tick last.
+# Shared removal queue. Each lane owns 32 (due tick, unit) pairs in cell1 (13,11).
+# C1..C4 0/64/128/192, public 256, PvP 320, eraser 384, range 448.
+# The producer publishes the due tick last. Only the server releases a pair.
 setrate 1000
-jump L_done equal @client 1
+set port 0
+L_init:
+op mul cx port 26
+op add cx cx 211
+op mul rim port 4
+op add rim rim 17100
+op add bowl rim 1
+op add core rim 2
+makemarker shape rim cx 434 true
+setmarker shape rim 8 0 0
+setmarker outline rim 0 0 0
+setmarker rotation rim 22.5 0 0
+setmarker radius rim 47 0 0
+setmarker stroke rim 1.05 0 0
+setmarker color rim %ff793750 0 0
+setmarker drawLayer rim 19 0 0
+makemarker shape bowl cx 434 true
+setmarker shape bowl 8 1 0
+setmarker outline bowl 0 0 0
+setmarker rotation bowl 22.5 0 0
+setmarker radius bowl 38 0 0
+setmarker color bowl %ff4b1519 0 0
+setmarker drawLayer bowl 19.1 0 0
+makemarker shape core cx 434 true
+setmarker shape core 8 1 0
+setmarker outline core 0 0 0
+setmarker rotation core 22.5 0 0
+setmarker radius core 12 0 0
+setmarker color core %ff88301f 0 0
+setmarker drawLayer core 19.2 0 0
+op add port port 1
+jump L_init lessThan port 2
+makemarker text 17108 224 435 true
+print "[#ffd37f]焚烧场"
+setmarker flushText 17108 0 0 0
+setmarker fontSize 17108 1.28 0 0
+setmarker drawLayer 17108 85 0 0
+set hotMask 0
+set echoAt -1
 L_wait:
 wait 0.05
-jump L_wait strictEqual cell1 null
+jump L_draw equal @client 1
+jump L_draw strictEqual cell1 null
 set slot 0
+set nextL leftDue
+set nextR rightDue
 L_check:
 read due cell1 slot
 jump L_next lessThanEq due 0
+op mod lane slot 4
+jump L_right notEqual lane 0
+op max nextL nextL due
+set mouth 211
+jump L_checkTime always 0 0
+L_right:
+op max nextR nextR due
+set mouth 237
+L_checkTime:
 jump L_next lessThan @tick due
 op add ref slot 1
 read victim cell1 ref
 jump L_release strictEqual victim null
 sensor dead victim @dead
 jump L_release equal dead 1
-# A pilot may take control during the delay. Leave pilots and unrelated
-# units elsewhere in the map alone, even if a saved reference went stale.
-sensor vx victim @x
-jump L_release lessThan vx 430
-sensor vy victim @y
-jump L_release lessThan vy 430
+# Only retire this pair's unit while it is still in the correct furnace.
 sensor ctrl victim @controlled
-jump L_release equal ctrl 2
-setprop @x victim 446
-setprop @y victim 446
+jump L_release equal ctrl @ctrlPlayer
+sensor kind victim @type
+jump L_release equal kind @dp-matter-flow-carrier
+sensor vx victim @x
+sensor vy victim @y
+op sub dx vx mouth
+op sub dy vy 434
+op len dist dx dy
+jump L_release greaterThan dist 7
+setprop @x victim mouth
+setprop @y victim 434
 setprop @health victim 0
 L_release:
 write null cell1 ref
@@ -35,6 +86,115 @@ write 0 cell1 slot
 L_next:
 op add slot slot 2
 jump L_check lessThan slot 512
+# Only broadcast ignition times, never the contents of the queue.
+jump L_update notEqual nextL leftDue
+jump L_update notEqual nextR rightDue
+jump L_draw lessThan echoAt 0
+jump L_draw lessThan @tick echoAt
+set echoAt -1
+jump L_sync always 0 0
+L_update:
+set leftDue nextL
+set rightDue nextR
+op add echoAt @tick 7
+L_sync:
+sync leftDue
+sync rightDue
+L_draw:
+op max lastFire leftDue rightDue
+op add coldAt lastFire 30
+jump L_animate notEqual hotMask 0
+jump L_wait lessThanEq lastFire 0
+jump L_wait greaterThanEq @tick coldAt
+L_animate:
+set port 0
+set hotMask 0
+L_port:
+select ignition equal port 0 leftDue rightDue
+op mul cx port 26
+op add cx cx 211
+op mul rim port 4
+op add rim rim 17100
+op add bowl rim 1
+op add core rim 2
+op sub age @tick ignition
+jump L_cold lessThanEq ignition 0
+jump L_cold greaterThanEq age 30
+set hotMask 1
+# Brighten to gold at retirement, then cool slowly. One envelope per furnace.
+op abs a age 0
+op div a a 30
+op sub heat 1 a
+op max heat heat 0.08
+op mul alpha heat 0.64
+op add alpha alpha 0.12
+packcolor tint 1 0.31 0.05 alpha
+setmarker color bowl tint 0 0
+op mul size heat 20
+op add size size 9
+setmarker radius core size 0 0
+packcolor tint 1 0.8 0.35 alpha
+setmarker color core tint 0 0
+setmarker color rim %ffc969ff 0 0
+jump L_more strictEqual @clientUnit null
+# A handful of short-lived cinders rise from each mouth. Even a full blueprint
+# produces just one animation per port, with no per-unit marker traffic.
+set ember 0
+L_ember:
+op mul id port 6
+op add id id 17110
+op add id id ember
+op mul offset ember 17
+op add phase @tick offset
+op add phase phase cx
+op mod phase phase 31
+op mul wave phase 9
+op add wave wave offset
+op sin sway wave 0
+op mul sway sway 0.55
+op add px cx ember
+op sub px px 2.5
+op add px px sway
+op mul py phase 0.215
+op add py py 432.6
+op mul glow phase -0.028
+op add glow glow 1
+op mul scale glow 1.55
+op add scale scale 0.7
+packcolor emberTint 1 0.88 0.55 glow
+makemarker shape id px py true
+setmarker pos id px py 0
+setmarker shape id 4 1 0
+setmarker outline id 0 0 0
+setmarker color id emberTint 0 0
+setmarker rotation id 45 0 0
+setmarker radius id scale 0 0
+setmarker drawLayer id 109 0 0
+op add ember ember 1
+jump L_ember lessThan ember 6
+op sub elapsed @tick lastSpark
+jump L_more lessThan elapsed 6
+effect sparkBig cx 434 1.3 %ffaf49
+op add ventY heat 434
+effect smokeColor cx ventY 1.2 %b38159
+set sparked 1
+jump L_more always 0 0
+L_cold:
+op mul id port 6
+op add id id 17110
+op add last id 6
+L_ash:
+setmarker remove id 1 0 0
+op add id id 1
+jump L_ash lessThan id last
+setmarker color rim %ff793750 0 0
+setmarker color bowl %ff4b1519 0 0
+setmarker color core %ff88301f 0 0
+setmarker radius core 12 0 0
+L_more:
+op add port port 1
+jump L_port lessThan port 2
+jump L_wait equal sparked 0
+set lastSpark @tick
+set sparked 0
 jump L_wait always 0 0
-L_done:
-stop

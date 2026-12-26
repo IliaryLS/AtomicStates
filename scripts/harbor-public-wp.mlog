@@ -1,5 +1,5 @@
 # Harbor public services at (4,2). Only the server consumes commands.
-# cell1 (3,2): ecology gate [0], purge sequence [1], four busy flags [2..5].
+# cell1 (3,2): ecology gate [0], purge sequence [1], four busy flags [2..5], ecology pass in flight [6].
 # cell2 (9,2): armed erasers [5], shared plaza and gallery restore sequence [6].
 # cell3 (1,11): command [20], ambient percentage [21], outputs [22..25]
 #               ecology enabled, purge busy, ambient percentage, armed erasers.
@@ -45,13 +45,13 @@ jump L_apply always 0 0
 
 L_guard:
 getblock block kind 224 224
-jump L_replace notEqual kind @core-nucleus
+jump L_replace notEqual kind @core-acropolis
 getblock building hub 224 224
 jump L_replace strictEqual hub null
 sensor team hub @team
 jump L_lamp equal team 1
 L_replace:
-setblock block @core-nucleus 224 224 @sharded 0
+setblock block @core-acropolis 224 224 @sharded 0
 
 # A white/transparent lamp means daylight. Half-alpha maps brightness
 # to darkness. Other alpha values use the selected RGBA directly.
@@ -116,10 +116,6 @@ set ecoOn 0
 set purgeBusy 0
 jump L_light_setting strictEqual cell1 null
 read ecoOn cell1 0
-jump L_purge equal toggle 0
-op xor ecoOn ecoOn 1
-write ecoOn cell1 0
-L_purge:
 read busy cell1 2
 read band cell1 3
 op or busy busy band
@@ -127,11 +123,26 @@ read band cell1 4
 op or busy busy band
 read band cell1 5
 op or purgeBusy busy band
-jump L_light_setting notEqual command 2
+# A purge wins over the backup switch. Arm all bands before publishing the
+# sequence, so the ecology cannot restart while the workers are still asleep.
+jump L_gate_off equal command 2
+jump L_gate_off notEqual purgeBusy 0
+jump L_light_setting equal toggle 0
+op xor ecoOn ecoOn 1
+write ecoOn cell1 0
+jump L_light_setting always 0 0
+L_gate_off:
+set ecoOn 0
+write 0 cell1 0
+jump L_light_setting notEqual purgeBusy 0
+set purgeBusy 1
+write 1 cell1 2
+write 1 cell1 3
+write 1 cell1 4
+write 1 cell1 5
 read seq cell1 1
 op add seq seq 1
 write seq cell1 1
-set purgeBusy 1
 
 L_light_setting:
 jump L_report notEqual command 4

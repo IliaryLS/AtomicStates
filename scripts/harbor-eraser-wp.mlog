@@ -471,6 +471,7 @@ jump L_er_nx equal blk @payload-router
 jump L_er_nx equal blk @core-shard
 jump L_er_nx equal blk @core-foundation
 jump L_er_nx equal blk @core-nucleus
+jump L_er_nx equal blk @core-acropolis
 jump L_er_nx equal blk @dp-core-marine
 setblock block @air ex ey @derelict 0
 L_er_nx:
