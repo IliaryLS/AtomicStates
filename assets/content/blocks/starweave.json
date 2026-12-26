@@ -21,16 +21,35 @@
       "pierceCap": 1.0,
       "lifetime": 60.0,
       "hitEffect": {
-        "type": "WaveEffect",
-        "sides": 4,
-        "lifetime": 14.0,
-        "sizeFrom": 3.0,
-        "sizeTo": 13.0,
-        "strokeFrom": 1.6,
-        "strokeTo": 0.2,
-        "colorFrom": "ebe5dbff",
-        "colorTo": "ebe5db70",
-        "lightOpacity": 0.0
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "sides": 4,
+            "lifetime": 14.0,
+            "sizeFrom": 3.0,
+            "sizeTo": 13.0,
+            "strokeFrom": 1.6,
+            "strokeTo": 0.2,
+            "colorFrom": "ebe5dbff",
+            "colorTo": "ebe5db70",
+            "lightOpacity": 0.0
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "dp-starweave-spark",
+            "particles": 1,
+            "lifetime": 10.0,
+            "length": 0.0,
+            "useRotation": false,
+            "sizeFrom": 12.8,
+            "sizeTo": 0.0,
+            "sizeChangeStart": 2.0,
+            "colorFrom": "ebe5dbff",
+            "colorTo": "ebe5db70",
+            "lightOpacity": 0.0
+          }
+        ]
       },
       "spin": 1.0,
       "damage": 40.0,
@@ -52,16 +71,35 @@
         "pierceCap": 2.0,
         "lifetime": 60.0,
         "hitEffect": {
-          "type": "WaveEffect",
-          "sides": 4,
-          "lifetime": 14.0,
-          "sizeFrom": 3.0,
-          "sizeTo": 13.0,
-          "strokeFrom": 1.6,
-          "strokeTo": 0.2,
-          "colorFrom": "ff596dff",
-          "colorTo": "ff596d70",
-          "lightOpacity": 0.0
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "sides": 4,
+              "lifetime": 14.0,
+              "sizeFrom": 3.0,
+              "sizeTo": 13.0,
+              "strokeFrom": 1.6,
+              "strokeTo": 0.2,
+              "colorFrom": "ff596dff",
+              "colorTo": "ff596d70",
+              "lightOpacity": 0.0
+            },
+            {
+              "type": "ParticleEffect",
+              "region": "dp-starweave-spark",
+              "particles": 1,
+              "lifetime": 10.0,
+              "length": 0.0,
+              "useRotation": false,
+              "sizeFrom": 12.8,
+              "sizeTo": 0.0,
+              "sizeChangeStart": 2.0,
+              "colorFrom": "ff596dff",
+              "colorTo": "ff596d70",
+              "lightOpacity": 0.0
+            }
+          ]
         },
         "rangeChange": 0.0,
         "spin": 1.0,
@@ -84,16 +122,35 @@
           "pierceCap": 2.0,
           "lifetime": 60.0,
           "hitEffect": {
-            "type": "WaveEffect",
-            "sides": 4,
-            "lifetime": 14.0,
-            "sizeFrom": 3.0,
-            "sizeTo": 13.0,
-            "strokeFrom": 1.6,
-            "strokeTo": 0.2,
-            "colorFrom": "ff9547ff",
-            "colorTo": "ff954770",
-            "lightOpacity": 0.0
+            "type": "MultiEffect",
+            "effects": [
+              {
+                "type": "WaveEffect",
+                "sides": 4,
+                "lifetime": 14.0,
+                "sizeFrom": 3.0,
+                "sizeTo": 13.0,
+                "strokeFrom": 1.6,
+                "strokeTo": 0.2,
+                "colorFrom": "ff9547ff",
+                "colorTo": "ff954770",
+                "lightOpacity": 0.0
+              },
+              {
+                "type": "ParticleEffect",
+                "region": "dp-starweave-spark",
+                "particles": 1,
+                "lifetime": 10.0,
+                "length": 0.0,
+                "useRotation": false,
+                "sizeFrom": 12.8,
+                "sizeTo": 0.0,
+                "sizeChangeStart": 2.0,
+                "colorFrom": "ff9547ff",
+                "colorTo": "ff954770",
+                "lightOpacity": 0.0
+              }
+            ]
           },
           "rangeChange": 0.0,
           "spin": 1.0,
@@ -119,16 +176,35 @@
             "pierceCap": 2.0,
             "lifetime": 60.0,
             "hitEffect": {
-              "type": "WaveEffect",
-              "sides": 4,
-              "lifetime": 14.0,
-              "sizeFrom": 3.0,
-              "sizeTo": 13.0,
-              "strokeFrom": 1.6,
-              "strokeTo": 0.2,
-              "colorFrom": "f7e865ff",
-              "colorTo": "f7e86570",
-              "lightOpacity": 0.0
+              "type": "MultiEffect",
+              "effects": [
+                {
+                  "type": "WaveEffect",
+                  "sides": 4,
+                  "lifetime": 14.0,
+                  "sizeFrom": 3.0,
+                  "sizeTo": 13.0,
+                  "strokeFrom": 1.6,
+                  "strokeTo": 0.2,
+                  "colorFrom": "f7e865ff",
+                  "colorTo": "f7e86570",
+                  "lightOpacity": 0.0
+                },
+                {
+                  "type": "ParticleEffect",
+                  "region": "dp-starweave-spark",
+                  "particles": 1,
+                  "lifetime": 10.0,
+                  "length": 0.0,
+                  "useRotation": false,
+                  "sizeFrom": 12.8,
+                  "sizeTo": 0.0,
+                  "sizeChangeStart": 2.0,
+                  "colorFrom": "f7e865ff",
+                  "colorTo": "f7e86570",
+                  "lightOpacity": 0.0
+                }
+              ]
             },
             "spin": 1.0,
             "damage": 15.0,
@@ -149,16 +225,35 @@
               "splashDamagePierce": true,
               "lifetime": 60.0,
               "hitEffect": {
-                "type": "WaveEffect",
-                "sides": 4,
-                "lifetime": 14.0,
-                "sizeFrom": 3.0,
-                "sizeTo": 13.0,
-                "strokeFrom": 1.6,
-                "strokeTo": 0.2,
-                "colorFrom": "83e785ff",
-                "colorTo": "83e78570",
-                "lightOpacity": 0.0
+                "type": "MultiEffect",
+                "effects": [
+                  {
+                    "type": "WaveEffect",
+                    "sides": 4,
+                    "lifetime": 14.0,
+                    "sizeFrom": 3.0,
+                    "sizeTo": 13.0,
+                    "strokeFrom": 1.6,
+                    "strokeTo": 0.2,
+                    "colorFrom": "83e785ff",
+                    "colorTo": "83e78570",
+                    "lightOpacity": 0.0
+                  },
+                  {
+                    "type": "ParticleEffect",
+                    "region": "dp-starweave-spark",
+                    "particles": 1,
+                    "lifetime": 10.0,
+                    "length": 0.0,
+                    "useRotation": false,
+                    "sizeFrom": 12.8,
+                    "sizeTo": 0.0,
+                    "sizeChangeStart": 2.0,
+                    "colorFrom": "83e785ff",
+                    "colorTo": "83e78570",
+                    "lightOpacity": 0.0
+                  }
+                ]
               },
               "spin": 1.0,
               "damage": 15.0,
@@ -185,16 +280,35 @@
                 "splashDamagePierce": true,
                 "lifetime": 60.0,
                 "hitEffect": {
-                  "type": "WaveEffect",
-                  "sides": 4,
-                  "lifetime": 14.0,
-                  "sizeFrom": 3.0,
-                  "sizeTo": 13.0,
-                  "strokeFrom": 1.6,
-                  "strokeTo": 0.2,
-                  "colorFrom": "57e1eeff",
-                  "colorTo": "57e1ee70",
-                  "lightOpacity": 0.0
+                  "type": "MultiEffect",
+                  "effects": [
+                    {
+                      "type": "WaveEffect",
+                      "sides": 4,
+                      "lifetime": 14.0,
+                      "sizeFrom": 3.0,
+                      "sizeTo": 13.0,
+                      "strokeFrom": 1.6,
+                      "strokeTo": 0.2,
+                      "colorFrom": "57e1eeff",
+                      "colorTo": "57e1ee70",
+                      "lightOpacity": 0.0
+                    },
+                    {
+                      "type": "ParticleEffect",
+                      "region": "dp-starweave-spark",
+                      "particles": 1,
+                      "lifetime": 10.0,
+                      "length": 0.0,
+                      "useRotation": false,
+                      "sizeFrom": 12.8,
+                      "sizeTo": 0.0,
+                      "sizeChangeStart": 2.0,
+                      "colorFrom": "57e1eeff",
+                      "colorTo": "57e1ee70",
+                      "lightOpacity": 0.0
+                    }
+                  ]
                 },
                 "spin": 1.0,
                 "damage": 15.0,
@@ -221,16 +335,35 @@
                   "splashDamagePierce": true,
                   "lifetime": 60.0,
                   "hitEffect": {
-                    "type": "WaveEffect",
-                    "sides": 4,
-                    "lifetime": 14.0,
-                    "sizeFrom": 3.0,
-                    "sizeTo": 13.0,
-                    "strokeFrom": 1.6,
-                    "strokeTo": 0.2,
-                    "colorFrom": "659effff",
-                    "colorTo": "659eff70",
-                    "lightOpacity": 0.0
+                    "type": "MultiEffect",
+                    "effects": [
+                      {
+                        "type": "WaveEffect",
+                        "sides": 4,
+                        "lifetime": 14.0,
+                        "sizeFrom": 3.0,
+                        "sizeTo": 13.0,
+                        "strokeFrom": 1.6,
+                        "strokeTo": 0.2,
+                        "colorFrom": "659effff",
+                        "colorTo": "659eff70",
+                        "lightOpacity": 0.0
+                      },
+                      {
+                        "type": "ParticleEffect",
+                        "region": "dp-starweave-spark",
+                        "particles": 1,
+                        "lifetime": 10.0,
+                        "length": 0.0,
+                        "useRotation": false,
+                        "sizeFrom": 12.8,
+                        "sizeTo": 0.0,
+                        "sizeChangeStart": 2.0,
+                        "colorFrom": "659effff",
+                        "colorTo": "659eff70",
+                        "lightOpacity": 0.0
+                      }
+                    ]
                   },
                   "spin": 1.0,
                   "damage": 15.0,
@@ -256,16 +389,35 @@
                     "splashDamagePierce": true,
                     "lifetime": 60.0,
                     "hitEffect": {
-                      "type": "WaveEffect",
-                      "sides": 4,
-                      "lifetime": 14.0,
-                      "sizeFrom": 3.0,
-                      "sizeTo": 13.0,
-                      "strokeFrom": 1.6,
-                      "strokeTo": 0.2,
-                      "colorFrom": "ac82ffff",
-                      "colorTo": "ac82ff70",
-                      "lightOpacity": 0.0
+                      "type": "MultiEffect",
+                      "effects": [
+                        {
+                          "type": "WaveEffect",
+                          "sides": 4,
+                          "lifetime": 14.0,
+                          "sizeFrom": 3.0,
+                          "sizeTo": 13.0,
+                          "strokeFrom": 1.6,
+                          "strokeTo": 0.2,
+                          "colorFrom": "ac82ffff",
+                          "colorTo": "ac82ff70",
+                          "lightOpacity": 0.0
+                        },
+                        {
+                          "type": "ParticleEffect",
+                          "region": "dp-starweave-spark",
+                          "particles": 1,
+                          "lifetime": 10.0,
+                          "length": 0.0,
+                          "useRotation": false,
+                          "sizeFrom": 12.8,
+                          "sizeTo": 0.0,
+                          "sizeChangeStart": 2.0,
+                          "colorFrom": "ac82ffff",
+                          "colorTo": "ac82ff70",
+                          "lightOpacity": 0.0
+                        }
+                      ]
                     },
                     "spin": 1.0,
                     "damage": 15.0,
@@ -431,7 +583,7 @@
           "fragBullets": 2.0,
           "fragVelocityMin": 1.0,
           "delayFrags": true,
-          "fragSpread": 60.0,
+          "fragSpread": 120.0,
           "fragOnDespawn": false,
           "fragBullet": {
             "trailLength": 14.0,
@@ -443,7 +595,7 @@
             "fragSpread": 0.0,
             "pierceBuilding": true,
             "pierceCap": -1.0,
-            "lifetime": 30.0,
+            "lifetime": 9.0,
             "fragOnHit": false,
             "fragBullet": {
               "trailLength": 12.0,
@@ -462,7 +614,7 @@
               "speed": 5.0,
               "pierceBuilding": true,
               "splashDamagePierce": true,
-              "lifetime": 55.0,
+              "lifetime": 63.0,
               "hitEffect": {
                 "type": "ParticleEffect",
                 "particles": 2,
@@ -495,9 +647,10 @@
             "pierce": true,
             "pierceFragCap": 1.0,
             "damage": 0.0,
-            "speed": 5.0,
+            "speed": 7.0,
             "hitEffect": "none",
-            "despawnEffect": "none"
+            "despawnEffect": "none",
+            "removeAfterPierce": false
           },
           "fragOffsetMax": 1.0,
           "pierceCap": -1.0,
@@ -507,12 +660,13 @@
         "fragVelocityMin": 1.0,
         "fragRandomSpread": 0.0,
         "delayFrags": true,
-        "speed": 5.0,
+        "speed": 12.0,
         "pierce": true,
         "pierceFragCap": 1.0,
         "damage": 0.0,
         "hitEffect": "none",
-        "despawnEffect": "none"
+        "despawnEffect": "none",
+        "removeAfterPierce": false
       },
       "fragOffsetMax": 1.0,
       "fragBullets": 3.0,
