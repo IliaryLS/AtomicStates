@@ -19,9 +19,12 @@ import mindustry.io.MapIO;
 import mindustry.logic.LVar;
 import mindustry.mod.Mods;
 import mindustry.net.Net;
+import mindustry.type.Item;
+import mindustry.world.Block;
 import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.storage.CoreBlock;
 
 import java.nio.file.*;
 import java.util.*;
@@ -35,6 +38,7 @@ public final class HarborCheck implements ApplicationListener {
     private static String mode;
     private static final int VIEW_BASE = 14000, KEYPAD_BASE = 16000;
     private static final float MAX_HEALTH = 1_000_000_000f;
+    private static final int[] PVP_TEAMS = {2, 3, 5, 6};
 
     public static void main(String[] args) throws Exception {
         check(args.length == 1 || args.length == 2, "HarborCheck MAP [direct|wp]");
@@ -121,6 +125,7 @@ public final class HarborCheck implements ApplicationListener {
         Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
         tick(240);
         health("startup");
+        pvpCores(Blocks.coreFoundation);
         check(world.tile(224,224).block() == Blocks.coreNucleus && world.tile(224,224).team() == Team.sharded, "Missing hub core");
         System.out.printf("Harbor %s %s processors=%d DP tiles=%d -> %d%n", Version.buildString(), mode, processors, before, dpTiles());
         Player pilot = pilot("A");
@@ -625,8 +630,45 @@ public final class HarborCheck implements ApplicationListener {
         System.out.println("PASS simultaneous C1/C2 rate and inventory entries, cross-bay ownership and release");
     }
 
+    // Drain the same 25 item slots as the stock panel, then observe the next refill.
+    private static void pvpCores(Block expected) {
+        var slots = new ArrayList<Item>();
+        for (int i = 0; i < 20; i++) slots.add(content.item(i));
+        for (var id : List.of("crystal-thorium", "doralia", "einsteinium", "myriad-alloy", "entangle-operator")) {
+            slots.add(Objects.requireNonNull(content.item("dp-" + id)));
+        }
+        for (int i = 0; i < PVP_TEAMS.length; i++) {
+            var team = Team.get(PVP_TEAMS[i]);
+            var core = team.core();
+            check(core != null && team.cores().size == 1 && core.block == expected
+                && core == world.build(55 + 80 * (i % 2), 391 - 80 * (i / 2)), "Missing " + expected + " for " + team);
+            core.items.clear();
+        }
+        tick(40);
+        for (int id : PVP_TEAMS) {
+            var core = Team.get(id).core();
+            for (var item : slots) {
+                // Erekir and detector cores dispose of non-building materials during update.
+                if (((CoreBlock)expected).incinerateNonBuildable && !item.buildable) continue;
+                check(core.items.get(item) == core.storageCapacity, "PvP refill missed " + item + " on " + expected + " team " + id);
+            }
+        }
+    }
+
     private static void pvp(Player a, Player b) {
-        int[] ids = {2, 3, 5, 6};
+        int[] ids = PVP_TEAMS;
+        var original = Team.crux.core();
+        int last = -1, refills = 0;
+        for (int frame = 0; frame < 72; frame++) {
+            original.items.set(Items.copper, 0);
+            tick(1);
+            check(original == Team.crux.core(), "PvP core continuously replaced");
+            if (original.items.get(Items.copper) == 0) continue;
+            refills++;
+            if (last >= 0) check(frame - last >= 29 && frame - last <= 32, "PvP refill interval " + (frame - last));
+            last = frame;
+        }
+        check(refills >= 2, "Missing periodic PvP refill");
         for (int i = 0; i < ids.length; i++) {
             int x = 20 + 80 * (i % 2), y = 356 - 80 * (i / 2);
             var team = Team.get(ids[i]);
@@ -646,8 +688,21 @@ public final class HarborCheck implements ApplicationListener {
             panel.page(2);
             panel.item(a, 24);
             panel.keys(a, "16=");
+            tick(70);
             check(team.core().items.get(content.item("dp-entangle-operator")) == 16, "PvP stock " + i);
+            panel.press(a, -6, -9);
+            tick(40);
+            check(team.core().items.get(content.item("dp-entangle-operator")) == team.core().storageCapacity, "PvP resume " + i);
+            panel.press(a, -6, -9);
+            team.core().items.clear();
+            tick(70);
+            check(team.core().items.total() == 0, "PvP stop " + i);
             panel.press(a, 18, -9);
+            var destroyed = team.core();
+            destroyed.kill();
+            tick(80);
+            check(team.core() != destroyed && team.core() == a.bestCore(), "PvP core destruction " + i);
+            pvpCores(Blocks.coreFoundation);
             move(a, 192, 320);
             check(a.team() == Team.sharded, "Pilot stuck in PvP quadrant " + i);
         }
@@ -655,10 +710,48 @@ public final class HarborCheck implements ApplicationListener {
         move(b, 135, 395);
         aim(a, 112, 272, true, 45);
         aim(a, 112, 272, false, 36);
-        for (int id : ids) check(Team.get(id).core().block == Blocks.coreNucleus, "Held tier switch repeated");
-        click(b, 112, 272);
-        for (int id : ids) check(Team.get(id).core().block == Blocks.coreShard, "Tier switch failed");
-        click(a, 112, 272);
+        pvpCores(Blocks.coreNucleus);
+        var damaged = Team.crux.core();
+        damaged.health /= 2;
+        tick(4);
+        check(damaged.health < damaged.maxHealth, "PvP damage should persist during combat");
+        click(b, 80, 272);
+        check(Team.crux.core() == damaged && damaged.health == damaged.maxHealth, "Manual core repair failed");
+        var shore = world.tile(54, 390);
+        shore.setFloor(Blocks.basalt.asFloor());
+        shore.setOverlay(Blocks.oreCopper);
+        var originalFloor = shore.floor();
+        for (var type : new Block[]{Blocks.coreBastion, Blocks.coreCitadel, Blocks.coreAcropolis,
+                content.block("dp-core-detector"), content.block("dp-core-marine"), Blocks.coreShard, Blocks.coreFoundation}) {
+            click(b, 112, 272);
+            tick(40);
+            pvpCores(type);
+            check(type.requiresWater ? shore.floor().isLiquid : shore.floor() == originalFloor, "PvP floor under " + type);
+            if (type == Blocks.coreShard) {
+                check(shore.overlay() == Blocks.oreCopper, "Water berth erased a mineral deposit");
+                check(!a.dead() && a.unit().type == UnitTypes.alpha && a.team() == Team.get(5), "Failed to respawn after leaving water");
+            }
+            if (!type.name.startsWith("dp-")) continue;
+            a.unit().kill();
+            tick(120);
+            var unit = a.unit();
+            check(unit != null && unit.spawnedByCore && unit.type == ((CoreBlock)type).unitType
+                && unit.within(Team.get(5).core(), 8), "Spawn failed on " + type);
+            if (type.requiresWater) {
+                for (int x = 54; x <= 57; x++) for (int y = 310; y <= 313; y++) {
+                    check(world.tile(x, y).floor().isLiquid, "Incomplete water berth");
+                }
+                for (int frame = 0; frame < 45; frame++) {
+                    unit.move(1, 0);
+                    unit.snapInterpolation();
+                    a.set(unit);
+                    a.snapInterpolation();
+                    tick(1);
+                }
+                check(a.unit() == unit && !a.dead() && unit.tileOn().floor().isLiquid && unit.tileOn().build == null,
+                    "Water unit could not leave its core");
+            }
+        }
         var wall = world.tile(132, 310);
         wall.setBlock(Blocks.copperWall, Team.get(6), 0);
         var survivor = UnitTypes.dagger.spawn(Team.crux, 363 * 8, 125 * 8);
@@ -667,12 +760,94 @@ public final class HarborCheck implements ApplicationListener {
         click(a, 96, 272);
         tick(350);
         check(wall.block() == Blocks.air && target.dead() && !a.dead() && !b.dead() && !survivor.dead(), "PvP reset overflow or missed wall");
-        for (int id : ids) check(Team.get(id).core().block == Blocks.coreFoundation, "PvP core reset failed");
+        pvpCores(Blocks.coreFoundation);
         survivor.remove();
+        idleArena(a, b);
         move(a, 224, 218);
         move(b, 230, 220);
         defaults();
-        System.out.println("PASS four PvP slots, team rules, inventories, core tier and arena reset");
+        System.out.println("PASS four PvP slots, team rules, supply, eight core tiers, rebuild, manual and idle cleanup");
+    }
+
+    private static void idleArena(Player a, Player b) {
+        move(a, 224, 218);
+        move(b, 230, 220);
+        move(a, 295, 387);
+        move(b, 386, 52);
+        var c = pilot("C");
+        move(c, 51, 382);
+        var walls = new ArrayList<>(List.of(world.tile(14, 270), world.tile(177, 270), world.tile(14, 433), world.tile(177, 433)));
+        for (int i = 0; i < PVP_TEAMS.length; i++) {
+            var team = Team.get(PVP_TEAMS[i]);
+            walls.get(i).setBlock(Blocks.copperWall, team, 0);
+            for (int dx = 0; dx < 12; dx++) for (int dy = 0; dy < 10; dy++) {
+                var tile = world.tile(20 + 80 * (i % 2) + dx, 356 - 80 * (i / 2) + dy);
+                tile.setBlock(Blocks.copperWall, team, 0);
+                walls.add(tile);
+            }
+        }
+        var seam = world.tile(95, 385);
+        seam.setBlock(Blocks.copperWall, Team.sharded, 0);
+        var outer = world.tile(178, 339);
+        outer.setBlock(Blocks.copperWall, Team.crux, 0);
+        var ore = world.tile(72, 384);
+        ore.setFloor(Blocks.basalt.asFloor());
+        ore.setOverlay(Blocks.oreCopper);
+        ore.setBlock(Blocks.copperWallLarge, Team.get(6), 0);
+        var target = cleanupTarget(Team.crux, 46, 403);
+        target.apply(StatusEffects.disarmed, 6000);
+        target.apply(StatusEffects.unmoving, 6000);
+
+        // NW occupancy follows pilots, including respawn and remote control across quadrants.
+        c.unit().kill();
+        tick(110);
+        check(c.team() == Team.crux && !c.dead() && c.unit().spawnedByCore && c.unit().within(Team.crux.core(), 40),
+            "PvP pilot did not respawn");
+        var remote = UnitTypes.flare.spawn(Team.crux, 135 * 8, 385 * 8);
+        mindustry.input.InputHandler.unitControl(c, remote);
+        tick(950);
+        check(c.unit() == remote && c.team() == Team.crux && walls.stream().allMatch(t -> t.block() == Blocks.copperWall),
+            "Other quadrants cleared while a pilot was still in PvP");
+        move(c, 224, 218);
+        tick(830);
+        check(state.markers.get(4004) instanceof TextMarker timer && !timer.text.isBlank(), "Missing idle countdown");
+        check(walls.stream().allMatch(t -> t.block() == Blocks.copperWall), "Early idle reset");
+        move(c, 95, 388);
+        check(!state.markers.has(4004), "Stale countdown after re-entry");
+        tick(950);
+        check(c.team() == Team.sharded && walls.stream().allMatch(t -> t.block() == Blocks.copperWall),
+            "Returning yellow pilot between quadrants did not cancel idle reset");
+        move(c, 41, 380);
+        click(c, 79, 429.5f);
+        new Panel(55.5f, 409, 2).press(c, -6, -9);
+        Team.crux.core().items.clear();
+        NetServer.onDisconnect(c, "test");
+        tick(890);
+        check(Team.crux.core().items.total() == 0 && walls.stream().allMatch(t -> t.block() == Blocks.copperWall),
+            "Supply override lost or cleanup started before 900 idle ticks");
+        // Interrupt a sweep in progress. A new vacancy must grant another full grace period.
+        var visitor = pilot("D");
+        for (int i = 0; i < 90 && walls.stream().allMatch(t -> t.block() == Blocks.copperWall); i++) tick(1);
+        move(visitor, 95, 388);
+        long remaining = walls.stream().filter(t -> t.block() == Blocks.copperWall).count();
+        check(remaining > 0 && remaining < walls.size(), "Expected a partially cleared arena");
+        tick(920);
+        check(walls.stream().filter(t -> t.block() == Blocks.copperWall).count() == remaining, "Cleanup continued after re-entry");
+        move(visitor, 224, 218);
+        tick(850);
+        check(walls.stream().filter(t -> t.block() == Blocks.copperWall).count() == remaining, "Old deadline reused after re-entry");
+        tick(400);
+        NetServer.onDisconnect(visitor, "test");
+        check(!state.markers.has(4004), "Stale countdown after cleanup");
+        check(walls.stream().allMatch(t -> t.block() == Blocks.air) && ore.block() == Blocks.air, "Idle reset missed PvP walls");
+        check(seam.block() == Blocks.copperWall && outer.block() == Blocks.copperWall && target.isAdded() && !target.dead()
+            && ore.floor() == Blocks.basalt && ore.overlay() == Blocks.oreCopper, "Idle reset damaged protected objects or terrain");
+        check(a.team() == Team.get(10) && b.team() == Team.get(14) && !a.dead() && !b.dead(), "Idle PvP reset escaped NW");
+        pvpCores(Blocks.coreFoundation);
+        seam.setBlock(Blocks.air);
+        outer.setBlock(Blocks.air);
+        remote.remove();
+        target.remove();
     }
 
     private static void workshop(Player p) {

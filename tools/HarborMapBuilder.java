@@ -863,6 +863,12 @@ public class HarborMapBuilder extends ClientLauncher {
         LogicLink cleanup = link("cell1", world.tile(13, 11));
         placeHarborWp(13, 12, Team.sharded, readScript("harbor-cleanup-wp.mlog"), List.of(cleanup));
 
+        // Columns 1..10 in the vault have the same relative links. The code is
+        // shared verbatim; @thisx identifies the hub, four PvP rooms, C1..4 or SE.
+        for (int slot = 1; slot <= 10; slot++) {
+            world.tile(slot, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
+        }
+
         // 4. NW 4-Team PvP Arena (P1..P4 = Teams 2, 3, 5, 6)
         int[][] pvpBays = {
             {20, 356, 91, 427, 2},
@@ -879,7 +885,9 @@ public class HarborMapBuilder extends ClientLauncher {
         }
         placeSwitch(173, 351, Team.sharded, false);
         placeHarborWp(6, 2, Team.sharded, withCleanup("harbor-pvp-wp.mlog", "cell1"), List.of(
-            link("switch1", world.tile(173, 351)), cleanup
+            link("switch1", world.tile(173, 351)), cleanup,
+            link("cell2", world.tile(2, 11)), link("cell3", world.tile(3, 11)),
+            link("cell4", world.tile(4, 11)), link("cell5", world.tile(5, 11))
         ));
 
         // 5. NE 4-Bay Private Isolated Blueprint Core Area (C1..C4 = Teams 10, 11, 12, 13)
@@ -892,11 +900,6 @@ public class HarborMapBuilder extends ClientLauncher {
         String[] coreCols = {"%6063d9", "%bf5c09", "%6818a3", "%3ab651"};
         // Public cell: eraser 0..5, gallery 6.
         world.tile(9, 2).setBlock(Blocks.worldCell, Team.sharded, 0);
-        // Columns 1..10 in the vault have the same relative links. The code is
-        // shared verbatim; @thisx identifies the hub, four PvP rooms, C1..4 or SE.
-        for (int slot = 1; slot <= 10; slot++) {
-            world.tile(slot, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
-        }
         String coreTpl = withCleanup("harbor-core-bay-wp.mlog", "cell2");
         for (int i = 0; i < coreBays.length; i++) {
             int[] cb = coreBays[i];

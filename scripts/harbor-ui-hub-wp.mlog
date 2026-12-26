@@ -1,12 +1,14 @@
 # Console server. Slot 0 is the keypad transaction, 10..12 belong to the private
-# guardian, 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
+# guardian or PvP resupply, 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
 setrate 1000
 jump L_start notEqual @client 1
 stop
 L_start:
 __STATION__
 set page 0
-set keep 0
+# Only the four PvP stations start with automatic supply enabled.
+op add other home privateBay
+op equal keep other 0
 set lastUse @tick
 set nextFill 0
 set heldBy null
@@ -57,7 +59,16 @@ jump L_check_owner equal belongs team
 L_no_core:
 set core null
 L_check_owner:
-jump L_transaction equal privateBay 0
+jump L_private equal privateBay 1
+jump L_transaction equal home 1
+# The arena owns the four spawns. Rearm only the affected team's supply.
+read rearm cell1 11
+jump L_transaction equal rearm 0
+write 0 cell1 11
+set keep 1
+set nextFill 0
+jump L_changed always 0 0
+L_private:
 read owner cell1 10
 read reset cell1 11
 jump L_transaction equal reset 0
@@ -318,14 +329,23 @@ jump L_item always 0 0
 
 L_keep:
 op xor keep keep 1
-write keep cell1 12
 set nextFill 0
+jump L_changed always 0 0
 L_refill:
 jump L_wait equal keep 0
 jump L_wait lessThan @tick nextFill
 jump L_wait strictEqual core null
 op add nextFill @tick 30
-set amount 999999
+# Avoid repeatedly incinerating non-buildable items in E and scout cores.
+sensor kind core @type
+set burns 1
+jump L_fill equal kind @core-bastion
+jump L_fill equal kind @core-citadel
+jump L_fill equal kind @core-acropolis
+jump L_fill equal kind @dp-core-detector
+set burns 0
+L_fill:
+sensor amount core @itemCapacity
 set mode 3
 set itemIndex 0
 jump L_item always 0 0
@@ -342,6 +362,7 @@ set itemIndex 0
 L_item:
 __ITEM__
 jump L_next_item strictEqual it null
+jump L_supply equal mode 3
 jump L_write notEqual mode 1
 sensor current core it
 jump L_quick lessThan h 3.55
@@ -355,6 +376,19 @@ L_quick:
 set amount 999999
 jump L_write equal current 0
 set amount 0
+jump L_write always 0 0
+L_supply:
+jump L_stocked equal burns 0
+jump L_next_item equal it @sand
+jump L_next_item equal it @coal
+jump L_next_item equal it @spore-pod
+jump L_next_item equal it @blast-compound
+jump L_next_item equal it @pyratite
+jump L_next_item equal it @dp-einsteinium
+jump L_next_item equal it @dp-entangle-operator
+L_stocked:
+sensor current core it
+jump L_next_item greaterThanEq current amount
 L_write:
 setprop it core amount
 L_next_item:
