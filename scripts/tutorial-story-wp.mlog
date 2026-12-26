@@ -1,0 +1,1141 @@
+# 《退潮以后》间章 · 礁石。沿用 #55 的《蚀月沙洲》副官主接口 (46,497)。
+# 专用世处。读取现场设备和本机玩家，不需要链接。
+# 消息、标记、按键都在本机处理。不要把这些变量 sync 到服务器。
+setrate 850
+op mul id @thisy @mapw
+op add id id @thisx
+op mul id id 10
+op add id id 5400000
+op add id.Frame.button id 1
+op add id.Frame id 2
+op add id.Name id 3
+op add id.Textbox id 4
+op add id.TextboxBackground id 5
+op add id.Pinglocation id 6
+op add id.Line.Pinglocation id 7
+op add id.Ghost id 8
+op add id.Border id 9
+set ready 0
+set localMode -1
+
+# 主机加载存档和客户端中途加入都可能从循环中间恢复。
+frame:
+jump sameMode equal localMode @client
+set localMode @client
+set x.UI.set 0.245
+set y.UI.set 0.26
+set ready 0
+set visible 0
+set seen 0
+set knewReef 0
+set opening 0
+set introDone 0
+set logged 0
+set caution 0
+set penStory 0
+set connected 0
+set scene 0
+jump clear always 0 0
+sameMode:
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor py @clientUnit @y
+sensor px @clientUnit @x
+jump camera greaterThanEq py 157
+jump absent lessThan py 79
+jump camera lessThan px 170
+jump camera greaterThanEq px 280
+jump bridge greaterThanEq py 102
+jump absent lessThan px 226
+jump absent greaterThan px 270
+camera:
+sensor w.camera @clientUnit @cameraWidth
+sensor h.camera @clientUnit @cameraHeight
+jump absent lessThanEq w.camera 0
+jump absent lessThanEq h.camera 0
+sensor x.camera @clientUnit @cameraX
+sensor y.camera @clientUnit @cameraY
+sensor pressing @clientUnit @shooting
+op min side w.camera h.camera
+jump input equal ready 1
+
+# 复用头像、双层边框、署名、正文、底板、目的地及指引线。
+makemarker texture id 0 0 true
+setmarker drawLayer id 157 0 0
+makemarker shape id.Frame.button 0 0 true
+setmarker rotation id.Frame.button 45 0 0
+setmarker shape id.Frame.button 4 1 0
+setmarker drawLayer id.Frame.button 156 0 0
+setmarker outline id.Frame.button 0 0 0
+makemarker shape id.Frame 0 0 true
+setmarker rotation id.Frame 45 0 0
+setmarker shape id.Frame 4 0 1
+setmarker drawLayer id.Frame 156.5 0 0
+setmarker color id.Frame %8abcd1 0 0
+setmarker outline id.Frame 0 0 0
+makemarker text id.Name 0 0 true
+setmarker drawLayer id.Name 157 0 0
+setmarker textAlign id.Name @bottom 0 0
+setmarker labelFlags id.Name 1 1 0
+makemarker text id.Textbox 0 0 true
+setmarker drawLayer id.Textbox 157 0 0
+setmarker labelFlags id.Textbox 0 1 0
+makemarker quad id.TextboxBackground 0 0 true
+setmarker drawLayer id.TextboxBackground 156 0 0
+setmarker outline id.TextboxBackground 0 0 0
+makemarker shape id.Pinglocation 0 0 true
+setmarker shape id.Pinglocation 4 0 1
+setmarker color id.Pinglocation %ffd37f 0 0
+setmarker drawLayer id.Pinglocation 154 0 0
+makemarker line id.Line.Pinglocation 0 0 true
+setmarker drawLayer id.Line.Pinglocation 153 0 0
+setmarker color id.Line.Pinglocation %8abcd1ad 0 0
+setmarker outline id.Line.Pinglocation 0 0 0
+# 施工投影单独挂在世界坐标。收起对话不影响对位。
+makemarker texture id.Ghost 0 0 true
+setmarker drawLayer id.Ghost 112 0 0
+setmarker color id.Ghost %ddfaffb8 0 0
+setmarker minimap id.Ghost 0 0 0
+setmarker world id.Ghost 0 0 0
+makemarker shape id.Border 0 0 true
+setmarker rotation id.Border 45 0 0
+setmarker shape id.Border 4 0 1
+setmarker drawLayer id.Border 113 0 0
+setmarker stroke id.Border 0.65 0 0
+setmarker color id.Border %8ee9ffdc 0 0
+setmarker outline id.Border 0 0 0
+setmarker minimap id.Border 0 0 0
+setmarker world id.Border 0 0 0
+set place -1
+set candidate -1
+set pollAt 0
+set wasDown pressing
+set held 0
+set dragging 0
+set ready 1
+set visible 0
+set nextBlink 0
+op add nextBlink @time 3000
+set blinkUntil 0
+set english 0
+jump language equal @clientLocale "en"
+jump language equal @clientLocale "en_US"
+jump language equal @clientLocale "en_GB"
+jump name always 0 0
+language:
+set english 1
+name:
+jump enName equal english 1
+print "[#8abcd1]喻晓暮[]"
+jump flushName always 0 0
+enName:
+print "[#8abcd1]Yu Xiaomu[]"
+flushName:
+setmarker flushText id.Name 0 0 0
+jump input equal connected 1
+set linkAt @time
+set ringing 0
+set pin 0
+set face @dp-Yumu-gracias
+# 只接管首次从南堤出发的本机镜头。中途加入、已转运或别的过场都不抢镜。
+jump input notEqual introDone 0
+set introDone 1
+jump input greaterThanEq py 102
+jump input greaterThan @tick 1800
+getblock block south 248 92
+jump input notEqual south @core-shard
+cutscene active otherCamera 0 0 0
+jump input equal otherCamera 1
+set opening 1
+set openingUnit @clientUnit
+op add deadline @time 11500
+cutscene pan 248 174 0.09 0
+
+# 相机和鼠标用格坐标。以屏幕短边为尺度，点击区域与绘制共用几何参数。
+input:
+jump normal equal opening 0
+jump restoreCamera notEqual openingUnit @clientUnit
+jump restoreCamera greaterThanEq @time deadline
+jump restoreCamera greaterThanEq py 102
+jump normal equal connected 0
+set wasDown pressing
+jump playback always 0 0
+normal:
+jump live equal connected 1
+# 《蚀月沙洲》的连线时序。只在本机首次有效出生播放，过桥时让出画面。
+op sub age @time linkAt
+jump connection equal opening 0
+op mul age age 2
+connection:
+jump online greaterThanEq age 5000
+set wasDown pressing
+set overAvatar 0
+set overBox 0
+set visible 0
+jump draw lessThan age 800
+set visible 1
+jump draw equal ringing 1
+set ringing 1
+playsound false @sfx-uiChat 0.8 1 0 @thisx @thisy 0
+jump ringEn equal english 1
+print "[accent]〈 收到通讯请求 〉[]\n喻晓暮"
+jump ringFlush always 0 0
+ringEn:
+print "[accent]INCOMING CALL[]\nYu Xiaomu"
+ringFlush:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+online:
+set connected 1
+set visible 0
+setmarker color id.Frame %8abcd1 0 0
+jump live equal opening 0
+set scene 1
+set advance 0
+jump ordinary always 0 0
+live:
+sensor pointerX @clientUnit @shootX
+sensor pointerY @clientUnit @shootY
+op sub pointerX pointerX x.camera
+op sub pointerY pointerY y.camera
+op div pointerX pointerX w.camera
+op div pointerY pointerY h.camera
+op add pointerX pointerX 0.5
+op add pointerY pointerY 0.5
+op sub dx pointerX x.UI.set
+op sub dy pointerY y.UI.set
+op mul dx dx w.camera
+op mul dy dy h.camera
+op div dx dx side
+op div dy dy side
+op abs dx dx 0
+op abs dy dy 0
+op max distance dx dy
+op lessThan overAvatar distance 0.054
+op sub dy dy 0.123
+op abs dy dy 0
+op lessThan overBox dy 0.055
+op lessThan inside dx 0.233
+op land overBox overBox inside
+op lessThan below pointerY y.UI.set
+op land overBox overBox below
+op land overBox overBox visible
+set clicked 0
+set advance 0
+jump released equal pressing 0
+jump moving equal wasDown 1
+set held 0
+set dragging 0
+jump checkBox equal overAvatar 0
+set held 1
+op sub offsetX x.UI.set pointerX
+op sub offsetY y.UI.set pointerY
+jump events always 0 0
+checkBox:
+jump events equal overBox 0
+set held 2
+jump events always 0 0
+moving:
+jump events notEqual held 1
+jump drag equal dragging 1
+op add moveX pointerX offsetX
+op add moveY pointerY offsetY
+op sub moveX moveX x.UI.set
+op sub moveY moveY y.UI.set
+op mul moveX moveX w.camera
+op mul moveY moveY h.camera
+op len moved moveX moveY
+op mul threshold side 0.009
+jump events lessThan moved threshold
+drag:
+set dragging 1
+op add x.UI.set pointerX offsetX
+op add y.UI.set pointerY offsetY
+op max x.UI.set x.UI.set 0.245
+op min x.UI.set x.UI.set 0.755
+op max y.UI.set y.UI.set 0.25
+op min y.UI.set y.UI.set 0.87
+jump events always 0 0
+released:
+jump events equal wasDown 0
+jump resetPress equal dragging 1
+jump releaseBox notEqual held 1
+set clicked overAvatar
+jump resetPress always 0 0
+releaseBox:
+jump resetPress notEqual held 2
+jump resetPress equal overBox 0
+jump more equal finished 1
+set skip 1
+jump resetPress always 0 0
+more:
+set advance 1
+resetPress:
+set held 0
+set dragging 0
+
+# 每六帧读一次现场。稳定两次才换场，穿过房间边界时不闪烁。
+events:
+set wasDown pressing
+jump interact lessThan @tick pollAt
+op add pollAt @tick 6
+set found 0
+set ghost null
+set angle 0
+set span 1
+fetch core pool @sharded 0 0
+sensor available pool @dp-myriad-alloy
+# 选修区按玩家所在的房间分流。东西翼之间仍走原有主线。
+jump westLab lessThan px 170
+jump eastLab greaterThanEq px 280
+jump mainRoute always 0 0
+westLab:
+jump stable lessThan px 98
+jump stable greaterThan py 287
+jump yard greaterThanEq py 239
+jump stable greaterThan py 203
+jump heatLab greaterThanEq py 165
+jump stable greaterThan py 152
+jump stable lessThan py 110
+set found 36
+jump stable always 0 0
+yard:
+set found 39
+jump stable always 0 0
+heatLab:
+jump stable greaterThan px 154
+set found 32
+jump stable always 0 0
+eastLab:
+jump lowBay lessThan py 148
+jump mainRoute lessThan px 330
+jump stable greaterThan py 290
+jump eastRange greaterThanEq py 263
+jump stable greaterThan py 221
+jump stable lessThan py 185
+jump stable greaterThan px 380
+set found 34
+jump stable always 0 0
+eastRange:
+jump stable greaterThan px 414
+set found 35
+jump stable always 0 0
+lowBay:
+jump samples greaterThanEq px 366
+jump stable lessThan px 283
+jump stable greaterThan px 337
+jump stable lessThan py 110
+# 先看东仓实收，再提示修改筛选。迟到时不要求队友重跑。
+getblock building vault 317 131
+sensor copper vault @copper
+sensor lead vault @lead
+op min pair copper lead
+set found 45
+jump stable greaterThan pair 0
+getblock building filter 319 131
+sensor selected filter @config
+set found 46
+jump stable strictEqual selected null
+select found greaterThan copper 0 44 33
+jump stable always 0 0
+samples:
+jump stable greaterThan py 120
+jump stable lessThan py 96
+jump stable greaterThan px 425
+jump rightRoom greaterThanEq px 402
+jump stable greaterThan px 389
+set found 37
+jump stable always 0 0
+rightRoom:
+set found 38
+jump stable always 0 0
+mainRoute:
+jump landing lessThan py 102
+jump outsideDock lessThan px 233
+jump outsideDock greaterThan px 264
+jump outsideDock greaterThan py 180
+sensor pilot @clientUnit @type
+jump landing equal pilot @dp-aleph
+jump outsideDock greaterThanEq py 167
+getblock block dock 248 162
+jump landing notEqual dock @core-shard
+set found 13
+jump stable equal logged 1
+sensor cargo @clientUnit @firstItem
+set found 26
+jump stable equal cargo @dp-myriad-alloy
+set found 27
+jump stable greaterThanEq available 4
+sensor stock pool @metaglass
+select found lessThan stock 50 19 25
+jump stable always 0 0
+
+# 00 两座初代核心中，西侧留作重生点。直接读车与核心，队友先动也能接上。
+landing:
+# 回程对白只给亲眼看过北线运行、飞回南堤的玩家。收放中的 MCV 优先。
+jump landingCheck equal logged 0
+jump landingCheck greaterThanEq py 102
+getblock block dock 248 162
+jump returnPier equal dock @core-shard
+getblock block home 248 92
+jump landingCheck notEqual home @core-shard
+returnPier:
+select found equal caution 1 29 28
+jump stable always 0 0
+landingCheck:
+getblock block dock 248 162
+set found 25
+jump stable equal dock @core-shard
+getblock block home 248 92
+set found 15
+jump stable equal home @core-shard
+fetch unit truck @sharded 0 @dp-aleph
+jump misplaced strictEqual truck null
+sensor tx truck @x
+sensor ty truck @y
+sensor controlled truck @controlled
+sensor pilot @clientUnit @type
+jump driving equal pilot @dp-aleph
+select found equal controlled @ctrlPlayer 22 16
+jump stable always 0 0
+driving:
+set found 17
+jump stable lessThan py 102
+set found 18
+set gx 248
+set gy 162
+set span 3
+set ghost @core-shard
+jump stable always 0 0
+misplaced:
+fetch core moved @sharded 0 0
+getblock building anchor 238 94
+jump locate notEqual moved anchor
+fetch core moved @sharded 1 0
+locate:
+set found 24
+jump stable strictEqual moved null
+sensor tx moved @x
+sensor ty moved @y
+set found 23
+jump stable always 0 0
+
+outsideDock:
+jump station lessThan py 192
+jump wing lessThanEq py 213
+jump stable lessThan py 232
+jump stable greaterThan py 256
+jump stable lessThan px 172
+jump shaft lessThanEq px 208
+jump stable lessThan px 230
+jump stable greaterThan px 266
+# 06 只认实际产出的北箱，不把东南的备件当作抽取结果。
+getblock building store 240 252
+sensor product store @dp-myriad-alloy
+set found 42
+jump stable greaterThan product 0
+getblock building furnace 240 244
+sensor running furnace @efficiency
+set found 41
+jump stable greaterThan running 0
+sensor melt furnace @dp-liquid-doralian
+sensor metal furnace @surge-alloy
+sensor slag furnace @slag
+set found 40
+jump stable lessThanEq melt 0
+jump stable lessThanEq metal 0
+jump stable greaterThan slag 0
+set found 43
+jump stable always 0 0
+shaft:
+getblock building drill 190 244
+sensor running drill @efficiency
+getblock building tank 202 244
+sensor slag tank @slag
+getblock block inlet 190 241
+jump missingInlet notEqual inlet @pulse-conduit
+getblock building pipe 190 241
+sensor rotation pipe @rotation
+set found 47
+jump stable notEqual rotation 1
+set found 31
+jump stable greaterThan running 0
+jump stable greaterThan slag 0
+set found 48
+jump stable always 0 0
+missingInlet:
+set found 30
+set ghost @pulse-conduit
+set gx 190
+set gy 241
+set angle 90
+jump stable always 0 0
+wing:
+jump stable lessThan px 180
+jump west lessThanEq px 212
+jump stable lessThan px 284
+jump stable greaterThan px 316
+getblock building binN 306 204
+getblock building binS 306 196
+sensor es binN @dp-einsteinium
+sensor ti binS @titanium
+set found 20
+jump stable lessThanEq es 0
+jump stable lessThanEq ti 0
+set found 21
+jump stable always 0 0
+west:
+getblock block wall 195 201
+set found 10
+jump haveWall equal wall @surge-wall
+set ghost @surge-wall
+set gx 195
+set gy 201
+jump stable always 0 0
+haveWall:
+getblock building box 191 204
+sensor crystals box @dp-doralia
+select found greaterThan crystals 0 12 11
+jump stable always 0 0
+station:
+jump stable lessThan px 225
+jump stable greaterThan px 271
+# 先看箭头，再查北罐。拆除或转向后，残汽不算重新接通。
+getblock building feed 248 176
+getblock building heater 248 174
+sensor heat heater @heat
+sensor fuel heater @thorium
+jump warmed greaterThan heat 0
+jump warmed greaterThanEq fuel 24
+sensor carry @clientUnit @firstItem
+select found equal carry @thorium 51 50
+jump stable always 0 0
+warmed:
+sensor kind feed @type
+jump cold notEqual kind @dp-phonon-transmitter
+sensor dir feed @rotation
+set found 6
+jump stable equal dir 3
+set found 5
+jump stable notEqual dir 1
+getblock building north 251 177
+sensor steam north @dp-steam-water
+set found 9
+jump stable lessThanEq heat 0
+set found 14
+jump stable lessThanEq steam 0
+getblock building exchanger 248 177
+sensor northHeat exchanger @heat
+jump stable lessThanEq northHeat 0
+set found 7
+jump stable always 0 0
+cold:
+set found 52
+jump stable lessThanEq heat 0
+set gx 245.5
+set gy 173.5
+set span 2
+set ghost @dp-heat-exchanger
+getblock block fitted 245 173
+jump steamCheck notEqual fitted @dp-heat-exchanger
+set ghost null
+jump steamCheck lessThan available 4
+set found 8
+set gx 248
+set gy 176
+set span 1
+set ghost @dp-phonon-transmitter
+set angle 90
+jump stable always 0 0
+steamCheck:
+getblock building eastTank 254 173
+sensor liquid eastTank @dp-liquid-doralian
+set found 4
+jump stable greaterThan liquid 0
+getblock building westTank 243 177
+sensor vapour westTank @dp-steam-water
+select found greaterThan vapour 0 3 2
+# 只在整个占地都空闲时亮起，施工框、异物或已完工的建筑都不能被遮住。
+stable:
+set projection 0
+jump project strictEqual ghost null
+op div halfSpan span 2
+op sub left gx halfSpan
+op sub bottom gy halfSpan
+op ceil left left 0
+op ceil bottom bottom 0
+op add right left span
+op add top bottom span
+set iy bottom
+row:
+set ix left
+column:
+getblock block tile ix iy
+jump project notEqual tile @air
+op add ix ix 1
+jump column lessThan ix right
+op add iy iy 1
+jump row lessThan iy top
+set projection 1
+setmarker texture id.Ghost 0 ghost 0
+setmarker textureSize id.Ghost span span 0
+setmarker rotation id.Ghost angle 0 0
+setmarker pos id.Ghost gx gy 0
+setmarker pos id.Border gx gy 0
+op mul radius span 5.657
+setmarker radius id.Border radius 0 0
+project:
+setmarker world id.Ghost projection 0 0
+setmarker world id.Border projection 0 0
+jump matching equal found candidate
+set candidate found
+jump interact always 0 0
+matching:
+jump interact equal place candidate
+set place candidate
+set visible 0
+jump interact equal place 0
+# 重新收车、换手和救援都需要再提示操作。剧情仍按个人已读记录去重。
+jump remember lessThan place 15
+jump begin lessThanEq place 18
+jump begin equal place 23
+jump begin equal place 24
+jump begin equal place 26
+remember:
+op shl mask 1 place
+op and readAlready seen mask
+jump interact notEqual readAlready 0
+# 被引导切走时允许重听尚未打完的关键句。
+jump begin greaterThanEq place 50
+jump begin equal place 7
+op or seen seen mask
+jump begin always 0 0
+interact:
+jump playback equal clicked 0
+jump close equal visible 1
+begin:
+set scene place
+op max scene scene 0
+# 只在空闲时主动点头像才说起第一张海图。未读过开场时保留操作帮助。
+jump ordinary notEqual scene 0
+jump ordinary lessThan py 192
+jump ordinary greaterThan py 231
+select scene equal knewReef 1 49 1
+ordinary:
+set beat 0
+jump choose always 0 0
+playback:
+jump draw equal visible 0
+jump proceed equal advance 1
+jump refresh equal finished 0
+jump draw lessThan @time expires
+proceed:
+jump close equal last 1
+op add beat beat 1
+choose:
+set visible 1
+set skip 0
+set finished 0
+set letters 0
+set nextLetter @time
+# 台词表由 tools/tutorial_dialogue.py 从 tools/tutorial/dialogue.json 生成。
+# BEGIN dialogue
+# 场景号索引两串十进制数字。read 取字符码，按 '0' = 48 还原首句行号。
+read tens "00000111111222223333333444444455555666667777777888888" scene
+read units "02469124789125670123469012345813468024791235679012689" scene
+op sub tens tens 48
+op sub units units 48
+op mul row tens 10
+op add row row units
+op add row row beat
+jump platformLine equal knewReef 0
+select row equal row 4 90 row
+select row equal row 15 91 row
+select row equal row 16 92 row
+jump platformLine equal penStory 0
+select row equal row 46 94 row
+select row equal row 48 95 row
+platformLine:
+jump emit equal @clientMobile 0
+select row equal scene 16 93 row
+emit:
+# 每行元数据依次编码半格坐标、表情和末句标记。
+op mul digit row 7
+op add stopDigit digit 7
+set cue 0
+decodeCue:
+read charCode "000000100000070000002000000500000034913477390402300000000000004508346348048874963527496352249635275023543000000000000054963527496348700000003904027382408738240820000000588402700000055023547000000149619034961847000001749632454963247000000700000005883927612408100000005003467496324400000160000004491337749632474963525000000300000020000005000000300000000000005380482300000044644905216378300000055902463000000468441430000004688546300000042422703280252575623030000000000000482823030000004276526100000054804727514498448050414963247464482763826276342620000000763426273804826380488700000000000001000000000000054913373496348749634874963485000000100000000000005000001700000010000003" digit
+op mul cue cue 10
+op add cue cue charCode
+op sub cue cue 48
+op add digit digit 1
+jump decodeCue lessThan digit stopDigit
+op mul offset row 2
+op add @counter @counter offset
+# 0
+select line equal english 1 "Need me?\nI'm here." "找我呀？\n我在呢。"
+jump speak always 0 0
+select line equal english 1 "Tap to skip ahead.\nIn the way? Drag me aside." "点一下对白就能快进。\n挡住你了？拖我一下。"
+jump speak always 0 0
+# 1
+select line equal english 1 "That reef you marked…\nIt’s a roof." "你标的那块礁石……\n是屋顶。"
+jump speak always 0 0
+select line equal english 1 "At high tide even the roof\ngoes under." "这儿涨潮的时候，\n连屋顶都瞧不见。"
+jump speak always 0 0
+# 2
+select line equal english 1 "Oh, it's hot already.\nPerfect." "你们已经点着了？\n正好。"
+jump speak always 0 0
+select line equal english 1 "Fit a Heat Exchanger west.\nBoth tiles need to touch." "热交换器贴着浓缩机西侧放。\n两格都挨上。"
+jump speak always 0 0
+# 3
+select line equal english 1 "Steam in the west tank.\nFly clear of the beam." "西罐进汽了。\n去西翼记得绕开射线啊。"
+jump speak always 0 0
+select line equal english 1 "Every time we passed here\nas kids, we'd hear it." "小时候，每次经过这儿，\n总有人叮嘱我。"
+jump speak always 0 0
+select line equal english 1 "“Even at low tide,\nleave the shells alone.”" "「退了潮，也别去捡贝壳。」"
+jump speak always 0 0
+# 4
+select line equal english 1 "Doralian in the east tank.\nLet's try the north furnace." "多诺莉安进东罐了。\n咱们去北边试试淬相炉。"
+jump speak always 0 0
+select line equal english 1 "Bring four Myriad Alloy back\nfor the north line." "炼四份万象合金带回核心，\n修北线要用。"
+jump speak always 0 0
+# 5
+select line equal english 1 "Heat follows the white arrow.\nTurn it north." "热顺着白箭头传。\n往北转，对准上面那台。"
+jump speak always 0 0
+# 6
+select line equal english 1 "Other way, Commander.\nThe sea's warm enough." "反啦，指挥官。\n海里用不着供暖。"
+jump speak always 0 0
+select line equal english 1 "Point the white arrow north.\nNow watch the north tank." "白箭头朝北。\n这回再看北罐。"
+jump speak always 0 0
+# 7
+select line equal english 1 "Steam in the north tank too." "北罐也进汽了。"
+jump speak always 0 0
+select line equal english 1 "I can see it from the pier." "我在南堤都看得见。"
+jump speak always 0 0
+select line equal english 1 "Fly back for a look?" "飞回来看看？"
+jump speak always 0 0
+# 8
+select line equal english 1 "Fit a Phonon Transmitter\non the dot, facing north." "北边那个红点，\n放台朝北的声子传输机。"
+jump speak always 0 0
+# 9
+select line equal english 1 "The arrow looks good.\nGot 24 thorium in there?" "箭头对了。再瞧瞧浓缩机，\n里面的钍够 24 份吗？"
+jump speak always 0 0
+# 10
+select line equal english 1 "See the gap in the walls?\nDon't hover in the beam." "两块金墙中间那道缝，\n别停在那儿，正对着射线。"
+jump speak always 0 0
+select line equal english 1 "Put a Surge Wall on the dot." "在红点上补块巨浪合金墙。"
+jump speak always 0 0
+# 11
+select line equal english 1 "Watch the wall. I'll take\nthe north bin. Give it 20 s." "你看着墙，我盯北边的箱子。\n等个二十来秒。"
+jump speak always 0 0
+# 12
+select line equal english 1 "Doralia in the north bin!\nHow's the wall?" "北箱里有多诺晶了。\n那堵墙呢？"
+jump speak always 0 0
+select line equal english 1 "…Not a scratch." "……还真一点儿没坏。"
+jump speak always 0 0
+select line equal english 1 "Let's try the east wing.\nWe need one Einsteinium." "去东翼吧。熔炉还差一份銰。"
+jump speak always 0 0
+# 13
+select line equal english 1 "Over here, at the south end\nof the bridge." "我在桥那头，南堤这边。"
+jump speak always 0 0
+# 14
+select line equal english 1 "That's it. Once it heats up,\nwatch the north tank." "方向对了，等热传过去。\n看，北罐要进汽了。"
+jump speak always 0 0
+# 15
+select line equal english 1 "Wait. We need to take the core\nat the bridge with us." "等等。桥头那座核心，\n咱们得一起带过去。"
+jump speak always 0 0
+select line equal english 1 "Tapping opens storage.\nStart firing on empty ground." "点核心会开物品菜单。\n在空地按住射击，别松手。"
+jump speak always 0 0
+select line equal english 1 "Slide onto the core.\nHold for half a second." "准星移到核心上，停半秒。"
+jump speak always 0 0
+# 16
+select line equal english 1 "Ctrl-click the MCV.\nDrive north over the bridge." "按住 Ctrl 点车，接管 MCV。\n沿桥往北开。"
+jump speak always 0 0
+# 17
+select line equal english 1 "See those two rows of belts?\nPark right between them." "看见前面两排传送带了吗？\n开到正中间再停。"
+jump speak always 0 0
+# 18
+select line equal english 1 "Park on the outline. Aim at\nthe centre and fire for 1 s." "把车停进虚影，瞄准正中间。\n按住射击一秒，展开核心。"
+jump speak always 0 0
+# 19
+select line equal english 1 "Once the supplies reach\nthe core, we can build." "等带子把材料送进核心，\n咱们就能开工了。"
+jump speak always 0 0
+# 20
+select line equal english 1 "The old builders left this.\nCrux got it running first." "前文明留下的这套设备，\nCrux 比咱们先复原了。"
+jump speak always 0 0
+select line equal english 1 "Enriched Thorium left,\nlead right. Watch the north." "左边选浓缩钍，右边选铅。\n帮我盯着北箱。"
+jump speak always 0 0
+# 21
+select line equal english 1 "One Es up north.\nThree titanium down south." "北箱一份銰，南箱三份钛。"
+jump speak always 0 0
+select line equal english 1 "Give both belts time\nto finish a batch." "两条带子有快有慢，\n等这一批都到了再看。"
+jump speak always 0 0
+select line equal english 1 "Try the east melter back home.\nOne Es, three Doralia." "回旧站试试东边的熔炉。\n一份銰配三颗多诺晶。"
+jump speak always 0 0
+# 22
+select line equal english 1 "Someone’s driving.\nYou can fly ahead." "有人开车了。\n你先飞去北岸吧。"
+jump speak always 0 0
+# 23
+select line equal english 1 "Off centre. Fire at the ground.\nDrag onto the core for 0.5 s." "偏了点。先在空地按住射击，\n别松手，移到核心上停半秒。"
+jump speak always 0 0
+# 24
+select line equal english 1 "Clear a 3 × 3 spot at the pier.\nI'll send a spare core." "南堤桥口空出三格见方，\n我补座核心。"
+jump speak always 0 0
+# 25
+select line equal english 1 "Fly north into the hall.\nThorium's in the west bin." "往北飞进圆厅。\n西边的补给箱里有钍。"
+jump speak always 0 0
+# 26
+select line equal english 1 "Got the Myriad Alloy?\nPut four in this core." "万象合金带回来了？\n放进这座核心，凑齐四份。"
+jump speak always 0 0
+# 27
+select line equal english 1 "That's four Myriad Alloy.\nWe also need eight Surge." "四份万象合金，够了。\n再备八份巨浪合金就能修了。"
+jump speak always 0 0
+# 28
+select line equal english 1 "It does look like a reef\nfrom here." "从这儿看，还真像块礁石。"
+jump speak always 0 0
+select line equal english 1 "No wonder the boats\nkeep clear." "难怪船家都绕着它。"
+jump speak always 0 0
+select line equal english 1 "Same route to Eclipse Shoals?" "去蚀月沙洲，还走这边吗？"
+jump speak always 0 0
+# 29
+select line equal english 1 "At low tide, this beach\nis covered in shells." "这片滩上，\n退潮的时候全是贝壳。"
+jump speak always 0 0
+select line equal english 1 "The lab's right there.\nDon't pick up a single one." "隔离舱就在旁边。\n一个也别捡。"
+jump speak always 0 0
+select line equal english 1 "On the way to Eclipse Shoals,\nlet's keep to open water." "下回去蚀月沙洲，\n咱们从外海绕吧。"
+jump speak always 0 0
+# 30
+select line equal english 1 "A Pulse Conduit's missing.\nFit it facing north." "两块金墙中间缺节脉冲导管。\n箭头朝北。"
+jump speak always 0 0
+select line equal english 1 "That tide line's over my head.\nGood thing the tide's out." "那道水印都没过我头顶了。\n还好赶上退潮。"
+jump speak always 0 0
+# 31
+select line equal english 1 "There's the slag. The pipe\nruns east to the furnace." "矿渣出来了。\n顺着管子往东就是淬相炉。"
+jump speak always 0 0
+# 32
+select line equal english 1 "Thorium in both feeds.\nWatch the lower line split." "两个料口都选钍。\n看下面那台怎么分热。"
+jump speak always 0 0
+select line equal english 1 "Fifteen split three ways.\nFive each." "十五点热，正好分成三份。"
+jump speak always 0 0
+# 33
+select line equal english 1 "Copper on the left,\nlead on the right." "左边选铜，右边选铅。"
+jump speak always 0 0
+select line equal english 1 "Set the east filter to copper.\nWait for the first delivery." "东边的装卸器先选铜。\n等它送到那头。"
+jump speak always 0 0
+# 34
+select line equal english 1 "Sand above, Doralia below.\nWatch the tank on the right." "上面选沙，下面选多诺晶。\n留意右边的水箱。"
+jump speak always 0 0
+select line equal english 1 "We can reuse that water.\nIn the machines, I mean." "回收的水还能用。\n嗯……给机器用。"
+jump speak always 0 0
+# 35
+select line equal english 1 "Tap to fire one volley.\nTap during warm-up to cancel." "按一下，神曲打一轮。\n预热时再按就能停。"
+jump speak always 0 0
+select line equal english 1 "Zoom out a little.\nWatch the red ring out east." "镜头拉远点。\n靶子在东边那圈红漆里。"
+jump speak always 0 0
+# 36
+select line equal english 1 "Titanium on the second line.\nWatch for Glint by the wall." "第二条线选钛。\n挡墙前面那架就是浮光。"
+jump speak always 0 0
+select line equal english 1 "Now feed silicon southeast.\nTake a look at Skim's wings." "再去东南边选硅。\n看看掠影的机翼。"
+jump speak always 0 0
+# 37
+select line equal english 1 "Compare the two. Tap for\nAssimilation on the right." "左边那株留着对照。\n按一下，看右边那株同化。"
+jump speak always 0 0
+select line equal english 1 "Tap again to stop." "想停就再按一下。"
+jump speak always 0 0
+select line equal english 1 "Check your hull for debris.\nDon't take any outside." "看看机身上有没有碎屑。\n别带出隔离舱。"
+jump speak always 0 0
+# 38
+select line equal english 1 "Tap for Wither on the right.\nWatch the first second." "按一下，右边那株会中凋零。\n留意头一秒。"
+jump speak always 0 0
+select line equal english 1 "Tap again to stop.\nWait for it to reset." "想停就再按一下。\n等它复位了才安全。"
+jump speak always 0 0
+# 39
+select line equal english 1 "Build all you want.\nNo refunds if you dismantle." "这片空地随你搭。\n拆了不退料啊。"
+jump speak always 0 0
+select line equal english 1 "Which design are you trying?\nLet me see." "你又在试哪张图？\n给我瞧瞧。"
+jump speak always 0 0
+# 40
+select line equal english 1 "Doralian from the east.\nSurge Alloy from the south." "东边选多诺莉安，\n南边选巨浪合金。"
+jump speak always 0 0
+# 41
+select line equal english 1 "Still waiting for Myriad?\nCheck the right-hand outlet." "还没出万象合金？\n看看右边，别让副产物堵了。"
+jump speak always 0 0
+# 42
+select line equal english 1 "Take four Myriad Alloy\nfrom the north bin." "北边箱子里的万象合金，\n凑够四份就带回去。"
+jump speak always 0 0
+select line equal english 1 "Drop them in this core\nby the bridge." "放进桥头这座核心就行。"
+jump speak always 0 0
+# 43
+select line equal english 1 "Slag comes from the west well.\nUse this inlet to test." "还差矿渣。西边有口井，\n想先试炉就从这儿加。"
+jump speak always 0 0
+# 44
+select line equal english 1 "There's the copper.\nClear the filter. Any lead?" "铜到了。清空装卸器的筛选，\n瞧瞧铅能不能过来。"
+jump speak always 0 0
+# 45
+select line equal english 1 "There's the lead too.\nA blank filter lets it all in." "铅也到了吧？\n筛选留空，什么都能进来。"
+jump speak always 0 0
+select line equal english 1 "Keep the quarantine lab\noff this line, please." "隔离舱那边可别接上来啊。"
+jump speak always 0 0
+# 46
+select line equal english 1 "Copper left, lead right.\nEach ships once it hits 31." "西边左铜右铅。\n哪种先攒到 31，就先送哪种。"
+jump speak always 0 0
+# 47
+select line equal english 1 "Turn the arrow north." "导管转一下，箭头朝北。"
+jump speak always 0 0
+# 48
+select line equal english 1 "That's it. Give the slag\na moment to come up." "接好了。等会儿，\n矿渣得从井底上来呢。"
+jump speak always 0 0
+# 49
+select line equal english 1 "I kept that chart of the\nShattered Moon Islands." "碎月群岛那张海图，\n我还留着呢。"
+jump speak always 0 0
+select line equal english 1 "At first you’d scout ahead\nevery time I gave a heading." "头几天，我指哪儿，\n你都得先绕过去看一圈。"
+jump speak always 0 0
+select line equal english 1 "Then one day I said east,\nand you just turned." "后来有一回，我刚说往东，\n你就拐了。"
+jump speak always 0 0
+select line equal english 1 "I forgot to lift my pen.\nLeft a huge blot on the chart." "我都忘了把那支笔提起来。\n图上洇了好大个墨点。"
+jump speak always 0 0
+# 50
+select line equal english 1 "Tap the west bin.\nTake 24 thorium." "西边箱子里有钍。\n先拿 24 份。"
+jump speak always 0 0
+select line equal english 1 "Bring it to the centrifuge\nin the middle." "送到中间这台浓缩机。"
+jump speak always 0 0
+# 51
+select line equal english 1 "Drag from your core unit\nto the centrifuge." "按住核心机，拖到浓缩机上松手。"
+jump speak always 0 0
+# 52
+select line equal english 1 "That’s enough. It’ll feed\nitself now." "够了。后面它自己上料。"
+jump speak always 0 0
+# lit
+select line equal english 1 "Hear that?\nIt’s running." "听，屋里有动静了。"
+jump speak always 0 0
+# keepsake
+select line equal english 1 "I can see it steaming\nfrom the south pier." "我在南堤，看见它冒汽了。"
+jump speak always 0 0
+select line equal english 1 "Fly back for a look.\nStill think it’s a reef?" "你飞回来看看，\n还像不像礁石？"
+jump speak always 0 0
+# touch
+select line equal english 1 "Double-tap the MCV.\nDrive north over the bridge." "双击车身就能接管 MCV。\n沿桥往北开。"
+jump speak always 0 0
+# pen
+select line equal english 1 "Same pen, another ink spot.\nOn purpose this time." "我拿那支笔在这儿点了一下。\n这回是故意的。"
+jump speak always 0 0
+select line equal english 1 "I used that pen to put a ring\nround the quarantine island." "我用那支笔，\n把整座隔离岛都圈上了。"
+jump speak always 0 0
+# END dialogue
+speak:
+op mod faceId cue 10
+op greaterThanEq last faceId 4
+op mod faceId faceId 4
+set face @dp-Yumu
+select face equal faceId 1 @dp-Yumu-gracias face
+select face equal faceId 2 @dp-Yumu-confused face
+select face equal faceId 3 @dp-Yumu-working face
+op idiv point cue 10
+op greaterThan pin point 0
+jump refresh equal pin 0
+set x.Ping tx
+set y.Ping ty
+jump refresh equal point 1
+op idiv x.Ping point 1000
+op div x.Ping x.Ping 2
+op mod y.Ping point 1000
+op div y.Ping y.Ping 2
+
+# 打字机只重绘有变化的帧。使用纯文本和手工换行，不解析颜色标签。
+refresh:
+jump draw equal visible 0
+jump type equal skip 1
+jump draw lessThan @time nextLetter
+select interval equal english 1 32 58
+op add nextLetter @time interval
+op add letters letters 1
+jump prefix always 0 0
+type:
+set letters 80
+prefix:
+set i 0
+copy:
+read glyph line i
+jump complete strictEqual glyph null
+printchar glyph
+op add i i 1
+jump copy lessThan i letters
+jump complete greaterThanEq i 80
+jump flush always 0 0
+complete:
+set finished 1
+# 在这一句真正显示完整后才启用回扣。支持点按快进。
+jump holdLine equal connected 0
+jump readClosing notEqual scene 1
+set knewReef 1
+op or seen seen 2
+readClosing:
+jump readWarning notEqual scene 7
+set logged 1
+op or seen seen 128
+readWarning:
+jump holdLine equal last 0
+jump labWarning notEqual scene 49
+set penStory 1
+labWarning:
+jump warning equal scene 37
+jump holdLine notEqual scene 38
+warning:
+set caution 1
+holdLine:
+select hold equal last 1 5700 2850
+select hold equal opening 1 1650 hold
+op add expires @time hold
+flush:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+close:
+set visible 0
+jump draw equal opening 0
+restoreCamera:
+# stop 不会归位。先回到当前单位，留出客户端更新镜头的时间。
+cutscene pan px py 1 0
+wait 0.12
+cutscene stop 0 0 0 0
+set opening 0
+set connected 1
+set visible 0
+set place -1
+set candidate -1
+jump frame always 0 0
+
+# 投影到本机镜头，方框的 radius 和 stroke 用像素，其余位置用格。
+draw:
+op sub x x.UI.set 0.5
+op sub y y.UI.set 0.5
+op mul x x w.camera
+op mul y y h.camera
+op add x x x.camera
+op add y y y.camera
+setmarker pos id x y 0
+setmarker pos id.Frame.button x y 0
+setmarker pos id.Frame x y 0
+op mul size side 0.098
+op mul radius side 0.563
+op mul thickness side 0.015
+set avatarH size
+set reveal 1
+jump scaled equal connected 1
+op sub reveal age 4050
+op div reveal reveal 150
+op max reveal reveal 0
+op min reveal reveal 1
+op mul avatarH size reveal
+scaled:
+op greaterThan showFace reveal 0
+setmarker world id showFace 0 0
+setmarker textureSize id size avatarH 0
+setmarker radius id.Frame.button radius 0 0
+setmarker radius id.Frame radius 0 0
+setmarker stroke id.Frame thickness 0 0
+select bg equal overAvatar 1 %415963ff %1a2636ed
+jump baseTint equal connected 1
+op div fade age 800
+op min fade fade 1
+op mul opacity fade 0.8
+packcolor frameTint 0.54 0.63 0.91 opacity
+setmarker color id.Frame frameTint 0 0
+op mul opacity fade 0.4
+packcolor bg 0.10 0.15 0.21 opacity
+baseTint:
+setmarker color id.Frame.button bg 0 0
+select portrait equal visible 1 face @dp-Yumu
+jump show equal connected 0
+jump blink equal overAvatar 0
+jump blink equal visible 1
+set portrait @dp-Yumu-confused
+blink:
+jump eyes lessThan @time nextBlink
+op rand delay 2500 0
+op add delay delay 2600
+op add nextBlink @time delay
+op add blinkUntil @time 110
+eyes:
+jump show greaterThanEq @time blinkUntil
+set portrait @dp-Yumu-blinking
+show:
+setmarker texture id 0 portrait 0
+op or showName visible overAvatar
+op land showName showName connected
+setmarker world id.Name showName 0 0
+op mul titleY side 0.058
+op add titleY y titleY
+op mul font side 0.043
+setmarker fontSize id.Name font 0 0
+setmarker pos id.Name x titleY 0
+set panelScale 1
+jump panelReady equal connected 1
+op sub panelScale age 800
+op div panelScale panelScale 120
+op min panelScale panelScale 1
+panelReady:
+op greaterThanEq textReady panelScale 1
+op land textReady textReady visible
+setmarker world id.Textbox textReady 0 0
+setmarker world id.TextboxBackground visible 0 0
+op land guide pin visible
+# 虚影已有精确描边，旧菱形会盖住一格建筑的箭头。
+op equal noGhost projection 0
+op land diamond guide noGhost
+setmarker world id.Pinglocation diamond 0 0
+setmarker minimap id.Pinglocation guide 0 0
+setmarker world id.Line.Pinglocation guide 0 0
+jump next equal visible 0
+op mul width side 0.233
+op mul width width panelScale
+op sub x0 x width
+op add x1 x width
+op mul height side 0.068
+op sub y1 y height
+op mul height side 0.178
+op sub y0 y height
+op add textY y0 y1
+op mul textY textY 0.5
+setmarker posi id.TextboxBackground 0 x0 y0
+setmarker posi id.TextboxBackground 1 x0 y1
+setmarker posi id.TextboxBackground 2 x1 y1
+setmarker posi id.TextboxBackground 3 x1 y0
+select panel equal overBox 1 %253c4afa %131b28ed
+setmarker color id.TextboxBackground panel 0 0
+setmarker pos id.Textbox x textY 0
+select subtitle equal english 1 0.030 0.042
+op mul font side subtitle
+setmarker fontSize id.Textbox font 0 0
+jump next equal guide 0
+setmarker pos id.Pinglocation x.Ping y.Ping 0
+setmarker radius id.Pinglocation 5.5 0 0
+setmarker stroke id.Pinglocation 1.2 0 0
+setmarker pos id.Line.Pinglocation x y 0
+setmarker posi id.Line.Pinglocation 1 x.Ping y.Ping
+setmarker stroke id.Line.Pinglocation thickness 0 0
+next:
+wait 0
+jump frame always 0 0
+
+bridge:
+jump absent equal ready 0
+set connected 1
+absent:
+jump clearIdle equal opening 0
+cutscene stop 0 0 0 0
+set opening 0
+set connected 1
+clearIdle:
+jump waitIdle equal ready 0
+clear:
+set ready 0
+set visible 0
+set i id
+cleanup:
+setmarker remove i 0 0 0
+op add i i 1
+jump cleanup lessThanEq i id.Border
+waitIdle:
+wait 0.066
+jump frame always 0 0

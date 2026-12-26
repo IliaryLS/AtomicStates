@@ -1,0 +1,108 @@
+# B 与 E 的读数只跟随本机玩家。E 试航先查全队现有潮痕，避免重读和连按重复放船。
+setrate 128
+set localMode -1
+loop:
+jump reset notEqual localMode @client
+getblock building button 128 120
+sensor knob button @type
+sensor pressed button @enabled
+fetch unitCount count @sharded 0 @dp-wake
+jump display equal @client 1
+jump display notEqual knob @switch
+jump display equal pressed 0
+control enabled button 0 0 0 0
+jump display greaterThan count 0
+jump display strictEqual @dp-wake null
+# 在 20×20 的潮界装配区以南下水，避免试航船把组装厂卡成红色占用。
+getblock floor sea 120 89
+jump display notEqual sea @deep-water
+getblock block gate 120 89
+jump display notEqual gate @air
+spawn @dp-wake 120 89 270 @sharded ship true
+display:
+jump hide equal @clientUnit null
+sensor dead @clientUnit @dead
+jump hide equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+jump inventory greaterThanEq x 285
+jump hide lessThan x 104
+jump hide greaterThan x 157
+jump hide lessThan y 86
+jump hide greaterThan y 143
+jump refresh equal visible 1
+jump hide equal visible 2
+set visible 1
+makemarker text 12300000 128 117 true
+setmarker labelFlags 12300000 1 1 0
+setmarker minimap 12300000 0 0 0
+setmarker drawLayer 12300000 118 0 0
+setmarker fontSize 12300000 1 0 0
+refresh:
+jump active greaterThan count 0
+print "[#8abcd1]试航[]  ·  按开关放下潮痕"
+jump flush always 0 0
+active:
+fetch unit boat @sharded 0 @dp-wake
+sensor bx boat @x
+sensor by boat @y
+op floor bx bx 0
+op floor by by 0
+print "[#8abcd1]潮痕在航[]  ("
+print bx
+print ", "
+print by
+print ")"
+flush:
+setmarker flushText 12300000 0 0 0
+jump pause always 0 0
+inventory:
+jump hide greaterThan x 335
+jump hide lessThan y 112
+jump hide greaterThan y 141
+jump sample equal visible 2
+jump hide equal visible 1
+set visible 2
+makemarker text 12300001 298 134.5 true
+makemarker text 12300002 319 134.5 true
+set id 12300001
+style:
+setmarker labelFlags id 1 1 0
+setmarker minimap id 0 0 0
+setmarker drawLayer id 118 0 0
+setmarker fontSize id 1 0 0
+op add id id 1
+jump style lessThanEq id 12300002
+sample:
+getblock building anchor 298 131
+getblock building vault 317 131
+sensor copper anchor @copper
+sensor lead anchor @lead
+print "[#ffad73]待发[]   铜 "
+print copper
+print "   铅 "
+print lead
+setmarker flushText 12300001 0 0 0
+sensor copper vault @copper
+sensor lead vault @lead
+sensor ops vault @dp-entangle-operator
+print "[#cb9aff]已收[]   铜 "
+print copper
+print "   铅 "
+print lead
+print "   算子 "
+print ops
+setmarker flushText 12300002 0 0 0
+jump pause always 0 0
+reset:
+set localMode @client
+set visible 1
+hide:
+jump pause equal visible 0
+set visible 0
+setmarker remove 12300000 0 0 0
+setmarker remove 12300001 0 0 0
+setmarker remove 12300002 0 0 0
+pause:
+wait 0.12
+jump loop always 0 0

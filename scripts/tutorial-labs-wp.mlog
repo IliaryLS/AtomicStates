@@ -1,0 +1,100 @@
+# 桥头以北的两个实验室。只读取设备和箱内存量，不改库存。
+setrate 120
+op mul base @thisy @mapw
+op add base base @thisx
+op mul base base 4
+op add base base 10000000
+op add top base 1
+op add bottom base 2
+op add tip base 3
+set localMode -1
+poll:
+jump reset notEqual localMode @client
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+op sub dy y 201
+op abs dy dy 0
+jump absent greaterThan dy 12
+select room lessThan x 248 196 300
+op sub dx x room
+op abs dx dx 0
+jump absent greaterThan dx 16
+jump sample equal visible room
+set visible room
+makemarker text base room 208.8 true
+jump east equal room 300
+makemarker text top 190.5 206.7 true
+makemarker text bottom 190.5 195.2 true
+makemarker text tip 201 201 true
+print "[#eac34f]03A[]   辐照台"
+setmarker flushText base 0 0 0
+print "选用  [#83d981]多诺莉安增速[]"
+setmarker flushText bottom 0 0 0
+jump style always 0 0
+east:
+makemarker text top 306.5 207.7 true
+makemarker text bottom 306.5 193.9 true
+makemarker text tip 294 193.9 true
+print "[#8abcd1]03B[]   原子嬗变室"
+setmarker flushText base 0 0 0
+print "[#ffb6c1]浓缩钍[]   +   [#c3c6de]铅[]"
+setmarker flushText tip 0 0 0
+style:
+set id base
+loop:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 120 0 0
+setmarker fontSize id 1 0 0
+setmarker labelFlags id 1 1 0
+op add id id 1
+jump loop lessThanEq id tip
+setmarker fontSize base 1.35 0 0
+sample:
+jump products equal visible 300
+getblock building box 191 204
+sensor crystals box @dp-doralia
+print "[#eac34f]多诺晶[]  "
+print crystals
+setmarker flushText top 0 0 0
+getblock block wall 195 201
+jump aim notEqual wall @surge-wall
+getblock building bore 191 201
+sensor eff bore @efficiency
+jump idle lessThanEq eff 0
+print "[#eac34f]辐照中[]"
+jump show always 0 0
+idle:
+print "检查汽路与朝向"
+jump show always 0 0
+aim:
+print "红点放 [#eac34f]巨浪合金墙[]"
+show:
+setmarker flushText tip 0 0 0
+jump next always 0 0
+products:
+getblock building storeA 306 204
+getblock building storeB 306 196
+sensor es storeA @dp-einsteinium
+sensor ti storeB @titanium
+print "[#8abcd1]銰[]  "
+print es
+setmarker flushText top 0 0 0
+print "[#9aafff]钛[]  "
+print ti
+setmarker flushText bottom 0 0 0
+jump next always 0 0
+absent:
+jump next equal visible 0
+reset:
+set localMode @client
+set visible 0
+setmarker remove base 0 0 0
+setmarker remove top 0 0 0
+setmarker remove bottom 0 0 0
+setmarker remove tip 0 0 0
+next:
+wait 0.25
+jump poll always 0 0

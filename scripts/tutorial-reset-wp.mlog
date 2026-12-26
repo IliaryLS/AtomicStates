@@ -1,0 +1,324 @@
+# 分区维护台。左至右为申请开关、cell1、此世处、维护世处、确认开关。
+# cell1[0] 单调请求号；[1] 待处理/忙/完成/有占位；[2..4,6] 修复次数、锚点及边长。
+setrate 160
+op sub leftX @thisx 2
+op add rightX @thisx 2
+op add signY @thisy 2
+op mul id @thisy @mapw
+op add id id @thisx
+op mul id id 3
+op add id id 13000000
+op add ghost id 1
+op add note id 2
+set mode -1
+
+loop:
+jump init notEqual mode @client
+jump client equal @client 1
+getblock building ask leftX @thisy
+getblock building ok rightX @thisy
+sensor aType ask @type
+sensor bType ok @type
+sensor aOn ask @enabled
+sensor bOn ok @enabled
+jump broken notEqual aType @switch
+jump broken notEqual bType @switch
+jump broken equal cell1 null
+read result cell1 1
+jump reconnect notEqual first ask
+jump reconnect notEqual second ok
+jump working equal stage 3
+jump busy equal result 1
+jump armed equal stage 1
+jump armed equal stage 2
+jump expired greaterThanEq @tick until
+jump idle always 0 0
+expired:
+set stage 0
+idle:
+# 同时按两个开关或单按确认不能通过。第一次确认必须是一次独立操作。
+jump cancel equal bOn 1
+jump share equal aOn 0
+set stage 1
+op add until @tick 480
+jump share always 0 0
+armed:
+jump cancel equal aOn 0
+jump countdown equal stage 2
+jump cancel greaterThanEq @tick until
+jump share equal bOn 0
+set stage 2
+op add until @tick 300
+jump share always 0 0
+countdown:
+jump cancel equal bOn 0
+jump share lessThan @tick until
+read serial cell1 0
+op add serial serial 1
+write 0 cell1 1
+write serial cell1 0
+busy:
+set stage 3
+op add until @tick 600
+jump release always 0 0
+working:
+jump done greaterThanEq result 2
+jump fault greaterThanEq @tick until
+jump release always 0 0
+done:
+select stage equal result 2 4 5
+op add until @tick 240
+jump release always 0 0
+fault:
+set stage 7
+op add until @tick 240
+jump release always 0 0
+broken:
+set first null
+set second null
+jump fault always 0 0
+reconnect:
+set first ask
+set second ok
+jump busy equal result 1
+set stage 0
+jump release always 0 0
+cancel:
+set stage 6
+op add until @tick 120
+release:
+set resetLamps 0
+jump right notEqual aType @switch
+jump right equal aOn 0
+control enabled ask 0 0 0 0
+set resetLamps 1
+right:
+jump released notEqual bType @switch
+jump released equal bOn 0
+control enabled ok 0 0 0 0
+set resetLamps 1
+released:
+op add releaseNo releaseNo resetLamps
+
+share:
+# 数字末位为剩余秒数。空闲时只补发清除消息，倒计时中途加入可在半秒内读到提示。
+op mul status stage 10
+jump publish lessThan stage 1
+jump publish greaterThan stage 2
+op sub seconds until @tick
+op div seconds seconds 60
+op ceil seconds seconds 0
+op add status status seconds
+publish:
+# 把熄灯序号和状态合并同步，防止反复按错右侧时文字未变却没有熄灯通知。
+op mul packet releaseNo 100
+op add packet packet status
+jump announce notEqual packet prev
+jump maintenance lessThan @tick renew
+jump announce notEqual status 0
+jump maintenance greaterThan @tick quiet
+announce:
+set prev packet
+sync packet
+op add renew @tick 24
+jump maintenance equal stage 0
+op add quiet @tick 90
+
+maintenance:
+jump render equal cell1 null
+read repairs cell1 2
+jump pulse equal repairs recorded
+set recorded repairs
+# 将序号、占地和修复点合成一条同步消息，避免不同次修复的坐标串线。
+read gx cell1 3
+read gy cell1 4
+read span cell1 6
+jump render lessThan span 1
+op mod pulseId repairs 65536
+op mul pulseId pulseId 64
+op add pulseId pulseId span
+op mul pulseId pulseId @maph
+op add pulseId pulseId gy
+op mul pulseId pulseId @mapw
+op add pulseId pulseId gx
+op add resend @tick 48
+pulse:
+jump render greaterThan @tick resend
+sync pulseId
+jump render always 0 0
+
+client:
+# 普通开关未启用逐块同步。只在主机释放开关时校正本机灯态，不发配置包，不改内存。
+op mod status packet 100
+op idiv releaseNo packet 100
+jump render equal releaseNo lastRelease
+set lastRelease releaseNo
+jump lamps equal status 0
+jump render lessThan status 30
+lamps:
+getblock building ask leftX @thisy
+getblock building ok rightX @thisy
+sensor aType ask @type
+sensor bType ok @type
+jump rightLamp notEqual aType @switch
+control enabled ask 0 0 0 0
+rightLamp:
+jump render notEqual bType @switch
+control enabled ok 0 0 0 0
+
+render:
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor px @clientUnit @x
+sensor py @clientUnit @y
+op sub dx px @thisx
+op sub dy py @thisy
+op len distance dx dy
+select limit equal status 0 7 36
+jump noSign greaterThan distance limit
+jump refresh equal shown 1
+set shown 1
+set lastText -1
+makemarker text id @thisx signY true
+setmarker drawLayer id 120 0 0
+setmarker minimap id 0 0 0
+setmarker labelFlags id 1 1 0
+setmarker fontSize id 1 0 0
+refresh:
+jump animation equal status lastText
+set lastText status
+jump ready equal status 0
+jump confirm lessThan status 20
+jump warning lessThan status 30
+jump running equal status 30
+jump complete equal status 40
+jump conflict equal status 50
+jump cancelled equal status 60
+print "[#ffb379]维护台暂不可用 · 请检查两个开关和维护程序[]"
+jump flush always 0 0
+ready:
+print "[#8abcd1]维护台[]   左侧开关复位 · 拆除无返还"
+jump flush always 0 0
+confirm:
+op sub seconds status 10
+print "[#ffd37f]清空实验物料与教学位 · 保留其余自建[]\n"
+print seconds
+print " 秒内按右侧确认，关左侧取消"
+jump flush always 0 0
+warning:
+op sub seconds status 20
+print "[#ffb379]本区将在 "
+print seconds
+print " 秒后复位[]\n清空实验物料 · 再按任一开关取消"
+jump flush always 0 0
+running:
+print "[#ffd37f]正在复位本区设备[]"
+jump flush always 0 0
+complete:
+print "[#83dbca]本区已复位[]"
+jump flush always 0 0
+conflict:
+print "[#ffd37f]已跳过占位或混装货物，请检查后重试[]"
+jump flush always 0 0
+cancelled:
+print "[#8abcd1]复位已取消[]"
+flush:
+setmarker flushText id 0 0 0
+jump animation always 0 0
+noSign:
+jump animation equal shown 0
+setmarker remove id 0 0 0
+set shown 0
+
+animation:
+jump animate equal pulseId seen
+set seen pulseId
+op mod gx pulseId @mapw
+op idiv packed pulseId @mapw
+op mod gy packed @maph
+op idiv packed packed @maph
+op mod span packed 64
+jump animate lessThan span 1
+op mod odd span 2
+select bump equal odd 0 0.5 0
+op add mx gx bump
+op add my gy bump
+op sub dx px mx
+op sub dy py my
+op len range dx dy
+jump erase greaterThan range 22
+getblock block sprite gx gy
+jump erase equal sprite @air
+makemarker texture ghost mx my true
+setmarker texture ghost 0 sprite 0
+setmarker textureSize ghost span span 0
+setmarker drawLayer ghost 117 0 0
+setmarker minimap ghost 0 0 0
+op add captionY span 2
+op div captionY captionY 2
+op add captionY captionY my
+makemarker text note mx captionY true
+setmarker drawLayer note 119 0 0
+setmarker minimap note 0 0 0
+setmarker labelFlags note 1 1 0
+setmarker fontSize note 1 0 0
+jump regular equal heard 1
+print "[#83dbca]喻晓暮[]  等一下……维护系统还在运转。"
+set heard 1
+op add noteUntil @tick 180
+jump caption always 0 0
+regular:
+print "[#8abcd1]设施已重建[]"
+op add noteUntil @tick 90
+caption:
+setmarker flushText note 0 0 0
+op add finish @tick 54
+set active 1
+animate:
+jump delay equal active 0
+op sub dx px mx
+op sub dy py my
+op len range dx dy
+jump erase greaterThan range 22
+jump erase greaterThanEq @tick noteUntil
+jump delay equal active 2
+jump fadeDone greaterThanEq @tick finish
+op sub alpha finish @tick
+op div alpha alpha 60
+packcolor tint 0.48 0.9 1 alpha
+setmarker color ghost tint 0 0
+jump delay always 0 0
+fadeDone:
+setmarker remove ghost 0 0 0
+set active 2
+jump delay always 0 0
+init:
+set mode @client
+set first null
+set second null
+set shown 1
+set active 1
+set heard 0
+set lastRelease 0
+jump absent equal @client 1
+set releaseNo 0
+set stage 0
+set until 0
+set status 0
+set pulseId 0
+read recorded cell1 2
+absent:
+set seen pulseId
+jump erase equal shown 0
+setmarker remove id 0 0 0
+set shown 0
+erase:
+jump delay equal active 0
+setmarker remove ghost 0 0 0
+setmarker remove note 0 0 0
+set active 0
+delay:
+select interval equal active 1 0.033 0.12
+wait interval
+jump loop always 0 0
