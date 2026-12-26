@@ -112,7 +112,7 @@
       "shootStatus": "dp-skim-approach",
       "shootStatusDuration": 90,
       "chargeSound": "chargeLancer",
-      "shootSound": "shootMissileShort",
+      "shootSound": "dp-as-skim-release",
       "minShootVelocity": 1.65,
       "bullet": {
         "type": "BombBulletType",

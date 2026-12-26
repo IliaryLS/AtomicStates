@@ -52,7 +52,7 @@
   "shootCone": 0.25,
   "shootY": 19,
   "predictTarget": false,
-  "shootSound": "shootForeshadow",
+  "shootSound": "dp-as-canticle",
   "recoil": 0.8,
   "recoilTime": 35,
   "shake": 7,
