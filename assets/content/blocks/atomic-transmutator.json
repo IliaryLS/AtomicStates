@@ -56,73 +56,71 @@
   "craftTime": 300.0,
   "credit": "DP-原子物态",
   "size": 3.0,
+  "fullOverride": "dp-atomic-transmutator-full",
   "drawer": {
     "type": "DrawMulti",
+    "iconOverride": ["-full"],
     "drawers": [
       {
         "type": "DrawRegion",
-        "name": "dp-atomic-transmutator-bottom"
+        "suffix": "-bottom",
+        "drawPlan": false
       },
       {
-        "type": "DrawFade",
-        "suffix": "-inner",
-        "alpha": 1.0,
-        "scale": 9.0
+        "type": "DrawBlockParts",
+        "parts": [
+          {
+            "type": "RegionPart",
+            "suffix": "-plasma-0",
+            "outline": false,
+            "xScl": 0.72,
+            "yScl": 0.72,
+            "blending": "additive",
+            "progress": "warmup",
+            "color": "ffb6c100",
+            "colorTo": "ffb6c150",
+            "moves": [{"progress": "reload", "rot": -720}]
+          },
+          {
+            "type": "RegionPart",
+            "suffix": "-plasma-1",
+            "outline": false,
+            "xScl": 0.77,
+            "yScl": 0.77,
+            "blending": "additive",
+            "progress": "warmup",
+            "color": "8abcd100",
+            "colorTo": "8abcd158",
+            "moves": [{"progress": "reload", "rot": 1080}]
+          },
+          {
+            "type": "RegionPart",
+            "suffix": "-plasma-2",
+            "outline": false,
+            "xScl": 0.67,
+            "yScl": 0.67,
+            "blending": "additive",
+            "progress": "warmup",
+            "color": "8c7ea900",
+            "colorTo": "8c7ea930",
+            "moves": [{"progress": "reload", "rot": -1080}]
+          },
+          {
+            "type": "RegionPart",
+            "suffix": "-plasma-3",
+            "outline": false,
+            "xScl": 0.79,
+            "yScl": 0.79,
+            "blending": "additive",
+            "progress": "warmup",
+            "color": "8ca1e200",
+            "colorTo": "8ca1e237",
+            "moves": [{"progress": "reload", "rot": 720}]
+          }
+        ]
       },
       {
-        "type": "DrawGlowRegion",
-        "color": "ffb6c1ff",
-        "rotateSpeed": 2.0,
-        "alpha": 0.45,
-        "suffix": "-glow",
-        "layer": -1.0,
-        "glowScale": 5.0,
-        "glowIntensity": 0.2,
-        "rotate": true
-      },
-      {
-        "type": "DrawGlowRegion",
-        "color": "8abcd1ff",
-        "rotateSpeed": 3.1,
-        "alpha": 0.5,
-        "suffix": "-glow",
-        "layer": -1.0,
-        "glowScale": 5.0,
-        "glowIntensity": 0.2,
-        "rotate": true
-      },
-      {
-        "type": "DrawGlowRegion",
-        "color": "8c7ea9ff",
-        "rotateSpeed": 2.2,
-        "suffix": "-glow",
-        "alpha": 0.5,
-        "layer": -1.0,
-        "glowScale": 5.0,
-        "glowIntensity": 0.2,
-        "rotate": true
-      },
-      {
-        "type": "DrawGlowRegion",
-        "alpha": 0.5,
-        "color": "8ca1e2ff",
-        "glowScale": 5.0,
-        "glowIntensity": 0.2,
-        "layer": -1.0,
-        "rotateSpeed": 2.3,
-        "rotate": true
-      },
-      {
-        "type": "DrawGlowRegion",
-        "suffix": "-inner",
-        "alpha": 0.45,
-        "color": "ffffff99",
-        "glowScale": 12.0,
-        "glowIntensity": 0.45
-      },
-      {
-        "type": "DrawRegion",
-        "name": "dp-atomic-transmutator-top"
+        "type": "DrawDefault"
       }
     ]
   },
