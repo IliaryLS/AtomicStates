@@ -16,6 +16,9 @@
 #   - Protects cores, WPs, cells, switches, messages, illuminators, payload-routers
 #   - Local client preview QuadMarker (7001, layer=83) + border Lines (7002..7005, layer=85.5) + readout (7006, layer=87)
 setrate 1000
+# cell3 (13,11): exclusive 32-entry lane for delayed unit removal.
+set qBase 384
+set qNext 0
 
 # Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_c_init strictEqual switch1 null
@@ -184,59 +187,17 @@ set retTog 0
 jump L_toggle always 0 0
 L_tog_r0:
 
-# --- SERVER: 2. Scan HUB [万能擦除] button clicks (x=238..250, y=247.5..250.5) ---
+# The hub owns hit tests, including the modal keypad. Only the selected player toggles.
 L_btn_scan:
-set ti 0
-L_bt_l:
-jump L_slots greaterThanEq ti 10
-set tval 1
-jump L_btt_ok equal ti 0
-set tval 2
-jump L_btt_ok equal ti 1
-set tval 3
-jump L_btt_ok equal ti 2
-set tval 5
-jump L_btt_ok equal ti 3
-set tval 6
-jump L_btt_ok equal ti 4
-set tval 10
-jump L_btt_ok equal ti 5
-set tval 11
-jump L_btt_ok equal ti 6
-set tval 12
-jump L_btt_ok equal ti 7
-set tval 13
-jump L_btt_ok equal ti 8
-set tval 14
-L_btt_ok:
-fetch playerCount pc tval 0 0
-set pi 0
-L_bp_l:
-jump L_bt_n greaterThanEq pi pc
-fetch player pu tval pi 0
-jump L_bp_n strictEqual pu null
-sensor sh pu @shooting
-jump L_bp_n equal sh 0
-sensor sx pu @shootX
-sensor sy pu @shootY
-jump L_bp_n lessThan sx 240.8
-jump L_bp_n greaterThan sx 251.0
-jump L_bp_n lessThan sy 247.5
-jump L_bp_n greaterThan sy 250.5
-op sub dt @tick lastSwTick
-jump L_bp_n lessThan dt 14
-set lastSwTick @tick
-set togP pu
+read togP cell2 15
+jump L_slots strictEqual togP null
+jump L_slots strictEqual togP 0
+write null cell2 15
+sensor isDead togP @dead
+jump L_slots notEqual isDead 0
 set retTog 1
 jump L_toggle always 0 0
 L_tog_r1:
-L_bp_n:
-op add pi pi 1
-jump L_bp_l always 0 0
-L_bt_n:
-op add ti ti 1
-jump L_bt_l always 0 0
-
 # --- SERVER: 3. Process up to 4 armed eraser slots ---
 L_slots:
 set armedCount 0
@@ -542,8 +503,8 @@ jump L_eu_un lessThan ux uX0
 jump L_eu_un greaterThan ux uX1
 jump L_eu_un lessThan uy uY0
 jump L_eu_un greaterThan uy uY1
-status true @invincible cu 0
-setprop @health cu 0
+op add qRet @counter 1
+jump L_queue always 0 0
 L_eu_un:
 op add ui ui -1
 jump L_eu_u always 0 0
@@ -711,3 +672,6 @@ setmarker pos 7006 -100 -100 0
 L_sleep:
 wait 0
 jump L_poll always 0 0
+
+# Publish a unit ref before its due tick. Fall back to immediate removal when full.
+__QUEUE__

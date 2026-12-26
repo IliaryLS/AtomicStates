@@ -125,6 +125,21 @@ public class HarborMapBuilder extends ClientLauncher {
         return out.toString();
     }
 
+    // Keep readable labels in the sources. Only the Harbor programs use the
+    // game's compact numeric jumps here. Imported DP programs and RLE data
+    // retain their original encoding for subsequent map updates.
+    static void placeHarborWp(int x, int y, Team team, String code, List<LogicLink> links) {
+        code = stripComments(code);
+        // The parser can silently truncate an oversized processor before a jump target.
+        long lines = code.lines().filter(line -> !line.endsWith(":")).count();
+        if (lines > 1000) throw new IllegalArgumentException("WP at " + x + "," + y + " has " + lines + " instructions");
+        var statements = mindustry.logic.LAssembler.read(code, true);
+        if (statements.size != lines) throw new IllegalArgumentException("Unexpected WP length at " + x + "," + y
+            + ": " + lines + " lines, " + statements.size + " parsed");
+        String packed = mindustry.logic.LAssembler.write(statements);
+        placeWp(x, y, team, packed, links);
+    }
+
     static void placeWp(int x, int y, Team team, String code, List<LogicLink> links) {
         code = stripComments(code);
         Tile t = world.tile(x, y);
@@ -172,6 +187,10 @@ public class HarborMapBuilder extends ClientLauncher {
 
     static String readScript(String name) {
         return scriptsDir.child(name).readString("UTF-8");
+    }
+
+    static String withCleanup(String name, String cell) {
+        return readScript(name).replace("__QUEUE__", readScript("harbor-queue.mlog").replace("__CELL__", cell));
     }
 
     static String patchTeamRange(String code, int minT, int maxT, boolean patchMcvOffset) {
@@ -235,7 +254,7 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("description",
             "[#8abcd1]原子物态 · 避风港[]\n" +
             "多人蓝图研究与对抗演练。核心南侧为 DP 建筑展廊。\n" +
-            "[gray]支持准星点击面板及 Ping 文本直输数值/状态。[]" +
+            "[gray]准星点击操作，点数值打开键盘。[]" +
             (isWp ? "\n[accent]世处替换版[]" : ""));
         return tags;
     }
@@ -681,7 +700,7 @@ public class HarborMapBuilder extends ClientLauncher {
         String code = readScript("harbor-gallery-wp.mlog")
             .replace("__FOCUS__", focus).replace("__DETAILS__", details)
             .replace("__CAPTIONS__", signs).replace("__EXHIBITS__", restore);
-        placeWp(13, 3, Team.sharded, code, List.of(link("cell1", world.tile(9, 2))));
+        placeHarborWp(13, 3, Team.sharded, code, List.of(link("cell1", world.tile(9, 2))));
     }
 
     void buildWorld() {
@@ -839,6 +858,11 @@ public class HarborMapBuilder extends ClientLauncher {
             clearLinks.add(link("switch" + (clearLinks.size() + 1), world.tile(sx, sy)));
         }
 
+        // Eight clearing processors each own 32 (due tick, unit) pairs.
+        world.tile(13, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
+        LogicLink cleanup = link("cell1", world.tile(13, 11));
+        placeHarborWp(13, 12, Team.sharded, readScript("harbor-cleanup-wp.mlog"), List.of(cleanup));
+
         // 4. NW 4-Team PvP Arena (P1..P4 = Teams 2, 3, 5, 6)
         int[][] pvpBays = {
             {20, 356, 91, 427, 2},
@@ -854,8 +878,8 @@ public class HarborMapBuilder extends ClientLauncher {
             world.tile(cx, cy).setBlock(Blocks.coreFoundation, Team.get(tid), 0);
         }
         placeSwitch(173, 351, Team.sharded, false);
-        placeWp(6, 2, Team.sharded, readScript("harbor-pvp-wp.mlog"), List.of(
-            link("switch1", world.tile(173, 351))
+        placeHarborWp(6, 2, Team.sharded, withCleanup("harbor-pvp-wp.mlog", "cell1"), List.of(
+            link("switch1", world.tile(173, 351)), cleanup
         ));
 
         // 5. NE 4-Bay Private Isolated Blueprint Core Area (C1..C4 = Teams 10, 11, 12, 13)
@@ -868,7 +892,12 @@ public class HarborMapBuilder extends ClientLauncher {
         String[] coreCols = {"%6063d9", "%bf5c09", "%6818a3", "%3ab651"};
         // Public cell: eraser 0..5, gallery 6.
         world.tile(9, 2).setBlock(Blocks.worldCell, Team.sharded, 0);
-        String coreTpl = readScript("harbor-core-bay-wp.mlog");
+        // Columns 1..10 in the vault have the same relative links. The code is
+        // shared verbatim; @thisx identifies the hub, four PvP rooms, C1..4 or SE.
+        for (int slot = 1; slot <= 10; slot++) {
+            world.tile(slot, 11).setBlock(Blocks.worldCell, Team.sharded, 0);
+        }
+        String coreTpl = withCleanup("harbor-core-bay-wp.mlog", "cell2");
         for (int i = 0; i < coreBays.length; i++) {
             int[] cb = coreBays[i];
             int x0 = cb[0], y0 = cb[1], x1 = cb[2], y1 = cb[3];
@@ -905,7 +934,9 @@ public class HarborMapBuilder extends ClientLauncher {
                 .replace("__BAY_CX__", String.valueOf(cx))
                 .replace("__BAY_CY__", String.valueOf(cy))
                 .replace("__BAY_INIT_TIER__", String.valueOf(initTier));
-            placeWp(x0 + 4, y0 - 2, team, bayCode, List.of(
+            placeHarborWp(x0 + 4, y0 - 2, team, bayCode, List.of(
+                link("cell1", world.tile(6 + i, 11)),
+                link("cell2", world.tile(13, 11)),
                 link("illuminator1", tintLight.tile),
                 link("switch1", clrSw.tile)
             ));
@@ -1127,31 +1158,38 @@ public class HarborMapBuilder extends ClientLauncher {
         world.tile(3, 2).setBlock(Blocks.worldCell, Team.sharded, 0); // Ecology gate cell
         world.tile(7, 3).setBlock(Blocks.worldCell, Team.sharded, 0); // DPS ring buffer cell
 
-        placeWp(2, 2, Team.sharded, readScript("harbor-bay-clear-wp.mlog"), clearLinks);
-        placeWp(4, 2, Team.sharded, readScript("harbor-ui-hub-wp.mlog"), List.of(
+        clearLinks.add(cleanup);
+        placeHarborWp(2, 2, Team.sharded, withCleanup("harbor-bay-clear-wp.mlog", "cell1"), clearLinks);
+        placeHarborWp(4, 2, Team.sharded, readScript("harbor-public-wp.mlog"), List.of(
+            link("cell3", world.tile(1, 11)),
             link("illuminator1", hubAmbLight.tile),
             link("cell1", world.tile(3, 2)),
             link("switch1", swEcoBack.tile),
             link("switch2", swRestBack.tile),
             link("cell2", world.tile(9, 2))
         ));
-        placeWp(5, 2, Team.sharded, readScript("harbor-markers-wp.mlog"), List.of());
-        placeWp(7, 2, Team.sharded, readScript("harbor-range-wp.mlog"), List.of(
+        placeHarborWp(5, 2, Team.sharded, readScript("harbor-markers-wp.mlog"), List.of());
+        placeHarborWp(7, 2, Team.sharded, withCleanup("harbor-range-wp.mlog", "cell3"), List.of(
             link("switch1", rsw1.tile),
             link("switch2", rsw2.tile),
             link("switch3", rsw3.tile),
             link("switch4", rsw4.tile),
             link("router1", prTile),
-            link("cell1", world.tile(7, 3))
+            link("cell1", world.tile(7, 3)),
+            link("cell2", world.tile(10, 11)),
+            link("cell3", world.tile(13, 11))
         ));
-        placeWp(8, 2, Team.sharded, readScript("harbor-custom-target-wp.mlog"), List.of());
-        placeWp(10, 2, Team.sharded, readScript("harbor-eraser-wp.mlog"), List.of(
+        placeHarborWp(8, 2, Team.sharded, readScript("harbor-custom-target-wp.mlog"), List.of());
+        placeHarborWp(10, 2, Team.sharded, withCleanup("harbor-eraser-wp.mlog", "cell3"), List.of(
+            link("cell2", world.tile(1, 11)),
             link("cell1", world.tile(9, 2)),
-            link("switch1", swEraserBack.tile)
+            link("switch1", swEraserBack.tile),
+            link("cell3", world.tile(13, 11))
         ));
         buildShowcases(sceneLightLinks);
-        placeWp(11, 3, Team.sharded, readScript("harbor-lighting-wp.mlog"), sceneLightLinks);
-        placeWp(12, 3, Team.sharded, readScript("harbor-range-status-wp.mlog"), List.of(
+        placeHarborWp(11, 3, Team.sharded, readScript("harbor-lighting-wp.mlog"), sceneLightLinks);
+        placeHarborWp(12, 3, Team.sharded, readScript("harbor-range-status-wp.mlog"), List.of(
+            link("cell2", world.tile(10, 11)),
             link("cell1", world.tile(7, 3))
         ));
 
@@ -1169,7 +1207,7 @@ public class HarborMapBuilder extends ClientLauncher {
                 .replace("__Y1__", String.valueOf(pb[2]))
                 .replace("__BUSY_SLOT__", String.valueOf(pb[3]))
                 .replace("__KILL_SEEDS__", String.valueOf(pb[4]));
-            placeWp(pb[0], 2, Team.sharded, pCode, List.of(
+            placeHarborWp(pb[0], 2, Team.sharded, pCode, List.of(
                 link("cell1", world.tile(3, 2))
             ));
         }
@@ -1204,6 +1242,21 @@ public class HarborMapBuilder extends ClientLauncher {
         String scatheSrc = readScript("scathe-antimissile-wp.mlog");
         placeWp(4, 10, Team.sharded, patchTeamRange(scatheSrc, 1, 6, false), List.of());
         placeWp(5, 10, Team.sharded, patchTeamRange(scatheSrc, 10, 13, false), List.of());
+
+        String config = readScript("harbor-station.mlog");
+        String items = readScript("harbor-item.mlog");
+        String controller = readScript("harbor-ui-hub-wp.mlog").replace("__STATION__", config).replace("__ITEM__", items);
+        String view = readScript("harbor-console-view-wp.mlog").replace("__STATION__", config)
+            .replace("__ITEM__", items).replace("__COUNT_ITEM__", items.replace("L_", "L_count_"));
+        String keypad = readScript("harbor-keypad-wp.mlog");
+        for (int slot = 1; slot <= 10; slot++) {
+            var panel = List.of(link("cell1", world.tile(slot, 11)));
+            if (slot < 10) {
+                placeHarborWp(slot, 9, Team.sharded, view, panel);
+                placeHarborWp(slot, 13, Team.sharded, controller, panel);
+            }
+            placeHarborWp(slot, 14, Team.sharded, keypad, panel);
+        }
 
         // TWO MCV WPs
         String mcvSrc = readScript("mcv-core-wp.mlog");

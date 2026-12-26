@@ -1,0 +1,308 @@
+# Dedicated keypad for each console. All ten copies have identical code.
+# A private cell keeps the current request (1..9) and publishes the type last (0).
+# On confirmation the value is written to 7, then the type is negated. -99 cancels.
+setrate 1000
+op floor station @thisx 0
+op mul base station 50
+op add base base 16000
+set active 0
+set shown 0
+set rev 0
+set painted -1
+set repeatAt 0
+L_loop:
+jump L_render equal @client 1
+read request cell1 0
+jump L_inactive lessThanEq request 0
+jump L_poll equal active 1
+read pilot cell1 1
+read x cell1 2
+read y cell1 3
+read title cell1 5
+read initial cell1 4
+read maximum cell1 9
+read fallback cell1 6
+sensor team pilot @team
+sensor held pilot @shooting
+set active 1
+set n 0
+set dec 0
+set fresh 1
+set last @tick
+jump L_dirty always 0 0
+
+L_poll:
+sensor dead pilot @dead
+jump L_cancel notEqual dead 0
+sensor controller pilot @controlled
+jump L_cancel notEqual controller 2
+sensor ct pilot @team
+jump L_cancel notEqual ct team
+op sub age @tick last
+jump L_cancel greaterThan age 900
+sensor pressed pilot @shooting
+set was held
+set held pressed
+sensor xx pilot @shootX
+sensor yy pilot @shootY
+op sub dx xx x
+op sub dy y yy
+jump L_tick lessThan dx -16
+jump L_tick greaterThanEq dx 16
+jump L_tick lessThan dy -9
+jump L_tick greaterThanEq dy 8.75
+status false @status-disarmed pilot 0.2
+jump L_tick equal pressed 0
+jump L_tick equal was 1
+set last @tick
+op add col dx 16
+op idiv col col 8
+jump L_rows greaterThanEq dy -5.25
+jump L_cancel equal col 3
+jump L_tick always 0 0
+L_rows:
+effect placeBlock xx yy 0.7 %8abcd1
+op add row dy 5.25
+op idiv row row 3.5
+jump L_side equal col 3
+jump L_digit lessThan row 3
+jump L_point equal col 1
+jump L_max equal col 2
+set digit 0
+jump L_type always 0 0
+L_digit:
+op mul digit row -3
+op add digit digit 7
+op add digit digit col
+L_type:
+jump L_tick greaterThanEq dec 3
+jump L_tick greaterThanEq n 1000000000
+set fresh 0
+op mul n n 10
+op add n n digit
+jump L_dirty equal dec 0
+op add dec dec 1
+jump L_dirty always 0 0
+L_point:
+jump L_tick notEqual dec 0
+set fresh 0
+set dec 1
+jump L_dirty always 0 0
+L_side:
+jump L_back equal row 0
+jump L_clear equal row 1
+jump L_reset equal row 2
+jump L_cancel equal fresh 1
+op sub places dec 1
+op max places places 0
+op pow factor 10 places
+op div result n factor
+jump L_accept always 0 0
+L_clear:
+set fresh 0
+set dec 0
+set n 0
+jump L_dirty always 0 0
+L_back:
+jump L_clear equal fresh 1
+jump L_drop_dot equal dec 1
+op idiv n n 10
+jump L_dirty equal dec 0
+L_drop_dot:
+op sub dec dec 1
+jump L_dirty always 0 0
+L_reset:
+set result fallback
+jump L_accept always 0 0
+L_max:
+jump L_tick lessThanEq maximum 0
+set result maximum
+L_accept:
+write result cell1 7
+op mul reply request -1
+jump L_end always 0 0
+L_cancel:
+set reply -99
+L_end:
+write reply cell1 0
+L_inactive:
+jump L_tick equal active 0
+set active 0
+set pilot null
+L_dirty:
+op add rev rev 1
+# Repeat after the engine's per-variable sync interval for fast successive inputs.
+op add repeatAt @tick 6
+jump L_publish always 0 0
+L_tick:
+jump L_render lessThan @tick repeatAt
+op add repeatAt @tick 90
+L_publish:
+sync active
+jump L_stamp equal active 0
+sync title
+sync initial
+sync maximum
+sync x
+sync y
+sync fresh
+sync n
+sync dec
+L_stamp:
+sync rev
+
+L_render:
+jump L_sleep equal rev painted
+set painted rev
+jump L_display equal active shown
+set shown active
+jump L_open equal active 1
+set i 0
+L_remove:
+op add mid base i
+setmarker remove mid 1 0 0
+op add i i 1
+jump L_remove lessThan i 37
+jump L_sleep always 0 0
+
+L_open:
+# Screen, title strip and sixteen keys. Layers sit above the page under the keypad.
+set i -1
+L_mk:
+set fill %101721ff
+set w 25
+set h 11
+set ox x
+set oy y
+jump L_key_rect greaterThanEq i 0
+jump L_quad notEqual station 10
+# The range pad sits beside the controls instead of replacing a page.
+set w 16.2
+set h 9
+jump L_quad always 0 0
+L_key_rect:
+op mod col i 4
+op idiv row i 4
+op mul ox col 8
+op add ox ox x
+op sub ox ox 12
+op mul oy row -3.5
+op add oy oy y
+op add oy oy 3.5
+set w 3.83
+set h 1.60
+set fill %27364bff
+jump L_quad notEqual col 3
+set fill %443746ff
+jump L_quad notEqual row 3
+set fill %195043ff
+L_quad:
+op add mid base i
+op add mid mid 1
+op sub l ox w
+op add r ox w
+op sub b oy h
+op add t oy h
+makemarker quad mid 0 0 true
+setmarker posi mid 0 l b
+setmarker posi mid 1 r b
+setmarker posi mid 2 r t
+setmarker posi mid 3 l t
+setmarker color mid fill 0 0
+set layer 90.2
+jump L_layer greaterThanEq i 0
+set layer 90
+L_layer:
+setmarker drawLayer mid layer 0 0
+jump L_next lessThan i 0
+op add mid mid 16
+makemarker text mid ox oy true
+jump L_action equal col 3
+jump L_bottom equal row 3
+op mul key row -3
+op add key key 7
+op add key key col
+print key
+jump L_flush always 0 0
+L_action:
+jump L_del equal row 0
+jump L_clr equal row 1
+jump L_def equal row 2
+print "[#81efba] 确认"
+jump L_flush always 0 0
+L_del:
+print "[#ffb6c1] 退格"
+jump L_flush always 0 0
+L_clr:
+print "[#ffb6c1] 清空"
+jump L_flush always 0 0
+L_def:
+print "[#ffd37f] 默认"
+jump L_flush always 0 0
+L_bottom:
+jump L_zero equal col 0
+jump L_dec equal col 1
+jump L_nomax lessThanEq maximum 0
+print "[#ffd37f]最大"
+jump L_flush always 0 0
+L_nomax:
+print "[gray]—"
+jump L_flush always 0 0
+L_zero:
+print "0"
+jump L_flush always 0 0
+L_dec:
+print "."
+L_flush:
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.15 0 0
+setmarker drawLayer mid 91 0 0
+L_next:
+op add i i 1
+jump L_mk lessThan i 16
+op add mid base 33
+op add ty y 7
+op add tx x 12
+makemarker text mid tx ty true
+print "[#ffb6c1] 取消"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.1 0 0
+setmarker drawLayer mid 91 0 0
+op add display base 34
+op sub tx x 4
+makemarker text display tx ty true
+setmarker fontSize display 1.4 0 0
+setmarker drawLayer display 91 0 0
+L_display:
+jump L_sleep equal active 0
+print "[#8abcd1]"
+print title
+print "  [white]"
+jump L_entered equal fresh 0
+print "[gray]"
+jump L_show_max equal initial 1000000000
+print initial
+jump L_show always 0 0
+L_show_max:
+print "MAX"
+jump L_show always 0 0
+L_entered:
+op sub places dec 1
+op max places places 0
+op pow factor 10 places
+op idiv whole n factor
+print whole
+jump L_show equal dec 0
+print "."
+jump L_show equal dec 1
+op mod fraction n factor
+jump L_frac lessThan dec 3
+jump L_frac greaterThanEq fraction 10
+print "0"
+L_frac:
+print fraction
+L_show:
+setmarker flushText display 0 0 0
+L_sleep:
+wait 0
+jump L_loop always 0 0

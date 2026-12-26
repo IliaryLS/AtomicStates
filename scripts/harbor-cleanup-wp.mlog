@@ -1,0 +1,40 @@
+# Server-only removal after network snapshots can show the move to (446,446).
+# cell1 (13,11) is a 512-slot world cell. Each producer owns 32 pairs.
+# C1..C4 use bases 0,64,128,192. Public bays 256, PvP 320, eraser 384, range 448.
+# Even slots hold due ticks (zero means free), odd slots hold unit references.
+# Producers publish the due tick last. This consumer frees the due tick last.
+setrate 1000
+jump L_done equal @client 1
+L_wait:
+wait 0.05
+jump L_wait strictEqual cell1 null
+set slot 0
+L_check:
+read due cell1 slot
+jump L_next lessThanEq due 0
+jump L_next lessThan @tick due
+op add ref slot 1
+read victim cell1 ref
+jump L_release strictEqual victim null
+sensor dead victim @dead
+jump L_release equal dead 1
+# A pilot may take control during the delay. Leave pilots and unrelated
+# units elsewhere in the map alone, even if a saved reference went stale.
+sensor vx victim @x
+jump L_release lessThan vx 430
+sensor vy victim @y
+jump L_release lessThan vy 430
+sensor ctrl victim @controlled
+jump L_release equal ctrl 2
+setprop @x victim 446
+setprop @y victim 446
+setprop @health victim 0
+L_release:
+write null cell1 ref
+write 0 cell1 slot
+L_next:
+op add slot slot 2
+jump L_check lessThan slot 512
+jump L_wait always 0 0
+L_done:
+stop

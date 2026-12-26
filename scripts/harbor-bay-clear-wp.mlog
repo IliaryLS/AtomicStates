@@ -6,8 +6,12 @@
 #   switch7:          N Single Doralia Growth Observation Plot (instant reset)
 #   switch8:          N Activated Doralia Containment Bay (instant reset)
 # Runs on BOTH Server & Client (server-authoritative countdown + sync + local cursor tooltip).
+# Shared cleanup also removes non-player units inside the selected area.
 # DrawLayers: red quad=81, red borders=84, countdown text & cursor tooltip=87 (ALL below units/effects!).
 setrate 1000
+# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
+set qBase 256
+set qNext 0
 
 # Boot switch init runs on BOTH Server & Client (so clients never stay stuck ON!)
 set initIdx 0
@@ -209,7 +213,12 @@ op add y y 1
 jump L_gp_y always 0 0
 L_gp_seed:
 effect lightBlock 237.5 301.5 3 %54d67d
-jump L_sw_next always 0 0
+set x0 232
+set x1 243
+set y0 296
+set y1 307
+set unitPass 2
+jump L_clear_units always 0 0
 
 # N Doralia Containment Bay reset (instant reset)
 L_z7:
@@ -316,6 +325,37 @@ jump L_clear always 0 0
 
 # --- Shared Bay Clear Routine ---
 L_clear:
+# Sweep once before the long floor pass and again after factories are gone.
+set unitPass 0
+L_clear_units:
+op sub ux0 x0 0.5
+op sub uy0 y0 0.5
+op add ux1 x1 0.5
+op add uy1 y1 0.5
+set teamId 0
+L_units_team:
+fetch unitCount ui teamId 0 0
+L_units_next:
+op sub ui ui 1
+jump L_units_done lessThan ui 0
+fetch unit cu teamId ui 0
+jump L_units_next strictEqual cu null
+sensor ux cu @x
+jump L_units_next lessThan ux ux0
+jump L_units_next greaterThan ux ux1
+sensor uy cu @y
+jump L_units_next lessThan uy uy0
+jump L_units_next greaterThan uy uy1
+sensor controlled cu @controlled
+jump L_units_next equal controlled 2
+op add qRet @counter 1
+jump L_queue always 0 0
+jump L_units_next always 0 0
+L_units_done:
+op add teamId teamId 1
+jump L_units_team lessThanEq teamId 14
+jump L_sw_next equal unitPass 2
+jump L_seed_containment equal unitPass 1
 set y y0
 L_row:
 jump L_after_clear greaterThan y y1
@@ -358,6 +398,10 @@ op add y y 1
 jump L_row always 0 0
 
 L_after_clear:
+set unitPass 1
+jump L_clear_units always 0 0
+
+L_seed_containment:
 jump L_clr_ret notEqual mode 2
 jump L_clr_ret strictEqual @dp-activated-doralia null
 jump L_clr_ret strictEqual @dp-ore-doralia null
@@ -487,3 +531,6 @@ setmarker pos 6006 -100 -100 0
 L_sleep:
 wait 0
 jump L_poll always 0 0
+
+# Publish a unit ref before its due tick. Fall back to immediate removal when full.
+__QUEUE__

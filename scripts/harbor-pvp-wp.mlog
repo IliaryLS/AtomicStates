@@ -7,6 +7,9 @@
 #   - Toolbar Marker drawLayer = 87 (cleanly below flyingUnitLow=90 & effect=110)
 #   - Runs on BOTH Server & Client (no @client skip).
 setrate 1000
+# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
+set qBase 320
+set qNext 0
 
 # Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_ui_init strictEqual switch1 null
@@ -32,10 +35,9 @@ setmarker fontSize 4003 1.0 0 0
 setmarker drawLayer 4003 87 0 0
 
 set coreTier 1
-set lastUiTick 0
-set lastPingPx -999
-set lastPingPy -999
-set lastPingPt null
+set heldRebuild 0
+set heldReset 0
+set heldCycle 0
 set prevLocalTeam -1
 set lastTeamFxTick 0
 
@@ -90,6 +92,9 @@ L_srv_main:
 set reqRebuild 0
 set reqReset 0
 set reqCycle 0
+set pressRebuild 0
+set pressReset 0
+set pressCycle 0
 
 jump L_team_scan strictEqual switch1 null
 sensor s1 switch1 @enabled
@@ -101,7 +106,6 @@ effect placeBlock sx sy 1.5 %ffb6c1
 set reqReset 1
 
 L_team_scan:
-set seenPrevPing 0
 set ti 0
 L_t_loop:
 jump L_exec greaterThanEq ti 5
@@ -125,46 +129,7 @@ sensor px pu @x
 sensor py pu @y
 sensor pt pu @team
 
-# Ping core tier input on [切换核心规格] (106..118, 269.5..274.5): 1..3
-sensor ppx pu @pingX
-jump L_p_tb_clk strictEqual ppx null
-sensor ppy pu @pingY
-jump L_p_tb_clk lessThan ppx 106
-jump L_p_tb_clk greaterThan ppx 118
-jump L_p_tb_clk lessThan ppy 269.5
-jump L_p_tb_clk greaterThan ppy 274.5
-sensor ppt pu @pingText
-jump L_p_tb_clk strictEqual ppt null
-jump L_pp_new notEqual ppx lastPingPx
-jump L_pp_new notEqual ppy lastPingPy
-jump L_pp_same strictEqual ppt lastPingPt
-jump L_pp_new always 0 0
-L_pp_same:
-set seenPrevPing 1
-jump L_p_tb_clk always 0 0
-L_pp_new:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-set seenPrevPing 1
-jump L_pp_t0 strictEqual ppt "1"
-jump L_pp_t1 strictEqual ppt "2"
-jump L_pp_t2 strictEqual ppt "3"
-jump L_p_tb_clk always 0 0
-L_pp_t0:
-set coreTier 0
-jump L_pp_go always 0 0
-L_pp_t1:
-set coreTier 1
-jump L_pp_go always 0 0
-L_pp_t2:
-set coreTier 2
-L_pp_go:
-set reqRebuild 1
-effect placeBlock 112 272 1.4 %ffd37f
-
 # Toolbar hover disarm & click detection (y=269.5..274.5, x=73..119)
-L_p_tb_clk:
 sensor sx pu @shootX
 sensor sy pu @shootY
 jump L_chk_zone lessThan sx 73
@@ -174,12 +139,12 @@ jump L_chk_zone greaterThan sy 274.5
 status false @status-disarmed pu 0.3
 sensor sh pu @shooting
 jump L_chk_zone equal sh 0
-op sub dt @tick lastUiTick
-jump L_chk_zone lessThan dt 14
+# Only trigger each shared action once until its button is released.
 op sub dx sx 80
 op abs dx dx 0
 jump L_u2 greaterThan dx 6.0
-set lastUiTick @tick
+set pressRebuild 1
+jump L_chk_zone equal heldRebuild 1
 set reqRebuild 1
 effect placeBlock 80 272 1.4 %8abcd1
 jump L_chk_zone always 0 0
@@ -187,7 +152,8 @@ L_u2:
 op sub dx sx 96
 op abs dx dx 0
 jump L_u3 greaterThan dx 6.5
-set lastUiTick @tick
+set pressReset 1
+jump L_chk_zone equal heldReset 1
 set reqReset 1
 effect placeBlock 96 272 1.4 %f25555
 jump L_chk_zone always 0 0
@@ -195,7 +161,8 @@ L_u3:
 op sub dx sx 112
 op abs dx dx 0
 jump L_chk_zone greaterThan dx 6.0
-set lastUiTick @tick
+set pressCycle 1
+jump L_chk_zone equal heldCycle 1
 set reqCycle 1
 effect placeBlock 112 272 1.4 %ffd37f
 
@@ -212,7 +179,7 @@ setprop @team pu @sharded
 jump L_p_next always 0 0
 
 L_chk_enter:
-# Wide inner hysteresis: require stepping 1 tile inside quadrant
+# Wide inner hysteresis: require a 1-tile margin inside the quadrant
 jump L_p_next lessThan px 21
 jump L_p_next greaterThan px 170
 jump L_p_next lessThan py 277
@@ -245,9 +212,9 @@ op add ti ti 1
 jump L_t_loop always 0 0
 
 L_exec:
-jump L_ex_go equal seenPrevPing 1
-set lastPingPt null
-L_ex_go:
+set heldRebuild pressRebuild
+set heldReset pressReset
+set heldCycle pressCycle
 jump L_chk_rst equal reqCycle 0
 op add coreTier coreTier 1
 op mod coreTier coreTier 3
@@ -267,16 +234,24 @@ jump L_kt_ok equal ti 2
 set tval 6
 L_kt_ok:
 fetch unitCount uc tval 0 0
-set ui 0
+op sub ui uc 1
 L_ku_u:
-jump L_ku_nt greaterThanEq ui uc
+jump L_ku_nt lessThan ui 0
 fetch unit cu tval ui 0
 jump L_ku_nu strictEqual cu null
 sensor ct cu @controlled
 jump L_ku_nu equal ct 2
-setprop @health cu 0
+# Red also operates the southeast target range. Reset only the NW arena.
+sensor ux cu @x
+jump L_ku_nu lessThan ux 14
+jump L_ku_nu greaterThan ux 177
+sensor uy cu @y
+jump L_ku_nu lessThan uy 270
+jump L_ku_nu greaterThan uy 433
+op add qRet @counter 1
+jump L_queue always 0 0
 L_ku_nu:
-op add ui ui 1
+op sub ui ui 1
 jump L_ku_u always 0 0
 L_ku_nt:
 op add ti ti 1
@@ -371,3 +346,6 @@ jump L_rf_q always 0 0
 L_sleep:
 wait 0
 jump L_poll always 0 0
+
+# Publish a unit ref before its due tick. Fall back to immediate removal when full.
+__QUEUE__

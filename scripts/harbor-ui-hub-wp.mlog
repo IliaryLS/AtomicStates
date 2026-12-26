@@ -1,1109 +1,378 @@
-# Atomic States Harbor v3.4 - HUB Holographic Marker UI Console, Ambient Light & Core Guardian (IDs 2000..2299)
-# Static frame (2000..2005), team chips (2080..2085), action buttons (2090..2094) & reticle (2095) owned by harbor-markers-wp.mlog.
-# Links:
-#   illuminator1: HUB ambient light controller
-#   cell1:        Ecology gate memory cell (slot 0 = 0/1)
-#   switch1:      Edge-triggered backup toggle for Doralia ecology gate
-#   switch2:      Edge-triggered backup restore for HUB plaza & S gallery frames
-#   cell2:        Shared eraserCell (slot 5 = armedCount, slot 6 = plaza restore serial)
-# Runs on BOTH Server & Client (server-authoritative state + sync + client local rules/reticle/UI).
-# Static frame (2000..2005) is owned by harbor-markers-wp.mlog (created on tick 0).
-# DrawLayers: backdrop=82, border=84, reticle=85.5, text/buttons=87 (ALL below flyingUnitLow=90 & effect=110).
+# Console server. Slot 0 is the keypad transaction, 10..12 belong to the private
+# guardian, 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
 setrate 1000
-
-# Initialize switches on BOTH Server & Client so switches always bounce back visually!
-jump L_s2_init strictEqual switch1 null
-control enabled switch1 0 0 0 0
-L_s2_init:
-jump L_c1_init strictEqual switch2 null
-control enabled switch2 0 0 0 0
-L_c1_init:
-jump L_init_vars equal @client 1
-jump L_init_vars strictEqual cell1 null
+jump L_start notEqual @client 1
+stop
+L_start:
+__STATION__
+set page 0
+set keep 0
+set lastUse @tick
+set nextFill 0
+set heldBy null
+set init 1
+write "建筑生命" cell1 60
+write "建筑伤害" cell1 61
+write "建造速度" cell1 62
+write "单位生命" cell1 63
+write "单位伤害" cell1 64
+write "造兵速度" cell1 65
+write "单位造价" cell1 66
+write "采矿速度" cell1 67
+write "太阳能" cell1 68
+write "阻力系数" cell1 69
+write "单位上限" cell1 70
+write "环境暗度 %" cell1 71
+set version 0
 write 0 cell1 0
-write 0 cell1 1
-write 0 cell1 2
-write 0 cell1 3
-write 0 cell1 4
-write 0 cell1 5
-
-L_init_vars:
-set ecoOn 0
-set purgeSeq 0
-set purgeBusy 0
-set lastPurgeShown -1
-set selTeam 0
-set p0 1.0
-set shardedBh 1000000000
-set p1 1.0
-set p2 5.0
-set p3 1.0
-set p4 1.0
-set p5 1.0
-set p6 1.0
-set p7 1.0
-set p8 1.0
-set p9 1.0
-set p10 64
-set lastUiTick 0
-set lastPingPx -999
-set lastPingPy -999
-set lastPingPt null
-set lastAmbCol -1
-set ambMode 0
-set ambPct 0
-set ambR 1
-set ambG 1
-set ambB 1
-set ambA 0
-set lastArmedShown -1
-set lastSyncKey 0
-set syncTick 0
-set prevP0 p0
-set prevShBh shardedBh
-set prevP1 p1
-set prevP2 p2
-set prevP3 p3
-set prevP4 p4
-set prevP5 p5
-set prevP6 p6
-set prevP7 p7
-set prevP8 p8
-set prevP9 p9
-set prevP10 p10
-set prevSelTeam selTeam
-set prevEcoOn ecoOn
-set prevAmbMode ambMode
-set prevAmbPct ambPct
-set prevAmbR ambR
-set prevAmbG ambG
-set prevAmbB ambB
-set prevAmbA ambA
-
-# Static row labels (2010..2020) — backdrop 2000..2005 owned by harbor-markers-wp.mlog
-set rIdx 0
-L_mk_labels:
-jump L_mk_amb_lbl greaterThanEq rIdx 11
-op div colIdx rIdx 6
-op floor colIdx colIdx 0
-op mod rowIdx rIdx 6
-op mul lx colIdx 24
-op add lx lx 208.5
-op mul ly rowIdx -2.2
-op add ly ly 262.6
-op add lid 2010 rIdx
-makemarker text lid lx ly true
-jump L_lbl0 equal rIdx 0
-jump L_lbl1 equal rIdx 1
-jump L_lbl2 equal rIdx 2
-jump L_lbl3 equal rIdx 3
-jump L_lbl4 equal rIdx 4
-jump L_lbl5 equal rIdx 5
-jump L_lbl6 equal rIdx 6
-jump L_lbl7 equal rIdx 7
-jump L_lbl8 equal rIdx 8
-jump L_lbl9 equal rIdx 9
-print "[#c0ceff]单位上限"
-jump L_lbl_f always 0 0
-L_lbl0:
-print "[acid]建筑生命"
-jump L_lbl_f always 0 0
-L_lbl1:
-print "[acid]建筑伤害"
-jump L_lbl_f always 0 0
-L_lbl2:
-print "[acid]建造速度"
-jump L_lbl_f always 0 0
-L_lbl3:
-print "[salmon]单位生命"
-jump L_lbl_f always 0 0
-L_lbl4:
-print "[salmon]单位伤害"
-jump L_lbl_f always 0 0
-L_lbl5:
-print "[salmon]单位产速"
-jump L_lbl_f always 0 0
-L_lbl6:
-print "[salmon]单位造价"
-jump L_lbl_f always 0 0
-L_lbl7:
-print "[salmon]采矿速率"
-jump L_lbl_f always 0 0
-L_lbl8:
-print "[violet]太阳能率"
-jump L_lbl_f always 0 0
-L_lbl9:
-print "[violet]阻力系数"
-L_lbl_f:
-setmarker flushText lid 0 0 0
-setmarker fontSize lid 1.1 0 0
-setmarker labelFlags lid 0 0 0
-setmarker drawLayer lid 87 0 0
-
-# Static [-] and [+] button markers (2030..2052)
-op add mx lx 7.5
-op add midM 2030 rIdx
-makemarker text midM mx ly true
-print "[#f25555]-"
-setmarker flushText midM 0 0 0
-setmarker fontSize midM 1.35 0 0
-setmarker drawLayer midM 87 0 0
-
-op add px lx 15.5
-op add midP 2042 rIdx
-makemarker text midP px ly true
-print "[#60dc8c]+"
-setmarker flushText midP 0 0 0
-setmarker fontSize midP 1.35 0 0
-setmarker drawLayer midP 87 0 0
-
-# Dynamic value marker (2060..2070)
-op add vx lx 11.5
-op add midV 2060 rIdx
-makemarker text midV vx ly true
-print "1"
-setmarker flushText midV 0 0 0
-setmarker fontSize midV 1.05 0 0
-setmarker drawLayer midV 87 0 0
-
-op add rIdx rIdx 1
-jump L_mk_labels always 0 0
-
-# Ambient light status text in Right Col Row 5 (2075) — fixed: reachable label!
-L_mk_amb_lbl:
-makemarker text 2075 239 251.6 true
-print "[#80e8ff]光影: 关"
-setmarker flushText 2075 0 0 0
-setmarker fontSize 2075 0.9 0 0
-setmarker drawLayer 2075 87 0 0
-
-set needRefresh 1
-set needApplyRules 1
-set needEcoSync 0
-set needRestore 0
-wait 0.1
-
-# ================= MAIN LOOP =================
-L_poll:
-# Client-side visual switch bounceback (control enabled is local-only!)
-jump L_srv_main notEqual @client 1
-jump L_c_sw2 strictEqual switch1 null
-sensor cs1 switch1 @enabled
-jump L_c_sw2 equal cs1 0
-control enabled switch1 0 0 0 0
-L_c_sw2:
-jump L_client_render strictEqual switch2 null
-sensor cs2 switch2 @enabled
-jump L_client_render equal cs2 0
-control enabled switch2 0 0 0 0
-jump L_client_render always 0 0
-
-L_srv_main:
-
-# --- SERVER: 0. Central Core (224,224) Instant Auto-Restore Guardian ---
-getblock block curCB 224 224
-getblock building curCBD 224 224
-jump L_core_chk_ok equal curCB @core-nucleus
-jump L_core_restore always 0 0
-L_core_chk_ok:
-jump L_core_restore strictEqual curCBD null
-sensor cbt curCBD @team
-jump L_amb_srv equal cbt 1
-L_core_restore:
-setblock block @core-nucleus 224 224 @sharded 0
-
-# --- SERVER: 1. Ambient Light Controller via illuminator1 ---
-L_amb_srv:
-jump L_chk_sw strictEqual illuminator1 null
-sensor ambCol illuminator1 @color
-jump L_chk_sw strictEqual ambCol lastAmbCol
-set lastAmbCol ambCol
-unpackcolor r g b a ambCol
-jump L_light_off lessThanEq a 0.02
-jump L_chk_white lessThan r 0.96
-jump L_chk_white lessThan g 0.96
-jump L_light_off greaterThanEq b 0.96
-L_chk_white:
-op sub da a 0.5
-op abs da da 0
-jump L_light_explicit greaterThanEq da 0.03
-op max lum r g
-op max lum lum b
-op sub inv 1 lum
-op mul darkA 0.92 inv
-op mul ar r 0.45
-op mul ag g 0.45
-op mul ab b 0.45
-set ambMode 1
-set ambR ar
-set ambG ag
-set ambB ab
-set ambA darkA
-op mul ambPct darkA 100
-op floor ambPct ambPct 0
-jump L_chk_sw always 0 0
-L_light_explicit:
-set ambMode 2
-set ambR r
-set ambG g
-set ambB b
-set ambA a
-op mul ambPct a 100
-op floor ambPct ambPct 0
-jump L_chk_sw always 0 0
-L_light_off:
-set ambMode 0
-set ambPct 0
-
-# --- SERVER: 2. Edge-triggered backup switches ---
-L_chk_sw:
-jump L_sw2 strictEqual switch1 null
-sensor s1 switch1 @enabled
-jump L_sw2 equal s1 0
-control enabled switch1 0 0 0 0
-op xor ecoOn ecoOn 1
-set needEcoSync 1
-L_sw2:
-jump L_scan_players strictEqual switch2 null
-sensor s2 switch2 @enabled
-jump L_scan_players equal s2 0
-control enabled switch2 0 0 0 0
-set needRestore 1
-
-# --- SERVER: 3. Scan players for Ping numeric input, hover disarm & UI clicks ---
-L_scan_players:
-set seenPrevPing 0
-set tval 1
-L_t_loop:
-jump L_do_actions greaterThan tval 14
-jump L_t_next equal tval 4
-jump L_t_next equal tval 7
-jump L_t_next equal tval 8
-jump L_t_next equal tval 9
-fetch playerCount pc tval 0 0
-set pi 0
-L_p_loop:
-jump L_t_next greaterThanEq pi pc
-fetch player pu tval pi 0
-jump L_p_next strictEqual pu null
-
-# Check Ping direct numeric input on HUB parameter rows (203..251, 250.5..263.8)
-sensor ppx pu @pingX
-jump L_p_hover strictEqual ppx null
-sensor ppy pu @pingY
-jump L_p_hover lessThan ppx 203
-jump L_p_hover greaterThan ppx 251
-jump L_p_hover lessThan ppy 250.5
-jump L_p_hover greaterThan ppy 263.8
-sensor ppt pu @pingText
-jump L_p_hover strictEqual ppt null
-jump L_p_newping notEqual ppx lastPingPx
-jump L_p_newping notEqual ppy lastPingPy
-jump L_p_sameping strictEqual ppt lastPingPt
-jump L_p_newping always 0 0
-L_p_sameping:
-set seenPrevPing 1
-jump L_p_hover always 0 0
-L_p_newping:
-set colHit 0
-jump L_pc_ok lessThan ppx 227.5
-set colHit 1
-L_pc_ok:
-op sub rowF 263.7 ppy
-op div rowF rowF 2.2
-op floor rowHit rowF 0
-jump L_p_hover lessThan rowHit 0
-jump L_p_hover greaterThan rowHit 5
-op mul idxHit colHit 6
-op add idxHit idxHit rowHit
-jump L_p_hover greaterThan idxHit 11
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-set seenPrevPing 1
-# Special shortcut: "max"/"MAX" on Sharded blockHealth
-jump L_pn_parse notEqual idxHit 0
-jump L_pn_parse notEqual selTeam 1
-jump L_p0_max strictEqual ppt "max"
-jump L_p0_max strictEqual ppt "MAX"
-jump L_pn_parse always 0 0
-L_p0_max:
-set shardedBh 1000000000
-set needApplyRules 1
-set needRefresh 1
-effect placeBlock ppx ppy 1.3 %ffd37f
-jump L_p_hover always 0 0
-L_pn_parse:
-sensor plen ppt @size
-set pval 0
-set hasDig 0
-set inFrac 0
-set fracMul 0.1
-set pi2 0
-L_pn_l:
-jump L_pn_done greaterThanEq pi2 plen
-read ch ppt pi2
-op add pi2 pi2 1
-jump L_pn_sp equal ch 32
-jump L_pn_dot equal ch 46
-jump L_pn_k equal ch 107
-jump L_pn_k equal ch 75
-jump L_p_hover lessThan ch 48
-jump L_p_hover greaterThan ch 57
-op sub dig ch 48
-set hasDig 1
-jump L_pn_frac equal inFrac 1
-op mul pval pval 10
-op add pval pval dig
-jump L_pn_l always 0 0
-L_pn_frac:
-op mul fd dig fracMul
-op add pval pval fd
-op mul fracMul fracMul 0.1
-jump L_pn_l always 0 0
-L_pn_k:
-jump L_p_hover equal hasDig 0
-op mul pval pval 1000
-jump L_pn_done always 0 0
-L_pn_dot:
-jump L_p_hover equal inFrac 1
-set inFrac 1
-jump L_pn_l always 0 0
-L_pn_sp:
-jump L_pn_l equal hasDig 0
-L_pn_done:
-jump L_p_hover equal hasDig 0
-effect placeBlock ppx ppy 1.3 %ffd37f
-jump L_pp_amb equal idxHit 11
-jump L_pp0 equal idxHit 0
-jump L_pp1 equal idxHit 1
-jump L_pp2 equal idxHit 2
-jump L_pp3 equal idxHit 3
-jump L_pp4 equal idxHit 4
-jump L_pp5 equal idxHit 5
-jump L_pp6 equal idxHit 6
-jump L_pp7 equal idxHit 7
-jump L_pp8 equal idxHit 8
-jump L_pp9 equal idxHit 9
-op floor p10 pval 0
-op max p10 p10 0
-op min p10 p10 500
-jump L_pp_done always 0 0
-L_pp_amb:
-op floor pA pval 0
-op max pA pA 0
-op min pA pA 95
-set ambPct pA
-jump L_ppa_off equal pA 0
-set ambMode 1
-set ambR 0.08
-set ambG 0.10
-set ambB 0.16
-op div ambA pA 100
-jump L_p_hover always 0 0
-L_ppa_off:
-set ambMode 0
-set ambA 0
-jump L_p_hover always 0 0
-L_pp0:
-jump L_pp0_sh equal selTeam 1
-op max p0 pval 0.1
-op min p0 p0 1000
-jump L_pp_done always 0 0
-L_pp0_sh:
-op max shardedBh pval 0.1
-op min shardedBh shardedBh 1000000000
-jump L_pp_done lessThan shardedBh 100000000
-set shardedBh 1000000000
-jump L_pp_done always 0 0
-L_pp1:
-op max p1 pval 0
-op min p1 p1 1000
-jump L_pp_done always 0 0
-L_pp2:
-op max p2 pval 0.1
-op min p2 p2 50
-jump L_pp_done always 0 0
-L_pp3:
-op max p3 pval 0.1
-op min p3 p3 1000
-jump L_pp_done always 0 0
-L_pp4:
-op max p4 pval 0
-op min p4 p4 1000
-jump L_pp_done always 0 0
-L_pp5:
-op max p5 pval 0.1
-op min p5 p5 50
-jump L_pp_done always 0 0
-L_pp6:
-op max p6 pval 0
-op min p6 p6 100
-jump L_pp_done always 0 0
-L_pp7:
-op max p7 pval 0.1
-op min p7 p7 100
-jump L_pp_done always 0 0
-L_pp8:
-op max p8 pval 0
-op min p8 p8 1000
-jump L_pp_done always 0 0
-L_pp9:
-op max p9 pval 0
-op min p9 p9 100
-L_pp_done:
-set needApplyRules 1
-set needRefresh 1
-
-L_p_hover:
-sensor sx pu @shootX
-sensor sy pu @shootY
-jump L_p_next lessThan sx 202
-jump L_p_next greaterThan sx 252
-jump L_p_next lessThan sy 246.5
-jump L_p_next greaterThan sy 269.5
-# Disarm player whenever cursor hovers console (prevents accidental shots while clicking!)
-status false @status-disarmed pu 0.3
-sensor sh pu @shooting
-jump L_p_next equal sh 0
-jump L_p_next lessThan sx 203
-jump L_p_next greaterThan sx 251
-jump L_p_next lessThan sy 247.5
-jump L_p_next greaterThan sy 268.5
-op sub dt @tick lastUiTick
-jump L_p_next lessThan dt 12
-set lastUiTick @tick
-
-# Public team selector, six 8-tile cells from x=203..251 (y=264.0..266.4)
-jump L_chk_grid lessThan sy 264.0
-jump L_chk_grid greaterThan sy 266.4
-set selTeam 0
-jump L_sel_done lessThan sx 211
-set selTeam 1
-jump L_sel_done lessThan sx 219
-set selTeam 2
-jump L_sel_done lessThan sx 227
-set selTeam 3
-jump L_sel_done lessThan sx 235
-set selTeam 5
-jump L_sel_done lessThan sx 243
-set selTeam 6
-L_sel_done:
-set needRefresh 1
-effect placeBlock sx sy 1.2 %8abcd1
-jump L_p_next always 0 0
-
-# Action Row (y=247.5..250.5): 5 buttons
-L_chk_grid:
-jump L_chk_params greaterThan sy 250.5
-jump L_act_purge greaterThan sx 212.8
-op xor ecoOn ecoOn 1
-set needEcoSync 1
-effect placeBlock 207.8 249.0 1.2 %7dff6e
-jump L_p_next always 0 0
-L_act_purge:
-jump L_act_rst greaterThan sx 222.2
-op add purgeSeq purgeSeq 1
-jump L_ap_fx strictEqual cell1 null
-write purgeSeq cell1 1
-L_ap_fx:
-set purgeBusy 1
-effect placeBlock 217.5 249.0 1.3 %54d67d
-jump L_p_next always 0 0
-L_act_rst:
-jump L_act_hub greaterThan sx 231.4
-set p0 1.0
-set shardedBh 1000000000
-set p1 1.0
-set p2 5.0
-set p3 1.0
-set p4 1.0
-set p5 1.0
-set p6 1.0
-set p7 1.0
-set p8 1.0
-set p9 1.0
-set p10 64
-set needApplyRules 1
-set needRefresh 1
-effect placeBlock 226.8 249.0 1.2 %ffd37f
-jump L_p_next always 0 0
-L_act_hub:
-jump L_act_erase greaterThan sx 240.8
-set needRestore 1
-effect placeBlock 236.0 249.0 1.2 %ffb6c1
-jump L_p_next always 0 0
-L_act_erase:
-# Eraser arm/disarm click handled by harbor-eraser-wp.mlog at x=240.8..251, y=247.5..250.5
-effect placeBlock 245.5 249.0 1.2 %80e8ff
-jump L_p_next always 0 0
-
-# 2-column Parameter Grid (y=250.5..263.8)
-L_chk_params:
-set colHit 0
-op sub relX sx 204
-jump L_col_ok lessThan sx 227.5
-set colHit 1
-op sub relX sx 228
-L_col_ok:
-op sub rowF 262.6 sy
-op add rowF rowF 1.1
-op div rowF rowF 2.2
-op floor rowHit rowF 0
-jump L_p_next lessThan rowHit 0
-jump L_p_next greaterThan rowHit 5
-op mul idxHit colHit 6
-op add idxHit idxHit rowHit
-jump L_p_next greaterThanEq idxHit 11
-
-# relX < 14 -> -1, 14..18 -> reset(2), > 18 -> +1
-set dir -1
-jump L_dir_ok lessThan relX 14
-set dir 2
-jump L_dir_ok lessThan relX 18
-set dir 1
-L_dir_ok:
-effect placeBlock sx sy 1.1 %8abcd1
-
-jump L_ap0 equal idxHit 0
-jump L_ap1 equal idxHit 1
-jump L_ap2 equal idxHit 2
-jump L_ap3 equal idxHit 3
-jump L_ap4 equal idxHit 4
-jump L_ap5 equal idxHit 5
-jump L_ap6 equal idxHit 6
-jump L_ap7 equal idxHit 7
-jump L_ap8 equal idxHit 8
-jump L_ap9 equal idxHit 9
-# idxHit == 10: unitCap
-jump L_ap10_r equal dir 2
-op mul dv dir 10
-op add p10 p10 dv
-op max p10 p10 0
-op min p10 p10 500
-jump L_ap_done always 0 0
-L_ap10_r:
-set p10 64
-jump L_ap_done always 0 0
-
-# Row 0: blockHealth — preserve Sharded MAX unless explicitly adjusting Sharded (selTeam==1) or reset!
-L_ap0:
-jump L_ap0_r equal dir 2
-jump L_ap0_sh equal selTeam 1
-# Public group and combat teams edit p0. Sharded retains its own MAX setting.
-op mul dv dir 0.1
-op add p0 p0 dv
-op max p0 p0 0.1
-op min p0 p0 50
-jump L_ap_done always 0 0
-L_ap0_sh:
-jump L_ap0_sh_up equal dir 1
-jump L_ap0_sh_dn lessThan shardedBh 100
-set shardedBh 50
-jump L_ap_done always 0 0
-L_ap0_sh_dn:
-op add shardedBh shardedBh -0.1
-op max shardedBh shardedBh 0.1
-jump L_ap_done always 0 0
-L_ap0_sh_up:
-jump L_ap0_sh_max greaterThanEq shardedBh 49.9
-op add shardedBh shardedBh 0.1
-jump L_ap_done always 0 0
-L_ap0_sh_max:
-set shardedBh 1000000000
-jump L_ap_done always 0 0
-L_ap0_r:
-jump L_ap0_r_sh equal selTeam 1
-set p0 1.0
-jump L_ap0_r_both equal selTeam 0
-jump L_ap_done always 0 0
-L_ap0_r_both:
-L_ap0_r_sh:
-set shardedBh 1000000000
-jump L_ap_done always 0 0
-
-L_ap1:
-jump L_ap1_r equal dir 2
-op mul dv dir 0.1
-op add p1 p1 dv
-op max p1 p1 0
-op min p1 p1 50
-jump L_ap_done always 0 0
-L_ap1_r:
-set p1 1.0
-jump L_ap_done always 0 0
-L_ap2:
-jump L_ap2_r equal dir 2
-op mul dv dir 0.5
-op add p2 p2 dv
-op max p2 p2 0.5
-op min p2 p2 50
-jump L_ap_done always 0 0
-L_ap2_r:
-set p2 5.0
-jump L_ap_done always 0 0
-L_ap3:
-jump L_ap3_r equal dir 2
-op mul dv dir 0.1
-op add p3 p3 dv
-op max p3 p3 0.1
-op min p3 p3 50
-jump L_ap_done always 0 0
-L_ap3_r:
-set p3 1.0
-jump L_ap_done always 0 0
-L_ap4:
-jump L_ap4_r equal dir 2
-op mul dv dir 0.1
-op add p4 p4 dv
-op max p4 p4 0
-op min p4 p4 50
-jump L_ap_done always 0 0
-L_ap4_r:
-set p4 1.0
-jump L_ap_done always 0 0
-L_ap5:
-jump L_ap5_r equal dir 2
-op mul dv dir 0.5
-op add p5 p5 dv
-op max p5 p5 0.1
-op min p5 p5 50
-jump L_ap_done always 0 0
-L_ap5_r:
-set p5 1.0
-jump L_ap_done always 0 0
-L_ap6:
-jump L_ap6_r equal dir 2
-op mul dv dir 0.5
-op add p6 p6 dv
-op max p6 p6 0
-op min p6 p6 50
-jump L_ap_done always 0 0
-L_ap6_r:
-set p6 1.0
-jump L_ap_done always 0 0
-L_ap7:
-jump L_ap7_r equal dir 2
-op mul dv dir 0.2
-op add p7 p7 dv
-op max p7 p7 0.2
-op min p7 p7 50
-jump L_ap_done always 0 0
-L_ap7_r:
-set p7 1.0
-jump L_ap_done always 0 0
-L_ap8:
-jump L_ap8_r equal dir 2
-op mul dv dir 0.5
-op add p8 p8 dv
-op max p8 p8 0
-op min p8 p8 50
-jump L_ap_done always 0 0
-L_ap8_r:
-set p8 1.0
-jump L_ap_done always 0 0
-L_ap9:
-jump L_ap9_r equal dir 2
-op mul dv dir 0.5
-op add p9 p9 dv
-op max p9 p9 0
-op min p9 p9 50
-jump L_ap_done always 0 0
-L_ap9_r:
-set p9 1.0
-L_ap_done:
-set needApplyRules 1
-set needRefresh 1
-
-L_p_next:
-op add pi pi 1
-jump L_p_loop always 0 0
-L_t_next:
-op add tval tval 1
-jump L_t_loop always 0 0
-
-# --- SERVER: 4. Execute Deferred Actions ---
-L_do_actions:
-jump L_da_go equal seenPrevPing 1
-set lastPingPt null
-L_da_go:
-jump L_chk_restore equal needEcoSync 0
-set needEcoSync 0
-set needRefresh 1
-jump L_chk_restore strictEqual cell1 null
-write ecoOn cell1 0
-
-L_chk_restore:
-jump L_chk_sync equal needRestore 0
-set needRestore 0
-# Let the terrain banks replay the actual harbor, not a plain square of paving.
-jump L_rh_done strictEqual cell2 null
-read restoreId cell2 6
-op add restoreId restoreId 1
-write restoreId cell2 6
-L_rh_done:
-set gi 0
-L_rg_loop:
-jump L_chk_sync greaterThanEq gi 8
-op div gc gi 4
-op floor gc gc 0
-op mod gr gi 4
-op mul gx0 gc 46
-op add gx0 gx0 182
-op add gx1 gx0 37
-op mul gy0 gr 38
-op add gy0 gy0 24
-op add gy1 gy0 31
-set x gx0
-L_rg_h:
-jump L_rg_v greaterThan x gx1
-setblock floor @dp-weathered-paving x gy0 @derelict 0
-setblock floor @dp-weathered-paving x gy1 @derelict 0
-op add x x 1
-jump L_rg_h always 0 0
-L_rg_v:
-set y gy0
-L_rg_vl:
-jump L_rg_n greaterThan y gy1
-setblock floor @dp-weathered-paving gx0 y @derelict 0
-setblock floor @dp-weathered-paving gx1 y @derelict 0
-op add y y 1
-jump L_rg_vl always 0 0
-L_rg_n:
-op add gi gi 1
-jump L_rg_loop always 0 0
-
-# --- SERVER: 5. Sync state variables (on change + slow heartbeat) ---
-L_chk_sync:
-set purgeBusy 0
-jump L_pb_done strictEqual cell1 null
-read b0 cell1 2
-read b1 cell1 3
-read b2 cell1 4
-read b3 cell1 5
-op add bSum b0 b1
-op add bSum bSum b2
-op add bSum bSum b3
-jump L_pb_done equal bSum 0
-set purgeBusy 1
-L_pb_done:
-op add syncTick syncTick 1
-jump L_client_render lessThan syncTick 15
-set syncTick 0
-sync p0
-sync shardedBh
-sync p1
-sync p2
-sync p3
-sync p4
-sync p5
-sync p6
-sync p7
-sync p8
-sync p9
-sync p10
-sync selTeam
-sync ecoOn
-sync purgeBusy
-sync ambMode
-sync ambPct
-sync ambR
-sync ambG
-sync ambB
-sync ambA
-
-# ================= CLIENT + SERVER RENDERING =================
-L_client_render:
-# Detect any synced value change
-jump L_det_amb notEqual p0 prevP0
-jump L_det_amb notEqual shardedBh prevShBh
-jump L_det_amb notEqual p1 prevP1
-jump L_det_amb notEqual p2 prevP2
-jump L_det_amb notEqual p3 prevP3
-jump L_det_amb notEqual p4 prevP4
-jump L_det_amb notEqual p5 prevP5
-jump L_det_amb notEqual p6 prevP6
-jump L_det_amb notEqual p7 prevP7
-jump L_det_amb notEqual p8 prevP8
-jump L_det_amb notEqual p9 prevP9
-jump L_det_amb notEqual p10 prevP10
-jump L_det_amb notEqual selTeam prevSelTeam
-jump L_det_amb notEqual ecoOn prevEcoOn
-jump L_det_amb_only always 0 0
-L_det_amb:
-set needApplyRules 1
-set needRefresh 1
-set prevP0 p0
-set prevShBh shardedBh
-set prevP1 p1
-set prevP2 p2
-set prevP3 p3
-set prevP4 p4
-set prevP5 p5
-set prevP6 p6
-set prevP7 p7
-set prevP8 p8
-set prevP9 p9
-set prevP10 p10
-set prevSelTeam selTeam
-set prevEcoOn ecoOn
-
-L_det_amb_only:
-jump L_apply_amb notEqual ambMode prevAmbMode
-jump L_apply_amb notEqual ambPct prevAmbPct
-jump L_apply_amb notEqual ambR prevAmbR
-jump L_apply_amb notEqual ambG prevAmbG
-jump L_apply_amb notEqual ambB prevAmbB
-jump L_apply_amb notEqual ambA prevAmbA
-jump L_chk_apply always 0 0
-L_apply_amb:
-set prevAmbMode ambMode
-set prevAmbPct ambPct
-set prevAmbR ambR
-set prevAmbG ambG
-set prevAmbB ambB
-set prevAmbA ambA
-jump L_amb_draw_off equal ambMode 0
-packcolor ambOut ambR ambG ambB ambA
-setrule lighting 1 0 0 0 0
-setrule ambientLight ambOut 0 0 0 0
-jump L_amb_txt_cust equal ambMode 2
-print "[#ffd37f]光影: "
-print ambPct
-print "%"
-setmarker flushText 2075 0 0 0
-jump L_chk_apply always 0 0
-L_amb_txt_cust:
-print "[#c0ceff]光影: 自定 "
-print ambPct
-print "%"
-setmarker flushText 2075 0 0 0
-jump L_chk_apply always 0 0
-L_amb_draw_off:
-setrule lighting 0 0 0 0 0
-print "[#80e8ff]光影: 关"
-setmarker flushText 2075 0 0 0
-
-L_chk_apply:
-jump L_chk_refresh equal needApplyRules 0
-set needApplyRules 0
-op mul tmp p0 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p0 tmp 10
-op mul tmp p1 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p1 tmp 10
-op mul tmp p2 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p2 tmp 10
-op mul tmp p3 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p3 tmp 10
-op mul tmp p4 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p4 tmp 10
-op mul tmp p5 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p5 tmp 10
-op mul tmp p6 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p6 tmp 10
-op mul tmp p7 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p7 tmp 10
-op mul tmp p8 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p8 tmp 10
-op mul tmp p9 10
-op add tmp tmp 0.5
-op floor tmp tmp 0
-op div p9 tmp 10
-
-setrule solarMultiplier p8 0 0 0 0
-setrule dragMultiplier p9 0 0 0 0
-setrule unitCap p10 0 0 0 0
-
-set tval 1
-L_ar_loop:
-# C1..C4 own their team rules. Only public and PvP teams are targeted here.
-jump L_chk_refresh greaterThan tval 6
-jump L_ar_next equal tval 4
-jump L_ar_apply equal selTeam 0
-jump L_ar_next notEqual tval selTeam
-L_ar_apply:
-# Sharded blockHealth uses dedicated shardedBh (default 1e9)!
-jump L_ar_bh_other notEqual tval 1
-setrule blockHealth shardedBh tval 0 0 0
-jump L_ar_rest always 0 0
-L_ar_bh_other:
-setrule blockHealth p0 tval 0 0 0
-L_ar_rest:
-setrule blockDamage p1 tval 0 0 0
-setrule buildSpeed p2 tval 0 0 0
-setrule unitHealth p3 tval 0 0 0
-setrule unitDamage p4 tval 0 0 0
-setrule unitBuildSpeed p5 tval 0 0 0
-setrule unitCost p6 tval 0 0 0
-setrule unitMineSpeed p7 tval 0 0 0
-L_ar_next:
-op add tval tval 1
-jump L_ar_loop always 0 0
-
-L_chk_refresh:
-# Update Doralia Purge button status from purgeBusy
-jump L_pb_chk equal purgeBusy lastPurgeShown
-set lastPurgeShown purgeBusy
-jump L_pb_on equal purgeBusy 1
-print "[#54d67d]清多诺矿"
-jump L_pb_f always 0 0
-L_pb_on:
-print "[#ffa048]清理中..."
-L_pb_f:
-setmarker flushText 2094 0 0 0
-
-L_pb_chk:
-# Update Universal Eraser button status from cell2 slot 5
-set armedCnt 0
-jump L_arm_chk strictEqual cell2 null
-read armedCnt cell2 5
-L_arm_chk:
-jump L_do_ref_chk equal armedCnt lastArmedShown
-set lastArmedShown armedCnt
-jump L_arm_on greaterThan armedCnt 0
-print "[#80e8ff]万能擦除(关)"
-jump L_arm_f always 0 0
-L_arm_on:
-print "[#ff7070]万能擦除(开)"
-L_arm_f:
-setmarker flushText 2093 0 0 0
-
-L_do_ref_chk:
-jump L_reticle equal needRefresh 0
-set needRefresh 0
-
-# Row 0 display reflects shardedBh MAX properly
-jump L_r0_all equal selTeam 0
-jump L_r0_sh equal selTeam 1
-print p0
-jump L_r0_f always 0 0
-L_r0_sh:
-jump L_r0_sh_max greaterThanEq shardedBh 100000000
-print shardedBh
-jump L_r0_f always 0 0
-L_r0_sh_max:
-print "[#ffd37f]MAX"
-jump L_r0_f always 0 0
-L_r0_all:
-jump L_r0_all_p0 lessThan shardedBh 100000000
-print p0
-print "/MAX"
-jump L_r0_f always 0 0
-L_r0_all_p0:
-print p0
-L_r0_f:
-setmarker flushText 2060 0 0 0
-
-print p1
-setmarker flushText 2061 0 0 0
-print p2
-setmarker flushText 2062 0 0 0
-print p3
-setmarker flushText 2063 0 0 0
-print p4
-setmarker flushText 2064 0 0 0
-print p5
-setmarker flushText 2065 0 0 0
-print p6
-setmarker flushText 2066 0 0 0
-print p7
-setmarker flushText 2067 0 0 0
-print p8
-setmarker flushText 2068 0 0 0
-print p9
-setmarker flushText 2069 0 0 0
-print p10
-setmarker flushText 2070 0 0 0
-
-jump L_eco_on equal ecoOn 1
-print "[#7dff6e]多诺生态:关"
-jump L_eco_f always 0 0
-L_eco_on:
-print "[#ff9a52]多诺生态:开"
-L_eco_f:
-setmarker flushText 2090 0 0 0
-
-jump L_tc0 equal selTeam 0
-print "[gray]公共组"
-jump L_tc0_f always 0 0
-L_tc0:
-print "[#8abcd1]>公共组<"
-L_tc0_f:
-setmarker flushText 2080 0 0 0
-
-jump L_tc1 equal selTeam 1
-print "[gray]黄1"
-jump L_tc1_f always 0 0
-L_tc1:
-print "[#ffd37f]>黄1<"
-L_tc1_f:
-setmarker flushText 2081 0 0 0
-
-jump L_tc2 equal selTeam 2
-print "[gray]红2"
-jump L_tc2_f always 0 0
-L_tc2:
-print "[#f25555]>红2<"
-L_tc2_f:
-setmarker flushText 2082 0 0 0
-
-jump L_tc3 equal selTeam 3
-print "[gray]紫3"
-jump L_tc3_f always 0 0
-L_tc3:
-print "[#a27ce5]>紫3<"
-L_tc3_f:
-setmarker flushText 2083 0 0 0
-
-jump L_tc5 equal selTeam 5
-print "[gray]蓝5"
-jump L_tc5_f always 0 0
-L_tc5:
-print "[#6c87fd]>蓝5<"
-L_tc5_f:
-setmarker flushText 2084 0 0 0
-
-jump L_tc6 equal selTeam 6
-print "[gray]瘤6"
-jump L_tc6_f always 0 0
-L_tc6:
-print "[#e05438]>瘤6<"
-L_tc6_f:
-setmarker flushText 2085 0 0 0
-
-# Local hover reticle driven by @clientUnit (smooth per-client, zero server chatter!)
-L_reticle:
-set hx -10
-set hy -10
-jump L_ret_set strictEqual @clientUnit null
-sensor csx @clientUnit @shootX
-sensor csy @clientUnit @shootY
-jump L_ret_set lessThan csx 203
-jump L_ret_set greaterThan csx 251
-jump L_ret_set lessThan csy 247.5
-jump L_ret_set greaterThan csy 268.5
-set hx csx
-set hy csy
-L_ret_set:
-setmarker pos 2095 hx hy 0
-
+L_defaults:
+write defaultHp cell1 40
+write 1 cell1 41
+write 5 cell1 42
+write 1 cell1 43
+write 1 cell1 44
+write 1 cell1 45
+write 1 cell1 46
+write 1 cell1 47
+write 1 cell1 48
+write 1 cell1 49
+write 64 cell1 50
+jump L_changed equal home 0
+jump L_changed equal init 1
+write 0 cell1 21
+write 4 cell1 20
+L_changed:
+set init 0
+op add version version 1
+write version cell1 31
+write page cell1 30
+write keep cell1 12
+L_wait:
 wait 0
-jump L_poll always 0 0
+L_poll:
+getblock building core cx cy
+jump L_no_core strictEqual core null
+sensor belongs core @team
+jump L_check_owner equal belongs team
+L_no_core:
+set core null
+L_check_owner:
+jump L_transaction equal privateBay 0
+read owner cell1 10
+read reset cell1 11
+jump L_transaction equal reset 0
+write 0 cell1 11
+write 0 cell1 0
+set page 0
+set keep 0
+set heldBy null
+jump L_defaults equal reset 1
+jump L_changed always 0 0
+
+# The keypad captures its opening player. Neither a neighbour nor a spectator can apply a reply.
+L_transaction:
+read key cell1 0
+jump L_release equal key 0
+set lastUse @tick
+jump L_refill greaterThan key 0
+write 0 cell1 0
+read heldBy cell1 1
+jump L_refill equal key -99
+sensor dead heldBy @dead
+jump L_refill notEqual dead 0
+sensor editingTeam heldBy @team
+jump L_refill notEqual editingTeam team
+jump L_reply equal privateBay 0
+jump L_refill notEqual heldBy owner
+L_reply:
+read value cell1 7
+op sub field -1 key
+jump L_limit lessThan field 12
+jump L_refill strictEqual core null
+jump L_refill notEqual core editedCore
+op sub itemIndex field 12
+op floor amount value 0
+set mode 0
+jump L_item always 0 0
+
+L_release:
+jump L_roster strictEqual heldBy null
+sensor holding heldBy @shooting
+jump L_unlock notEqual holding 1
+sensor gone heldBy @dead
+jump L_roster equal gone 0
+L_unlock:
+set heldBy null
+L_roster:
+fetch playerCount pilots team 0 0
+set pi 0
+L_players:
+jump L_idle greaterThanEq pi pilots
+fetch player pilot team pi 0
+op add pi pi 1
+jump L_players strictEqual pilot null
+jump L_aim equal privateBay 0
+jump L_players notEqual pilot owner
+L_aim:
+sensor sx pilot @shootX
+sensor sy pilot @shootY
+op sub dx sx x
+op sub dy sy y
+set hit 0
+jump L_bounds equal home 1
+op sub tx sx toggleX
+op abs tx tx 0
+jump L_stock_bar greaterThan tx 7
+op sub ty sy toggleY
+op abs ty ty 0
+jump L_stock_bar greaterThan ty 1.6
+set hit 1
+jump L_hover always 0 0
+L_stock_bar:
+jump L_bay_bounds equal privateBay 0
+op sub ty sy y0
+op add ty ty 2
+op abs ty ty 0
+jump L_bay_bounds greaterThan ty 2.4
+op sub tx sx x0
+set hit 2
+jump L_players lessThan tx 26
+jump L_hover lessThanEq tx 36
+set hit 3
+jump L_players lessThan tx 38
+jump L_hover lessThanEq tx 48
+set hit 4
+jump L_players lessThan tx 61.5
+jump L_players greaterThan tx 70.5
+jump L_hover always 0 0
+L_bay_bounds:
+jump L_players equal page 0
+L_bounds:
+jump L_players lessThan dx -25
+jump L_players greaterThanEq dx 25
+jump L_players lessThan dy -10.8
+jump L_players greaterThan dy 10.8
+L_hover:
+set lastUse @tick
+status false @status-disarmed pilot 0.2
+sensor sh pilot @shooting
+jump L_players notEqual sh 1
+jump L_players notEqual heldBy null
+set heldBy pilot
+jump L_toggle equal hit 1
+jump L_bulk equal hit 2
+jump L_keep equal hit 3
+jump L_stock_toggle equal hit 4
+jump L_header greaterThanEq dy 7.45
+jump L_footer lessThan dy -7.15
+jump L_fields equal page 1
+jump L_items equal page 2
+jump L_refill always 0 0
+L_idle:
+jump L_refill equal page 0
+op sub idle @tick lastUse
+jump L_refill lessThan idle 900
+jump L_close always 0 0
+L_header:
+jump L_close lessThan dx -8
+jump L_open lessThan dx 8
+set page 2
+jump L_changed always 0 0
+L_toggle:
+jump L_close notEqual page 0
+L_open:
+set page 1
+jump L_changed always 0 0
+L_stock_toggle:
+jump L_close equal page 2
+set page 2
+jump L_changed always 0 0
+L_close:
+set page 0
+jump L_changed always 0 0
+L_footer:
+jump L_public equal home 1
+jump L_bulk lessThan dx -12
+jump L_keep lessThan dx 0
+jump L_defaults lessThan dx 12
+jump L_close always 0 0
+L_public:
+set action 1
+jump L_dispatch lessThan dx -14.2
+set action 2
+jump L_dispatch lessThan dx -4.8
+jump L_defaults lessThan dx 4.4
+set action 3
+jump L_dispatch lessThan dx 13.8
+write pilot cell1 15
+jump L_wait always 0 0
+L_dispatch:
+write action cell1 20
+jump L_wait always 0 0
+
+# Rules occupy four rows per column. The third column is only present on the public console.
+L_fields:
+jump L_refill greaterThan dy 6.5
+jump L_refill lessThanEq dy -5.5
+op add column dx 24
+jump L_refill lessThan column 0
+jump L_refill greaterThanEq column 48
+op mod h column 16
+op idiv column column 16
+jump L_field_row equal home 1
+jump L_refill equal column 2
+L_field_row:
+op sub row 6.5 dy
+op idiv row row 3
+op mul field column 4
+op add field field row
+op add addr field 40
+read current cell1 addr
+jump L_size notEqual field 11
+read current cell1 24
+L_size:
+set limit 1000
+set lower 0.1
+set standard 1
+set step 0.1
+jump L_hp equal field 0
+jump L_no_min equal field 1
+jump L_construction equal field 2
+jump L_got equal field 3
+jump L_no_min equal field 4
+jump L_factory equal field 5
+set limit 100
+jump L_no_min equal field 6
+jump L_got equal field 7
+jump L_no_min equal field 9
+set limit 1000
+jump L_no_min equal field 8
+set step 10
+set standard 64
+set limit 10000
+jump L_no_min equal field 10
+set standard 0
+set limit 95
+set step 5
+jump L_no_min always 0 0
+L_hp:
+set limit 1000000000
+set standard defaultHp
+jump L_got always 0 0
+L_construction:
+set standard 5
+L_factory:
+set limit 50
+jump L_got always 0 0
+L_no_min:
+set lower 0
+L_got:
+jump L_minus lessThan h 4
+jump L_plus greaterThan h 12
+op add keyName field 60
+read title cell1 keyName
+jump L_key always 0 0
+L_minus:
+op sub value current step
+jump L_limit notEqual field 0
+jump L_limit lessThan current 1000000000
+set value 50
+jump L_limit always 0 0
+L_plus:
+op add value current step
+jump L_limit notEqual field 0
+jump L_limit lessThan current 50
+set value 1000000000
+L_limit:
+op min value value limit
+op max value value lower
+jump L_round lessThan field 10
+op floor value value 0
+jump L_store notEqual field 11
+write value cell1 21
+write 4 cell1 20
+jump L_changed always 0 0
+L_round:
+op mul value value 100
+op add value value 0.5
+op floor value value 0
+op div value value 100
+L_store:
+write value cell1 addr
+jump L_changed always 0 0
+
+# Icon clicks toggle one item. Quantity clicks enter a value, including zero.
+L_items:
+jump L_refill strictEqual core null
+jump L_refill lessThan dy -6.375
+op add column dx 25
+op mod h column 10
+op idiv column column 10
+op sub row 7.375 dy
+jump L_refill lessThan row 0
+op idiv row row 2.75
+op mul itemIndex row 5
+op add itemIndex itemIndex column
+set mode 1
+jump L_item always 0 0
+
+L_keep:
+op xor keep keep 1
+write keep cell1 12
+set nextFill 0
+L_refill:
+jump L_wait equal keep 0
+jump L_wait lessThan @tick nextFill
+jump L_wait strictEqual core null
+op add nextFill @tick 30
+set amount 999999
+set mode 3
+set itemIndex 0
+jump L_item always 0 0
+L_bulk:
+jump L_wait strictEqual core null
+sensor total core @totalItems
+set amount 999999
+jump L_bulk_start equal total 0
+set amount 0
+L_bulk_start:
+set keep 0
+set mode 2
+set itemIndex 0
+L_item:
+__ITEM__
+jump L_next_item strictEqual it null
+jump L_write notEqual mode 1
+sensor current core it
+jump L_quick lessThan h 3.55
+set editedCore core
+set title it
+set standard 0
+sensor limit core @itemCapacity
+op add field itemIndex 12
+jump L_key always 0 0
+L_quick:
+set amount 999999
+jump L_write equal current 0
+set amount 0
+L_write:
+setprop it core amount
+L_next_item:
+jump L_manual lessThan mode 2
+op add itemIndex itemIndex 1
+jump L_item lessThan itemIndex 25
+jump L_wait equal mode 3
+L_manual:
+set keep 0
+jump L_changed always 0 0
+L_key:
+write pilot cell1 1
+write x cell1 2
+write y cell1 3
+write current cell1 4
+write title cell1 5
+write standard cell1 6
+write limit cell1 9
+op add command field 1
+write command cell1 0
+jump L_wait always 0 0

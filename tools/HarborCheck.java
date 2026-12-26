@@ -6,12 +6,15 @@ import arc.util.Log;
 import arc.util.Time;
 import mindustry.content.Blocks;
 import mindustry.content.Items;
+import mindustry.content.StatusEffects;
 import mindustry.content.UnitTypes;
 import mindustry.core.*;
 import mindustry.game.MapObjectives.TextMarker;
+import mindustry.game.MapObjectives.TextureMarker;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
+import mindustry.gen.Unit;
 import mindustry.io.MapIO;
 import mindustry.logic.LVar;
 import mindustry.mod.Mods;
@@ -30,6 +33,7 @@ public final class HarborCheck implements ApplicationListener {
     private static Path scratch;
     private static int errors;
     private static String mode;
+    private static final int VIEW_BASE = 14000, KEYPAD_BASE = 16000;
     private static final float MAX_HEALTH = 1_000_000_000f;
 
     public static void main(String[] args) throws Exception {
@@ -99,6 +103,7 @@ public final class HarborCheck implements ApplicationListener {
         for (var b : Groups.build) {
             if (!(b instanceof LogicBuild l) || b.block != Blocks.worldProcessor) continue;
             processors++;
+            check(!l.code.contains("@ping"), "Unsupported input at " + b.tileX() + "," + b.tileY());
             check(l.executor.instructions.length > 0, "Empty world processor at " + b.tileX() + "," + b.tileY());
             var tokens = token.matcher(l.code.replaceAll("\"[^\"]*\"", ""));
             while (tokens.find()) {
@@ -106,26 +111,29 @@ public final class HarborCheck implements ApplicationListener {
                 check(value != null && value.obj() != null, "Unresolved token " + tokens.group());
             }
         }
-        check(processors == 48, "World processor count " + processors);
+        check(processors == 77, "World processor count " + processors);
         if (mode.isEmpty()) mode = map.plainName().contains("世处版") ? "wp" : "direct";
-        health("saved rules", MAX_HEALTH);
+        health("saved rules");
         int before = dpTiles();
         check(mode.equals("wp") && before == 0 || mode.equals("direct") && before > 0, "Unexpected static DP tile count " + before);
         if (mode.equals("direct")) exhibits();
         logic.play();
         Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
         tick(240);
-        health("startup", MAX_HEALTH);
+        health("startup");
         check(world.tile(224,224).block() == Blocks.coreNucleus && world.tile(224,224).team() == Team.sharded, "Missing hub core");
         System.out.printf("Harbor %s %s processors=%d DP tiles=%d -> %d%n", Version.buildString(), mode, processors, before, dpTiles());
         Player pilot = pilot("A");
         tick(30);
         gallery(pilot);
-        checkHub(pilot);
-        for (int i = 0; i < 4; i++) stock(pilot, i);
         var second = pilot("B");
+        checkHub(pilot, second);
+        for (int i = 0; i < 4; i++) stock(pilot, i);
         checkIsolation(pilot, second);
+        pvp(pilot, second);
+        checkSe(pilot, second);
         targetRange(pilot, second);
+        workshop(pilot);
         check(!state.gameOver && errors == 0, "Game over or errors logged: " + errors);
         System.out.printf("PASS %s ticks=%d markers=%d%n", mode, (long) state.tick, state.markers.size());
     }
@@ -155,34 +163,91 @@ public final class HarborCheck implements ApplicationListener {
         }
     }
 
+    // Drive only the player and the controlled unit. Let the game execute all UI logic.
+    private static void point(Player p, float x, float y, boolean held) {
+        p.unit().aimX = p.mouseX = x * 8;
+        p.unit().aimY = p.mouseY = y * 8;
+        p.unit().isShooting = p.shooting = held;
+    }
+
     private static void aim(Player p, float x, float y, boolean held, int frames) {
         for (int i = 0; i < frames; i++) {
-            p.unit().aimX = p.mouseX = x * 8;
-            p.unit().aimY = p.mouseY = y * 8;
-            p.unit().isShooting = p.shooting = held;
+            point(p, x, y, held);
             tick(1);
         }
     }
 
     private static void click(Player p, float x, float y) {
         aim(p, x, y, false, 3);
-        aim(p, x, y, true, 3);
+        aim(p, x, y, true, 4);
         aim(p, x, y, false, 18);
     }
 
-    private static void ping(Player p, float x, float y, String text) {
-        signal(p, x, y, text);
-        tick(20);
-        p.pingTime = 0;
-        p.pingText = null;
-        tick(16);
+    private static void together(Player a, float ax, float ay, Player b, float bx, float by) {
+        for (int frame = 0; frame < 25; frame++) {
+            boolean down = frame >= 3 && frame < 7;
+            point(a, ax, ay, down);
+            point(b, bx, by, down);
+            tick(1);
+        }
     }
 
-    private static void signal(Player p, float x, float y, String text) {
-        p.pingText = text;
-        p.pingTime = 100;
-        p.pingX = x * 8;
-        p.pingY = y * 8;
+    // Top to bottom: backspace <, clear C, default D, maximum M, accept =, cancel X.
+    private record Panel(float x, float y, int station) {
+        private static final String KEYS = "789<456C123D0.M=";
+
+        void press(Player p, float dx, float dy) { click(p, x + dx, y + dy); }
+        void page(int expected) {
+            int actual = cell(station, 11, 30);
+            check(actual == expected, "Station " + station + " page " + actual + " expected " + expected);
+            int base = VIEW_BASE + 150 * station;
+            check(state.markers.has(base) == (station == 1 || expected != 0), "Missing or stale station " + station);
+            if (expected == 0 && station == 1) {
+                check(state.markers.get(base + 10) instanceof TextureMarker logo && logo.texture.value != null,
+                    "Public welcome logo missing");
+            }
+            int slots = expected == 2 ? 25 : expected == 1 ? (station == 1 ? 12 : 8) : 0;
+            for (int i = 0; i < slots; i++) {
+                check(state.markers.get(base + 64 + i) instanceof TextMarker v && !v.text.isBlank(),
+                    "Station " + station + " missing value " + i);
+                if (expected == 2) check(state.markers.get(base + 11 + 2 * i) instanceof TextureMarker icon && icon.texture.value != null,
+                    "Station " + station + " missing item " + i);
+            }
+        }
+        void keyboard(boolean open) {
+            check((cell(station, 11, 0) > 0) == open, "Station " + station + " keyboard state expected open=" + open);
+            for (int i = 0; i < 16; i++) {
+                int id = KEYPAD_BASE + station * 50 + 17 + i;
+                var marker = state.markers.get(id);
+                if (!open) check(marker == null, "Stale key " + id);
+                else check(marker instanceof TextMarker m && !m.text.isBlank()
+                    && m.pos.x == (x + 8 * (i % 4) - 12) * 8 && m.pos.y == (y + 3.5f * (1 - i / 4)) * 8, "Invalid key " + id);
+            }
+        }
+        void field(Player p, int i) {
+            press(p, (i / 4 - 1) * 16, 5 - (i % 4) * 3);
+            keyboard(true);
+        }
+        void item(Player p, int i) {
+            press(p, (i % 5 - 2) * 10, 6 - (i / 5) * 2.75f);
+            keyboard(true);
+        }
+        void keys(Player p, String keys) {
+            for (char c : keys.toCharArray()) {
+                if (c == 'X') {
+                    press(p, 12, 7);
+                    continue;
+                }
+                int k = KEYS.indexOf(c);
+                check(k >= 0, "Unknown key " + c);
+                press(p, -12 + 8 * (k % 4), 3.5f * (1 - k / 4));
+            }
+        }
+        void set(Player p, int field, String value) {
+            field(p, field);
+            keys(p, value.equals("D") || value.equals("M") ? value : value + "=");
+            keyboard(false);
+        }
     }
 
     private static void move(Player p, int x, int y) {
@@ -194,7 +259,11 @@ public final class HarborCheck implements ApplicationListener {
     }
 
     private static int pulse(int index) {
-        var cell = (MemoryBuild)world.build(9, 2);
+        return cell(9, 2, index);
+    }
+
+    private static int cell(int x, int y, int index) {
+        var cell = (MemoryBuild)world.build(x, y);
         var key = new LVar("key");
         var value = new LVar("value");
         key.setnum(index);
@@ -239,7 +308,7 @@ public final class HarborCheck implements ApplicationListener {
         }
         local.objval = saved;
         click(p, 245, 249);
-        check(pulse(5) > 0, "Eraser not armed");
+        check(pulse(5) > 0 && cell(1, 11, 25) > 0, "Eraser not armed");
         click(p, 190, 181);
         click(p, 258, 181);
         check(exhibits().equals(before), "Exhibit erased");
@@ -282,9 +351,9 @@ public final class HarborCheck implements ApplicationListener {
         System.out.println("PASS 24 exhibits, 46 signs, protected wings, aisle and 6461 floor cells");
     }
 
-    private static void health(String stage, float isolated) {
+    private static void health(String stage) {
         for (int id : new int[]{1, 2, 3, 5, 6, 10, 11, 12, 13}) {
-            float expected = id >= 10 ? isolated : id == 1 ? MAX_HEALTH : 1;
+            float expected = id >= 10 || id == 1 ? MAX_HEALTH : 1;
             float actual = state.rules.blockHealth(Team.get(id));
             check(actual == expected, stage + " team " + id + " block health " + actual + " instead of " + expected);
         }
@@ -306,156 +375,396 @@ public final class HarborCheck implements ApplicationListener {
         }
     }
 
-    private static void checkHub(Player p) {
-        check(state.markers.get(2086) == null, "Old private-team selector still present");
+    private static void checkHub(Player p, Player other) {
+        var hub = new Panel(227, 258, 1);
+        var core = Team.sharded.core();
         defaults();
-        click(p, 223, 265); // Red only
-        ping(p, 215, 262.6f, "7.5");
-        for (int id : new int[]{1, 2, 3, 5, 6, 10, 11, 12, 13}) {
-            float expected = id == 2 ? 7.5f : id == 1 || id >= 10 ? MAX_HEALTH : 1;
-            rates(Team.get(id), expected, 1, 5, 1, 1, 1, 1, 1);
+        hub.page(0);
+        click(p, 208, 249);
+        check(cell(3, 2, 0) == 1 && cell(1, 11, 22) == 1, "Ecology toggle did not reach gate");
+        click(p, 208, 249);
+        check(cell(3, 2, 0) == 0, "Ecology toggle did not reset");
+        int serial = cell(3, 2, 1);
+        click(p, 217.5f, 249);
+        check(cell(3, 2, 1) == serial + 1 && cell(1, 11, 23) == 1, "Ore purge did not start");
+        hub.press(p, 0, 9);
+        hub.page(1);
+        hub.field(p, 0);
+        hub.keys(other, "8="); // Another pilot cannot type or submit the current entry.
+        hub.keyboard(true);
+        defaults();
+        aim(p, 215, 261.5f, true, 46); // A held 7 must contribute just one digit.
+        aim(p, 215, 261.5f, false, 18);
+        hub.keys(p, "1<.5=");
+        rates(Team.sharded, 7.5f, 1, 5, 1, 1, 1, 1, 1);
+        hub.field(p, 0);
+        hub.keys(p, "9X");
+        rates(Team.sharded, 7.5f, 1, 5, 1, 1, 1, 1, 1);
+        hub.set(p, 0, "M");
+        hub.set(p, 5, "8C3");
+        rates(Team.sharded, MAX_HEALTH, 1, 5, 1, 1, 3, 1, 1);
+        for (int id : new int[]{2, 3, 5, 6, 10, 11, 12, 13}) {
+            rates(Team.get(id), id >= 10 ? MAX_HEALTH : 1, 1, 5, 1, 1, 1, 1, 1);
         }
-        click(p, 207, 265); // Public group
-        ping(p, 215, 262.6f, "3");
-        ping(p, 215, 251.6f, "4");
-        rates(Team.sharded, MAX_HEALTH, 1, 5, 1, 1, 4, 1, 1);
-        for (int id : new int[]{2, 3, 5, 6}) rates(Team.get(id), 3, 1, 5, 1, 1, 4, 1, 1);
-        for (int id = 10; id <= 13; id++) rates(Team.get(id), MAX_HEALTH, 1, 5, 1, 1, 1, 1, 1);
+        hub.set(p, 8, "2");
+        hub.set(p, 9, "1.5");
+        hub.set(p, 10, "135");
+        hub.set(p, 11, "60");
+        check(state.rules.solarMultiplier == 2 && state.rules.dragMultiplier == 1.5f && state.rules.unitCap == 135
+            && state.rules.lighting && Math.abs(state.rules.ambientLight.a - 0.6f) < 0.01f, "Global controls failed");
         click(p, 227, 249);
         defaults();
-        System.out.println("PASS public and red controls, hub reset and private team isolation");
+        check(state.rules.solarMultiplier == 1 && state.rules.dragMultiplier == 1 && state.rules.unitCap == 64
+            && !state.rules.lighting, "Global reset failed");
+        hub.press(p, 16, 9);
+        hub.page(2);
+        hub.item(p, 0);
+        hub.keys(p, "123=");
+        check(core.items.get(Items.copper) == 123, "Public stock edit failed");
+        hub.press(p, -23, 6);
+        check(core.items.get(Items.copper) == 0, "Public stock quick clear failed");
+        hub.press(p, -23, 6);
+        check(core.items.get(Items.copper) == core.storageCapacity, "Public stock quick fill failed");
+        aim(other, 225, 219, false, 1);
+        aim(p, 224, 224, false, 960);
+        hub.page(0);
+        hub.press(p, -23, 6);
+        check(core.items.get(Items.copper) == core.storageCapacity, "Public panel did not time out");
+        check(cell(1, 11, 23) == 0, "Ore purge did not finish");
+        System.out.println("PASS public keypad, entry lock, global controls, inventory and timeout");
     }
 
-    private static void debug(Player p, Team team, int x, int y) {
-        click(p, x + 59, y + 73.5f);
-        int mid = 3000 + 100 * (team.id - 10);
-        check(state.markers.get(mid + 62) != null, "Debug panel not open");
+    private static void debug(Player p, Team team, Panel panel) {
+        panel.page(0);
+        panel.press(p, 23.5f, 20.5f);
+        panel.page(1);
         float[] expected = {MAX_HEALTH, 1, 5, 1, 1, 1, 1, 1};
         for (int i = 0; i < 8; i++) {
             float value = i + 2.5f;
-            ping(p, x + (i < 4 ? 25 : 53), y + 64 - i % 4 * 4, Float.toString(value));
-            check(state.markers.get(mid + 68 + i * 4) instanceof TextMarker m && m.text.contains(Float.toString(value)),
-                "Missing or stale debug value " + i);
+            panel.set(p, i, Float.toString(value));
             expected[i] = value;
             rates(team, expected);
         }
-        click(p, x + 53, y + 60);
+        panel.set(p, 5, "D");
         expected[5] = 1;
         rates(team, expected);
-        ping(p, x + 25, y + 64, "MAX");
+        panel.set(p, 0, "M");
         expected[0] = MAX_HEALTH;
         rates(team, expected);
-        click(p, x + 20, y + 64);
+        panel.press(p, -22, 5);
         expected[0] = 50;
         rates(team, expected);
-        click(p, x + 30, y + 64);
+        panel.press(p, -10, 5);
         expected[0] = MAX_HEALTH;
         rates(team, expected);
-        ping(p, x + 25, y + 56, "100");
-        ping(p, x + 53, y + 60, "100");
+        panel.set(p, 2, "100");
+        panel.set(p, 5, "100");
         expected[2] = expected[5] = 50;
         rates(team, expected);
         for (int i : new int[]{2, 5}) {
-            check(state.markers.get(mid + 68 + i * 4) instanceof TextMarker m && m.text.equals("50"), "Unclamped speed label");
+            int id = VIEW_BASE + 150 * panel.station + 64 + i;
+            check(state.markers.get(id) instanceof TextMarker m && m.text.equals("50"), "Unclamped speed label");
         }
-        click(p, x + 57, y + 68);
+        panel.press(p, 6, -9);
         defaults();
-        ping(p, x + 25, y + 64, "6");
-        ping(p, x + 53, y + 60, "3.5");
+        panel.set(p, 0, "6");
+        panel.set(p, 5, "3.5");
         rates(team, 6, 1, 5, 1, 1, 3.5f, 1, 1);
+        panel.press(p, 18, -9);
+    }
+
+    private static Unit cleanupTarget(Team team, int x, int y) {
+        Unit target = UnitTypes.dagger.spawn(team, x * 8, y * 8);
+        target.shield = 500;
+        target.apply(StatusEffects.invincible, 3000);
+        target.apply(StatusEffects.unmoving, 3000);
+        return target;
     }
 
     private static void stock(Player p, int idx) {
         int x = 276 + 80 * (idx % 2), y = 356 - 80 * (idx / 2);
-        int bar = y - 2, mid = 3000 + idx * 100;
+        int bar = y - 2;
         var team = Team.get(10 + idx);
+        var panel = new Panel(x + 35.5f, y + 53, 6 + idx);
         move(p, x + 19, y + 31);
         check(p.team() == team, "Private bay not claimed");
         defaults();
         var core = team.core();
         int cap = core.storageCapacity;
         var operator = content.item("dp-entangle-operator");
-        ping(p, x + 31, bar, "0");
+        if (core.items.total() > 0) click(p, x + 31, bar);
         check(core.items.total() == 0, "Failed to clear starting items");
         click(p, x + 31, bar);
         check(core.items.total() == 25 * cap && core.items.get(operator) == cap, "Fill missed DP items");
         click(p, x + 31, bar);
         check(core.items.total() == 0, "Clear failed");
         click(p, x + 66, bar);
-        check(state.markers.get(mid + 9) != null, "Stock drawer not open");
+        panel.page(2);
         for (int i = 0; i < 25; i++) {
-            check(state.markers.get(mid + 11 + i) != null && state.markers.get(mid + 36 + i) != null, "Missing stock cell " + i);
-            click(p, x + 13.5f + (i % 5) * 11, y + 19 - (i / 5) * 4);
+            panel.press(p, (i % 5 - 2) * 10 - 3, 6 - (i / 5) * 2.75f);
             check(core.items.total() == (i + 1) * cap, "Wrong item slot " + i);
         }
-        float itemX = x + 57.5f, itemY = y + 3;
-        aim(p, itemX, itemY, true, 36);
-        aim(p, itemX, itemY, false, 18);
+        aim(p, panel.x + 17, panel.y - 5, true, 36);
+        aim(p, panel.x + 17, panel.y - 5, false, 18);
         check(core.items.get(operator) == 0 && core.items.total() == 24 * cap, "Held click toggled repeatedly");
-        ping(p, itemX, itemY, "1.2k");
+        panel.item(p, 24);
+        panel.keys(p, "1200=");
         check(core.items.get(operator) == Math.min(1200, cap) && core.items.get(Items.copper) == cap, "Wrong item amount");
-        click(p, x + 43, bar);
+        panel.press(p, -6, -9);
         core.items.set(operator, 0);
         tick(70);
         check(core.items.get(operator) == cap, "Continuous fill missed DP");
-        ping(p, itemX, itemY, "6");
+        panel.item(p, 24);
+        panel.keys(p, "6=");
         tick(80);
         check(core.items.get(operator) == 6 && core.items.get(Items.copper) == cap, "Automatic fill still active");
-        click(p, x + 66, bar);
-        debug(p, team, x, y);
+        panel.press(p, 18, -9);
+        debug(p, team, panel);
+        var target = cleanupTarget(team, x + 35, y + 19);
+        aim(p, x + 55, bar, true, 5);
+        check(target.within(446 * 8, 446 * 8, 2 * 8) && !target.dead(), "Unit not moved before cleanup");
+        aim(p, x + 55, bar, false, 60);
+        check(target.dead() && !p.dead(), "Private cleanup missed unit or killed pilot");
+        if (idx == 0) {
+            var batch = new ArrayList<Unit>();
+            for (int i = 0; i < 35; i++) batch.add(cleanupTarget(team, x + 14 + i % 7 * 5, y + 9 + i / 7 * 4));
+            aim(p, x + 55, bar, true, 6);
+            check(batch.stream().filter(Unit::dead).count() == 3, "Full removal queue did not handle overflow");
+            aim(p, x + 55, bar, false, 70);
+            check(batch.stream().allMatch(Unit::dead) && !p.dead(), "Queued units survived cleanup");
+        }
         click(p, x + 43, bar);
         move(p, 235, 220);
-        check(p.team() == Team.sharded && state.markers.get(mid + 9) == null, "Private bay did not release");
+        check(p.team() == Team.sharded, "Private bay did not release");
         core.items.set(operator, 0);
         tick(60);
         check(core.items.get(operator) == 0, "Auto-refill still active after exit");
         defaults();
-        check(state.markers.get(mid + 62) == null && state.markers.get(mid + 96) == null, "Debug panel did not close");
+        panel.page(0);
         System.out.println("PASS C" + (1 + idx) + " cap=" + cap + " stock, refill, eight team rates, reset and release");
     }
 
-    private static void pair(Player a, Player b, float x, float y, String left, String right) {
-        signal(a, x, y, left);
-        signal(b, x + 80, y, right);
-        tick(20);
-        a.pingTime = b.pingTime = 0;
-        a.pingText = b.pingText = null;
-        tick(16);
+    // Execute C1 alone with client globals. Running a full tick here would also move the pilot on the server.
+    private static void clientEdges(Unit unit, boolean blocked) {
+        var guard = (LogicBuild)world.build(280, 354);
+        var client = logicVars.get("@client", true);
+        var local = logicVars.get("@clientUnit", true);
+        boolean object = client.isobj;
+        double flag = client.numval;
+        Object original = local.objval;
+        float x = unit.x, y = unit.y, vx = unit.vel.x, vy = unit.vel.y;
+        try {
+            client.isobj = false;
+            client.numval = 1;
+            local.objval = unit;
+            for (int side = 0; side < 4; side++) {
+                boolean horizontal = side < 2;
+                int normal = side % 2 == 0 ? 1 : -1;
+                float edge = (horizontal ? 276 : 356) + (normal > 0 ? 0 : 71);
+                float inside = edge + normal * 2;
+                float clamp = blocked ? edge - normal * 0.25f : inside;
+                for (int direction : new int[]{1, -1}) {
+                    float speed = direction * normal;
+                    unit.set((horizontal ? inside : 312) * 8, (horizontal ? 392 : inside) * 8);
+                    unit.vel.set(horizontal ? speed : 0.5f, horizontal ? 0.5f : speed);
+                    guard.updateTile();
+                    float expected = blocked && direction == 1 ? 0 : speed;
+                    check(unit.x == (horizontal ? clamp : 312) * 8 && unit.y == (horizontal ? 392 : clamp) * 8
+                        && unit.vel.x == (horizontal ? expected : 0.5f) && unit.vel.y == (horizontal ? 0.5f : expected),
+                        "C1 client edge " + side + " blocked=" + blocked + " direction=" + direction
+                        + " got " + unit.x / 8 + "," + unit.y / 8 + " velocity " + unit.vel);
+                }
+            }
+        } finally {
+            client.isobj = object;
+            client.numval = flag;
+            local.objval = original;
+            unit.set(x, y);
+            unit.vel.set(vx, vy);
+        }
     }
 
     private static void checkIsolation(Player a, Player b) {
         Team first = Team.get(10), second = Team.get(11);
+        clientEdges(b.unit(), false); // vacant
         move(a, 295, 384);
+        clientEdges(a.unit(), false); // owner
+        clientEdges(b.unit(), true);  // intruder
+        System.out.println("PASS C1 client guard on four edges, normal and tangent velocities");
         move(b, 375, 384);
         check(a.team() == first && b.team() == second, "Two pilots cannot claim adjacent bays");
-        click(a, 335, 429.5f);
-        click(b, 415, 429.5f);
-        pair(a, b, 301, 420, "4", "12");
-        pair(a, b, 329, 416, "2", "8");
-        ping(a, 381, 420, "44"); // Cannot change a neighbor's panel
-        rates(first, 4, 1, 5, 1, 1, 2, 1, 1);
-        rates(second, 12, 1, 5, 1, 1, 8, 1, 1);
-        click(a, 207, 265);
-        ping(a, 215, 251.6f, "3");
-        check(state.rules.unitBuildSpeed(Team.sharded) == 3, "Public speed did not change");
-        rates(first, 4, 1, 5, 1, 1, 2, 1, 1);
-        rates(second, 12, 1, 5, 1, 1, 8, 1, 1);
-        click(a, 227, 249);
-        click(a, 342, 354);
-        click(b, 422, 354);
-        signal(a, 333.5f, 359, "53");
-        signal(b, 369.5f, 375, "77");
-        tick(36);
+        together(a, 335, 429.5f, b, 415, 429.5f);
+        var left = new Panel(311.5f, 409, 6);
+        var right = new Panel(391.5f, 409, 7);
+        together(a, left.x, 411, b, right.x, 411);
+        left.keyboard(true);
+        right.keyboard(true);
+        together(a, left.x - 4, 405.5f, b, right.x - 4, 412.5f); // 2 and 8
+        together(a, left.x + 12, 402, b, right.x + 12, 402);
+        right.press(a, 6, 2); // No access to another bay.
+        rates(first, MAX_HEALTH, 1, 5, 1, 1, 2, 1, 1);
+        rates(second, MAX_HEALTH, 1, 5, 1, 1, 8, 1, 1);
+        together(a, left.x + 16, 418, b, right.x + 16, 418);
+        together(a, left.x + 20, 404, b, right.x - 20, 415);
+        together(a, left.x - 4, 409, b, right.x - 12, 412.5f); // 5 and 7
+        together(a, left.x + 12, 402, b, right.x + 12, 402);
         var operator = content.item("dp-entangle-operator");
-        check(first.core().items.get(operator) == 53 && second.core().items.get(operator) == 0, "DP item interference");
-        check(second.core().items.get(Items.copper) == 77 && first.core().items.get(Items.copper) == first.core().storageCapacity,
+        check(first.core().items.get(operator) == 5 && second.core().items.get(operator) == 0, "DP item interference");
+        check(second.core().items.get(Items.copper) == 7 && first.core().items.get(Items.copper) == first.core().storageCapacity,
             "Copper interference");
+        right.item(b, 0);
+        right.keys(b, "9"); // Depart before confirming. The next visitor must not inherit this entry.
         move(b, 230, 218);
-        rates(first, 4, 1, 5, 1, 1, 2, 1, 1);
+        right.keyboard(false);
+        right.page(0);
+        check(second.core().items.get(Items.copper) == 7, "Leaving confirmed an unfinished entry");
+        rates(first, MAX_HEALTH, 1, 5, 1, 1, 2, 1, 1);
         rates(second, MAX_HEALTH, 1, 5, 1, 1, 1, 1, 1);
         move(a, 211, 218);
         defaults();
-        System.out.println("PASS simultaneous C1/C2 rates and inventory, closed and occupied panel isolation");
+        System.out.println("PASS simultaneous C1/C2 rate and inventory entries, cross-bay ownership and release");
+    }
+
+    private static void pvp(Player a, Player b) {
+        int[] ids = {2, 3, 5, 6};
+        for (int i = 0; i < ids.length; i++) {
+            int x = 20 + 80 * (i % 2), y = 356 - 80 * (i / 2);
+            var team = Team.get(ids[i]);
+            var panel = new Panel(x + 35.5f, y + 53, 2 + i);
+            move(a, x + 26, y + 33);
+            check(a.team() == team && a.bestCore() == world.build(x + 35, y + 35), "PvP quadrant " + i);
+            click(a, x + 59, y + 73.5f);
+            panel.page(1);
+            panel.set(a, 0, "3.5");
+            panel.set(a, 5, "2");
+            for (int id : ids) {
+                rates(Team.get(id), id == team.id ? 3.5f : 1, 1, 5, 1, 1, id == team.id ? 2 : 1, 1, 1);
+            }
+            panel.press(a, 6, -9);
+            defaults();
+            panel.press(a, 16, 9);
+            panel.page(2);
+            panel.item(a, 24);
+            panel.keys(a, "16=");
+            check(team.core().items.get(content.item("dp-entangle-operator")) == 16, "PvP stock " + i);
+            panel.press(a, 18, -9);
+            move(a, 192, 320);
+            check(a.team() == Team.sharded, "Pilot stuck in PvP quadrant " + i);
+        }
+        move(a, 55, 316);
+        move(b, 135, 395);
+        aim(a, 112, 272, true, 45);
+        aim(a, 112, 272, false, 36);
+        for (int id : ids) check(Team.get(id).core().block == Blocks.coreNucleus, "Held tier switch repeated");
+        click(b, 112, 272);
+        for (int id : ids) check(Team.get(id).core().block == Blocks.coreShard, "Tier switch failed");
+        click(a, 112, 272);
+        var wall = world.tile(132, 310);
+        wall.setBlock(Blocks.copperWall, Team.get(6), 0);
+        var survivor = UnitTypes.dagger.spawn(Team.crux, 363 * 8, 125 * 8);
+        survivor.apply(StatusEffects.unmoving, 600);
+        var target = cleanupTarget(Team.crux, 46, 403);
+        click(a, 96, 272);
+        tick(350);
+        check(wall.block() == Blocks.air && target.dead() && !a.dead() && !b.dead() && !survivor.dead(), "PvP reset overflow or missed wall");
+        for (int id : ids) check(Team.get(id).core().block == Blocks.coreFoundation, "PvP core reset failed");
+        survivor.remove();
+        move(a, 224, 218);
+        move(b, 230, 220);
+        defaults();
+        System.out.println("PASS four PvP slots, team rules, inventories, core tier and arena reset");
+    }
+
+    private static void workshop(Player p) {
+        move(p, 61, 151);
+        var target = cleanupTarget(Team.sharded, 46, 132);
+        var wall = world.tile(52, 145);
+        wall.setBlock(Blocks.copperWall, Team.sharded, 0);
+        var button = world.build(93, 135);
+        button.configTapped();
+        tick(50);
+        click(p, 55, 141); // Cancel the countdown.
+        tick(950);
+        check(wall.block() == Blocks.copperWall && !target.dead(), "Workshop cancellation failed");
+        button.configTapped();
+        tick(1100);
+        check(wall.block() == Blocks.air && target.dead() && !p.dead(), "Workshop cleanup failed");
+        System.out.println("PASS B1 cleanup countdown, cancel and pilot protection");
+    }
+
+    private static void seText(int id, String text) {
+        var m = (TextMarker)state.markers.get(id);
+        check(m != null && m.text.contains(text), "SE " + id + " expected " + text + " found " + (m == null ? "-" : m.text));
+    }
+
+    private static void checkSe(Player p, Player other) {
+        var pad = new Panel(334, 140, 10);
+        float[][] controls = {{295.5f,143.1f},{295.5f,140.3f},{290,135},{301,135},{298.5f,114.6f},{298.5f,164.4f}};
+        String[] keys = {"17=", "2.37=", "2.75=", "12500=", "3=", "4="};
+        int[] labels = {5016,5025,5020,5021,5106,5128};
+        String[] values = {"17","2.4","2.75s","12.5k","3/4","4/6"};
+        for (int i = 0; i < controls.length; i++) {
+            click(p, controls[i][0], controls[i][1]);
+            pad.keyboard(true);
+            check(cell(10, 11, 0) == i + 1, "SE pad type " + i);
+            if (i == 0) {
+                pad.keys(other, "9=");
+                pad.keyboard(true);
+                seText(5016, "8");
+            }
+            pad.keys(p, keys[i]);
+            pad.keyboard(false);
+            seText(labels[i], values[i]);
+        }
+        click(p, 291, 143.1f);
+        seText(5016, "16");
+        click(p, 300, 143.1f);
+        seText(5016, "17");
+        click(p, 295.5f, 143.1f);
+        pad.keys(p, "9X");
+        seText(5016, "17");
+        click(p, 285, 135);
+        seText(5020, "2s");
+        click(p, 296, 135);
+        seText(5021, "20k");
+        click(p, 301, 135);
+        pad.keys(p, "10000000=");
+        seText(5021, "10M");
+        String[] names = "凋零 退火 同化 潜伏 回响 果因 芙蓉超速 共振 离弦 悬停解离 投弹减速 无敌 定身 电击 爆破".split(" ");
+        int count = 0;
+        for (int page = 4; page <= 6; page++) {
+            seText(5128, page + "/6");
+            for (int k = 0; k < 10 - page; k++) {
+                seText(5130 + k, names[count++]);
+                click(p, 287.5f + 11 * (k % 3), 161.4f - 3 * (k / 3));
+                seText(5130 + k, "●");
+            }
+            click(p, 312, 164.4f);
+        }
+        seText(5125, "(15)");
+        seText(5128, "1/6");
+        click(p, 307.5f, 166.9f);
+        seText(5125, "(0)");
+        click(p, 287.5f, 161.4f);
+        click(p, 307.5f, 166.9f);
+        aim(p, 298.5f, 161.4f, true, 45);
+        aim(p, 298.5f, 161.4f, false, 18);
+        seText(5125, "(2)");
+        click(p, 291, 153);
+        click(p, 309, 141.7f);
+        tick(30);
+        var target = Groups.unit.find(u -> u.team == Team.crux && u.within(368 * 8,132 * 8,24 * 8));
+        check(target != null && target.hasEffect(StatusEffects.overclock)
+            && target.hasEffect(content.statusEffect("dp-annealed")), "SE status stack failed");
+        var outside = UnitTypes.fortress.spawn(Team.crux, 375*8, 50*8);
+        var custom = UnitTypes.fortress.spawn(Team.get(14), 392*8, 46*8);
+        click(p, 306.5f, 153);
+        tick(140);
+        check(!outside.dead() && (custom.dead() || !custom.isAdded()) && (target.dead() || !target.isAdded()), "SE sweep bounds");
+        check(custom.within(446*8,446*8,16) && target.within(446*8,446*8,16), "SE killed a unit in place");
+        outside.remove();
+        seText(5125, "(0)");
+        System.out.println("PASS SE numeric keypad, presets, lock, 15 extra statuses, stack and safe removal");
     }
 
     private static void targetRange(Player a, Player b) {
@@ -493,6 +802,7 @@ public final class HarborCheck implements ApplicationListener {
         tick(90);
         check(wall.team() == team, "Target building did not convert");
         for (int i = 0; i < 3; i++) {
+            var target = cleanupTarget(team, 403, 60);
             var reactor = world.tile(388, 69);
             if (i == 2) reactor.setBlock(Blocks.air);
             if (i == 0) click(b, 351.5f, 80.5f);
@@ -501,7 +811,7 @@ public final class HarborCheck implements ApplicationListener {
             tick(120);
             check(team.core() == core && team.cores().size == 1 && a.unit() == pilot && b.unit() == other
                 && a.team() == team && b.team() == team && !a.dead() && !b.dead(), "Range reset lost core or pilots " + i);
-            check(wall.block() == Blocks.air, "Range clear missed test wall");
+            check(wall.block() == Blocks.air && target.dead(), "Range clear missed test wall or unit");
             if (i == 0) check(reactor.block() == Blocks.air && world.tile(368, 58).block() == Blocks.air, "Target clear failed");
             else check(reactor.block() == Blocks.thoriumReactor && reactor.team() == team && world.tile(368, 58).team() == team
                 && world.tile(384, 58).team() == team, "Target layout failed to reset " + i);
