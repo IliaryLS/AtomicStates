@@ -18,6 +18,8 @@ import mindustry.content.Fx;
 import mindustry.core.GameState;
 import mindustry.entities.abilities.SuppressionFieldAbility;
 import mindustry.entities.abilities.UnitSpawnAbility;
+import mindustry.entities.effect.MultiEffect;
+import mindustry.entities.effect.ParticleEffect;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
@@ -253,6 +255,83 @@ public class PlantagoRender extends ClientLauncher {
         Groups.unit.updatePhysics();
         Groups.effect.update();
         Groups.unit.update();
+    }
+
+    // Exercise the real falling, crash and timed expiry paths, including client-side atlas lookups.
+    static void petals() {
+        Groups.clear();
+        float w = 384, y = w*height/(2*width);
+        var bg = Color.valueOf("343743");
+        frame(w, bg);
+        renderer.enableEffects = true;
+        state.rules.fog = false;
+        state.rules.unitCap = 100;
+        Time.setDeltaProvider(() -> 1f);
+        Time.delta = 1f;
+        float[] centers = {26, 77, 139, 217, 321};
+        var expected = new Seq<mindustry.entities.Effect>();
+        for (int i = 0; i < centers.length; i++) {
+            var unit = ally("dp-" + ids[i], centers[i], y, 90);
+            // Show a carrier already in shield cooldown, so the shield break cannot hide the petals.
+            for (var a : unit.abilities) {
+                if (a instanceof mindustry.entities.abilities.ForceFieldAbility field)
+                    unit.shield = -field.cooldown * field.regen;
+            }
+            if (!(unit.type.deathExplosionEffect instanceof MultiEffect burst) ||
+                !unit.type.createWreck || unit.type.createScorch || unit.type.fallEngineEffect != Fx.none)
+                throw new AssertionError("Invalid crash for " + ids[i]);
+            checkPetal((ParticleEffect)unit.type.fallEffect);
+            int count = 0;
+            for (var layer : burst.effects) {
+                var petal = (ParticleEffect)layer;
+                checkPetal(petal);
+                expected.add(petal);
+                count += petal.particles;
+            }
+            System.out.println(ids[i] + " petals=" + count);
+        }
+        boolean capture = Boolean.getBoolean("plantago.frames");
+        int impact = -1;
+        for (int tick = 0; tick < 196; tick++) {
+            if (tick == 34) Groups.unit.each(Unit::kill);
+            if (tick >= 34) tickScene();
+            if (impact < 0 && Groups.unit.isEmpty()) {
+                impact = tick;
+                for (var petal : expected) {
+                    if (Groups.effect.count(e -> e.effect == petal) != 1)
+                        throw new AssertionError("Missing crash layer " + petal);
+                }
+            }
+            boolean still = impact >= 0 && tick == impact + 21;
+            if (capture || still) {
+                frame(w, bg);
+                drawScene();
+                if (still) save("petals", width, 448);
+                if (capture) save(String.format("petal-%03d", tick), width, height);
+            }
+        }
+        if (impact < 34 || Groups.effect.contains(e -> e.effect instanceof ParticleEffect p &&
+            p.region.startsWith("dp-plantago-petal")))
+            throw new AssertionError("Incomplete petal fade");
+        var bud = ally("dp-bulbil", w/2, y, 90);
+        var timer = (mindustry.gen.TimedKillc)bud;
+        timer.time(timer.lifetime()-1);
+        tickScene();
+        var retirement = (ParticleEffect)bud.type.deathExplosionEffect;
+        checkPetal(retirement);
+        if (bud.isAdded() || !Groups.effect.contains(e -> e.effect == retirement))
+            throw new AssertionError("Missing timed petal release");
+        for (int i = 0; i <= retirement.lifetime; i++) tickScene();
+        if (Groups.effect.contains(e -> e.effect == retirement))
+            throw new AssertionError("Bulbil petals did not expire");
+        System.out.println("PASS simultaneous crashes at tick " + impact + ", fade and Bulbil retirement");
+        Groups.clear();
+    }
+
+    static void checkPetal(ParticleEffect p) {
+        if (!p.region.startsWith("dp-plantago-petal") || !Core.atlas.has(p.region) ||
+            p.colorTo.a != 0 || p.spin == 0 || p.lightOpacity != 0 || p.lifetime > 90)
+            throw new AssertionError("Invalid petal " + p.region);
     }
 
     static void assembly() {
@@ -535,6 +614,7 @@ public class PlantagoRender extends ClientLauncher {
             flight(Team.crux, 180, "left");
             flight(Team.green, 0, "right");
             compare();
+            petals();
             support();
             bulbilRepair();
             assembly();

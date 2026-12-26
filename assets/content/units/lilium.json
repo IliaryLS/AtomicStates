@@ -6,6 +6,50 @@
   ],
   "alwaysUnlocked": true,
   "flying": true,
+  "createScorch": false,
+  "deathShake": 0.8,
+  "fallEngineEffect": "none",
+  "fallEffect": {
+    "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+    "particles": 1, "lifetime": 32,
+    "length": 9, "interp": "pow2Out",
+    "sizeFrom": 1.35, "sizeInterp": "pow2In",
+    "offset": 16, "spin": -3.4,
+    "colorFrom": "ffb6c1", "colorTo": "f590aa00", "colorInterp": "pow2In",
+    "lightOpacity": 0
+  },
+  "deathExplosionEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 6, "lifetime": 57,
+        "baseLength": 4, "length": 30, "interp": "pow2Out",
+        "sizeFrom": 2.6, "sizeInterp": "pow2In",
+        "offset": -43, "spin": 3.3,
+        "colorFrom": "ffb6c1", "colorTo": "f57b9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+        "particles": 5, "lifetime": 48,
+        "baseLength": 3, "length": 24, "randLength": false, "interp": "pow2Out",
+        "sizeFrom": 1.75, "sizeInterp": "pow2In",
+        "offset": 76, "spin": -4.6,
+        "colorFrom": "fff4ce", "colorTo": "ffd18500", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 3, "lifetime": 63,
+        "baseLength": 3, "length": 21, "interp": "pow2Out",
+        "sizeFrom": 1.55, "sizeInterp": "pow2In",
+        "offset": 167, "spin": -1.75,
+        "colorFrom": "fff4ed", "colorTo": "ffb6c100", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      }
+    ]
+  },
   "canAttack": false,
   "isEnemy": false,
   "defaultCommand": "move",

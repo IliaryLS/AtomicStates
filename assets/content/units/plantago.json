@@ -1,6 +1,41 @@
 {
   "hideDetails": false,
   "flying": true,
+  "createScorch": false,
+  "deathShake": 0.5,
+  "fallEngineEffect": "none",
+  "fallEffect": {
+    "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+    "particles": 1, "lifetime": 32,
+    "length": 7, "interp": "pow2Out",
+    "sizeFrom": 1, "sizeInterp": "pow2In",
+    "offset": 16, "spin": -3.4,
+    "colorFrom": "ffb6c1", "colorTo": "f590aa00", "colorInterp": "pow2In",
+    "lightOpacity": 0
+  },
+  "deathExplosionEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 4, "lifetime": 46,
+        "baseLength": 2, "length": 19, "interp": "pow2Out",
+        "sizeFrom": 1.95, "sizeInterp": "pow2In",
+        "offset": -43, "spin": 3.3,
+        "colorFrom": "ffb6c1", "colorTo": "f57b9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+        "particles": 3, "lifetime": 37,
+        "baseLength": 1, "length": 14, "randLength": false, "interp": "pow2Out",
+        "sizeFrom": 1.3, "sizeInterp": "pow2In",
+        "offset": 76, "spin": -4.6,
+        "colorFrom": "ffd8da", "colorTo": "e67c9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      }
+    ]
+  },
   "outlineRadius": 4.0,
   "mineTier": 2,
   "mineItems": ["coal"],

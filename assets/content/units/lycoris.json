@@ -6,6 +6,59 @@
   ],
   "alwaysUnlocked": true,
   "flying": true,
+  "createScorch": false,
+  "deathShake": 1.8,
+  "fallEngineEffect": "none",
+  "fallEffect": {
+    "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+    "particles": 1, "lifetime": 32,
+    "length": 15, "interp": "pow2Out",
+    "sizeFrom": 2.3, "sizeInterp": "pow2In",
+    "offset": 16, "spin": -3.4,
+    "colorFrom": "ffb6c1", "colorTo": "f590aa00", "colorInterp": "pow2In",
+    "lightOpacity": 0
+  },
+  "deathExplosionEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 7, "lifetime": 80,
+        "baseLength": 11, "length": 62, "interp": "pow2Out",
+        "sizeFrom": 3.95, "sizeInterp": "pow2In",
+        "offset": -43, "spin": 3.3,
+        "colorFrom": "ffb6c1", "colorTo": "f57b9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+        "particles": 9, "lifetime": 71,
+        "baseLength": 8, "length": 65, "interp": "pow2Out",
+        "sizeFrom": 2.45, "sizeInterp": "pow2In",
+        "offset": 76, "spin": -4.6,
+        "colorFrom": "ff5979", "colorTo": "cf245500", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 7, "lifetime": 86,
+        "baseLength": 3, "length": 46, "interp": "pow2Out",
+        "sizeFrom": 2.1, "sizeInterp": "pow2In",
+        "offset": 167, "spin": -1.75,
+        "colorFrom": "fff4ed", "colorTo": "ffb6c100", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 5, "lifetime": 65,
+        "baseLength": 16, "length": 34, "randLength": false, "interp": "pow2Out",
+        "sizeFrom": 3.15, "sizeInterp": "pow2In",
+        "offset": -134, "spin": -3.1,
+        "colorFrom": "ff8098", "colorTo": "ff90a600", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      }
+    ]
+  },
   "canAttack": false,
   "isEnemy": false,
   "defaultCommand": "move",
