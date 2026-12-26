@@ -56,6 +56,15 @@
         "offset": -134, "spin": -3.1,
         "colorFrom": "ff8098", "colorTo": "ff90a600", "colorInterp": "pow2In",
         "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "circle",
+        "particles": 11, "lifetime": 42,
+        "baseLength": 7, "length": 22, "interp": "pow2Out",
+        "baseRotation": 90, "useRotation": false, "cone": 140,
+        "sizeFrom": 5.5, "sizeTo": 11.5,
+        "colorFrom": "b5adb94d", "colorTo": "79778700", "colorInterp": "linear",
+        "layer": 99, "lightOpacity": 0
       }
     ]
   },

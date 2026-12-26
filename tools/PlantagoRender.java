@@ -281,14 +281,21 @@ public class PlantagoRender extends ClientLauncher {
                 !unit.type.createWreck || unit.type.createScorch || unit.type.fallEngineEffect != Fx.none)
                 throw new AssertionError("Invalid crash for " + ids[i]);
             checkPetal((ParticleEffect)unit.type.fallEffect);
-            int count = 0;
+            int count = 0, smoke = 0;
             for (var layer : burst.effects) {
-                var petal = (ParticleEffect)layer;
-                checkPetal(petal);
-                expected.add(petal);
-                count += petal.particles;
+                var p = (ParticleEffect)layer;
+                if (p.region.equals("circle")) {
+                    checkSmoke(p);
+                    if (smoke != 0) throw new AssertionError("Duplicate smoke on " + ids[i]);
+                    smoke = p.particles;
+                } else {
+                    checkPetal(p);
+                    count += p.particles;
+                }
+                expected.add(p);
             }
-            System.out.println(ids[i] + " petals=" + count);
+            if (count == 0 || smoke == 0) throw new AssertionError("Incomplete crash for " + ids[i]);
+            System.out.println(ids[i] + " petals=" + count + " smoke=" + smoke);
         }
         boolean capture = Boolean.getBoolean("plantago.frames");
         int impact = -1;
@@ -297,9 +304,9 @@ public class PlantagoRender extends ClientLauncher {
             if (tick >= 34) tickScene();
             if (impact < 0 && Groups.unit.isEmpty()) {
                 impact = tick;
-                for (var petal : expected) {
-                    if (Groups.effect.count(e -> e.effect == petal) != 1)
-                        throw new AssertionError("Missing crash layer " + petal);
+                for (var layer : expected) {
+                    if (Groups.effect.count(e -> e.effect == layer) != 1)
+                        throw new AssertionError("Missing crash layer " + layer);
                 }
             }
             boolean still = impact >= 0 && tick == impact + 21;
@@ -310,9 +317,10 @@ public class PlantagoRender extends ClientLauncher {
                 if (capture) save(String.format("petal-%03d", tick), width, height);
             }
         }
-        if (impact < 34 || Groups.effect.contains(e -> e.effect instanceof ParticleEffect p &&
+        if (impact < 34 || Groups.effect.contains(e -> expected.contains(e.effect, true) ||
+            e.effect instanceof ParticleEffect p &&
             p.region.startsWith("dp-plantago-petal")))
-            throw new AssertionError("Incomplete petal fade");
+            throw new AssertionError("Incomplete crash fade");
         var bud = ally("dp-bulbil", w/2, y, 90);
         var timer = (mindustry.gen.TimedKillc)bud;
         timer.time(timer.lifetime()-1);
@@ -326,6 +334,13 @@ public class PlantagoRender extends ClientLauncher {
             throw new AssertionError("Bulbil petals did not expire");
         System.out.println("PASS simultaneous crashes at tick " + impact + ", fade and Bulbil retirement");
         Groups.clear();
+    }
+
+    static void checkSmoke(ParticleEffect p) {
+        if (!Core.atlas.has(p.region) || p.particles <= 0 || p.lifetime > 45 ||
+            p.layer >= Layer.bullet || p.lightOpacity != 0 || p.sizeTo <= p.sizeFrom ||
+            p.colorFrom.a <= 0 || p.colorFrom.a > 0.4f || p.colorTo.a != 0)
+            throw new AssertionError("Invalid crash smoke");
     }
 
     static void checkPetal(ParticleEffect p) {
