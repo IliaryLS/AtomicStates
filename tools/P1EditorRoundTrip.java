@@ -36,6 +36,10 @@ public class P1EditorRoundTrip extends ClientLauncher {
     long waitUntil;
 
     public static void main(String[] args) {
+        launch(args, P1EditorRoundTrip::new, false);
+    }
+
+    static void launch(String[] args, java.util.function.Supplier<P1EditorRoundTrip> app, boolean audio) {
         if (args.length < 2) throw new IllegalArgumentException("Expected pack.zip PatchEditor.jar [content-id ...]");
         if (args.length > 2) ids = Arrays.copyOfRange(args, 2, args.length);
         input = new Fi(args[0]);
@@ -48,12 +52,12 @@ public class P1EditorRoundTrip extends ClientLauncher {
         System.setProperty("mindustry.data.dir", home.absolutePath());
         var cfg = new SdlConfig();
         cfg.initialVisible = false;
-        cfg.disableAudio = true;
+        cfg.disableAudio = !audio;
         cfg.width = 1280;
         cfg.height = 720;
         cfg.vSyncEnabled = false;
         System.out.println("OUTPUT " + dir);
-        new SdlApplication(new P1EditorRoundTrip(), cfg);
+        new SdlApplication(app.get(), cfg);
     }
 
     @Override public void showFileChooser(FileChooser.FileChooserParams params) {
@@ -121,7 +125,7 @@ public class P1EditorRoundTrip extends ClientLauncher {
         if (asset == null || asset.errored) throw new AssertionError(asset);
         if (asset.warnings.isEmpty()) return;
         // The muted v160.8 editor reports this on the unmodified pack as well.
-        if (asset.name.equals("wake") && asset.warnings.size == 1 &&
+        if (!Core.audio.initialized() && asset.name.equals("wake") && asset.warnings.size == 1 &&
                 asset.warnings.first().contains("Sound not found: dp-sonar")) {
             System.out.println("BASELINE warning " + asset.warnings);
             return;

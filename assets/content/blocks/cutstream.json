@@ -1,5 +1,7 @@
 {
   "type": "LiquidTurret",
+  "loopSound": "dp-as-cutstream",
+  "loopSoundVolume": 0.75,
   "credit": "DP-原子物态",
   "category": "turret",
   "databaseTag": "turret",
