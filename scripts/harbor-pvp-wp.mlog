@@ -425,8 +425,17 @@ set qi 0
 L_rf_q:
 op add back @counter 1
 jump L_quadrant always 0 0
+# Original explosions can deliver 25 delayed damage waves through tick 48.
+# Keep this spawn vacant for 60 ticks, then hold all panel supply for 60
+# more. Deadlines live in the individual panel and survive toolbar clicks.
 getblock building cb cx cy
-jump L_rebuild strictEqual cb null
+read rebuildAt panel 13
+jump L_present equal rebuildAt 0
+jump L_rf_n lessThan @tick rebuildAt
+write 0 panel 13
+jump L_rebuild always 0 0
+L_present:
+jump L_lost strictEqual cb null
 sensor kind cb @type
 jump L_rebuild notEqual kind cBlk
 sensor belongs cb @team
@@ -441,6 +450,12 @@ jump L_rf_n equal reqRebuild 0
 # Only the manual terrain reset needs to recreate an existing berth.
 jump L_repair equal reqReset 0
 jump L_ground always 0 0
+L_lost:
+op add rebuildAt @tick 60
+op add stockAt rebuildAt 60
+write rebuildAt panel 13
+write stockAt panel 14
+jump L_rf_n always 0 0
 L_rebuild:
 jump L_ground strictEqual cb null
 setblock block @air cx cy @derelict 0

@@ -357,20 +357,24 @@ public class HarborMapBuilder extends ClientLauncher {
         }
     }
 
+    // A fixed-width, column-major run table. Adjacent runs often have the same y
+    // and repeat the same lengths and kinds on the next row. Storing the three
+    // columns separately keeps those repeats visible to the game's compressor.
+    // BIAS covers all values in U+0100..U+10FF, outside escapes and surrogates.
     static String encodeRuns(List<Run> runs) {
-        StringBuilder lit = new StringBuilder(runs.size() * 2);
-        for (Run r : runs) {
-            int v0 = (r.x0 & 511) | ((r.kind & 63) << 9);
-            int v1 = (r.y & 511) | ((r.len & 63) << 9);
-            char c0 = (char) (BIAS + v0);
-            char c1 = (char) (BIAS + v1);
-            if (c0 == '\n' || c0 == '\r' || c0 == '"' || c0 == '\\' || Character.isSurrogate(c0))
-                throw new RuntimeException("Unsafe char c0: " + (int) c0);
-            if (c1 == '\n' || c1 == '\r' || c1 == '"' || c1 == '\\' || Character.isSurrogate(c1))
-                throw new RuntimeException("Unsafe char c1: " + (int) c1);
-            lit.append(c0).append(c1);
-        }
+        StringBuilder lit = new StringBuilder(runs.size() * 3);
+        for (Run r : runs) lit.append((char)(BIAS + r.x0));
+        for (Run r : runs) lit.append((char)(BIAS + r.y));
+        for (Run r : runs) lit.append((char)(BIAS + (r.len << 6) + r.kind));
         return lit.toString();
+    }
+
+    // curS[0..n) = x, [n..2n) = y, [2n..3n) = length and kind.
+    static void readRun(StringBuilder sb, String index) {
+        sb.append("read x0 curS ").append(index).append("\nop sub x0 x0 ").append(BIAS).append("\n")
+          .append("op add off ").append(index).append(" n\nread y curS off\nop sub y y ").append(BIAS).append("\n")
+          .append("op add off off n\nread pair curS off\nop sub pair pair ").append(BIAS).append("\n")
+          .append("op and k pair 63\nop shr ln pair 6\n");
     }
 
     /**
@@ -385,21 +389,15 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("setrate 1000\n");
         sb.append("jump L_done equal @client 1\n");
 
-        // Split into 2 string roles: dpStr (boot only, only if bootDp) and fullRuns (sorted by y)
-        List<Run> dpRuns = new ArrayList<>();
-        if (bootDp) {
-            for (Run r : allRunsSorted) if (isDpKind(r.kind)) dpRuns.add(r);
-        }
-
-        // Chunk fullRuns into strings of up to 1600 runs (3200 chars -> ~9.6 KB UTF-8 max)
+        // Each literal has at most 3,600 code points, 8.4 KB in UTF-8.
         List<List<Run>> chunks = new ArrayList<>();
-        int maxRunsPerStr = 1600;
+        int maxRunsPerStr = 1200;
         for (int i = 0; i < allRunsSorted.size(); i += maxRunsPerStr) {
             chunks.add(allRunsSorted.subList(i, Math.min(i + maxRunsPerStr, allRunsSorted.size())));
         }
 
         // Optional 1-time DP boot restore pass (WP-replacement variant ONLY!)
-        if (bootDp && !dpRuns.isEmpty()) {
+        if (bootDp) {
             sb.append("jump L_wait_init strictEqual @dp-hot-spring null\n");
             // Encode dpRuns inline in a single compact pass by iterating full chunks & filtering isDpKind!
             // That reuses the exact same string literals instead of duplicating DP runs in the WP!
@@ -414,14 +412,14 @@ public class HarborMapBuilder extends ClientLauncher {
                 sb.append("jump L_btc_").append(ci).append(" equal ci ").append(ci).append("\n");
             }
             for (int ci = 0; ci < chunks.size(); ci++) {
-                sb.append("L_btc_").append(ci).append(":\nset curS d").append(ci).append("\nset n ").append(chunks.get(ci).size() * 2).append("\njump L_bt_go always 0 0\n");
+                sb.append("L_btc_").append(ci).append(":\nset curS d").append(ci).append("\nset n ").append(chunks.get(ci).size()).append("\njump L_bt_go always 0 0\n");
             }
             sb.append("L_bt_go:\n");
             sb.append("set i 0\n");
             sb.append("L_bt_l:\n");
             sb.append("jump L_bt_cn greaterThanEq i n\n");
-            sb.append("read a curS i\nop add i i 1\nread b curS i\nop add i i 1\n");
-            sb.append("op sub a a 256\nop sub b b 256\nop and x0 a 511\nop shr k a 9\nop and y b 511\nop shr ln b 9\n");
+            readRun(sb, "i");
+            sb.append("op add i i 1\n");
             // Filter: ONLY DP kinds (0..4, 33..36, 37..49)
             sb.append("jump L_bt_dp lessThanEq k ").append(DP_FLOOR_MAX).append("\n");
             sb.append("jump L_bt_l lessThan k ").append(ORE_BASE).append("\n");
@@ -468,7 +466,7 @@ public class HarborMapBuilder extends ClientLauncher {
             sb.append("jump ").append(pfx).append("_skip lessThan ry1 ").append(cMinY).append("\n");
             sb.append("set curS d").append(ci).append("\n");
             sb.append("set lo 0\nset hi ").append(ch.size()).append("\n");
-            sb.append("set cLen ").append(ch.size()).append("\n");
+            sb.append("set n ").append(ch.size()).append("\n");
             sb.append("jump L_bsearch_").append(ci).append(" always 0 0\n");
             sb.append("L_bsearch_").append(ci).append(":\n");
             sb.append("set retC ").append(ci).append("\n");
@@ -482,16 +480,15 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("L_bs_loop:\n");
         sb.append("jump L_bs_found greaterThanEq lo hi\n");
         sb.append("op add mid lo hi\nop shr mid mid 1\n");
-        sb.append("op mul off mid 2\nop add off off 1\nread b curS off\nop sub b b 256\nop and my b 511\n");
+        sb.append("op add off mid n\nread my curS off\nop sub my my ").append(BIAS).append("\n");
         sb.append("jump L_bs_lo lessThan my ry0\n");
         sb.append("set hi mid\njump L_bs_loop always 0 0\n");
         sb.append("L_bs_lo:\nop add lo mid 1\njump L_bs_loop always 0 0\n");
         sb.append("L_bs_found:\n");
         sb.append("set idx lo\n");
         sb.append("L_er_l:\n");
-        sb.append("jump L_bs_ret greaterThanEq idx cLen\n");
-        sb.append("op mul off idx 2\nread a curS off\nop add off off 1\nread b curS off\n");
-        sb.append("op sub a a 256\nop sub b b 256\nop and x0 a 511\nop shr k a 9\nop and y b 511\nop shr ln b 9\n");
+        sb.append("jump L_bs_ret greaterThanEq idx n\n");
+        readRun(sb, "idx");
         sb.append("jump L_bs_ret greaterThan y ry1\n");
         sb.append("op add ex1 x0 ln\nop sub ex1 ex1 1\n");
         sb.append("jump L_er_nxt lessThan ex1 rx0\n");
@@ -1343,10 +1340,16 @@ public class HarborMapBuilder extends ClientLauncher {
         int pos = 0;
         int totalRuns = allRuns.size();
         while (pos < totalRuns) {
-            int take = Math.min(4800, totalRuns - pos);
+            // Keep six parallel decoders, with a common row owned by just one
+            // processor. An overlay must never race another band laying its floor.
+            int left = Math.max(1, 6 - wpIdx);
+            int take = Math.min(4800, (totalRuns - pos + left - 1) / left);
             String code;
             int minY, maxY;
             while (true) {
+                while (take > 0 && pos + take < totalRuns &&
+                    allRuns.get(pos + take - 1).y == allRuns.get(pos + take).y) take--;
+                if (take == 0) throw new IllegalStateException("Terrain row does not fit a processor");
                 List<Run> slice = allRuns.subList(pos, pos + take);
                 minY = slice.get(0).y;
                 maxY = slice.get(slice.size() - 1).y;
@@ -1357,7 +1360,6 @@ public class HarborMapBuilder extends ClientLauncher {
                 if (take <= 50) throw new RuntimeException("Band slice too small to fit: raw=" + rawLen + " z=" + zLen);
                 take = Math.max(50, take * 3 / 4);
             }
-            // Snap end back to a full y boundary if possible (keeps bands clean, still fast even without!)
             int wx = 434 + (wpIdx % 12);
             int wy = 2 + (wpIdx / 12);
             placeWp(wx, wy, Team.sharded, code, List.of(

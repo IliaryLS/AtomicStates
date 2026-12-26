@@ -1,5 +1,6 @@
 # Console server. Slot 0 is the keypad transaction, 10..12 belong to the private
-# guardian or PvP resupply, 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
+# guardian or PvP resupply. 13/14 are PvP rebuild and supply deadlines.
+# 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
 setrate 1000
 jump L_start notEqual @client 1
 stop
@@ -11,6 +12,7 @@ op add other home privateBay
 op equal keep other 0
 set lastUse @tick
 set nextFill 0
+set stockAt 0
 set heldBy null
 set init 1
 write "建筑生命" cell1 60
@@ -62,6 +64,7 @@ L_check_owner:
 jump L_private equal privateBay 1
 jump L_transaction equal home 1
 # The arena owns the four spawns. Rearm only the affected team's supply.
+read stockAt cell1 14
 read rearm cell1 11
 jump L_transaction equal rearm 0
 write 0 cell1 11
@@ -332,6 +335,7 @@ op xor keep keep 1
 set nextFill 0
 jump L_changed always 0 0
 L_refill:
+jump L_wait lessThan @tick stockAt
 jump L_wait equal keep 0
 jump L_wait lessThan @tick nextFill
 jump L_wait strictEqual core null
@@ -390,6 +394,8 @@ L_stocked:
 sensor current core it
 jump L_next_item greaterThanEq current amount
 L_write:
+# A full-stock click or a pending keypad reply must not prime a fresh blast.
+jump L_wait lessThan @tick stockAt
 setprop it core amount
 L_next_item:
 jump L_manual lessThan mode 2

@@ -56,10 +56,19 @@ public final class HarborCheck implements ApplicationListener {
         loadLocales = false;
         platform = new Platform() {};
         net = new Net(null);
-        new HeadlessApplication(new HarborCheck(), err -> {
-            err.printStackTrace();
-            System.exit(1);
-        });
+        new SteppedApp();
+    }
+
+    // Process posted explosion damage between frames, just as the server main loop does.
+    private static final class SteppedApp extends HeadlessApplication {
+        SteppedApp() {
+            super(new HarborCheck(), err -> {
+                err.printStackTrace();
+                System.exit(1);
+            });
+        }
+
+        void posted() { runnables.run(); }
     }
 
     private static void check(boolean ok, String message) {
@@ -139,6 +148,7 @@ public final class HarborCheck implements ApplicationListener {
         checkSe(pilot, second);
         targetRange(pilot, second);
         workshop(pilot);
+        pvpExplosion(pilot);
         check(!state.gameOver && errors == 0, "Game over or errors logged: " + errors);
         System.out.printf("PASS %s ticks=%d markers=%d%n", mode, (long) state.tick, state.markers.size());
     }
@@ -163,6 +173,7 @@ public final class HarborCheck implements ApplicationListener {
 
     private static void tick(int count) {
         for (int i = 0; i < count; i++) {
+            ((SteppedApp)Core.app).posted();
             Time.delta = 1;
             logic.update();
         }
@@ -700,7 +711,7 @@ public final class HarborCheck implements ApplicationListener {
             panel.press(a, 18, -9);
             var destroyed = team.core();
             destroyed.kill();
-            tick(80);
+            tick(145);
             check(team.core() != destroyed && team.core() == a.bestCore(), "PvP core destruction " + i);
             pvpCores(Blocks.coreFoundation);
             move(a, 192, 320);
@@ -848,6 +859,40 @@ public final class HarborCheck implements ApplicationListener {
         outer.setBlock(Blocks.air);
         remote.remove();
         target.remove();
+    }
+
+    /** Inventory explosions must actually run, including posted tile damage. */
+    private static void pvpExplosion(Player pilot) {
+        move(pilot, 224, 218);
+        pvpCores(Blocks.coreFoundation);
+        var first = Team.crux.core();
+        var third = Team.get(5).core();
+        var neighbour = Team.get(3).core();
+        check(state.rules.damageExplosions && first.items.total() == 225000, "Full-stock test setup");
+        first.kill();
+        tick(8);
+        third.kill();
+        // The shared rebuild button is pressed during the first core's blast.
+        click(pilot, 80, 272);
+        tick(23);
+        check(Team.crux.core() == null && Team.get(5).core() == null, "Respawned into a blast");
+        neighbour.items.clear();
+        tick(9);
+        var replacement = Team.crux.core();
+        check(replacement != null && replacement != first && replacement.items.total() == 0
+            && Team.get(5).core() == null, "Independent rebuild timers failed");
+        tick(32);
+        var later = Team.get(5).core();
+        check(later != null && later != third && later.items.total() == 0
+            && replacement.items.total() == 0, "Supply returned during recovery");
+        check(neighbour == Team.get(3).core() && neighbour.items.get(Items.copper) == neighbour.storageCapacity,
+            "A blast in another quadrant suspended supply");
+        tick(28);
+        check(replacement.items.total() == 225000 && later.items.total() == 0, "Independent supply timers failed");
+        tick(210);
+        check(Team.crux.core() == replacement && Team.get(5).core() == later
+            && later.items.total() == 225000, "Chain of inventory explosions");
+        System.out.println("PASS simultaneous full-stock PvP explosions, staggered respawns and refill");
     }
 
     private static void workshop(Player p) {
