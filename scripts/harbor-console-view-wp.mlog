@@ -246,20 +246,26 @@ jump L_footer always 0 0
 
 # Public hub only. No inventory slot, keypad or additional synchronized state.
 L_about:
-set dx -16.8
-set dy 1.8
-set size 6.6
+set dx -21.6
+set dy 5.4
+set size 2.1
 set art @dp-AtomicStates
 op add back @counter 1
 jump L_texture always 0 0
-set dy -2.9
-set title "[#8abcd1]原子[#ffb6c1]物态"
-set size 1.85
+set dx -15.6
+set title "[#8abcd1]原子[#ffb6c1]物态[lightgray] · 避风港"
+set size 1.35
 op add back @counter 1
 jump L_text always 0 0
-set dy -5.1
-set title "[lightgray]避风港"
-set size 1.38
+set dx -16.8
+set dy 0
+set size 7.5
+set art "dp-harbor-dpsg-130"
+op add back @counter 1
+jump L_texture always 0 0
+set dy -5.4
+set title "[#8abcd1]DP 蓝图保护  [white]扫码下载"
+set size 1.25
 op add back @counter 1
 jump L_text always 0 0
 
@@ -272,12 +278,12 @@ set layer 82.2
 op add back @counter 1
 jump L_quad always 0 0
 set dx 7.5
-set dy 5.45
+set dy 5.55
 set size 1.42
 set title "[white]《原子物态》的多人沙盒"
 op add back @counter 1
 jump L_text always 0 0
-set dy 3.35
+set dy 3.8
 set size 1.25
 set title "[#c3cedc]天地不测，经纬为序。时日无度，晓暮为界。"
 op add back @counter 1
@@ -285,36 +291,44 @@ jump L_text always 0 0
 
 set size 1.16
 set dx -3
-set dy 0.85
+set dy 1.65
 set title "[#8abcd1]主要作者"
 op add back @counter 1
 jump L_text always 0 0
-set dy -1.1
+set dy -0.1
 set title "[#8abcd1]贴图绘制"
 op add back @counter 1
 jump L_text always 0 0
-set dy -3.05
+set dy -1.85
 set title "[#8abcd1]地图制作"
 op add back @counter 1
 jump L_text always 0 0
+set dy -3.6
+set title "[#ffd37f]  QQ 群"
+op add back @counter 1
+jump L_text always 0 0
 set dx 11.25
-set dy 0.85
+set dy 1.65
 set size 1.25
 set title "[white]Iliary艾铭   gpt6.3Astra"
 op add back @counter 1
 jump L_text always 0 0
-set dy -1.1
+set dy -0.1
 set title "[white]sage   Gemini4-Neon   芥子喵   秋叶星河"
 op add back @counter 1
 jump L_text always 0 0
-set dy -3.05
+set dy -1.85
 set title "[white]Iliary艾铭   sage   gpt6.3Astra"
 op add back @counter 1
 jump L_text always 0 0
+set dy -3.6
+set title "[#ffd37f]1103525264"
+op add back @counter 1
+jump L_text always 0 0
 set dx 7.5
-set dy -5.6
-set size 1.45
-set title "[#ffd37f]  QQ 群   [white]1103525264"
+set dy -5.75
+set size 1.12
+set title "[#8abcd1]__GUARD_URL__"
 op add back @counter 1
 jump L_text always 0 0
 jump L_footer always 0 0

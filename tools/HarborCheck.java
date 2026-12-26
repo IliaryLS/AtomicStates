@@ -38,6 +38,7 @@ public final class HarborCheck implements ApplicationListener {
     private static int errors;
     private static String mode;
     private static final int VIEW_BASE = 14000, KEYPAD_BASE = 16000;
+    private static final String GUARD_URL = "https://github.com/IliaryLS/AtomicStates/releases/tag/dpsg-v1.3.0";
     private static final float MAX_HEALTH = 1_000_000_000f;
     private static final int[] PVP_TEAMS = {2, 3, 5, 6};
 
@@ -107,6 +108,7 @@ public final class HarborCheck implements ApplicationListener {
         world.loadMap(map, map.rules());
         state.rules = map.rules();
         check(!world.isInvalidMap() && state.map == map && world.width() == 448 && world.height() == 448, "Invalid Harbor map");
+        check(map.description().contains(GUARD_URL), "Missing DP SchematicGuard download in map description");
         check(state.data.getMissingAssets().isEmpty(), "Missing DP assets");
         for (var patch : state.data.getPatches()) check(!patch.error, "Invalid patch " + patch.path);
         for (var asset : state.data.getContent()) {
@@ -238,20 +240,25 @@ public final class HarborCheck implements ApplicationListener {
                 check(state.markers.get(base + 10) instanceof TextureMarker logo && logo.texture.value != null,
                     "Public welcome logo missing");
             }
+            int guardCodes = 0;
+            var about = new StringBuilder();
+            for (int i = 10; i < 64; i++) {
+                var marker = state.markers.get(base + i);
+                if (marker instanceof TextMarker text) about.append(text.text);
+                if (marker instanceof TextureMarker tex && "dp-harbor-dpsg-130".equals(tex.texture.value)) guardCodes++;
+            }
             if (expected == 3) {
                 check(station == 1 && !state.markers.has(base + 64), "About page leaked into team UI or retained stock values");
-                var about = new StringBuilder();
-                for (int i = 10; i < 64; i++) {
-                    if (state.markers.get(base + i) instanceof TextMarker text) about.append(text.text);
-                }
+                check(guardCodes == 1, "Expected a single plugin download QR on About");
                 for (var line : List.of("多人沙盒", "天地不测，经纬为序。时日无度，晓暮为界。",
+                    "DP 蓝图保护", GUARD_URL,
                     "主要作者", "贴图绘制", "地图制作", "Iliary艾铭   gpt6.3Astra",
                     "sage   Gemini4-Neon   芥子喵   秋叶星河", "Iliary艾铭   sage   gpt6.3Astra", "1103525264")) {
                     check(about.indexOf(line) >= 0, "Missing from About: " + line);
                 }
-            } else if (station == 1) {
-                check(!(state.markers.get(base + 22) instanceof TextMarker text && text.text.contains("1103525264")),
-                    "About contact visible on a different page");
+            } else {
+                check(guardCodes == 0 && about.indexOf(GUARD_URL) < 0 && about.indexOf("1103525264") < 0,
+                    "About download or contact visible on station " + station + " page " + expected);
             }
             int slots = expected == 2 ? 25 : expected == 1 ? (station == 1 ? 12 : 8) : 0;
             for (int i = 0; i < slots; i++) {
@@ -702,6 +709,7 @@ public final class HarborCheck implements ApplicationListener {
         click(p, 208, 249);
         System.out.println("PASS ecology shutdown before four-band purge, switch lockout and explicit restart");
         System.out.println("PASS four hub tabs, credits, public keypad, entry lock, global controls, inventory and timeout");
+        System.out.println("PASS SchematicGuard URL in description and About, QR cleared on tab change and timeout");
     }
 
     private static void debug(Player p, Team team, Panel panel) {

@@ -39,6 +39,7 @@ import static mindustry.Vars.*;
  */
 public class HarborMapBuilder extends ClientLauncher {
     static final int W = 448, H = 448;
+    static final String GUARD_URL = "https://github.com/IliaryLS/AtomicStates/releases/tag/dpsg-v1.3.0";
     static final int BIAS = 0x0100; // BMP safe offset: avoids 0x0000, \n, \r, ", \, surrogates
 
     static Fi seedMap, scriptsDir, outDirect, outWp;
@@ -256,7 +257,8 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("description",
             "[#8abcd1]原子物态 · 避风港[]\n" +
             "多人蓝图研究与对抗演练。核心南侧为 DP 建筑展廊。\n" +
-            "[gray]准星点击操作，点数值打开键盘。[]" +
+            "[gray]准星点击操作，点数值打开键盘。[]\n" +
+            "[#8abcd1]DP 蓝图保护（可选）[]  中控「关于」页可扫码下载\n" + GUARD_URL +
             (isWp ? "\n[accent]世处替换版[]" : ""));
         return tags;
     }
@@ -1533,6 +1535,7 @@ public class HarborMapBuilder extends ClientLauncher {
         String items = readScript("harbor-item.mlog");
         String controller = readScript("harbor-ui-hub-wp.mlog").replace("__STATION__", config).replace("__ITEM__", items);
         String view = readScript("harbor-console-view-wp.mlog").replace("__STATION__", config)
+            .replace("__GUARD_URL__", GUARD_URL)
             .replace("__ITEM__", items).replace("__COUNT_ITEM__", items.replace("L_", "L_count_"));
         String keypad = readScript("harbor-keypad-wp.mlog");
         for (int slot = 1; slot <= 10; slot++) {
