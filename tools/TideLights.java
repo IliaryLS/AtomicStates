@@ -52,7 +52,7 @@ public class TideLights extends TideRender {
     }
 
     // Let the real weapon code set and drain reload. Pause AI, keep barrels
-    // trained over open water and include both delayed three-shot salvos.
+    // trained over open water, including extra barrels of shared turrets.
     static void exercise(String id, int count, int frames) {
         Groups.clear();
         var u = hull(id).spawn(Team.sharded,400,400);
@@ -60,8 +60,10 @@ public class TideLights extends TideRender {
         u.rotation = 90;
         checkLights(u,count);
         for (int tick = 0; tick <= frames; tick++) {
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < u.mounts.length; i++) {
                 var m = u.mounts[i];
+                if (i >= count && !(id.equals("apex") && m.weapon.controllable &&
+                    m.weapon.bullet instanceof mindustry.entities.bullet.ArtilleryBulletType)) continue;
                 m.aimX = u.x;
                 m.aimY = u.y + (m.weapon.baseRotation == 180 ? -250 : 250);
                 m.rotate = true;
@@ -70,7 +72,8 @@ public class TideLights extends TideRender {
                 require(m.reload == frames-tick, "Unexpected timer " + id + " " + i + " at " + tick + ": " + m.reload);
                 if (tick == 0 && m.weapon.shoot.firstShotDelay > 0)
                     require(m.charging && m.heat == 0, "Delayed mount not charging");
-                if (tick == frames) require(m.totalShots == 3 && !m.charging, "Missing salvo " + id + " " + i);
+                if (tick == frames) require(m.totalShots == m.weapon.shoot.shots && !m.charging,
+                    "Missing salvo " + id + " " + i);
             }
             checkLights(u,count);
             Time.update();

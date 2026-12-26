@@ -16,6 +16,7 @@ import mindustry.game.Rules;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
+import mindustry.type.Weapon;
 import java.util.Arrays;
 import static mindustry.Vars.*;
 
@@ -29,16 +30,42 @@ public class TideSalvo extends PlantagoRender {
     Unit ship;
     int tick = -12, next;
 
-    static void checkSmoke(String hull, int expected, Effect... smoke) {
-        int guns = 0;
-        for (var w : content.unit("dp-" + hull).weapons) {
-            if (!w.controllable || !(w.bullet instanceof ArtilleryBulletType)) continue;
+    static boolean mainGun(Weapon w) {
+        return w.controllable && w.bullet instanceof ArtilleryBulletType;
+    }
+
+    static void checkSmoke(String hull, int turrets, int barrels, Effect... smoke) {
+        var type = content.unit("dp-" + hull);
+        var guns = type.weapons;
+        // Only the long-range variant splits a multi-barrel turret into independent weapons.
+        boolean split = type.range > 100 * tilesize && barrels > 1;
+        int visible = 0, hidden = 0, shells = 0;
+        for (var w : guns) {
+            if (!mainGun(w)) continue;
             if (!(w.bullet.smokeEffect instanceof MultiEffect fx) || !Arrays.equals(fx.effects, smoke))
                 throw new AssertionError("Unexpected vanilla smoke effects on " + w.name);
-            guns++;
+            if (w.shoot.shots != (split ? 1 : barrels)) throw new AssertionError("Wrong shot count " + hull);
+            shells += w.shoot.shots;
+            if (w.display) {
+                visible++;
+                if (!w.region.found()) throw new AssertionError("Missing turret " + w.name);
+                int count = guns.count(g -> mainGun(g) && g.x == w.x && g.y == w.y);
+                if (count != (split ? barrels : 1)) throw new AssertionError("Wrong barrel count at " + w.y);
+            } else {
+                hidden++;
+                // Weapon.draw uses atlas regions independently of the stats display flag.
+                if (w.region.found() || w.cellRegion.found() || w.heatRegion.found() ||
+                    w.outlineRegion.found() || w.shadow > 0 || w.parts.any())
+                    throw new AssertionError("Extra barrel draws a second turret on " + hull);
+                var pivot = guns.find(g -> mainGun(g) && g.display && g.x == w.x && g.y == w.y);
+                if (pivot == null || !w.rotate || w.rotateSpeed != pivot.rotateSpeed || w.baseRotation != pivot.baseRotation ||
+                    w.rotationLimit != pivot.rotationLimit || w.shootY != pivot.shootY || w.reload != pivot.reload)
+                    throw new AssertionError("Extra barrel out of alignment on " + hull);
+            }
         }
-        if (guns != expected) throw new AssertionError("Expected " + expected + " heavy mounts on " + hull);
-        System.out.println("PASS " + hull + " smoke on " + guns + " mounts");
+        if (visible != turrets || hidden != (split ? turrets * (barrels - 1) : 0) || shells != turrets * barrels)
+            throw new AssertionError("Unexpected turret arrangement on " + hull);
+        System.out.printf("PASS %s smoke: %d turrets, %d hidden mounts, %d shells%n", hull, visible, hidden, shells);
     }
 
     public static void main(String[] args) {
@@ -55,10 +82,10 @@ public class TideSalvo extends PlantagoRender {
     void begin() {
         logic.reset();
         loadAssets();
-        checkSmoke("wake", 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2);
-        checkSmoke("flux", 2, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse);
-        checkSmoke("momentum", 4, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeTitan);
-        checkSmoke("apex", 3, broadside);
+        checkSmoke("wake", 1, 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2);
+        checkSmoke("flux", 2, 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse);
+        checkSmoke("momentum", 4, 2, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeTitan);
+        checkSmoke("apex", 3, 3, broadside);
         state.rules = Gamemode.sandbox.apply(new Rules());
         state.rules.waves = state.rules.canGameOver = false;
         state.rules.disableUnitCap = true;
@@ -76,10 +103,10 @@ public class TideSalvo extends PlantagoRender {
         player.add();
         state.set(GameState.State.playing);
         // Start with all three turrets bearing on one point in open water.
-        for (int i = 0; i < 3; i++) {
-            var mount = ship.mounts[i];
+        for (var mount : ship.mounts) {
+            if (!mainGun(mount.weapon)) continue;
             mount.allowShootEffects = true;
-            mount.rotation = -90 - (float)Math.toDegrees(Math.atan2(mount.weapon.y, 35 * tilesize));
+            mount.rotation = -90 - (float)Math.toDegrees(Math.atan2(mount.weapon.y, 35 * tilesize - mount.weapon.x));
         }
         Core.settings.put("pauseonminimize", false);
         Core.settings.put("animatedwater", false);
@@ -112,7 +139,15 @@ public class TideSalvo extends PlantagoRender {
             Draw.flush();
             if (++tick != captures[next]) return;
             int shots = 0;
-            for (int i = 0; i < 3; i++) shots += ship.mounts[i].totalShots;
+            for (var m : ship.mounts) {
+                if (!mainGun(m.weapon)) continue;
+                if (tick >= 20 && m.totalShots != m.weapon.shoot.shots)
+                    throw new AssertionError("Missing or repeated shot at " + m.weapon.y);
+                shots += m.totalShots;
+            }
+            // totalShots also counts queued shots. Verify nine real shells after the last delay.
+            if (tick == 20 && Groups.bullet.count(b -> b.owner == ship && b.type instanceof ArtilleryBulletType) != 9)
+                throw new AssertionError("Expected nine shells in flight");
             var layers = Arrays.asList(broadside);
             int smoke = Groups.effect.count(e -> layers.contains(e.effect));
             System.out.printf("tick %d shots %d effects %d smoke %d%n", tick, shots, Groups.effect.size(), smoke);

@@ -145,6 +145,7 @@ public class TideBayCheck implements ApplicationListener {
         check(friendly("apex").type.range == (duel ? 256 : 44)*tilesize, "wrong battleship range");
         for (String name : new String[]{"wake", "flux", "momentum", "apex"}) {
             int guns = 0;
+            var angles = new java.util.HashSet<Float>();
             for (var mount : friendly(name).mounts) {
                 var w = mount.weapon;
                 var b = w.bullet;
@@ -157,9 +158,18 @@ public class TideBayCheck implements ApplicationListener {
                     && Math.abs(b.velocityScaleRandMax - (1 + depth)) < .00001
                     && (!duel || (w.shoot.firstShotDelay == 0 && w.shoot.shotDelay == 0)),
                     "wrong range dispersion on " + name);
+                if (duel) check(w.shoot.shots == 1 && angles.add(w.inaccuracy),
+                    "expected an independent spread per barrel on " + name);
                 guns++;
             }
-            check(guns > 0, "no artillery on " + name);
+            int expected = switch (name) {
+                case "wake" -> 1;
+                case "flux" -> 2;
+                case "momentum" -> duel ? 8 : 4;
+                case "apex" -> duel ? 9 : 3;
+                default -> throw new AssertionError(name);
+            };
+            check(guns == expected, "wrong artillery mount count on " + name);
         }
         var plane = content.unit("dp-frontier-saiun");
         check(plane != null && !plane.targetGround && plane.weapons.contains(w -> w.shootOnDeath && !w.controllable
@@ -396,10 +406,10 @@ public class TideBayCheck implements ApplicationListener {
         ship.controlWeapons(false);
         tick(335);
         var shells = Groups.bullet.copy().select(b -> b.owner == ship &&
-            b.type == ship.mounts[0].weapon.bullet && b.x > 310*tilesize);
+            b.type instanceof mindustry.entities.bullet.ArtilleryBulletType && b.x > 310*tilesize);
         check(shells.size > 0 && shots(distant) == 0,"no main battery shells in long range lane");
         tick(120);
-        System.out.println("PASS 256 tile shot, forward turret projectiles past 226 tiles=" + shells.size);
+        System.out.println("PASS 256 tile shot, main battery projectiles past 226 tiles=" + shells.size);
         pilot.remove();
         pilot = null;
         tick(560);

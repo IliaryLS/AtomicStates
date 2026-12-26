@@ -7,6 +7,7 @@ import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.InterceptorBulletType;
+import mindustry.entities.units.WeaponMount;
 import mindustry.game.EventType.UnitDamageEvent;
 import mindustry.game.Team;
 import mindustry.gen.*;
@@ -73,8 +74,19 @@ public class TideCombatCheck extends GlintGameplay {
         return u;
     }
 
+    // Some duel barrels fire independently from mounts appended after the secondary weapons.
+    static boolean mainGun(WeaponMount m) {
+        return m.weapon.controllable && m.weapon.bullet instanceof ArtilleryBulletType;
+    }
+
+    static int mainShots(Unit ship) {
+        int n = 0;
+        for (var m : ship.mounts) if (mainGun(m)) n += m.totalShots;
+        return n;
+    }
+
     static void holdSecondaries(Unit apex) {
-        for (int i = 3; i < apex.mounts.length; i++) apex.mounts[i].reload = 1300;
+        for (var m : apex.mounts) if (!mainGun(m)) m.reload = 1300;
     }
 
     int torpedoHits;
@@ -99,7 +111,7 @@ public class TideCombatCheck extends GlintGameplay {
         profile("apex", 0, duel ? .43f : .7f, duel ? 256 : 44);
         profile("frontier", 0, duel ? .35f : .54f, duel ? 256 : 64);
         var cruiser = type("momentum");
-        check(cruiser.weapons.size == 10, "expected two cruiser interceptors");
+        check(cruiser.weapons.count(w -> w instanceof PointDefenseBulletWeapon) == 2, "expected two cruiser interceptors");
         for (int i = 8; i < 10; i++) {
             var w = cruiser.weapons.get(i);
             check(w instanceof PointDefenseBulletWeapon && w.autoTarget && !w.controllable
@@ -111,15 +123,15 @@ public class TideCombatCheck extends GlintGameplay {
     void runChecks() {
         profile();
         if (duel) {
-            dispersion("wake", 1);
-            dispersion("flux", 2);
-            dispersion("momentum", 8);
-            dispersion("apex", 9);
+            dispersion("wake", 1, 2.5);
+            dispersion("flux", 2, 3);
+            dispersion("momentum", 8, 3.3);
+            dispersion("apex", 9, 4.1);
         }
-        overWall("wake", 14, 4, 5, 1);
-        overWall("flux", 17, 2, 4, 2);
-        overWall("momentum", 30, 0, 4, 8);
-        overWall("apex", 35, 0, 3, 6);
+        overWall("wake", 14, 1);
+        overWall("flux", 17, 2);
+        overWall("momentum", 30, 8);
+        overWall("apex", 35, 6);
         wake();
         Events.on(UnitDamageEvent.class, e -> {
             if (e.bullet.team == blue && e.bullet.type.underwater) torpedoHits++;
@@ -154,7 +166,7 @@ public class TideCombatCheck extends GlintGameplay {
 
     // A diagonal shot prevents the two axes of the map from standing in for the axes of fire.
     // All mounts finish one real salvo before any shell can reach 75% of its nominal range.
-    void dispersion(String hull, int salvo) {
+    void dispersion(String hull, int salvo, double originalAngle) {
         arena();
         world.beginMapLoad();
         world.resize(340, 260).fill();
@@ -162,6 +174,9 @@ public class TideCombatCheck extends GlintGameplay {
         world.endMapLoad();
         state.tick = 0;
         float distance = type(hull).range * .75f;
+        // Use the same central rectangle for the original and per-barrel dispersion profiles.
+        double centerWidth = distance / tilesize * Math.tan(Math.toRadians(originalAngle)) * .25;
+        int centerHits = 0;
         int ships = (180 + salvo - 1) / salvo;
         for (int i = 0; i < ships; i++) {
             var u = vessel(hull, blue, 20 + (i % 16) * 7);
@@ -169,7 +184,8 @@ public class TideCombatCheck extends GlintGameplay {
             // Give all barrels a broadside target and allow all turrets to train before opening fire.
             u.rotation = arc.math.Angles.angle(4, 3) + 90;
             for (var m : u.mounts) {
-                if (m.weapon.controllable && m.weapon.bullet instanceof ArtilleryBulletType b) {
+                if (mainGun(m)) {
+                    var b = m.weapon.bullet;
                     check(m.weapon.lifeRnd == 0 && b.lifeScaleRandMin == 1 && b.lifeScaleRandMax == 1,
                         hull + " randomized shell lifetime");
                 } else m.reload = 1000;
@@ -199,6 +215,7 @@ public class TideCombatCheck extends GlintGameplay {
                 double length = Math.hypot(dx, dy);
                 double ex = (b.x - b.aimX) / tilesize, ey = (b.y - b.aimY) / tilesize;
                 double x = (ex * dx + ey * dy) / length, y = (ey * dx - ex * dy) / length;
+                if (Math.abs(x) <= 1.6 * centerWidth && Math.abs(y) <= centerWidth) centerHits++;
                 along += x;
                 across += y;
                 along2 += x * x;
@@ -215,20 +232,21 @@ public class TideCombatCheck extends GlintGameplay {
         double longitudinal = Math.sqrt((along2 - along * along / count) / (count - 1));
         double lateral = Math.sqrt((across2 - across * across / count) / (count - 1));
         System.out.printf("%s at %.0f tiles, n=%d, SD along/across %.2f/%.2f tiles, mean along %+.2f tiles, "
-            + "%d salvos, max impact gap %d ticks%n",
-            hull, distance / tilesize, count, longitudinal, lateral, along / count, ships, maxGap);
+            + "%d salvos, max impact gap %d ticks, center %d/%d (%.1f%%)%n",
+            hull, distance / tilesize, count, longitudinal, lateral, along / count, ships, maxGap,
+            centerHits, count, 100.0 * centerHits / count);
         check(maxGap <= 1, hull + " staggered broadside impacts");
         check(longitudinal > lateral && lateral > 0, hull + " expected greater longitudinal spread");
         check(Math.abs(along / count) < .35 * longitudinal, hull + " systematic range bias");
     }
 
     // Aim at an enemy building behind a continuous wall. Only the main guns may fire.
-    void overWall(String hull, int distance, int from, int to, int expected) {
+    void overWall(String hull, int distance, int expected) {
         sea();
         var ship = vessel(hull, blue, 50);
         for (int i = 0; i < ship.mounts.length; i++) {
             var mount = ship.mounts[i];
-            if (i < from || i >= to) {
+            if (!mainGun(mount)) {
                 mount.reload = 300;
                 continue;
             }
@@ -247,7 +265,7 @@ public class TideCombatCheck extends GlintGameplay {
         ticks(60);
         ship.controlWeapons(false);
         ticks(110);
-        check(shots(ship, from, to) == expected && shots(ship, 0, ship.mounts.length) == expected,
+        check(mainShots(ship) == expected && shots(ship, 0, ship.mounts.length) == expected,
             hull + " unexpected wall test salvo");
         for (int y = 74; y <= 86; y += 2) {
             var wall = world.build(screen, y);
@@ -372,7 +390,7 @@ public class TideCombatCheck extends GlintGameplay {
         holdSecondaries(apex);
         var escort = vessel("momentum", red, 61);
         escort.y += 9 * tilesize;
-        for (int i = 0; i < 8; i++) escort.mounts[i].reload = 300;
+        for (var m : escort.mounts) if (!(m.weapon instanceof PointDefenseBulletWeapon)) m.reload = 300;
         flux.mounts[2].reload = flux.mounts[3].reload = 300;
         flux.aim(apex);
         flux.controlWeapons(true);
@@ -413,7 +431,7 @@ public class TideCombatCheck extends GlintGameplay {
         cruiser.aim(flux);
         cruiser.controlWeapons(true);
         ticks(85);
-        check(shots(cruiser, 0, 4) == 8 && flux.damaged(), "cruiser failed to engage with eight shells");
+        check(mainShots(cruiser) == 8 && flux.damaged(), "cruiser failed to engage with eight shells");
         if (!duel) check(flux.health == 352, "expected eight standard shell hits, HP " + flux.health);
         check(shots(cruiser, 4, 8) > 0 && air.damaged(), "AA did not engage aircraft");
         System.out.printf("PASS Momentum 30 tiles, 8 shells, Flux HP %.0f, simultaneous AA at 16 tiles dealt %.2f%n",
@@ -432,7 +450,7 @@ public class TideCombatCheck extends GlintGameplay {
         apex.controlWeapons(true);
         ticks(200);
         check(shots(cruiser, 8, 10) == 0, "interceptor fired in arc test");
-        check(shots(apex, 0, 3) == expected && shots(apex, 3, apex.mounts.length) == 0, "firing arcs at " + angle);
+        check(mainShots(apex) == expected && shots(apex, 0, apex.mounts.length) == expected, "firing arcs at " + angle);
         check(cruiser.damaged(), "main guns missed at " + angle);
         if (!duel) check(cruiser.dead == (angle != 180), "unexpected cruiser outcome at " + angle);
         System.out.printf("PASS Apex 35 tiles at %d degrees, %d shells, Momentum %s%n", angle, expected,

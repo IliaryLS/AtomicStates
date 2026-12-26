@@ -1,6 +1,7 @@
 """Stage the long-range fleet for TideBay without changing standard assets or content IDs."""
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import math
@@ -18,6 +19,43 @@ FLEET = {
     "frontier": (32000, 19, .35, .38, 256, None, None),
 }
 
+# Fractions of the original half-angle, from bow to stern and left to right
+# within each turret. Mix tight and wide shots while keeping the outer envelope.
+BARREL_SPREAD = {
+    "wake": ((1.0,),),
+    "flux": ((.52,), (1.0,)),
+    "momentum": ((.40, 1.0), (.94, .46), (.52, .88), (.82, .58)),
+    "apex": ((.71, .32, 1.0), (.97, .39, .65), (.60, .45, .93)),
+}
+
+
+def set_spread(weapon, angle):
+    # Only vary velocity. Life still depends on the range to the aim point.
+    weapon["inaccuracy"] = round(angle, 5)
+    depth = round(1.6 * math.tan(math.radians(angle)), 5)
+    weapon["bullet"].update(velocityScaleRandMin=1 - depth, velocityScaleRandMax=1 + depth)
+
+
+def split_turret(weapon, spread, factors, extra):
+    if len(factors) == 1:
+        set_spread(weapon, spread * factors[0])
+        return
+
+    # ShootBarrel has offsets but shares one accuracy value. Keep one drawn
+    # mount per turret and give its other barrels the same pivot and controls.
+    pattern = weapon["shoot"]
+    offsets = pattern["barrels"]
+    assert pattern["type"] == "ShootBarrel" and pattern["shots"] == len(factors)
+    assert len(offsets) == 3 * len(factors) and not weapon["mirror"]
+    for index, factor in enumerate(factors):
+        gun = weapon if index == 0 else copy.deepcopy(weapon)
+        if index:
+            gun.pop("name")
+            gun["display"] = False
+            extra.append(gun)
+        gun["shoot"] = dict(type="ShootBarrel", shots=1, barrels=offsets[3*index:3*index+3])
+        set_spread(gun, spread * factor)
+
 
 def configure(name, ship):
     hp, armor, speed, turn, reach, power, spread = FLEET[name]
@@ -25,6 +63,7 @@ def configure(name, ship):
     ship.update(health=hp, armor=armor, speed=speed, rotateSpeed=turn,
                 range=reach * 8, maxRange=reach * 8)
     main = 0
+    extra = []
     for weapon in ship["weapons"]:
         mount = weapon.get("name")
         if weapon.get("type") == "RepairBeamWeapon":
@@ -33,15 +72,8 @@ def configure(name, ship):
         if mount in {"wake-weapon", "momentum-gun", "apex-gun"} or (
                 name == "flux" and mount == "flux-gun"):
             assert bullet["type"] == "ArtilleryBulletType"
-            weapon["inaccuracy"] = spread
-            # Keep scaleLife for range finding. Vary muzzle velocity, never flight
-            # time, to place short and long rounds in the same arriving salvo.
-            depth = round(1.6 * math.tan(math.radians(spread)), 5)
-            bullet.update(lifetime=reach * 8 / bullet["speed"], damage=power, splashDamage=power,
-                          velocityScaleRandMin=1 - depth, velocityScaleRandMax=1 + depth)
-            if mount in {"momentum-gun", "apex-gun"}:
-                weapon["shoot"].pop("firstShotDelay", None)
-                weapon["shoot"].pop("shotDelay", None)
+            bullet.update(lifetime=reach * 8 / bullet["speed"], damage=power, splashDamage=power)
+            split_turret(weapon, spread, BARREL_SPREAD[name][main], extra)
             main += 1
         elif mount == "flux-tubes":
             # Budget at most 12 pulses over the full run, in steps of the standard interval.
@@ -71,6 +103,8 @@ def configure(name, ship):
             bullet.update(rangeOverride=320, splashDamageRadius=320)
             bullet["hitEffect"]["sizeTo"] = 320
     assert main == {"wake": 1, "flux": 2, "momentum": 4, "apex": 3, "frontier": 1}[name]
+    # Reload lights, anti-air and point defense depend on existing indices.
+    ship["weapons"].extend(extra)
 
 
 def sprite_key(data):
@@ -89,7 +123,7 @@ def stage(output):
         ship = json.loads(original)
         configure(name, ship)
         data = (json.dumps(ship, ensure_ascii=False, indent=2) + "\n").encode()
-        # No graphic or mounting changes. Mindustry keys generated sprites by definition bytes.
+        # Visible mounts are unchanged. Sprites are keyed by the full definition bytes.
         old = cache / sprite_key(original)
         if not (old / f"{name}.png").is_file():
             raise ValueError(f"Missing generated sprite for {name}")

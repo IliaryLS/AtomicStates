@@ -42,8 +42,10 @@ public class TideRender extends PlantagoRender {
             || !t.uiIcon.found() || t.cellRegion != Core.atlas.find(t.name + "-cell"))
             throw new AssertionError("Missing hull or cell " + id);
         for (var w : t.weapons) {
-            // The two sonar mounts on Wake have no turret graphics.
-            if (!(id.equals("wake") && w.name.equals("dp-")) && !w.region.found())
+            // Sonar and the additional barrels of a shared turret have no sprite of their own.
+            boolean shared = (id.equals("momentum") || id.equals("apex")) && !w.display
+                && w.controllable && w.bullet instanceof mindustry.entities.bullet.ArtilleryBulletType;
+            if (!((id.equals("wake") || shared) && w.name.equals("dp-")) && !w.region.found())
                 throw new AssertionError("Missing turret " + w.name);
         }
         t.region.texture.setFilter(Texture.TextureFilter.nearest);
