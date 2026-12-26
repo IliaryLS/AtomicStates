@@ -47,7 +47,7 @@ if res.returncode != 0:
     print((res.stderr or "").strip())
     raise RuntimeError("HarborMapBuilder failed!")
 
-# 3. Pack exact DP region from seed_map + inject map-local patch-harbor-sandbox-palette.json (tid=0)
+# 3. Keep the seed's DP and add only Harbor's palette and About-page QR.
 sys.path[:0] = [str(WT), str(WT / "tools")]
 from tools.atomic_dp import assemble as a
 
@@ -55,6 +55,8 @@ seed_raw, s_start, s_end = a._read_map(seed_map.read_bytes())
 dp_entries = a._entries(seed_raw[s_start + 4 : s_end])
 palette_bytes = (WT / "tools/harbor-sandbox-palette.json").read_bytes()
 dp_entries[(0, "patch-harbor-sandbox-palette.json")] = (None, palette_bytes)
+qr = WT / "tools/harbor-dpsg-130.png"
+dp_entries[(3, qr.name)] = (None, qr.read_bytes())
 new_reg = a._encode(dp_entries)
 dp_chunk = struct.pack(">I", len(new_reg)) + new_reg
 
