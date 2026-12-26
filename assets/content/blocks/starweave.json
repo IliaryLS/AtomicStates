@@ -52,7 +52,7 @@
         ]
       },
       "spin": 1.0,
-      "damage": 40.0,
+      "damage": 60.0,
       "fragOnDespawn": false,
       "fragBullet": {
         "trailLength": 25.0,
@@ -103,7 +103,7 @@
         },
         "rangeChange": 0.0,
         "spin": 1.0,
-        "damage": 15.0,
+        "damage": 18.0,
         "fragOnDespawn": true,
         "fragBullet": {
           "trailLength": 25.0,
@@ -154,7 +154,7 @@
           },
           "rangeChange": 0.0,
           "spin": 1.0,
-          "damage": 15.0,
+          "damage": 18.0,
           "fragBullets": 1.0,
           "fragVelocityMin": 1.0,
           "fragRandomSpread": 0.0,
@@ -207,7 +207,7 @@
               ]
             },
             "spin": 1.0,
-            "damage": 15.0,
+            "damage": 18.0,
             "fragOnDespawn": true,
             "fragBullet": {
               "trailLength": 25.0,
@@ -256,7 +256,7 @@
                 ]
               },
               "spin": 1.0,
-              "damage": 15.0,
+              "damage": 18.0,
               "fragOnDespawn": true,
               "fragBullets": 1.0,
               "fragVelocityMin": 1.0,
@@ -311,7 +311,7 @@
                   ]
                 },
                 "spin": 1.0,
-                "damage": 15.0,
+                "damage": 18.0,
                 "fragOnDespawn": true,
                 "fragBullets": 1.0,
                 "fragVelocityMin": 1.0,
@@ -366,7 +366,7 @@
                     ]
                   },
                   "spin": 1.0,
-                  "damage": 15.0,
+                  "damage": 18.0,
                   "fragOnDespawn": true,
                   "fragBullets": 1.0,
                   "fragVelocityMin": 1.0,
@@ -420,7 +420,7 @@
                       ]
                     },
                     "spin": 1.0,
-                    "damage": 15.0,
+                    "damage": 18.0,
                     "fragOnDespawn": true,
                     "fragBullets": 1.0,
                     "fragVelocityMin": 1.0,
@@ -632,6 +632,7 @@
               },
               "spin": 1.0,
               "damage": 40.0,
+              "pierceCap": 6.0,
               "fragRandomSpread": 0.0,
               "fragVelocityMin": 1.0,
               "delayFrags": true,
@@ -685,6 +686,7 @@
       "lifetime": 360.0,
       "hitEffect": "lightningCharge",
       "damage": 40.0,
+      "ammoMultiplier": 5.0,
       "fragBullets": 1.0,
       "fragVelocityMin": 1.0,
       "fragRandomSpread": 360.0,
