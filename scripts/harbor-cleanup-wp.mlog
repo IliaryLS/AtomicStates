@@ -35,6 +35,7 @@ setmarker drawLayer core 19.2 0 0
 op add port port 1
 jump L_init lessThan port 2
 makemarker text 17108 224 435 true
+setmarker minimap 17108 1 0 0
 print "[#ffd37f]焚烧场"
 setmarker flushText 17108 0 0 0
 setmarker fontSize 17108 1.28 0 0

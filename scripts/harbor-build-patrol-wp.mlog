@@ -276,7 +276,7 @@ set actor @clientUnit
 L_home:
 setprop @velocityX actor 0
 setprop @velocityY actor 0
-setprop @x actor 224.5
-setprop @y actor 224.5
+setprop @x actor 224
+setprop @y actor 224
 jump L_client_poll equal @client 1
 jump L_batch always 0 0

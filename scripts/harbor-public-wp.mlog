@@ -45,13 +45,13 @@ jump L_apply always 0 0
 
 L_guard:
 getblock block kind 224 224
-jump L_replace notEqual kind @core-acropolis
+jump L_replace notEqual kind @core-citadel
 getblock building hub 224 224
 jump L_replace strictEqual hub null
 sensor team hub @team
 jump L_lamp equal team 1
 L_replace:
-setblock block @core-acropolis 224 224 @sharded 0
+setblock block @core-citadel 224 224 @sharded 0
 
 # A white/transparent lamp means daylight. Half-alpha maps brightness
 # to darkness. Other alpha values use the selected RGBA directly.

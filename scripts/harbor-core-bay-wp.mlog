@@ -63,6 +63,7 @@ op add tbB uiY -2.6
 op add tbT uiY 2.6
 # Personal floor-tint QuadMarker (drawLayer=1)
 makemarker quad idQuad 0 0 true
+setmarker minimap idQuad 1 0 0
 setmarker posi idQuad 0 x0 y0
 setmarker posi idQuad 1 x1 y0
 setmarker posi idQuad 2 x1 y1
@@ -73,6 +74,7 @@ setmarker drawLayer idQuad 1 0 0
 op add titleY y1 4.2
 op add midX cx 0.5
 makemarker text idTitle midX titleY true
+setmarker minimap idTitle 1 0 0
 print "C"
 op add bayNum bayIdx 1
 print bayNum
@@ -85,6 +87,7 @@ setmarker drawLayer idTitle 87 0 0
 
 op add tintY y1 2.2
 makemarker text idTintLbl midX tintY true
+setmarker minimap idTintLbl 1 0 0
 print "[gray]底色灯"
 setmarker flushText idTintLbl 0 0 0
 setmarker fontSize idTintLbl 0.75 0 0
@@ -123,6 +126,7 @@ L_plate:
 op sub plateL buttonX halfW
 op add plateR buttonX halfW
 makemarker quad plate 0 0 true
+setmarker minimap plate 1 0 0
 setmarker posi plate 0 plateL plateB
 setmarker posi plate 1 plateR plateB
 setmarker posi plate 2 plateR plateT
@@ -135,36 +139,42 @@ L_labels:
 # The leftmost marker replaces the old yellow switch. Only the owner
 # may clear this bay, by a fresh press with no pending keypad entry.
 makemarker text idBtnClear bxClear uiY true
+setmarker minimap idBtnClear 1 0 0
 print "[#ffaba1] 清舱"
 setmarker flushText idBtnClear 0 0 0
 setmarker fontSize idBtnClear 1.16 0 0
 setmarker drawLayer idBtnClear 87 0 0
 
 makemarker text idBtnCore bxCore uiY true
+setmarker minimap idBtnCore 1 0 0
 print "[#8abcd1]切换核心"
 setmarker flushText idBtnCore 0 0 0
 setmarker fontSize idBtnCore 1.16 0 0
 setmarker drawLayer idBtnCore 87 0 0
 
 makemarker text idBtnFill bxFill uiY true
+setmarker minimap idBtnFill 1 0 0
 print "[#ffd37f]满仓/清库"
 setmarker flushText idBtnFill 0 0 0
 setmarker fontSize idBtnFill 1.16 0 0
 setmarker drawLayer idBtnFill 87 0 0
 
 makemarker text idBtnKeep bxKeep uiY true
+setmarker minimap idBtnKeep 1 0 0
 print "[#afbed2]持续满仓:关"
 setmarker flushText idBtnKeep 0 0 0
 setmarker fontSize idBtnKeep 1.16 0 0
 setmarker drawLayer idBtnKeep 87 0 0
 
 makemarker text idBtnUnit bxUnit uiY true
+setmarker minimap idBtnUnit 1 0 0
 print "[#ff9283]清单位"
 setmarker flushText idBtnUnit 0 0 0
 setmarker fontSize idBtnUnit 1.16 0 0
 setmarker drawLayer idBtnUnit 87 0 0
 
 makemarker text idStock bxStock uiY true
+setmarker minimap idStock 1 0 0
 print "[#8abcd1]单项"
 setmarker flushText idStock 0 0 0
 setmarker fontSize idStock 1.16 0 0

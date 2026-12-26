@@ -17,18 +17,21 @@ control enabled switch1 0 0 0 0
 
 L_ui_init:
 makemarker text 4001 80 272 true
+setmarker minimap 4001 1 0 0
 print "[#8abcd1]重建核心"
 setmarker flushText 4001 0 0 0
 setmarker fontSize 4001 1.0 0 0
 setmarker drawLayer 4001 87 0 0
 
 makemarker text 4002 96 272 true
+setmarker minimap 4002 1 0 0
 print "[#f25555]清空战场"
 setmarker flushText 4002 0 0 0
 setmarker fontSize 4002 1.0 0 0
 setmarker drawLayer 4002 87 0 0
 
 makemarker text 4003 112 272 true
+setmarker minimap 4003 1 0 0
 print "[#ffd37f]核心规格"
 setmarker flushText 4003 0 0 0
 setmarker fontSize 4003 1.0 0 0
@@ -585,6 +588,7 @@ jump L_wait equal seconds lastShown
 set lastShown seconds
 jump L_hide equal seconds 0
 makemarker text 4004 95.5 275.5 true
+setmarker minimap 4004 1 0 0
 setmarker fontSize 4004 0.88 0 0
 setmarker drawLayer 4004 87 0 0
 jump L_cleaning lessThan seconds 0

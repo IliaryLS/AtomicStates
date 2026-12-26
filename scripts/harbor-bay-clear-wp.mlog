@@ -27,6 +27,7 @@ jump L_init always 0 0
 L_mk_init:
 # Reusable warning overlay markers (hidden at -100, -100)
 makemarker quad 6001 0 0 true
+setmarker minimap 6001 1 0 0
 setmarker posi 6001 0 -100 -100
 setmarker posi 6001 1 -100 -100
 setmarker posi 6001 2 -100 -100
@@ -35,6 +36,7 @@ setmarker color 6001 %f2303050 0 0
 setmarker drawLayer 6001 81 0 0
 
 makemarker line 6002 0 0 true
+setmarker minimap 6002 1 0 0
 setmarker posi 6002 0 -100 -100
 setmarker posi 6002 1 -100 -100
 setmarker color 6002 %ff3030ee 0 0
@@ -43,6 +45,7 @@ setmarker outline 6002 0 0 0
 setmarker drawLayer 6002 84 0 0
 
 makemarker line 6003 0 0 true
+setmarker minimap 6003 1 0 0
 setmarker posi 6003 0 -100 -100
 setmarker posi 6003 1 -100 -100
 setmarker color 6003 %ff3030ee 0 0
@@ -51,6 +54,7 @@ setmarker outline 6003 0 0 0
 setmarker drawLayer 6003 84 0 0
 
 makemarker line 6004 0 0 true
+setmarker minimap 6004 1 0 0
 setmarker posi 6004 0 -100 -100
 setmarker posi 6004 1 -100 -100
 setmarker color 6004 %ff3030ee 0 0
@@ -59,6 +63,7 @@ setmarker outline 6004 0 0 0
 setmarker drawLayer 6004 84 0 0
 
 makemarker line 6005 0 0 true
+setmarker minimap 6005 1 0 0
 setmarker posi 6005 0 -100 -100
 setmarker posi 6005 1 -100 -100
 setmarker color 6005 %ff3030ee 0 0
@@ -67,12 +72,14 @@ setmarker outline 6005 0 0 0
 setmarker drawLayer 6005 84 0 0
 
 makemarker text 6006 -100 -100 true
+setmarker minimap 6006 1 0 0
 print ""
 setmarker flushText 6006 0 0 0
 setmarker fontSize 6006 1.7 0 0
 setmarker drawLayer 6006 87 0 0
 
 makemarker text 6010 -100 -100 true
+setmarker minimap 6010 1 0 0
 print ""
 setmarker flushText 6010 0 0 0
 setmarker fontSize 6010 1.05 0 0

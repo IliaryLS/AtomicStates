@@ -9,6 +9,7 @@ import mindustry.content.Items;
 import mindustry.content.StatusEffects;
 import mindustry.content.UnitTypes;
 import mindustry.core.*;
+import mindustry.game.MapObjectives.ShapeMarker;
 import mindustry.game.MapObjectives.TextMarker;
 import mindustry.game.MapObjectives.TextureMarker;
 import mindustry.game.Team;
@@ -133,18 +134,22 @@ public final class HarborCheck implements ApplicationListener {
         health("saved rules");
         int before = dpTiles();
         check(mode.equals("wp") && before == 0 || mode.equals("direct") && before > 0, "Unexpected static DP tile count " + before);
+        checkHubCore();
         if (mode.equals("direct")) exhibits();
         logic.play();
         Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
         tick(240);
         health("startup");
+        checkMinimap();
+        System.out.println("PASS minimap mirrors " + state.markers.mapMarkers.size + " live UI markers");
         pvpCores(Blocks.coreFoundation);
-        check(world.tile(224,224).block() == Blocks.coreAcropolis && world.tile(224,224).team() == Team.sharded, "Missing hub core");
+        checkHubCore();
         System.out.printf("Harbor %s %s processors=%d DP tiles=%d -> %d%n", Version.buildString(), mode, processors, before, dpTiles());
         scenery();
         Player pilot = pilot("A");
         tick(30);
         gallery(pilot);
+        checkHubCore();
         var second = pilot("B");
         feedback(pilot, second);
         checkHub(pilot, second);
@@ -157,6 +162,7 @@ public final class HarborCheck implements ApplicationListener {
         workshop(pilot);
         pvpExplosion(pilot);
         yellowSpawn(pilot);
+        checkMinimap();
         check(!state.gameOver && errors == 0, "Game over or errors logged: " + errors);
         System.out.printf("PASS %s ticks=%d markers=%d%n", mode, (long) state.tick, state.markers.size());
     }
@@ -222,6 +228,7 @@ public final class HarborCheck implements ApplicationListener {
 
         void press(Player p, float dx, float dy) { click(p, x + dx, y + dy); }
         void page(int expected) {
+            checkMinimap();
             int actual = cell(station, 11, 30);
             check(actual == expected, "Station " + station + " page " + actual + " expected " + expected);
             int base = VIEW_BASE + 150 * station;
@@ -254,6 +261,7 @@ public final class HarborCheck implements ApplicationListener {
             }
         }
         void keyboard(boolean open) {
+            checkMinimap();
             check((cell(station, 11, 0) > 0) == open, "Station " + station + " keyboard state expected open=" + open);
             for (int i = 0; i < 16; i++) {
                 int id = KEYPAD_BASE + station * 50 + 17 + i;
@@ -479,6 +487,7 @@ public final class HarborCheck implements ApplicationListener {
         local.objval = p.unit();
         try {
             aim(p, x, y, false, 5);
+            checkMinimap();
             check(state.markers.has(17000) == expected && state.markers.has(17001) == expected,
                 "Unexpected hover at " + x + "," + y + " for " + p.team());
             if (expected) {
@@ -550,24 +559,53 @@ public final class HarborCheck implements ApplicationListener {
         System.out.println("PASS local hover, click edge, keyboard owner, read-only areas, range and toolbar focus");
     }
 
+    // UI markers share their world instance with the minimap. The furnace rings
+    // and sparks are plain shapes and belong to the world view only.
+    private static void checkMinimap() {
+        var shown = state.markers.mapMarkers;
+        int count = 0;
+        for (var marker : state.markers) {
+            if (marker.getClass() == ShapeMarker.class) {
+                check(marker.minimap < 0, "Furnace FX leaked onto minimap");
+                continue;
+            }
+            check(marker.world >= 0 && marker.minimap >= 0 && marker.minimap < shown.size
+                && shown.get(marker.minimap) == marker, "Missing minimap marker " + marker);
+            count++;
+        }
+        check(count > 0 && count == shown.size, "Stale or duplicate minimap markers");
+    }
+
+    private static void checkHubCore() {
+        var core = world.build(224, 224);
+        check(core != null && core.block == Blocks.coreCitadel && core.team == Team.sharded
+            && core.x == 224 * 8 && core.y == 224 * 8, "Expected a centered yellow Citadel");
+        for (int dx = -3; dx <= 3; dx++) for (int dy = -3; dy <= 3; dy++) {
+            boolean inside = Math.abs(dx) <= 2 && Math.abs(dy) <= 2;
+            check((world.build(224 + dx, 224 + dy) == core) == inside, "Citadel footprint at " + dx + "," + dy);
+        }
+        for (int x = 224; x <= 225; x++) for (int y = 232; y <= 233; y++) {
+            check(world.tile(x, y).block() == Blocks.air, "Blocked north approach at " + x + "," + y);
+        }
+    }
+
     private static void yellowSpawn(Player pilot) {
         move(pilot, 224, 218);
         check(pilot.team() == Team.sharded, "Yellow respawn test setup");
         var old = Team.sharded.core();
-        check(old == world.build(224, 224) && old.block == Blocks.coreAcropolis, "Wrong yellow core");
+        checkHubCore();
+        check(old == world.build(224, 224), "Wrong yellow core");
         old.tile.setBlock(Blocks.air);
         tick(8);
         var core = Team.sharded.core();
-        check(core != null && core != old && core.block == Blocks.coreAcropolis && core.team == Team.sharded
-            && Team.sharded.cores().size == 1, "Failed to replace the hub with Acropolis");
-        for (int x = 222; x <= 227; x++) for (int y = 222; y <= 227; y++) {
-            check(world.build(x, y) == core, "Broken 6x6 footprint at " + x + "," + y);
-        }
+        checkHubCore();
+        check(core != old && core == world.build(224, 224) && Team.sharded.cores().size == 1,
+            "Failed to rebuild a single yellow Citadel");
         pilot.unit().kill();
         tick(120);
-        check(!pilot.dead() && pilot.team() == Team.sharded && pilot.unit().type == UnitTypes.emanate
+        check(!pilot.dead() && pilot.team() == Team.sharded && pilot.unit().type == UnitTypes.incite
             && pilot.unit().spawnedByCore && pilot.unit().within(core, 5 * 8), "Wrong yellow respawn");
-        System.out.println("PASS Acropolis rebuild, full 6x6 footprint and Emanate respawn");
+        System.out.println("PASS centered 5x5 Citadel, clear north approach, rebuild and Incite respawn");
     }
 
     private static void checkHub(Player p, Player other) {
@@ -714,7 +752,7 @@ public final class HarborCheck implements ApplicationListener {
 
     private static boolean atHub(Player p) {
         return !p.dead() && p.team() == Team.sharded && p.unit().team == Team.sharded
-            && p.unit().within(224.5f * 8, 224.5f * 8, 2);
+            && p.unit().within(Team.sharded.core(), 2);
     }
 
     private static void attribution(Player a, Player b) {
