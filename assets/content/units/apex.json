@@ -151,7 +151,7 @@
         "trailEffect": "artilleryTrail",
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke2", "shootSmokeDisperse", "shootSmokeTitan"]
+          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
         },
         "trailSize": 3.6,
         "width": 11,
@@ -238,7 +238,7 @@
         "trailEffect": "artilleryTrail",
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke2", "shootSmokeDisperse", "shootSmokeTitan"]
+          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
         },
         "trailSize": 3.6,
         "width": 11,
@@ -325,7 +325,7 @@
         "trailEffect": "artilleryTrail",
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke2", "shootSmokeDisperse", "shootSmokeTitan"]
+          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
         },
         "trailSize": 3.6,
         "width": 11,

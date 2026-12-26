@@ -22,7 +22,10 @@ import static mindustry.Vars.*;
 /** Compile alongside PlantagoRender. Run TideSalvo ASSETS from an empty working directory. */
 public class TideSalvo extends PlantagoRender {
     static final int[] captures = {0, 3, 10, 20, 40, 75, 120};
-    static final Effect[] broadside = {Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeTitan};
+    static final Effect[] broadside = {
+        Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeDisperse,
+        Fx.shootSmokeTitan, Fx.shootSmokeTitan, Fx.shootSmokeTitan
+    };
     Unit ship;
     int tick = -12, next;
 
@@ -52,9 +55,9 @@ public class TideSalvo extends PlantagoRender {
     void begin() {
         logic.reset();
         loadAssets();
-        checkSmoke("wake", 1, Fx.shootSmallSmoke, Fx.shootBigSmoke);
-        checkSmoke("flux", 2, Fx.shootSmallSmoke, Fx.shootBigSmoke);
-        checkSmoke("momentum", 4, Fx.shootBigSmoke, Fx.shootBigSmoke2);
+        checkSmoke("wake", 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2);
+        checkSmoke("flux", 2, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse);
+        checkSmoke("momentum", 4, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeTitan);
         checkSmoke("apex", 3, broadside);
         state.rules = Gamemode.sandbox.apply(new Rules());
         state.rules.waves = state.rules.canGameOver = false;
@@ -115,6 +118,7 @@ public class TideSalvo extends PlantagoRender {
             System.out.printf("tick %d shots %d effects %d smoke %d%n", tick, shots, Groups.effect.size(), smoke);
             if ((tick == 0 || tick == 120) && smoke != 0) throw new AssertionError("Lingering muzzle smoke");
             if (tick >= 3 && tick <= 20 && smoke == 0) throw new AssertionError("Missing muzzle smoke");
+            if (tick == 40 && smoke < 27) throw new AssertionError("Expected three long plumes per shell");
             if (tick >= 20 && shots != 9) throw new AssertionError("Incomplete broadside");
             ScreenUtils.saveScreenshot(new Fi(String.format("salvo-%03d.png", tick)));
             if (++next == captures.length) System.exit(0);

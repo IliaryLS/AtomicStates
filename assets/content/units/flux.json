@@ -240,7 +240,7 @@
         "trailEffect": "artilleryTrail",
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootSmallSmoke", "shootBigSmoke"]
+          "effects": ["shootSmallSmoke", "shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse"]
         },
         "trailSize": 1.55,
         "hitShake": 0.15,
@@ -288,7 +288,7 @@
         "trailEffect": "artilleryTrail",
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootSmallSmoke", "shootBigSmoke"]
+          "effects": ["shootSmallSmoke", "shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse"]
         },
         "trailSize": 1.55,
         "hitShake": 0.15,

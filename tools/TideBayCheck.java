@@ -143,6 +143,22 @@ public class TideBayCheck implements ApplicationListener {
                 "unexpected torpedo " + i);
         }
         check(friendly("apex").type.range == (duel ? 256 : 44)*tilesize, "wrong battleship range");
+        for (String name : new String[]{"wake", "flux", "momentum", "apex"}) {
+            int guns = 0;
+            for (var mount : friendly(name).mounts) {
+                var w = mount.weapon;
+                var b = w.bullet;
+                if (!w.controllable || !(b instanceof mindustry.entities.bullet.ArtilleryBulletType)) continue;
+                double width = Math.tan(Math.toRadians(w.inaccuracy));
+                double depth = duel ? 1.6 * width : 0;
+                check(b.scaleLife && (!duel || width > 0)
+                    && Math.abs(b.lifeScaleRandMin - (1 - depth)) < .00001
+                    && Math.abs(b.lifeScaleRandMax - (1 + depth)) < .00001,
+                    "wrong range dispersion on " + name);
+                guns++;
+            }
+            check(guns > 0, "no artillery on " + name);
+        }
         var plane = content.unit("dp-frontier-saiun");
         check(plane != null && !plane.targetGround && plane.weapons.contains(w -> w.shootOnDeath && !w.controllable
             && w.bullet instanceof mindustry.entities.bullet.ExplosionBulletType), "outdated Saiun");

@@ -110,6 +110,12 @@ public class TideCombatCheck extends GlintGameplay {
 
     void runChecks() {
         profile();
+        if (duel) {
+            dispersion("wake", 1);
+            dispersion("flux", 2);
+            dispersion("momentum", 8);
+            dispersion("apex", 9);
+        }
         overWall("wake", 14, 4, 5, 1);
         overWall("flux", 17, 2, 4, 2);
         overWall("momentum", 30, 0, 4, 8);
@@ -144,6 +150,62 @@ public class TideCombatCheck extends GlintGameplay {
         int result = 0;
         for (int i = from; i < to; i++) result += u.mounts[i].totalShots;
         return result;
+    }
+
+    // A diagonal shot prevents the two axes of the map from standing in for the axes of fire.
+    // All mounts finish one real salvo before any shell can reach 75% of its nominal range.
+    void dispersion(String hull, int salvo) {
+        arena();
+        world.beginMapLoad();
+        world.resize(340, 260).fill();
+        for (var t : world.tiles) t.setFloor(Blocks.deepwater.asFloor());
+        world.endMapLoad();
+        state.tick = 0;
+        float distance = type(hull).range * .75f;
+        int ships = (180 + salvo - 1) / salvo;
+        for (int i = 0; i < ships; i++) {
+            var u = vessel(hull, blue, 20 + (i % 16) * 7);
+            u.y = (20 + (i / 16) * 7) * tilesize;
+            u.rotation = arc.math.Angles.angle(4, 3) + (hull.equals("apex") ? 90 : 0);
+            for (var m : u.mounts) {
+                if (!(m.weapon.controllable && m.weapon.bullet instanceof ArtilleryBulletType)) m.reload = 1000;
+            }
+            u.aim(u.x + .8f * distance, u.y + .6f * distance);
+            u.controlWeapons(true, false);
+        }
+        ticks(110);
+        for (var u : Groups.unit) u.controlWeapons(true);
+        ticks(45);
+        for (var u : Groups.unit) u.controlWeapons(false);
+        var shells = Groups.bullet.copy();
+        int count = shells.size;
+        check(count == ships * salvo, hull + " incomplete salvo, expected " + ships * salvo + ", got " + count);
+        double along = 0, across = 0, along2 = 0, across2 = 0;
+        for (int frame = 0; frame < 500 && !shells.isEmpty(); frame++) {
+            tick();
+            for (int i = shells.size - 1; i >= 0; i--) {
+                var b = shells.get(i);
+                if (b.isAdded()) continue;
+                // Read the actual despawn position once, before the entity is recycled on the next tick.
+                shells.remove(i);
+                check(b.type instanceof ArtilleryBulletType && b.time >= b.lifetime, hull + " premature despawn");
+                double dx = b.aimX - b.originX, dy = b.aimY - b.originY;
+                double length = Math.hypot(dx, dy);
+                double ex = (b.x - b.aimX) / tilesize, ey = (b.y - b.aimY) / tilesize;
+                double x = (ex * dx + ey * dy) / length, y = (ey * dx - ex * dy) / length;
+                along += x;
+                across += y;
+                along2 += x * x;
+                across2 += y * y;
+            }
+        }
+        check(shells.isEmpty(), hull + " unresolved shells");
+        double longitudinal = Math.sqrt((along2 - along * along / count) / (count - 1));
+        double lateral = Math.sqrt((across2 - across * across / count) / (count - 1));
+        System.out.printf("%s at %.0f tiles, n=%d, SD along/across %.2f/%.2f tiles, mean along %+.2f tiles%n",
+            hull, distance / tilesize, count, longitudinal, lateral, along / count);
+        check(longitudinal > lateral && lateral > 0, hull + " expected greater longitudinal spread");
+        check(Math.abs(along / count) < .35 * longitudinal, hull + " systematic range bias");
     }
 
     // Aim at an enemy building behind a continuous wall. Only the main guns may fire.
@@ -208,8 +270,9 @@ public class TideCombatCheck extends GlintGameplay {
         check(surface.getDuration(echo) == 0 && surface.speedMultiplier == 1, "sonar slowed surfaced sub");
         ticks(45);
         check(shots(wake, 2, 4) == 0, "depth charge wasted on distant target");
-        check(shots(wake, 4, 5) == 1 && sub.health == sub.maxHealth - (duel ? 80 : 60),
-            "expected full cannon damage, got " + (sub.maxHealth - sub.health));
+        float damage = sub.maxHealth - sub.health;
+        check(shots(wake, 4, 5) == 1 && (duel ? damage > 0 && damage <= 80 : damage == 60),
+            "unexpected cannon damage " + damage);
         System.out.printf("PASS Wake 14 tiles, sonar removed Diving and retained half speed, cannon HP %.0f%n", sub.health);
         ticks(480);
         check(sub.getDuration(echo) == 0 && sub.speedMultiplier == 1, "Echoing did not expire");
