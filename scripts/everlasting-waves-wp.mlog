@@ -7,7 +7,7 @@
 #   cell1[17] lastWaveProc   (最近一次已出兵的实际波次，0 表示第一波尚未出兵)
 #   cell1[18] tideBonusCount (累计追加的原版海陆单位数，不含 DP 编队)
 # 两版共用：若运行环境加载了 DP，开局自动注入多诺矿、
-# 遗迹修复后升级跃迁门/算子站，并在中后期波次动态 spawn 浮光系与车前草系敌军。
+# 遗迹修复后升级跃迁门/算子站，中后期增援浮光系与 dp-therap。
 setrate 100
 
 jump L_host equal @client 0
@@ -142,27 +142,21 @@ jump L_naval_loop always 0 0
 L_dp_wave:
 write bonusTotal cell1 18
 jump L_boss_mark lessThan curWave 40
-jump L_dp_plantago strictEqual @dp-glint null
+jump L_dp_therap strictEqual @dp-glint null
 op mod gMod curWave 5
-jump L_dp_plantago notEqual gMod 0
+jump L_dp_therap notEqual gMod 0
 spawn @dp-glint 220 420 270 @crux uOut
 spawn @dp-glint 412 372 225 @crux uOut
-jump L_dp_plantago strictEqual @dp-skim null
-jump L_dp_plantago lessThan curWave 55
+jump L_dp_therap strictEqual @dp-skim null
+jump L_dp_therap lessThan curWave 55
 spawn @dp-skim 44 372 315 @crux uOut
 
-L_dp_plantago:
-jump L_boss_mark strictEqual @dp-plantago null
-jump L_boss_mark lessThan curWave 45
-set cycleWave curWave
-jump L_keep_cycle lessThan curWave 65
-op add cycleWave curWave 1
-L_keep_cycle:
-op mod pMod cycleWave 6
-jump L_boss_mark notEqual pMod 0
-spawn @dp-plantago 50 232 0 @crux uOut
+# 采矿型车前草会滞留在西礁并计入敌军。保留原有 W65、71、77、83 的独立增援。
+L_dp_therap:
 jump L_boss_mark strictEqual @dp-therap null
 jump L_boss_mark lessThan curWave 65
+op mod tMod curWave 6
+jump L_boss_mark notEqual tMod 5
 spawn @dp-therap 396 152 180 @crux uOut
 
 L_boss_mark:

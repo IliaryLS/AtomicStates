@@ -68,11 +68,16 @@ public class EverlastingCityDraft extends ClientLauncher {
     static final int SE_X = 332, SE_Y = 110;    // SE Broken-Bridge Bastion (守望礁垒)
 
     static final int[][] SPAWNS = {
-        {220, 398}, // North reef headland (ground/air)
+        {223, 398}, // North reef headland, clear of the high-tide channel
         {56,  372}, // NW outer shoal (ground/air)
         {392, 376}, // NE outer shoal (ground/air)
         {50,  232}, // West shoal reef (ground/air)
         {396, 152}  // SE outer shoal (ground/air)
+    };
+
+    // Moving the north spawn must not also move the island or its tidal channel.
+    static final int[][] REEF_CENTERS = {
+        {220, 398}, SPAWNS[1], SPAWNS[2], SPAWNS[3], SPAWNS[4]
     };
 
     // 3 Dedicated Offshore Deep-Water Naval Spawns (overlay only on deep-water, matching Weathered Channels)
@@ -297,7 +302,7 @@ public class EverlastingCityDraft extends ClientLauncher {
 
                 // Outer enemy spawn reefs/atolls + stepping-stone reef islets (organic, not thin noodles!)
                 float hSpawns = 0f;
-                for (int[] sp : SPAWNS) {
+                for (int[] sp : REEF_CENTERS) {
                     hSpawns = Math.max(hSpawns, radialBlob(wx, wy, sp[0], sp[1], 30, 26, 0.2f) * 0.84f);
                 }
                 // Stepping-stone tidal islets between spawns and outer ruins
@@ -319,7 +324,7 @@ public class EverlastingCityDraft extends ClientLauncher {
 
                 // Broad tidal shoals connecting outer spawns -> stepping-stone islets -> ruin islands
                 float hFord = 0f;
-                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[0][0], SPAWNS[0][1], CX, CY + 80) / 22f) * 0.43f);
+                hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, REEF_CENTERS[0][0], REEF_CENTERS[0][1], CX, CY + 80) / 22f) * 0.43f);
                 hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[1][0], SPAWNS[1][1], NW_X - 16, NW_Y + 14) / 20f) * 0.44f);
                 hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[2][0], SPAWNS[2][1], NE_X + 16, NE_Y + 14) / 20f) * 0.44f);
                 hFord = Math.max(hFord, Math.max(0f, 1f - segDist(wx, wy, SPAWNS[3][0], SPAWNS[3][1], SW_X - 10, SW_Y + 26) / 20f) * 0.42f);
@@ -1417,7 +1422,7 @@ public class EverlastingCityDraft extends ClientLauncher {
 
         // 2. Mark strategic outer reef ford necks (along spawn->island ford lines) as tidal channels
         int[][] fordSegs = {
-            {SPAWNS[0][0], SPAWNS[0][1], CX, CY + 80},
+            {REEF_CENTERS[0][0], REEF_CENTERS[0][1], CX, CY + 80},
             {SPAWNS[1][0], SPAWNS[1][1], NW_X - 16, NW_Y + 14},
             {SPAWNS[2][0], SPAWNS[2][1], NE_X + 16, NE_Y + 14},
             {SPAWNS[3][0], SPAWNS[3][1], SW_X - 10, SW_Y + 26},
@@ -1664,7 +1669,7 @@ public class EverlastingCityDraft extends ClientLauncher {
     }
 
     static Rules buildSurvivalRules() {
-        final int SP_N     = Point2.pack(SPAWNS[0][0], SPAWNS[0][1]);     // (220, 398) North reef
+        final int SP_N     = Point2.pack(SPAWNS[0][0], SPAWNS[0][1]);     // (223, 398) North reef
         final int SP_NW    = Point2.pack(SPAWNS[1][0], SPAWNS[1][1]);     // (56,  372) NW shoal
         final int SP_NE    = Point2.pack(SPAWNS[2][0], SPAWNS[2][1]);     // (392, 376) NE shoal
         final int SP_W     = Point2.pack(SPAWNS[3][0], SPAWNS[3][1]);     // (50,  232) West reef
@@ -1838,6 +1843,41 @@ public class EverlastingCityDraft extends ClientLauncher {
             if (w == 20) check(cnt <= 70, "Expected W20 <= 70 units, got " + cnt);
             if (w == 90) check(cnt <= 40, "Expected W90 <= 40 units, got " + cnt);
         }
+    }
+
+    // v160.8 offsets non-flying wave units by two tiles. The entire spawn ring and
+    // the terrain collision box fit in the surrounding 5x5. Check after the terrain
+    // processor finishes, since the editor's placeholder trees can differ in solidity.
+    static void verifySpawnClearance(String tide) {
+        for (SpawnGroup g : state.rules.spawns) {
+            if (g.type.flying) continue;
+            int x = Point2.x(g.spawn), y = Point2.y(g.spawn);
+            var unit = g.type.create(state.rules.waveTeam);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    Tile t = world.tile(x + dx, y + dy);
+                    // Rounding points on the circle gives 16 possible center tiles.
+                    // Corners can touch a hull without putting its center in deep water.
+                    int d2 = dx * dx + dy * dy;
+                    boolean landing = d2 == 2 || d2 == 4 || d2 == 5;
+                    check(t != null && unit.canPass(t.x, t.y) &&
+                          (!landing || (g.type.naval ? t.floor().isDeep() : !unit.canDrown() || !t.floor().isDeep())),
+                        tide + " unsafe " + g.type.name + " spawn (" + x + "," + y + ") near " + t);
+                }
+            }
+        }
+        var waves = (LogicBuild)world.build(WP_X + 4, WP_Y);
+        for (var ins : waves.executor.instructions) {
+            if (!(ins instanceof LExecutor.SpawnUnitI spawn)) continue;
+            // Reinforcements spawn at fixed coordinates. Air units may fly over trees.
+            if (spawn.type.obj() instanceof mindustry.type.UnitType type) {
+                check(!type.name.equals("dp-plantago"), "Enemy mining drones idle at the reef and prevent victory");
+                if (type.flying) continue;
+            }
+            Tile t = world.tile((int)spawn.x.num(), (int)spawn.y.num());
+            check(t != null && !t.solid(), tide + " blocked reinforcement spawn at " + t);
+        }
+        System.out.println("SPAWN CLEARANCE PASS: " + tide);
     }
 
     void verifyConnectivityAndCompliance() {
@@ -2130,6 +2170,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             " nextTideWave=" + memGet(ctrl, 3) +
             " frame=" + frame);
         check(riseTicks <= 2500, "Rising tide took too long: riseTicks=" + riseTicks);
+        verifySpawnClearance("high");
         check((int)memGet(ctrl, 4) == totalTidalTiles, "Expected " + totalTidalTiles + " updated, got " + memGet(ctrl, 4));
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("deep-water"), "Ford did not flood to deep-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("shallow-water"), "Sandbar did not flood to shallow-water");
@@ -2193,6 +2234,7 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
         check(memGet(ctrl, 1) == 0, "Tide WP did not return to LOW_TIDE, state=" + memGet(ctrl, 1));
         check(fallTicks <= 2800, "Falling tide took too long: fallTicks=" + fallTicks);
+        verifySpawnClearance("low");
         check(world.tile(sampleFordX, sampleFordY).floor() == fl("sand-water"), "Ford did not recede to sand-water");
         check(world.tile(sampleBarX, sampleBarY).floor() == fl("sand-floor"), "Sandbar did not recede to sand-floor");
         check(world.tile(sampleBarX, sampleBarY).overlay() == origBarOre, "Ore overlay lost during falling tide!");
@@ -2548,12 +2590,22 @@ public class EverlastingCityDraft extends ClientLauncher {
             unit.snapInterpolation();
             player.set(unit);
             stepTicks(600, false); // Wait ~10s of @time so HUD closes cleanly to idle (visible == 0)
-            // Spawn a Crux enemy unit 12 tiles northeast of the Central Core -> triggers Enemy-Near-Core tactical broadcast + live tracking tether!
+            // Keep the probe in range while the independent broadcast processor polls.
             var scout = UnitTypes.flare.spawn(Team.crux, (CX + 10f) * 8f, (CY + 8f) * 8f);
             scout.vel.set(0f, 0f);
-            stepTicks(160, false); // Let broadcast WP detect enemy & Adjutant HUD type out the full broadcast line!
-            stepTicks(4, true);
+            scout.apply(StatusEffects.unmoving, 600f);
+            scout.apply(StatusEffects.invincible, 600f);
+            scout.apply(StatusEffects.disarmed, 600f);
             LogicBuild storyWp = (LogicBuild)world.build(WP_X + 2, WP_Y);
+            LogicBuild broadcast = (LogicBuild)world.build(WP_X + 6, WP_Y);
+            for (int i = 0; i < 360; i++) {
+                stepTicks(1, false);
+                if (broadcast.executor.optionalVar("trackTarget").obj() == scout &&
+                    storyWp.executor.optionalVar("extMode").num() == 1) break;
+            }
+            check(broadcast.executor.optionalVar("trackTarget").obj() == scout, "Broadcast missed the near-core probe");
+            stepTicks(90, false);
+            stepTicks(4, true);
             check(storyWp != null && storyWp.executor.optionalVar("extMode").num() == 1 && storyWp.executor.optionalVar("visible").num() == 1,
                 "Expected external broadcast active on Adjutant HUD! extMode=" +
                 (storyWp == null ? -1 : storyWp.executor.optionalVar("extMode").num()) +
