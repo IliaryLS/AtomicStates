@@ -8,6 +8,11 @@ getblock building fireKey 43 141
 getblock building nextKey 43 136
 getblock building resetKey 43 131
 getblock building moveKey 43 126
+getblock building guardKey 43 121
+getblock building rangeKey 216 115
+sensor guard guardKey @enabled
+set guardDue 0
+set longDue 0
 set endpoint 161
 set pick @dp-apex
 # Keep the chosen class even if a save was made while the central target was sunk.
@@ -28,11 +33,30 @@ sensor live fireKey @enabled
 sensor swap nextKey @enabled
 sensor reset resetKey @enabled
 sensor moving moveKey @enabled
+# The same switch is available at sea. Flipping it restores the central
+# target without moving the pilot or reloading any of the pilot's weapons.
+sensor port guardKey @enabled
+sensor field rangeKey @enabled
+set changed 0
+jump fromPort notEqual port guard
+jump synced equal field guard
+set port field
+fromPort:
+set guard port
+set changed 1
+set guardDue 0
+control enabled guardKey guard 0 0 0
+control enabled rangeKey guard 0 0 0
+synced:
 jump noReset equal reset 0
 control enabled resetKey 0 0 0 0
 control enabled nextKey 0 0 0 0
 control enabled moveKey 0 0 0 0
 control enabled fireKey 0 0 0 0
+control enabled guardKey 0 0 0 0
+control enabled rangeKey 0 0 0 0
+set guard 0
+set guardDue 0
 set moving 0
 set live 0
 set swap 0
@@ -139,6 +163,8 @@ jump berth lessThan i 5
 set middle null
 set north null
 set south null
+set escort null
+set distant null
 fetch unitCount n @crux 0 null
 scan:
 op sub n n 1
@@ -151,10 +177,59 @@ n1:
 jump n2 notEqual tag 432
 set north enemy
 n2:
-jump scan notEqual tag 433
+jump n3 notEqual tag 433
 set south enemy
+n3:
+jump n4 notEqual tag 434
+set escort enemy
+n4:
+jump scan notEqual tag 435
+set distant enemy
 jump scan always 0 0
 scanned:
+# The optional long-range target is passive even when the short-range group fires back.
+jump nearGroup equal longRange 0
+jump longActive notEqual distant null
+jump restoreLong equal reset 1
+jump waitLong notEqual longDue 0
+op add longDue @tick 240
+print "[#9cbed1]远靶补充中"
+setmarker flushText 441 0 0 0
+waitLong:
+jump nearGroup lessThan @tick longDue
+restoreLong:
+spawn @dp-apex 340 100 180 @crux distant
+jump nearGroup strictEqual distant null
+setprop @flag distant 435
+longActive:
+set longDue 0
+ubind distant
+ucontrol stop 0 0 0 0 0
+ucontrol target 0 0 0 0 0
+status false @status-disarmed distant 0.25
+setprop @velocityX distant 0
+setprop @velocityY distant 0
+setprop @x distant 340
+setprop @y distant 100
+jump longMeter equal reset 0
+sensor full distant @maxHealth
+setprop @health distant full
+longMeter:
+sensor farHP distant @health
+op ceil farHP farHP 0
+print "[salmon]远靶  [white]"
+print farHP
+jump farText strictEqual pilot null
+op sub fx px 340
+op sub fy py 100
+op len fd fx fy
+op round fd fd 0
+print "  [#a1e4ff]"
+print fd
+print " 格"
+farText:
+setmarker flushText 441 0 0 0
+nearGroup:
 jump selected equal reset 1
 jump noOld strictEqual middle null
 sensor pick middle @type
@@ -184,6 +259,7 @@ set middle null
 newMid:
 jump spawnMid equal reset 1
 jump spawnMid equal swap 1
+jump spawnMid equal changed 1
 jump checkMid notEqual due1 0
 op add due1 @tick 240
 checkMid:
@@ -194,6 +270,9 @@ setprop @flag middle 431
 midOK:
 jump northSlot strictEqual middle null
 set due1 0
+jump northSlot equal changed 0
+sensor full middle @maxHealth
+setprop @health middle full
 northSlot:
 jump northOK notEqual north null
 jump spawnNorth equal reset 1
@@ -222,6 +301,63 @@ jump controlAll strictEqual south null
 set due3 0
 
 controlAll:
+# Keep the screen north of the line of fire. It must be able to engage
+# projectiles even when target return fire is off, so never disarm it.
+jump noScreen equal guard 0
+jump haveScreen notEqual escort null
+jump checkScreen notEqual guardDue 0
+op add guardDue @tick 240
+jump makeScreen equal changed 1
+checkScreen:
+jump waiting lessThan @tick guardDue
+makeScreen:
+spawn @dp-momentum 233 145 180 @crux escort
+jump waiting strictEqual escort null
+setprop @flag escort 434
+haveScreen:
+set guardDue 0
+set gx 233
+set gy 145
+jump holdScreen strictEqual middle null
+sensor gx middle @x
+sensor gy middle @y
+op sub gx gx 3
+op add gy gy 9
+holdScreen:
+ubind escort
+ucontrol stop 0 0 0 0 0
+ucontrol target 0 0 0 0 0
+setprop @velocityX escort 0
+setprop @velocityY escort 0
+setprop @x escort gx
+setprop @y escort gy
+op add gy gy 4
+setmarker pos 439 gx gy 0
+print "[#69faff]潮涌  碎潮护航"
+setmarker flushText 439 0 0 0
+print "[white]潮涌护航 [accent]开"
+jump showScreen always 0 0
+waiting:
+print "[gray]护航补舰中"
+jump hideEscort always 0 0
+noScreen:
+jump gone strictEqual escort null
+setprop @x escort 380
+setprop @y escort 4
+setprop @health escort 0
+gone:
+print "[white]潮涌护航 [gray]关"
+hideEscort:
+setmarker pos 439 -20 -20 0
+showScreen:
+setmarker flushText 438 0 0 0
+jump guardOff equal guard 0
+print "[#69faff]护航开  ·  点击切换并补靶"
+jump fieldText always 0 0
+guardOff:
+print "[white]护航关  ·  点击切换并补靶"
+fieldText:
+setmarker flushText 440 0 0 0
 set slot 0
 eachTarget:
 set bot middle
@@ -292,8 +428,15 @@ safe:
 ucontrol target 0 0 0 0 0
 status false @status-disarmed bot 0.25
 readout:
+set tx sx
 op add ty sy 7
-setmarker pos id sx ty 0
+jump positionText notEqual slot 0
+jump positionText equal guard 0
+# Keep the red readout clear of the cruiser and its south gun.
+op add tx sx 9
+op add ty sy 6
+positionText:
+setmarker pos id tx ty 0
 print "[#ff9990]"
 jump labelDD equal kind @dp-flux
 jump labelBB equal kind @dp-apex

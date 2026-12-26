@@ -5,8 +5,14 @@ import arc.files.Fi;
 import arc.files.ZipFi;
 import arc.graphics.Color;
 import arc.graphics.Texture;
+import arc.graphics.g2d.Draw;
+import arc.util.Time;
 import mindustry.content.Blocks;
 import mindustry.core.GameState;
+import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.bullet.BulletType;
+import mindustry.entities.bullet.InterceptorBulletType;
+import mindustry.entities.effect.ParticleEffect;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.type.UnitType;
@@ -82,6 +88,61 @@ public class TideRender extends PlantagoRender {
         }
     }
 
+    // Sample each projectile just after launch, halfway through flight and on approach.
+    static void ordnance() {
+        Groups.clear();
+        var tubes = hull("flux").weapons;
+        var torpedo = (BasicBulletType)tubes.first().bullet;
+        var ciws = hull("momentum").weapons.find(w -> w.bullet instanceof InterceptorBulletType);
+        if (ciws == null) throw new AssertionError("Missing Momentum interceptor");
+        var sprite = Core.atlas.find("missile");
+        for (int i = 0; i < 2; i++) {
+            var t = (BasicBulletType)tubes.get(i).bullet;
+            if (!sprite.found() || t.frontRegion != sprite || t.trailLength != 0 ||
+                (t.trailInterval != 8 && t.trailInterval != 48) || t.trailInterval != torpedo.trailInterval ||
+                !(t.trailEffect instanceof ParticleEffect p) || !"circle".equals(p.region) ||
+                !Core.atlas.has(p.region) || p.line || p.particles < 1 || p.colorFrom.a >= .5f || p.colorTo.a != 0)
+                throw new AssertionError("Unexpected torpedo sprite or bubbles at mount " + i);
+        }
+        System.out.println("PASS " + torpedo.sprite + " " + torpedo.frontRegion.width + "x" + torpedo.frontRegion.height);
+        BulletType[] rows = {torpedo, hull("apex").weapons.first().bullet, ciws.bullet};
+        float span = 304, h = span * height / width, start = world.width() * tilesize - span;
+        frame(span, Color.valueOf("203345"));
+        Draw.proj(start, 0, span, h); // Leave room for full-length trajectories, including the duel map.
+        Core.camera.position.x += start;
+        Core.camera.update();
+        renderer.enableEffects = true;
+        arc.math.Mathf.rand.setSeed(43L);
+        Time.delta = 1;
+        int bubbles = 0;
+        for (int i = 0; i < rows.length; i++) {
+            var type = rows[i];
+            for (int j = 0; j < 3; j++) {
+                int age = Math.round(type.lifetime * (.08f + .42f * j));
+                float x = start + 38 + 118*j, y = h/2 + 30*(1-i);
+                Groups.clear();
+                var b = type.create(null, Team.sharded, x - type.speed * (age-1), y, 0);
+                for (int tick = 0; tick < age; tick++) {
+                    Time.update();
+                    Groups.effect.update();
+                    b.update();
+                }
+                if (!b.isAdded() || type != torpedo && (b.trail == null || b.trail.size() == 0))
+                    throw new AssertionError("Missing projectile or trail " + type);
+                if (type == torpedo) {
+                    int count = Groups.effect.count(e -> e.effect == type.trailEffect);
+                    // In the duel variant the interval is longer than the life of each bubble.
+                    bubbles += count;
+                    System.out.println("Torpedo age=" + age + " interval=" + type.trailInterval + " bubbles=" + count);
+                    for (var e : Groups.effect) if (e.effect == type.trailEffect) e.draw();
+                }
+                type.draw(b);
+            }
+        }
+        if (bubbles == 0) throw new AssertionError("No torpedo bubbles in any sample");
+        save("ordnance", width, 456);
+    }
+
     @Override public void update() {
         if (!clientLoaded) {
             super.update();
@@ -91,7 +152,7 @@ public class TideRender extends PlantagoRender {
             logic.reset();
             loadAssets();
             world.beginMapLoad();
-            world.resize(128, 128).fill();
+            world.resize(320, 128).fill();
             for (var tile : world.tiles) tile.setFloor(Blocks.deepwater.asFloor());
             world.endMapLoad();
             state.set(GameState.State.playing);
@@ -100,6 +161,7 @@ public class TideRender extends PlantagoRender {
             line(Team.crux, 90, true, "broadside");
             line(Team.green, 110, false, "turn");
             compare();
+            ordnance();
             System.out.println("PASS");
             System.exit(0);
         } catch (Throwable e) {

@@ -1,8 +1,10 @@
 {
   "hitSize": 68.0,
+  "range": 512,
+  "maxRange": 512,
   "speed": 0.54,
   "drag": 0.05,
-  "health": 32000.0,
+  "health": 22000,
   "rotateSpeed": 0.6,
   "weapons": [
     {
@@ -10,11 +12,12 @@
       "x": 1.5,
       "mirror": false,
       "recoil": -65.0,
-      "reload": 125.0,
+      "reload": 240,
       "layerOffset": 0.01,
       "shootY": 65.0,
       "bullet": {
         "spawnUnit": "dp-frontier-saiun",
+        "rangeOverride": 512,
         "speed": 8.0
       },
       "shootCone": 361.0,
@@ -76,7 +79,7 @@
       "y": 23.0,
       "targetSwitchInterval": 5.0,
       "reload": 3.0,
-      "useAttackRange": true,
+      "useAttackRange": false,
       "color": "8abcd1ff",
       "shoot": {
         "shots": 3.0
@@ -114,7 +117,7 @@
       "name": "frontier-repair-tower"
     }
   ],
-  "armor": 19.0,
+  "armor": 16,
   "abilities": [
     {
       "type": "UnitSpawnAbility",

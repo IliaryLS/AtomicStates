@@ -26,9 +26,10 @@ import static mindustry.Vars.*;
 public class TideBayCheck implements ApplicationListener {
     static final Team blue = Team.sharded, red = Team.crux;
     static final String[] fleet = {"wake", "flux", "momentum", "apex", "frontier"};
-    static final int fire = 141, cycle = 136, reset = 131, move = 126;
+    static final int fire = 141, cycle = 136, reset = 131, move = 126, guard = 121;
     static Fi source;
     static Player pilot;
+    static boolean duel;
 
     public static void main(String[] args) {
         check(args.length == 1, "TideBayCheck MAP.msav");
@@ -81,21 +82,25 @@ public class TideBayCheck implements ApplicationListener {
             check(rules.mode() == Gamemode.sandbox && rules.possessionAllowed && !rules.waveTimer
                 && !rules.waveSending && !rules.canGameOver, "sandbox rules");
             check(world.tile(52, 136).block() instanceof CoreBlock && world.tile(52, 136).team() == blue, "missing core");
+            duel = map.plainName().endsWith("远海对决");
+            check(duel || map.plainName().endsWith("原版平衡"), "unlabelled map");
             embedded();
             checkFleet();
             logic.play();
             Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
-            await(() -> Groups.unit.count(u -> u.team == red) >= 3, 500, "no target fleet");
+            await(() -> Groups.unit.count(u -> u.team == red) >= targets(), 500, "no target fleet");
             tick(15);
             checkTargets("apex");
             check(!toggle(fire).enabled && !toggle(move).enabled, "unexpected initial switches");
             tick(180);
             checkTargets("apex");
             checkFleet();
-            System.out.println("PASS " + map.plainName() + " sandbox with five ships and three stationary targets");
+            System.out.println("PASS " + map.plainName() + " sandbox with five ships and " + targets() + " stationary targets");
             roundTrip(dir.child("roundtrip.msav"));
             switches();
             sunkSave(dir.child("no-target.msav"));
+            screen(dir.child("escort.msav"));
+            if (duel) longRange();
             engagement();
             check(!state.gameOver, "unexpected game over");
             System.out.println("PASS " + Version.buildString() + " ticks=" + (int)state.tick);
@@ -128,6 +133,16 @@ public class TideBayCheck implements ApplicationListener {
         for (var a : state.data.getContent()) check(!a.errored && a.content != null && !a.content.hasErrored(), a.path);
         for (var p : state.data.getPatches()) check(!p.error && p.warnings.isEmpty(), p.path);
         check(friendly("flux").type.parts.size == 8 && friendly("apex").type.parts.size == 12, "missing reload lights");
+        for (int i = 0; i < 2; i++) {
+            var torpedo = (mindustry.entities.bullet.BasicBulletType)friendly("flux").mounts[i].weapon.bullet;
+            check(torpedo.sprite.equals("missile") && torpedo.width == 5 && torpedo.height == 18 &&
+                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 2800 : 400) && torpedo.speed == 2
+                && torpedo.trailLength == 0 && torpedo.trailInterval == (duel ? 48 : 8)
+                && torpedo.trailEffect instanceof mindustry.entities.effect.ParticleEffect bubble
+                && bubble.region.equals("circle") && bubble.colorFrom.a < .4f,
+                "unexpected torpedo " + i);
+        }
+        check(friendly("apex").type.range == (duel ? 256 : 44)*tilesize, "wrong battleship range");
         var plane = content.unit("dp-frontier-saiun");
         check(plane != null && !plane.targetGround && plane.weapons.contains(w -> w.shootOnDeath && !w.controllable
             && w.bullet instanceof mindustry.entities.bullet.ExplosionBulletType), "outdated Saiun");
@@ -153,7 +168,17 @@ public class TideBayCheck implements ApplicationListener {
     }
 
     static Unit target(int y) {
-        return Groups.unit.find(u -> u.team == red && Math.abs(u.y / tilesize - y) < 40);
+        int flag = switch (y) { case 136 -> 431; case 227 -> 432; case 45 -> 433; case 100 -> 435;
+            default -> throw new AssertionError("unknown range"); };
+        return Groups.unit.find(u -> u.team == red && u.flag == flag);
+    }
+
+    static int targets() {
+        return duel ? 4 : 3;
+    }
+
+    static Unit escort() {
+        return Groups.unit.find(u -> u.team == red && u.flag == 434);
     }
 
     static void checkFleet() {
@@ -173,10 +198,11 @@ public class TideBayCheck implements ApplicationListener {
     }
 
     static void checkTargets(String center) {
-        check(Groups.unit.count(u -> u.team == red) == 3, "red count " + Groups.unit.count(u -> u.team == red));
+        check(Groups.unit.count(u -> u.team == red) == targets(), "red count " + Groups.unit.count(u -> u.team == red));
         checkTarget(center, 236, 136);
         checkTarget("cyanonorm", 230, 227);
         checkTarget("momentum", 230, 45);
+        if (duel) checkTarget("apex",340,100);
         for (int i = 0; i < 3; i++) {
             check(state.markers.get(430 + i) instanceof TextMarker label && label.text != null && !label.text.isBlank(),
                 "missing target readout " + i);
@@ -254,6 +280,115 @@ public class TideBayCheck implements ApplicationListener {
         System.out.println("PASS selected target persisted when saved during respawn");
     }
 
+    static void rangeClick() {
+        var key = world.build(216,115);
+        InputHandler.tileConfig(null, key, !key.enabled);
+        tick(15);
+        check(key.enabled == toggle(guard).enabled, "escort switch state differs");
+    }
+
+    static void salvo(Unit dd, Unit bb) {
+        int before = shots(dd);
+        dd.aim(bb);
+        dd.controlWeapons(true);
+        tick(5);
+        dd.controlWeapons(false);
+        tick(95);
+        check(shots(dd) == before + 8, "expected two guns and six torpedoes");
+    }
+
+    static void screen(Fi save) {
+        check(!toggle(guard).enabled && escort() == null, "unexpected escort");
+        pilot = Player.create();
+        pilot.team(blue);
+        pilot.add();
+        var dd = friendly("flux");
+        InputHandler.unitControl(pilot, dd);
+        dd.set(222 * tilesize, 136 * tilesize);
+        tick(30);
+        var bb = target(136);
+        salvo(dd, bb);
+        check(bb.dead == duel && bb.damaged(), "unexpected unescorted salvo result");
+        float unescorted = Math.max(0, bb.health);
+        System.out.println("Unescorted 14 tiles: HP " + unescorted);
+        float reload = dd.mounts[0].reload;
+        rangeClick();
+        var screen = escort();
+        bb = target(136);
+        check(screen != null && screen.type == friendly("momentum").type && bb != null && !bb.damaged()
+            && dd.mounts[0].reload == reload - 15 && dd.within(222*tilesize,136*tilesize,1f),
+            "escort toggle failed to preserve firing position, reload or restore target");
+        for (int i = 8; i < 10; i++) {
+            var w = screen.mounts[i].weapon;
+            check(w.reload == 24 && w.shoot.shots == 3 && w.bullet.damage == (duel ? 200 : 50), "mirrored CIWS cycle");
+        }
+        tick(1150);
+        salvo(dd, bb);
+        int interceptions = screen.mounts[8].totalShots + screen.mounts[9].totalShots;
+        System.out.printf("Screened 14 tiles: HP %.0f, CIWS fired %d, main battery %d%n",bb.health,interceptions,
+            shots(screen) - interceptions);
+        check(interceptions > 0 && interceptions == shots(screen) && !dd.damaged() && !screen.damaged()
+            && bb.damaged() && !bb.dead && bb.health > unescorted, "expected only point defense and a surviving battleship");
+        pilot.remove();
+        pilot = null;
+        tick(20);
+        SaveIO.write(save);
+        SaveIO.load(save);
+        state.set(GameState.State.playing);
+        tick(300);
+        check(escort() != null && Groups.unit.count(u -> u.team == red) == targets()+1 && toggle(guard).enabled
+            && world.build(216,115).enabled, "saved escort missing or duplicated");
+        click(move);
+        tick(160);
+        check(Math.abs(escort().y - target(136).y - 9*tilesize) < tilesize, "escort lost moving target");
+        click(move);
+        click(guard);
+        tick(30);
+        check(escort() == null && !world.build(216,115).enabled && !target(136).damaged(), "port toggle");
+        click(guard);
+        check(escort() != null && world.build(216,115).enabled, "port escort missing");
+        escort().kill();
+        tick(40);
+        check(escort() == null, "instant escort replacement");
+        tick(280);
+        check(escort() != null, "no escort replacement");
+        click(reset);
+        tick(120);
+        check(!toggle(guard).enabled && !world.build(216,115).enabled && escort() == null, "escort reset");
+        checkTargets("apex");
+        System.out.println("PASS full salvo comparison, pilot state, escort save, movement, respawn and reset");
+    }
+
+    static void longRange() {
+        pilot = Player.create();
+        pilot.team(blue);
+        pilot.add();
+        var ship = friendly("apex");
+        InputHandler.unitControl(pilot, ship);
+        ship.set(84*tilesize,100*tilesize);
+        // Take over the idle command AI's aim just as the desktop input handler does.
+        ship.controlWeapons(false);
+        ship.aim(target(100));
+        tick(30);
+        var distant = target(100);
+        check(ship.dst(distant) == 256*tilesize, "bad calibration distance");
+        ship.aim(distant);
+        ship.controlWeapons(true);
+        tick(32);
+        ship.controlWeapons(false);
+        tick(335);
+        var shells = Groups.bullet.copy().select(b -> b.owner == ship &&
+            b.type == ship.mounts[0].weapon.bullet && b.x > 310*tilesize);
+        check(shells.size > 0 && shots(distant) == 0,"no main battery shells in long range lane");
+        tick(120);
+        System.out.println("PASS 256 tile shot, forward turret projectiles past 226 tiles=" + shells.size);
+        pilot.remove();
+        pilot = null;
+        tick(560);
+        click(reset);
+        tick(60);
+    }
+
     static void engagement() {
         pilot = Player.create();
         pilot.name = "Tide";
@@ -267,6 +402,7 @@ public class TideBayCheck implements ApplicationListener {
         }
         var hull = friendly("apex");
         InputHandler.unitControl(pilot, hull);
+        hull.controlWeapons(false);
         var enemy = target(136);
         var heading = new Vec2();
         boolean jumped = false;
@@ -297,20 +433,20 @@ public class TideBayCheck implements ApplicationListener {
         System.out.println("PASS possession, fast lane, live exchange, automatic return and repair");
 
         var lost = Groups.unit.copy().select(u -> u.team == red || u.team == blue && u.type.naval);
-        check(lost.size == 8, "expected eight hulls, found " + lost.size);
+        check(lost.size == 5+targets(), "unexpected hull count " + lost.size);
         double start = state.tick;
         for (var ship : lost) ship.kill();
         tick(90);
         check(Arrays.stream(fleet).noneMatch(name -> friendly(name) != null) && target(136) == null,
             "premature ship replacement");
         await(() -> Arrays.stream(fleet).allMatch(name -> friendly(name) != null)
-            && Groups.unit.count(u -> u.team == red) == 3, 410, "ship replacement");
+            && Groups.unit.count(u -> u.team == red) == targets(), 410, "ship replacement");
         int elapsed = (int)(state.tick - start);
         tick(420); // also let the old carrier wreck detonate
         checkFleet();
         checkTargets("apex");
         check(!Groups.unit.contains(u -> u.type.name.equals("dp-frontier-wreck")), "lingering wreck");
-        System.out.println("PASS all eight ships replaced after " + elapsed + " ticks and wreck cleared");
+        System.out.println("PASS all " + lost.size + " ships replaced after " + elapsed + " ticks and wreck cleared");
     }
 
     static int shots(Unit u) {

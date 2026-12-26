@@ -241,6 +241,20 @@ public final class TideSprites {
         return s;
     }
 
+    // Paired interceptors sit at the ends of Momentum's sensor belt.
+    private static TideSprites ciws() {
+        var s = new TideSprites(20,24);
+        s.face(well, 0,-4, 4,-4, 6,-2, 6,3, 3,6, 0,6);
+        s.bar(well,1,-8,4,7);
+        s.bar(ice,1,-8,3,3);
+        s.bar(steel,1,-5,3,3);
+        s.plate(deck,light, 0,-2, 4,-2, 6,0, 6,2, 3,5, 0,5);
+        s.face(shadow, 0,-3, 2,-3, 4,-1, 4,2, 2,4, 0,4);
+        s.bar(blue,0,0,3,2);
+        s.bar(ice,0,0,1,2);
+        return s;
+    }
+
     private static TideSprites tubes() {
         var s = new TideSprites(28,28);
         s.face(shadow, 0,-7, 10,-7, 10,5, 5,10, 0,10);
@@ -283,8 +297,9 @@ public final class TideSprites {
         output(dir,check,"flux-gun",gun(1,0,14,8).body);
         output(dir,check,"flux-tubes",tubes().body);
         output(dir,check,"momentum-gun",gun(2,10,20,11).body);
+        output(dir,check,"momentum-ciws",ciws().body);
         output(dir,check,"apex-gun",gun(3,12,34,20).body);
         output(dir,check,"tide-aa",flak().body);
-        System.out.println((check ? "Verified" : "Wrote") + " 11 Tide fleet sprites in " + dir);
+        System.out.println((check ? "Verified" : "Wrote") + " 12 Tide fleet sprites in " + dir);
     }
 }
