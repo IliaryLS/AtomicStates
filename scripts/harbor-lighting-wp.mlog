@@ -1,7 +1,7 @@
 # Atomic States Harbor v3.2 - Global Scene-Lighting Config Lamp Controller (ID 2096)
 # Links:
 #   illuminator1:          HUB scene-lighting master config lamp at (198, 266)
-#   illuminator2..41:      40 atmospheric scene illuminators across Harbor
+#   illuminator2..@links:  atmospheric scene illuminators across Harbor
 # Runs on BOTH Server & Client (control color / control enabled are local-only in v160.8).
 setrate 1000
 set lastCol -1

@@ -355,43 +355,38 @@ setmarker drawLayer scid 87 0 0
 op add sci sci 1
 jump L_mk_sc_l always 0 0
 
-# HUB dynamic team chips (2080..2086), action buttons (2090..2094) & hover reticle (2095)
+# HUB dynamic team chips (2080..2085), action buttons (2090..2094) & hover reticle (2095)
 L_mk_hub_dyn:
-makemarker text 2080 206.5 265.2 true
-print "全部"
+makemarker text 2080 207 265.2 true
+print "公共组"
 setmarker flushText 2080 0 0 0
 setmarker fontSize 2080 0.85 0 0
 setmarker drawLayer 2080 87 0 0
-makemarker text 2081 212.5 265.2 true
+makemarker text 2081 215 265.2 true
 print "黄1"
 setmarker flushText 2081 0 0 0
 setmarker fontSize 2081 0.85 0 0
 setmarker drawLayer 2081 87 0 0
-makemarker text 2082 218 265.2 true
+makemarker text 2082 223 265.2 true
 print "红2"
 setmarker flushText 2082 0 0 0
 setmarker fontSize 2082 0.85 0 0
 setmarker drawLayer 2082 87 0 0
-makemarker text 2083 223.5 265.2 true
+makemarker text 2083 231 265.2 true
 print "紫3"
 setmarker flushText 2083 0 0 0
 setmarker fontSize 2083 0.85 0 0
 setmarker drawLayer 2083 87 0 0
-makemarker text 2084 229 265.2 true
+makemarker text 2084 239 265.2 true
 print "蓝5"
 setmarker flushText 2084 0 0 0
 setmarker fontSize 2084 0.85 0 0
 setmarker drawLayer 2084 87 0 0
-makemarker text 2085 234.5 265.2 true
+makemarker text 2085 247 265.2 true
 print "瘤6"
 setmarker flushText 2085 0 0 0
 setmarker fontSize 2085 0.85 0 0
 setmarker drawLayer 2085 87 0 0
-makemarker text 2086 243 265.2 true
-print "孤10~13"
-setmarker flushText 2086 0 0 0
-setmarker fontSize 2086 0.85 0 0
-setmarker drawLayer 2086 87 0 0
 makemarker text 2090 207.8 249.0 true
 print "[#7dff6e]多诺生态:关"
 setmarker flushText 2090 0 0 0
@@ -679,13 +674,13 @@ op add mid mid 1
 makemarker line mid 0 0 true
 setmarker posi mid 0 351.5 20
 setmarker posi mid 1 351.5 93.5
-setmarker color mid %f25555cc 0 0
+setmarker color mid %17ac84cc 0 0
 setmarker stroke mid 2.2 0 0
 setmarker outline mid 0 0 0
 setmarker drawLayer mid 32 0 0
 
 set bstr 2.0
-set bcol %f25555bb
+set bcol %17ac84bb
 set bx0 352.5
 set by0 19.5
 set bx1 427.5
@@ -955,7 +950,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 390 90.5 true
-print "[#f25555]自定义靶 · 敌军"
+print "[#17ac84]自定义靶 · 14队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
 setmarker drawLayer mid 87 0 0

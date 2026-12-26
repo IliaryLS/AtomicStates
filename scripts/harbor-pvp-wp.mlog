@@ -67,6 +67,8 @@ jump L_lt_fx equal lt 11
 set lcol %6818a3
 jump L_lt_fx equal lt 12
 set lcol %3ab651
+jump L_lt_fx notEqual lt 14
+set lcol %17ac84
 L_lt_fx:
 effect placeBlock lux luy 1.8 lcol
 L_lt_upd:
@@ -200,14 +202,6 @@ effect placeBlock 112 272 1.4 %ffd37f
 L_chk_zone:
 # Wide outer hysteresis for returning PvP teams (2,3,5,6) to Team 1
 jump L_chk_enter equal pt 1
-# Don't steal @crux (Team 2) players standing inside SE Custom Target Right Zone (350..430, 17..96)!
-jump L_chk_nw notEqual pt 2
-jump L_chk_nw lessThan px 350
-jump L_chk_nw greaterThan px 430
-jump L_chk_nw lessThan py 17
-jump L_chk_nw greaterThan py 96
-jump L_p_next always 0 0
-L_chk_nw:
 jump L_do_ret greaterThan px 177
 jump L_do_ret lessThan py 270
 jump L_do_ret lessThan px 14

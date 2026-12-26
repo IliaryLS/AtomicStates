@@ -204,11 +204,11 @@ jump L_gestures equal s4 0
 control enabled switch4 0 0 0 0
 set reqResetCustom 1
 
-# --- SERVER: 3. Hover Disarm & Click Scan (teams 1..13) ---
+# --- SERVER: 3. Hover Disarm & Click Scan (teams 1..14) ---
 L_gestures:
 set tval 1
 L_t_loop:
-jump L_exec greaterThan tval 13
+jump L_exec greaterThan tval 14
 fetch playerCount pc tval 0 0
 set pi 0
 L_p_loop:
@@ -530,16 +530,16 @@ L_f_nr:
 op add fy fy 1
 jump L_f_r always 0 0
 L_f_ig:
-setblock block @vault 377 35 @crux 0
+setblock block @vault 377 35 14 0
 getblock building vb1 377 35
 setprop @pyratite vb1 300
-setblock block @vault 381 35 @crux 0
+setblock block @vault 381 35 14 0
 getblock building vb2 381 35
 setprop @pyratite vb2 300
-setblock block @vault 377 39 @crux 0
+setblock block @vault 377 39 14 0
 getblock building vb3 377 39
 setprop @pyratite vb3 300
-setblock block @vault 381 39 @crux 0
+setblock block @vault 381 39 14 0
 getblock building vb4 381 39
 setprop @pyratite vb4 300
 explosion @sharded 379 37 7 50000 false true true false
@@ -614,6 +614,12 @@ jump L_cr_u greaterThan cy 93
 set cx 353
 L_cr_x:
 jump L_cr_ny greaterThan cx 427
+# Reserve the entire 5x5 nucleus footprint, including its linked tiles.
+jump L_cr_check lessThan cy 22
+jump L_cr_check greaterThan cy 26
+jump L_cr_check lessThan cx 421
+jump L_cr_nx lessThanEq cx 425
+L_cr_check:
 getblock building rb cx cy
 jump L_cr_nx strictEqual rb null
 setblock block @air cx cy @derelict 0
@@ -624,12 +630,14 @@ L_cr_ny:
 op add cy cy 1
 jump L_cr_y always 0 0
 L_cr_u:
-fetch unitCount uc @crux 0 0
-set ui 0
+fetch unitCount uc 14 0 0
+op sub ui uc 1
 L_cu_l:
-jump L_cr_ret greaterThanEq ui uc
-fetch unit cu @crux ui 0
+jump L_cr_ret lessThan ui 0
+fetch unit cu 14 ui 0
 jump L_cu_n strictEqual cu null
+sensor pilot cu @controlled
+jump L_cu_n equal pilot 2
 sensor ux cu @x
 sensor uy cu @y
 jump L_cu_n lessThan ux 352
@@ -638,7 +646,7 @@ jump L_cu_n lessThan uy 19
 jump L_cu_n greaterThan uy 94
 setprop @health cu 0
 L_cu_n:
-op add ui ui 1
+op sub ui ui 1
 jump L_cu_l always 0 0
 L_cr_ret:
 jump L_cr_r0 equal retCr 0
@@ -650,9 +658,9 @@ L_sub_build_custom:
 set wy 58
 L_rw1:
 jump L_rw2 greaterThan wy 78
-setblock block @plastanium-wall-large 368 wy @crux 0
-setblock block @plastanium-wall-large 372 wy @crux 0
-setblock block @surge-wall-large 378 wy @crux 0
+setblock block @plastanium-wall-large 368 wy 14 0
+setblock block @plastanium-wall-large 372 wy 14 0
+setblock block @surge-wall-large 378 wy 14 0
 op add wy wy 2
 jump L_rw1 always 0 0
 L_rw2:
@@ -660,11 +668,11 @@ jump L_rw3 strictEqual @dp-crystal-thorium-wall null
 set wy 58
 L_rw2_l:
 jump L_rw3 greaterThan wy 79
-setblock block @dp-crystal-thorium-wall 384 wy @crux 0
+setblock block @dp-crystal-thorium-wall 384 wy 14 0
 op add wy wy 1
 jump L_rw2_l always 0 0
 L_rw3:
-setblock block @thorium-reactor 388 69 @crux 0
+setblock block @thorium-reactor 388 69 14 0
 set fy 34
 L_rt_y:
 jump L_rc_ret greaterThan fy 40

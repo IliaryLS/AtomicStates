@@ -244,7 +244,7 @@ op add bxR cdX1 1
 op add byT cdY1 1
 set ti 0
 L_t_loop:
-jump L_sync_srv greaterThanEq ti 9
+jump L_sync_srv greaterThanEq ti 10
 set tval 1
 jump L_tv_ok equal ti 0
 set tval 2
@@ -262,6 +262,8 @@ jump L_tv_ok equal ti 6
 set tval 12
 jump L_tv_ok equal ti 7
 set tval 13
+jump L_tv_ok equal ti 8
+set tval 14
 L_tv_ok:
 fetch playerCount pc tval 0 0
 set pi 0

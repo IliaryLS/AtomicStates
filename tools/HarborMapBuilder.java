@@ -27,14 +27,14 @@ import java.util.zip.DeflaterOutputStream;
 import static mindustry.Vars.*;
 
 /**
- * Generates AtomicStates Harbor v3.1 (448x448 multiplayer blueprint research, PvP & archive map):
+ * Generates AtomicStates Harbor (448x448 multiplayer blueprint research, PvP & archive map):
  *   1. Direct DP map:  C-原子物态-避风港.raw.msav
  *   2. WP-replace map: C-避风港-世处替换版.raw.msav (0 static dp-* tiles; UTF-16 string RLE boot + erase-restore!)
  *
  * v3.1 Highlights:
  *   - Client-side visual switch bounceback on ALL control WPs (switches never stay stuck ON)
  *   - HUB console [清多诺矿] button backed by 4 parallel purge band WPs (all 4 ore tiers + activated Doralia + seeds)
- *   - SE Range split equally into 2 halves: Top Unit Target (fixed/moving, 32-unit Marker UI picker, @payload-router DP unit detection via @flying, Golden-Angle swarm, DPS HUD) & Bottom Custom Target (left=Team 1, right=Team 2 auto-switch for players & completed blocks, default walls + shoot-tar-to-ignite)
+ *   - SE Range split equally into 2 halves: Top Unit Target (fixed/moving, 32-unit Marker UI picker, @payload-router DP unit detection via @flying, Golden-Angle swarm, DPS HUD) & Bottom Custom Target (left=Team 1, right=Team 14 auto-switch for players & completed blocks, default walls + shoot-tar-to-ignite)
  *   - Map-local powerless illuminators (glow at full brightness without power)
  */
 public class HarborMapBuilder extends ClientLauncher {
@@ -220,8 +220,10 @@ public class HarborMapBuilder extends ClientLauncher {
         r.fire = true;
         r.logicUnitBuild = true;
         r.unitCap = 64;
-        // Yellow team (@sharded) buildings default to max HP; NW PvP (2,3,5,6) & SE @crux stay 1.0f!
-        r.teams.get(Team.sharded).blockHealthMultiplier = 1_000_000_000f;
+        // Public workshop and the four private blueprint teams start at MAX, including before the hub boots.
+        for (int id : new int[]{Team.sharded.id, 10, 11, 12, 13}) {
+            r.teams.get(Team.get(id)).blockHealthMultiplier = 1_000_000_000f;
+        }
         return r;
     }
 
@@ -232,7 +234,7 @@ public class HarborMapBuilder extends ClientLauncher {
         tags.put("author", "Iliary & AtomicStates");
         tags.put("description",
             "[#8abcd1]原子物态 · 避风港[]\n" +
-            "多人蓝图研究、对抗演练与档案馆。\n" +
+            "多人蓝图研究与对抗演练。核心南侧为 DP 建筑展廊。\n" +
             "[gray]支持准星点击面板及 Ping 文本直输数值/状态。[]" +
             (isWp ? "\n[accent]世处替换版[]" : ""));
         return tags;
@@ -271,7 +273,7 @@ public class HarborMapBuilder extends ClientLauncher {
         {"dp-Yumu-blinking", "@sharded"},
         {"dp-Yumu-gracias", "@sharded"},
         {"dp-core-marine", "13"},
-        {"dp-crystal-thorium-wall", "@crux"},
+        {"dp-crystal-thorium-wall", "14"},
         {"white-tree", "@derelict"},
         {"boulder", "@derelict"},
         {"basalt-boulder", "@derelict"}
@@ -421,9 +423,14 @@ public class HarborMapBuilder extends ClientLauncher {
 
         // Wait & binary-search erase-restore loop
         sb.append("L_wait_init:\n");
-        sb.append("set lastSeq 0\n");
+        sb.append("set lastSeq 0\nset lastRestore 0\n");
         sb.append("L_wait:\n");
         sb.append("jump L_wait_slp strictEqual cell1 null\n");
+        // The public restore pulse is independent of simultaneous eraser requests.
+        if (minY <= 244 && maxY >= 174) {
+            sb.append("read serial cell1 6\njump L_erase equal serial lastRestore\nset lastRestore serial\n");
+            sb.append("set rx0 179\nset rx1 269\nset ry0 174\nset ry1 244\njump L_scan always 0 0\nL_erase:\n");
+        }
         sb.append("read seq cell1 0\n");
         sb.append("jump L_wait_slp equal seq lastSeq\n");
         sb.append("set lastSeq seq\n");
@@ -431,6 +438,7 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("jump L_wait_slp greaterThan ry0 ").append(maxY).append("\n");
         sb.append("jump L_wait_slp lessThan ry1 ").append(minY).append("\n");
 
+        sb.append("L_scan:\n");
         // Binary search each overlapping chunk!
         for (int ci = 0; ci < chunks.size(); ci++) {
             List<Run> ch = chunks.get(ci);
@@ -515,6 +523,165 @@ public class HarborMapBuilder extends ClientLauncher {
             dos.writeInt(0);
         }
         return baos.size();
+    }
+
+    // Public rooms are outside all eight 38x32 player plinths. Positive Y points north.
+    // Column order follows the approach from the central pier, splitting left and right.
+    record Showcase(int x, int y, String color, String subject, String summary, String... samples) {}
+    static final Showcase[] SHOWS = {
+        new Showcase(210, 196, "e8f3ff", "蒸汽", "地热、燃料和阳光都能烧水",
+            "thermal-steamgenerator 热能蒸汽机 利用地热把水烧成临界蒸汽", "steam-producer 涡轮蒸汽机 燃烧易燃物烧制临界蒸汽", "solar-collector 太阳能集热阵列 用阳光加热水，产生临界蒸汽"),
+        new Showcase(190, 196, "8abcd1", "储热", "热量随蒸汽运走，在远端释放",
+            "heat-exchanger 热交换器 从相邻热源取热，把水变成蒸汽", "highpress-tank 高压气罐 储存临界蒸汽，缓冲供需波动", "phonon-waveguide 声子波导器 冷凝蒸汽，向前方供热"),
+        new Showcase(238, 196, "ffb6c1", "嬗变", "浓缩钍与铅在嬗变室里变成钛和銰",
+            "emagnetic-concentrator 电磁离心浓缩机 把钍离心浓缩，同时释放热量", "atomic-transmutator 原子嬗变室 产出钛和銰，副产临界蒸汽", "stirling-generator 斯特林热机 靠热源和冷冻液之间的温差发电"),
+        new Showcase(258, 196, "79d86f", "多诺", "辐照巨浪合金墙可取得多诺晶",
+            "radioactive-bore 辐照增值仪 照射墙体，复制墙中的材料", "doralian-melter 多诺莉安熔炉 加热多诺晶与銰，熔成多诺莉安", "phase-quench-smelter 淬相冶金炉 淬冷熔融原料，提取万象合金"),
+        new Showcase(210, 181, "efbc74", "供热", "蒸汽还原为热量，再分向三路",
+            "infinite-heat-exchanger 无穷换热器 汇集四周热量，大量制取蒸汽", "infinite-heat-releaser 无穷释热器 把大流量蒸汽中的热量释放出来", "phonon-router 声子分流器 把热量均分给前方和左右两侧"),
+        new Showcase(190, 181, "cb9bff", "纠缠", "接收仓消耗算子，取回节点里的货物",
+            "operator-synthesizer 算子发生器 消耗算力和相织布，制造纠缠算子", "entangle-anchor 纠缠发送节点 暂存货物，等待接收仓请求", "entangle-vault 纠缠接收仓 消耗算子，接收装卸器所需的货物"),
+        new Showcase(238, 181, "a499ff", "载荷", "两座跃迁门能跨海传送建筑和单位",
+            "payload-forward-conveyor 载荷转送带 快速转运小型单位", "payload-forward-router 转送路由器 把载荷分送到不同方向", "warp-gate 跃迁门 在两门之间传送单位和建筑"),
+        new Showcase(258, 181, "ff9266", "防线", "射流贯穿、弹簇压制、天基打击",
+            "cutstream 切流 用高压射流贯穿一线敌人", "wasteland 荒原 散射弹簇，压制密集的敌群", "sundial 日晷 引导天基打击，优先锁定重甲单位")
+    };
+
+    // Draw a sheltered basin around an octagonal stone island. The dry spokes stay five tiles wide.
+    static void centralBasin(List<LogicLink> lights) {
+        Floor sea = fl("deep-water"), wake = fl("shallow-water"), quay = fl("dp-submerged-tile");
+        Floor pier = fl("dp-weathered-deck"), stone = fl("dp-weathered-paving"), border = fl("metal-tiles-1");
+        Floor road = fl("metal-floor-2"), dark = fl("metal-tiles-9"), inset = fl("metal-tiles-13");
+        Floor trim = fl("metal-tiles-7"), grass = fl("grass"), step = fl("metal-floor-4");
+        for (int dx = -45; dx <= 45; dx++) {
+            for (int dy = -20; dy <= 20; dy++) {
+                int x = 224 + dx, y = 224 + dy, u = Math.abs(dx), v = Math.abs(dy);
+                int a = Math.max(u, v), b = Math.min(u, v);
+                int d = Math.max(a, u + v - 9);
+                int coast = Math.max(Math.max(u - 42, v - 18), u + v - 52);
+                Floor f = coast > 1 ? stone : coast == 1 ? border : coast == 0 ? pier :
+                    coast == -1 ? quay : coast >= -3 ? wake : sea;
+                if (d <= 16) f = d == 16 ? border : d == 15 ? pier :
+                    d >= 13 ? stone : d == 12 ? trim : d == 11 ? step : dark;
+                else if (d == 17) f = quay;
+                else if (d <= 19) f = wake;
+                if (b <= 3 && a >= 10) {
+                    f = b == 3 ? border : (a >= 17 && a <= 41) ? pier : road;
+                    if (b <= 2 && a > 16 && a % 6 == 0) f = step;
+                }
+                if (a <= 6 && u + v <= 9) f = (a == 6 || u + v == 9) ? trim : inset;
+                if (a == 4 && u + v <= 6) f = road;
+                world.tile(x, y).setFloor(f);
+            }
+        }
+        // Four garden quays, paired beacons and piles on each side of the fairway.
+        for (int side : new int[]{-1, 1}) {
+            for (int end : new int[]{-1, 1}) {
+                int cx = 224 + side * 32, cy = 224 + end * 13;
+                for (int dx = -7; dx <= 7; dx++) {
+                    for (int dy = -6; dy <= 6; dy++) {
+                        int r = Math.max(Math.abs(dx), Math.abs(dy) + 1);
+                        r = Math.max(r, Math.abs(dx) + Math.abs(dy) - 3);
+                        if (r > 7) continue;
+                        Floor f = r == 7 ? quay : r == 6 ? pier : r == 5 ? stone :
+                            hash2(cx + dx, cy + dy, 39) < 0.3 ? fl("dp-overgrown-plaza") : grass;
+                        world.tile(cx + dx, cy + dy).setFloor(f);
+                    }
+                }
+                for (int i = 4; i <= 10; i++) {
+                    int row = 224 + end * i;
+                    setFloorRect(cx - 1, row, cx + 1, row, i == 6 ? step : pier);
+                }
+                world.tile(cx - side, cy).setBlock(blk(end == side ? "dp-blossom-tree" : "dp-coastal-tree"));
+                world.tile(cx + 2 * side, cy + end).setBlock(blk("dp-wild-tuft"));
+                world.tile(cx, cy - 2 * end).setBlock(blk("dp-ruin-flowers"));
+                for (int i = 0; i < 4; i++) {
+                    int x = 224 + side * (17 + i), y = 224 + end * (16 - i);
+                    world.tile(x, y).setFloor(pier);
+                    world.tile(x, y - end).setFloor(pier);
+                    world.tile(x, y).setBlock(blk("dp-ruined-parapet"));
+                }
+                int bx = 224 + 16 * side, by = 224 + 16 * end;
+                setFloorRect(bx - 1, by - 1, bx + 1, by + 1, trim);
+                addSceneLight(lights, bx, by);
+                addSceneLight(lights, cx, 224 + end * 4);
+                int tx = 224 + side * 10, ty = 224 + end * 10;
+                setFloorRect(tx - 1, ty - 1, tx + 1, ty + 1, grass);
+                world.tile(tx, ty).setBlock(blk(end == side ? "dp-blossom-tree" : "dp-coastal-tree"));
+                world.tile(tx - side, ty).setBlock(blk("dp-ruin-flowers"));
+            }
+        }
+    }
+
+    static void caption(StringBuilder s, double x, double y, double size, String text) {
+        s.append("op add mid mid 1\nmakemarker text mid ").append(x).append(' ').append(y).append(" true\n")
+            .append("print \"").append(text).append("\"\nsetmarker flushText mid 0 0 0\n")
+            .append("setmarker fontSize mid ").append(size).append(" 0 0\nsetmarker drawLayer mid 87 0 0\n");
+    }
+
+    static void buildShowcases(List<LogicLink> lights) {
+        Floor trim = fl("metal-tiles-7"), base = fl("dark-panel-3"), plinth = fl("metal-tiles-9");
+        Floor frame = fl("metal-tiles-1"), step = fl("metal-floor-4");
+        StringBuilder signs = new StringBuilder(), restore = new StringBuilder();
+        StringBuilder focus = new StringBuilder(), details = new StringBuilder();
+        int room = 0;
+        caption(signs, 224, 212.4, 1.05, "[#ffd37f]南 · DP 建筑展廊");
+        caption(signs, 224, 241.5, 0.9, "[#8abcd1]北 · 控制台");
+        caption(signs, 199, 224, 0.88, "[#8abcd1]西港");
+        caption(signs, 249, 224, 0.88, "[#8abcd1]东场");
+        caption(signs, 224, 189, 0.92, "[#ffd37f]瞄准看用途");
+        caption(signs, 224, 175, 0.95, "[#c0ceff]蓝图展台");
+        setFloorRect(220, 171, 228, 203, trim);
+        setFloorRect(222, 171, 226, 203, fl("metal-floor-2"));
+        for (int y : new int[]{174, 188, 202}) {
+            addSceneLight(lights, 221, y);
+            addSceneLight(lights, 227, y);
+        }
+        for (Showcase hall : SHOWS) {
+            int x = hall.x, y = hall.y;
+            for (int dx = -9; dx <= 9; dx++) {
+                for (int dy = -6; dy <= 6; dy++) {
+                    int a = Math.abs(dx), b = Math.abs(dy);
+                    if (a + b >= 15) continue;
+                    Floor f = a == 9 || b == 6 || a + b == 14 ? frame : b == 5 ? trim : base;
+                    world.tile(x + dx, y + dy).setFloor(f);
+                }
+            }
+            caption(signs, x, y + 4.1, 1.40, "[#" + hall.color + "]" + hall.subject);
+            caption(signs, x, y - 4.84, 1.0, "[#c0ceff]" + hall.summary);
+            signs.append("set label").append(room).append(" mid\n");
+            // Each placard is local to the player looking at it. Leave the other rooms at rest.
+            focus.append("jump L_skip").append(room).append(" lessThan ax ").append(x - 9).append("\n")
+                .append("jump L_skip").append(room).append(" greaterThanEq ax ").append(x + 9).append("\n")
+                .append("jump L_skip").append(room).append(" lessThan ay ").append(y - 2.5).append("\n")
+                .append("jump L_skip").append(room).append(" greaterThan ay ").append(y + 2.5).append("\n")
+                .append("op sub hit ax ").append(x - 9).append("\nop div hit hit 6\nop floor hit hit 0\n")
+                .append("op add hit hit ").append(room * 3).append("\njump L_focus_done always 0 0\n")
+                .append("L_skip").append(room).append(":\n");
+            details.append("set line \"[#c0ceff]").append(hall.summary).append("\"\n");
+            for (int i = 0; i < hall.samples.length; i++) {
+                String[] item = hall.samples[i].split(" ", 3);
+                Block block = blk("dp-" + item[0]);
+                int cx = x + 6 * (i - 1);
+                int lo = -(block.size - 1) / 2, hi = block.size / 2;
+                if (block.size > 5) throw new IllegalArgumentException("Oversize sample " + block.name);
+                setFloorRect(cx - 2, y - 2, cx + 2, y + 2, plinth);
+                setFloorRect(cx + lo, y + lo, cx + hi, y + hi, step);
+                world.tile(cx, y).setBlock(block, Team.sharded, 0);
+                caption(signs, cx, y - 3.13, 0.98, "[white]" + item[1]);
+                details.append("select line equal hit ").append(room * 3 + i).append(" \"[#")
+                    .append(hall.color).append("]").append(item[2]).append("\" line\n");
+                restore.append("set specimen @").append(block.name).append("\nset cx ").append(cx)
+                    .append("\nset cy ").append(y).append("\nset low ").append(lo).append("\nset high ").append(hi)
+                    .append("\nop add resume @counter 1\njump L_sample always 0 0\n");
+            }
+            details.append("print line\nsetmarker flushText label").append(room).append(" 0 0 0\n");
+            room++;
+        }
+        String code = readScript("harbor-gallery-wp.mlog")
+            .replace("__FOCUS__", focus).replace("__DETAILS__", details)
+            .replace("__CAPTIONS__", signs).replace("__EXHIBITS__", restore);
+        placeWp(13, 3, Team.sharded, code, List.of(link("cell1", world.tile(9, 2))));
     }
 
     void buildWorld() {
@@ -699,6 +866,8 @@ public class HarborMapBuilder extends ClientLauncher {
             {356, 276, 427, 347, 13, 3},
         };
         String[] coreCols = {"%6063d9", "%bf5c09", "%6818a3", "%3ab651"};
+        // Public cell: eraser 0..5, gallery 6.
+        world.tile(9, 2).setBlock(Blocks.worldCell, Team.sharded, 0);
         String coreTpl = readScript("harbor-core-bay-wp.mlog");
         for (int i = 0; i < coreBays.length; i++) {
             int[] cb = coreBays[i];
@@ -822,19 +991,10 @@ public class HarborMapBuilder extends ClientLauncher {
         placeSwitch(220, 358, Team.sharded, false);
         clearLinks.add(link("switch8", world.tile(220, 358)));
 
-        // 8. HUB Grand Sanctuary Dais & Holographic Console Deck
-        setFloorRect(206, 206, 242, 242, paving);
-        setRim(207, 207, 241, 241, metal1);
-        setFloorRect(216, 216, 232, 232, metal9);
-        setFloorRect(220, 220, 228, 228, metal13);
-        int[][] daisLights = {{216,216},{232,216},{216,232},{232,232},{208,208},{240,208},{208,240},{240,240}};
-        for (int[] c : daisLights) world.tile(c[0], c[1]).setFloor(metal12);
-        int[][] hg = {{210,210},{238,210},{210,238},{238,238}};
-        for (int[] c : hg) {
-            setFloorRect(c[0] - 1, c[1] - 1, c[0] + 1, c[1] + 1, grass);
-            world.tile(c[0], c[1]).setBlock((c[0] + c[1]) % 4 == 0 ? blossTree : whiteTree, Team.derelict, 0);
-            world.tile(c[0] + (c[0] < 224 ? 1 : -1), c[1]).setBlock(flowers, Team.derelict, 0);
-        }
+        // 8. The console sits north of the central harbor.
+        List<LogicLink> sceneLightLinks = new ArrayList<>();
+        addSceneLight(sceneLightLinks, 198, 266); // Master color must be illuminator1.
+        centralBasin(sceneLightLinks);
         world.tile(224, 224).setBlock(Blocks.coreNucleus, Team.sharded, 0);
         world.tile(224, 232).setBlock(signAS, Team.sharded, 0);
         world.tile(218, 228).setBlock(yumu0, Team.sharded, 0);
@@ -844,22 +1004,15 @@ public class HarborMapBuilder extends ClientLauncher {
 
         // Open Glass Console Deck + dual HUB config lamps:
         //   - hubAmbLight  (198,258): global ambient darkness/lighting tint (UNLINKED from sceneLightLinks)
-        //   - hubSceneLight(198,266): master color/brightness/toggle for all 40 atmospheric scene lamps
+        //   - hubSceneLight(198,266): master color/brightness/toggle for all atmospheric scene lamps
         setRim(194, 246, 254, 270, metal7);
         setFloorRect(194, 246, 254, 270, darkPanel1);
         LightBuild hubAmbLight = placeIlluminator(198, 258, Team.sharded, 0xFFFFFFFF);
-        List<LogicLink> sceneLightLinks = new ArrayList<>();
-        addSceneLight(sceneLightLinks, 198, 266); // illuminator1 = master config lamp
         // HUB Console corners (4)
         addSceneLight(sceneLightLinks, 202, 247);
         addSceneLight(sceneLightLinks, 252, 247);
         addSceneLight(sceneLightLinks, 202, 269);
         addSceneLight(sceneLightLinks, 252, 269);
-        // HUB Sanctuary dais light pedestals (4)
-        addSceneLight(sceneLightLinks, 208, 208);
-        addSceneLight(sceneLightLinks, 240, 208);
-        addSceneLight(sceneLightLinks, 208, 240);
-        addSceneLight(sceneLightLinks, 240, 240);
         // North Thermal & Doralia Wing (5)
         addSceneLight(sceneLightLinks, 186, 325);
         addSceneLight(sceneLightLinks, 217, 325);
@@ -926,7 +1079,7 @@ public class HarborMapBuilder extends ClientLauncher {
         }
         // Single equal horizontal divider: y=94..95 (Top: Unit Target 96..169 | Bottom: Custom Target 20..93)
         setFloorRect(276, 94, 427, 95, metal1);
-        // Bottom vertical divider stripe (x=351..352, y=20..93) separating friendly Left vs @crux-flipping Right
+        // Bottom vertical divider stripe (x=351..352, y=20..93) separating friendly Left vs Team 14 Right
         setFloorRect(351, 20, 352, 93, metal4);
         for (int rx = 310; rx <= 420; rx += 5) {
             for (int y = 20; y <= 168; y++) {
@@ -946,16 +1099,21 @@ public class HarborMapBuilder extends ClientLauncher {
         addSceneLight(sceneLightLinks, 351, 94);
         addSceneLight(sceneLightLinks, 379, 24);
 
+        // A real respawn point for custom targets, well off the main firing line.
+        Team customTeam = Team.get(14);
+        setFloorRect(420, 21, 426, 27, metal4);
+        world.tile(423, 24).setBlock(Blocks.coreNucleus, customTeam, 0);
+
         // Pre-seed Bottom-Right default wall array (y=58..80) + 7x7 tar patch (x=376..382, y=34..40)
         for (int wy = 58; wy <= 78; wy += 2) {
-            world.tile(368, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
-            world.tile(372, wy).setBlock(Blocks.plastaniumWallLarge, Team.crux, 0);
-            world.tile(378, wy).setBlock(Blocks.surgeWallLarge, Team.crux, 0);
+            world.tile(368, wy).setBlock(Blocks.plastaniumWallLarge, customTeam, 0);
+            world.tile(372, wy).setBlock(Blocks.plastaniumWallLarge, customTeam, 0);
+            world.tile(378, wy).setBlock(Blocks.surgeWallLarge, customTeam, 0);
         }
         for (int wy = 58; wy <= 79; wy++) {
-            world.tile(384, wy).setBlock(blk("dp-crystal-thorium-wall"), Team.crux, 0);
+            world.tile(384, wy).setBlock(blk("dp-crystal-thorium-wall"), customTeam, 0);
         }
-        world.tile(388, 69).setBlock(Blocks.thoriumReactor, Team.crux, 0);
+        world.tile(388, 69).setBlock(Blocks.thoriumReactor, customTeam, 0);
         setFloorRect(376, 34, 382, 40, tar);
 
         // 4 Backup edge-triggered switches for SE range (mode / swarm / full reset / custom bay reset)
@@ -968,7 +1126,6 @@ public class HarborMapBuilder extends ClientLauncher {
         setFloorRect(1, 1, 14, 14, darkPanel3);
         world.tile(3, 2).setBlock(Blocks.worldCell, Team.sharded, 0); // Ecology gate cell
         world.tile(7, 3).setBlock(Blocks.worldCell, Team.sharded, 0); // DPS ring buffer cell
-        world.tile(9, 2).setBlock(Blocks.worldCell, Team.sharded, 0); // Shared eraserCell
 
         placeWp(2, 2, Team.sharded, readScript("harbor-bay-clear-wp.mlog"), clearLinks);
         placeWp(4, 2, Team.sharded, readScript("harbor-ui-hub-wp.mlog"), List.of(
@@ -992,6 +1149,7 @@ public class HarborMapBuilder extends ClientLauncher {
             link("cell1", world.tile(9, 2)),
             link("switch1", swEraserBack.tile)
         ));
+        buildShowcases(sceneLightLinks);
         placeWp(11, 3, Team.sharded, readScript("harbor-lighting-wp.mlog"), sceneLightLinks);
         placeWp(12, 3, Team.sharded, readScript("harbor-range-status-wp.mlog"), List.of(
             link("cell1", world.tile(7, 3))
@@ -1124,7 +1282,6 @@ public class HarborMapBuilder extends ClientLauncher {
     }
 
     void placeRestoreBandWps(List<Run> allRuns, boolean bootDp, String label) throws IOException {
-        setFloorRect(433, 1, 446, 14, fl("dark-panel-3"));
         // Partition runs into y-contiguous bands fitting strictly under 58 KB raw & 14.5 KB zlib!
         int wpIdx = 0;
         int pos = 0;
@@ -1158,6 +1315,10 @@ public class HarborMapBuilder extends ClientLauncher {
     }
 
     void stripStaticDpForWpVariant() {
+        // Gallery buildings have their own roster, outside the 6-bit terrain dictionary.
+        for (Showcase hall : SHOWS) {
+            for (int i = -1; i <= 1; i++) world.tile(hall.x + 6 * i, hall.y).setBlock(Blocks.air);
+        }
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < W; x++) {
                 Tile t = world.tile(x, y);
@@ -1210,6 +1371,7 @@ public class HarborMapBuilder extends ClientLauncher {
             }
 
             buildWorld();
+            setFloorRect(433, 1, 446, 14, fl("dark-panel-3"));
             List<Run> allRuns = collectFullTerrainRuns();
             System.out.println("Collected " + allRuns.size() + " sorted full-terrain RLE runs (DP + vanilla).");
 
@@ -1226,7 +1388,7 @@ public class HarborMapBuilder extends ClientLauncher {
             placeRestoreBandWps(allRuns, true, "WP");
             saveCurrentMap(outWp, true);
 
-            System.out.println("HARBOR v3.5 MAP BUILD COMPLETE!");
+            System.out.println("HARBOR MAP BUILD COMPLETE!");
             System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace();

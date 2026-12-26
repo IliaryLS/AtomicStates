@@ -72,7 +72,7 @@ L_gestures:
 set seenPrevPing 0
 set tval 1
 L_t_loop:
-jump L_after_scan greaterThan tval 13
+jump L_after_scan greaterThan tval 14
 jump L_t_next equal tval 4
 jump L_t_next equal tval 7
 jump L_t_next equal tval 8

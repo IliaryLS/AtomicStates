@@ -7,6 +7,8 @@
 #   - Periodic foreign non-player unit sweeper (kills stray non-bayTeam AI units inside bay!)
 #   - Personal floor-tint QuadMarker driven by illuminator1 (drawLayer=1)
 #   - Compact clickable Marker UI toolbar (drawLayer=87) with cursor-hover disarm!
+#   - Owner-only stock drawer: click to fill/empty one item, ping an exact amount.
+#   - The owner tunes eight team rules in the north drawer. No HUB writes.
 #   - Runs on BOTH Server & Client (server-authoritative state + sync + client rendering).
 # Placeholders: __BAY_IDX__, __BAY_TEAM__, __BAY_COLOR__, __BAY_X0__, __BAY_Y0__, __BAY_X1__, __BAY_Y1__, __BAY_CX__, __BAY_CY__, __BAY_INIT_TIER__
 setrate 1000
@@ -32,6 +34,16 @@ op add idBtnFill idBase 4
 op add idBtnKeep idBase 5
 op add idBtnUnit idBase 6
 op add idTintLbl idBase 7
+op add idStock idBase 8
+op add idShelf idBase 9
+op add idHint idBase 10
+op add idItems idBase 11
+op add idCounts idBase 36
+op add idDebug idBase 61
+op add idBoard idBase 62
+op add idGuide idBase 63
+op add idReset idBase 64
+op add idFields idBase 65
 
 # Wide entry/exit hysteresis to prevent boundary jitter
 op add xInL x0 1
@@ -52,10 +64,26 @@ op add bxCore x0 19
 op add bxFill x0 31
 op add bxKeep x0 43
 op add bxUnit x0 55
+op add bxStock x0 66
 op add tbL x0 13
-op add tbR x0 61
+op add tbR x0 71
 op add tbB uiY -2.6
 op add tbT uiY 2.6
+# Five 11x4 cells per row, 4 public rows above one Atomic States row.
+op add panelL x0 8
+op add panelR panelL 55
+op add panelB y0 1
+op add panelT panelB 20
+op add panelTop panelT 4
+op add hintY panelT 2
+op add debugX x0 59
+op add debugY y1 2.5
+op add boardB y0 50
+op add boardT y0 70
+op add boardHead y0 66
+op add boardY y0 68
+op add guideX x0 29
+op add resetX x0 57
 
 # Init switch on BOTH Server & Client so switches bounce back visually!
 jump L_mk_init strictEqual switch1 null
@@ -114,6 +142,41 @@ print "[#f25555]清单位"
 setmarker flushText idBtnUnit 0 0 0
 setmarker fontSize idBtnUnit 0.9 0 0
 setmarker drawLayer idBtnUnit 87 0 0
+
+makemarker text idStock bxStock uiY true
+print "[#8abcd1]单项"
+setmarker flushText idStock 0 0 0
+setmarker fontSize idStock 0.9 0 0
+setmarker drawLayer idStock 87 0 0
+set drawer 0
+set displayed 0
+set sentDrawer 0
+set nextPaint 0
+set pressed 0
+
+makemarker text idDebug debugX debugY true
+setmarker fontSize idDebug 1.05 0 0
+setmarker drawLayer idDebug 87 0 0
+set boardShown 0
+print "[#8abcd1]本舱调试"
+setmarker flushText idDebug 0 0 0
+set boardRev -1
+set debugTick 0
+set debugRev 0
+set closing 0
+L_debug_defaults:
+set bh 1000000000
+set bd 1
+set bs 5
+set uh 1
+set ud 1
+set us 1
+set cost 1
+set um 1
+op add debugRev debugRev 1
+jump L_keep_refill equal closing 2
+set board 0
+jump L_scan equal closing 1
 
 set owner null
 set keepFull 0
@@ -202,6 +265,8 @@ control enabled switch1 0 0 0 0
 sensor sx switch1 @x
 sensor sy switch1 @y
 effect placeBlock sx sy 1.5 bayCol
+set drawer 0
+set keepFull 0
 set y y0
 L_cl_y:
 jump L_sweep_blk greaterThan y y1
@@ -262,28 +327,12 @@ L_sweep_unit:
 op add unitSweepTick unitSweepTick 1
 jump L_owner_chk lessThan unitSweepTick 6
 set unitSweepTick 0
-set sti 0
-L_su_t:
-jump L_owner_chk greaterThanEq sti 10
+# Public/combat teams 1..6, private 10..13, custom range 14.
 set stv 1
-jump L_su_tok equal sti 0
-set stv 2
-jump L_su_tok equal sti 1
-set stv 3
-jump L_su_tok equal sti 2
-set stv 4
-jump L_su_tok equal sti 3
-set stv 5
-jump L_su_tok equal sti 4
-set stv 6
-jump L_su_tok equal sti 5
+L_su_t:
+jump L_owner_chk greaterThan stv 14
+jump L_su_tok notEqual stv 7
 set stv 10
-jump L_su_tok equal sti 6
-set stv 11
-jump L_su_tok equal sti 7
-set stv 12
-jump L_su_tok equal sti 8
-set stv 13
 L_su_tok:
 jump L_su_tn equal stv bayTeam
 fetch unitCount uc stv 0 0
@@ -305,7 +354,7 @@ L_su_un:
 op add sui sui 1
 jump L_su_u always 0 0
 L_su_tn:
-op add sti sti 1
+op add stv stv 1
 jump L_su_t always 0 0
 
 # --- SERVER: 6. Verify Current Single-Player Owner & Auto-Return on Exit ---
@@ -329,29 +378,20 @@ setprop @team owner @sharded
 set lastSwitchTick @tick
 L_rel:
 set owner null
+set drawer 0
+set keepFull 0
+set lastPingPt null
+set closing 1
+jump L_debug_defaults always 0 0
 
 # --- SERVER: 7. Scan Active Players: Auto-Entry Claim, Exclusive Push-Out, Hover Disarm ---
 L_scan:
-set ti 0
-L_t_loop:
-jump L_upd_name greaterThanEq ti 9
 set tval 1
-jump L_tv_ok equal ti 0
-set tval 2
-jump L_tv_ok equal ti 1
-set tval 3
-jump L_tv_ok equal ti 2
-set tval 5
-jump L_tv_ok equal ti 3
-set tval 6
-jump L_tv_ok equal ti 4
+L_t_loop:
+jump L_upd_name greaterThan tval 14
+jump L_t_next equal tval 4
+jump L_tv_ok notEqual tval 7
 set tval 10
-jump L_tv_ok equal ti 5
-set tval 11
-jump L_tv_ok equal ti 6
-set tval 12
-jump L_tv_ok equal ti 7
-set tval 13
 L_tv_ok:
 fetch playerCount pc tval 0 0
 set pi 0
@@ -363,10 +403,34 @@ jump L_p_next strictEqual pu null
 # Hover disarm over south toolbar for ANY player
 sensor csx pu @shootX
 sensor csy pu @shootY
+jump L_hover_stock greaterThan csy tbT
 jump L_no_tb_dis lessThan csx tbL
 jump L_no_tb_dis greaterThan csx tbR
 jump L_no_tb_dis lessThan csy tbB
-jump L_no_tb_dis greaterThan csy tbT
+jump L_hover_ui always 0 0
+L_hover_stock:
+jump L_hover_panel lessThanEq csy panelTop
+jump L_hover_button greaterThan csy boardT
+jump L_no_tb_dis equal board 0
+jump L_no_tb_dis lessThan csx panelL
+jump L_no_tb_dis greaterThan csx panelR
+jump L_no_tb_dis lessThan csy boardB
+jump L_hover_ui always 0 0
+L_hover_button:
+op sub hdy csy debugY
+op abs hdy hdy 0
+jump L_no_tb_dis greaterThan hdy 1.6
+op sub hdx csx debugX
+op abs hdx hdx 0
+jump L_no_tb_dis greaterThan hdx 7
+jump L_hover_ui always 0 0
+L_hover_panel:
+jump L_no_tb_dis equal drawer 0
+jump L_no_tb_dis lessThan csx panelL
+jump L_no_tb_dis greaterThan csx panelR
+jump L_no_tb_dis lessThan csy panelB
+jump L_no_tb_dis greaterThan csy panelTop
+L_hover_ui:
 status false @status-disarmed pu 0.3
 L_no_tb_dis:
 
@@ -429,12 +493,17 @@ jump L_p_next lessThan sdt 45
 setprop @team pu bayTeam
 set owner pu
 set lastSwitchTick @tick
+# Ignore inputs already held before entry.
+sensor pressed owner @shooting
+sensor lastPingPx owner @pingX
+sensor lastPingPy owner @pingY
+sensor lastPingPt owner @pingText
 
 L_p_next:
 op add pi pi 1
 jump L_p_loop always 0 0
 L_t_next:
-op add ti ti 1
+op add tval tval 1
 jump L_t_loop always 0 0
 
 # --- SERVER: 8. Track Owner Name ---
@@ -451,13 +520,16 @@ jump L_tb_ping_clr strictEqual ppx null
 sensor ppt owner @pingText
 jump L_tb_ping_clr strictEqual ppt null
 sensor ppy owner @pingY
-op sub pdy ppy uiY
-op abs pdy pdy 0
-jump L_tb_clk greaterThan pdy 2.5
 jump L_tb_pnew notEqual ppx lastPingPx
 jump L_tb_pnew notEqual ppy lastPingPy
 jump L_tb_clk strictEqual ppt lastPingPt
 L_tb_pnew:
+set lastPingPx ppx
+set lastPingPy ppy
+set lastPingPt ppt
+op sub pdy ppy uiY
+op abs pdy pdy 0
+jump L_ping_item greaterThan pdy 2.5
 # Determine which button was pinged
 set pAct 0
 op sub pdx ppx bxCore
@@ -470,10 +542,32 @@ op sub pdx ppx bxFill
 op abs pdx pdx 0
 jump L_tb_clk greaterThan pdx 6.0
 set pAct 2
+jump L_tb_pparse always 0 0
+L_ping_item:
+jump L_ping_panel equal board 0
+jump L_ping_panel lessThan ppy boardB
+jump L_tb_clk greaterThanEq ppy boardHead
+jump L_tb_clk lessThan ppx panelL
+jump L_tb_clk greaterThanEq ppx panelR
+set pAct 4
+set pval 1000000000
+jump L_ping_max strictEqual ppt "MAX"
+jump L_ping_max strictEqual ppt "max"
+jump L_tb_pparse always 0 0
+L_ping_max:
+op sub pxDelta ppx x0
+jump L_tb_clk greaterThanEq pxDelta 35
+op sub pyDelta ppy y0
+jump L_tb_clk lessThan pyDelta 62
+jump L_ping_debug always 0 0
+L_ping_panel:
+jump L_tb_clk equal drawer 0
+jump L_tb_clk lessThan ppx panelL
+jump L_tb_clk greaterThanEq ppx panelR
+jump L_tb_clk lessThan ppy panelB
+jump L_tb_clk greaterThanEq ppy panelT
+set pAct 3
 L_tb_pparse:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
 sensor plen ppt @size
 set pval 0
 set hasDig 0
@@ -513,6 +607,8 @@ L_cp_sp:
 jump L_cp_l equal hasDig 0
 L_cp_done:
 jump L_tb_clk equal hasDig 0
+jump L_ping_debug equal pAct 4
+jump L_ping_stock equal pAct 3
 jump L_tb_pfill equal pAct 2
 # Ping core tier 1..4 -> 0..3
 op floor tier pval 0
@@ -528,18 +624,33 @@ op floor amt pval 0
 op max amt amt 0
 op min amt amt 999999
 jump L_fi_go always 0 0
+L_ping_debug:
+set sx ppx
+set sy ppy
+set debugAction 1
+jump L_field_choose always 0 0
+L_ping_stock:
+set sx ppx
+set sy ppy
+op floor amt pval 0
+op max amt amt 0
+op min amt amt 999999
+jump L_pick_item always 0 0
 L_tb_ping_clr:
 set lastPingPt null
 L_tb_clk:
 sensor sh owner @shooting
+set wasPressed pressed
+set pressed sh
 jump L_keep_refill equal sh 0
+jump L_keep_refill equal wasPressed 1
 op sub dt @tick lastUiTick
 jump L_keep_refill lessThan dt 14
 sensor sx owner @shootX
 sensor sy owner @shootY
 op sub dy sy uiY
 op abs dy dy 0
-jump L_keep_refill greaterThan dy 2.4
+jump L_click_stock greaterThan dy 2.4
 
 # [切换核心]
 op sub dx sx bxCore
@@ -549,6 +660,8 @@ set lastUiTick @tick
 op add tier tier 1
 op mod tier tier 4
 L_tb_set_tier:
+set drawer 0
+set keepFull 0
 jump L_tb_c_done equal tier 3
 op add wx0 cx -1
 op add wx1 cx 2
@@ -581,19 +694,14 @@ getblock building cb cx cy
 jump L_keep_refill strictEqual cb null
 sensor tot cb @totalItems
 set amt 999999
-jump L_fi_go lessThan tot 2000
+# The marine core holds just 10 per item. Any stock can be cleared.
+jump L_fi_go equal tot 0
 set amt 0
 L_fi_go:
+set keepFull 0
+set itemMode 1
 set ii 0
-L_fi_l:
-lookup item it ii
-jump L_fi_done strictEqual it null
-setprop it cb amt
-op add ii ii 1
-jump L_fi_l always 0 0
-L_fi_done:
-effect placeBlock bxFill uiY 1.4 %ffd37f
-jump L_keep_refill always 0 0
+jump L_item_type always 0 0
 
 # [持续满仓]
 L_tb_keep:
@@ -609,7 +717,7 @@ jump L_keep_refill always 0 0
 L_tb_unit:
 op sub dx sx bxUnit
 op abs dx dx 0
-jump L_keep_refill greaterThan dx 4.5
+jump L_toggle_stock greaterThan dx 4.5
 set lastUiTick @tick
 fetch unitCount uc bayTeam 0 0
 set ui 0
@@ -625,6 +733,81 @@ op add ui ui 1
 jump L_ku_l always 0 0
 L_ku_done:
 effect breakBlock bxUnit uiY 1.5 %f25555
+jump L_keep_refill always 0 0
+
+L_toggle_stock:
+op sub dx sx bxStock
+op abs dx dx 0
+jump L_keep_refill greaterThan dx 4.5
+set lastUiTick @tick
+op xor drawer drawer 1
+jump L_keep_refill always 0 0
+
+L_click_stock:
+jump L_click_panel lessThanEq sy panelTop
+jump L_board_click lessThanEq sy boardT
+op sub dy sy debugY
+op abs dy dy 0
+jump L_keep_refill greaterThan dy 1.6
+op sub dx sx debugX
+op abs dx dx 0
+jump L_keep_refill greaterThan dx 7
+set lastUiTick @tick
+op xor board board 1
+op add debugRev debugRev 1
+jump L_keep_refill always 0 0
+L_board_click:
+jump L_keep_refill equal board 0
+jump L_keep_refill lessThan sy boardB
+jump L_keep_refill lessThan sx panelL
+jump L_keep_refill greaterThanEq sx panelR
+set lastUiTick @tick
+set debugAction 2
+jump L_field_choose lessThan sy boardHead
+op sub dx sx resetX
+op abs dx dx 0
+jump L_keep_refill greaterThan dx 5
+set closing 2
+jump L_debug_defaults always 0 0
+
+# Two columns of four rows. Click minus, value (reset) or plus.
+L_field_choose:
+op sub dx sx x0
+op sub dx dx 7
+op idiv col dx 28
+op mod dx dx 28
+op sub row sy boardB
+op idiv row row 4
+op sub row 3 row
+op mul field col 4
+op add field field row
+jump L_field_read equal debugAction 1
+jump L_keep_refill lessThan dx 11
+jump L_keep_refill greaterThan dx 25
+jump L_field_read always 0 0
+
+L_click_panel:
+jump L_keep_refill equal drawer 0
+set amt -1
+L_pick_item:
+jump L_keep_refill lessThan sx panelL
+jump L_keep_refill greaterThanEq sx panelR
+jump L_keep_refill lessThan sy panelB
+jump L_keep_refill greaterThanEq sy panelT
+getblock building cb cx cy
+jump L_keep_refill strictEqual cb null
+sensor coreTeam cb @team
+jump L_keep_refill notEqual coreTeam bayTeamObj
+op sub col sx panelL
+op idiv col col 11
+op sub row sy panelB
+op idiv row row 4
+op sub row 4 row
+op mul ii row 5
+op add ii ii col
+set itemMode 0
+set lastUiTick @tick
+jump L_item_type always 0 0
 
 # --- SERVER: 10. Auto-Refill when keepFull == 1 ---
 L_keep_refill:
@@ -633,25 +816,284 @@ jump L_sync_srv lessThan @tick nextRefill
 op add nextRefill @tick 30
 getblock building cb cx cy
 jump L_sync_srv strictEqual cb null
+set itemMode 2
+set amt 999999
 set ii 0
-L_kr_l:
+
+# v160.7/8 lookup only exposes vanilla items. Resolve all five DP ids
+# explicitly for the drawer, bulk operations and sustained fill alike.
+# itemMode 0=one, 1=all, 2=auto, 3=render (never writes stock).
+L_item_type:
+jump L_item_public lessThan ii 20
+set it @dp-crystal-thorium
+jump L_item_ready equal ii 20
+set it @dp-doralia
+jump L_item_ready equal ii 21
+set it @dp-einsteinium
+jump L_item_ready equal ii 22
+set it @dp-myriad-alloy
+jump L_item_ready equal ii 23
+set it @dp-entangle-operator
+jump L_item_ready always 0 0
+L_item_public:
 lookup item it ii
-jump L_sync_srv strictEqual it null
-setprop it cb 999999
+L_item_ready:
+jump L_paint_item equal itemMode 3
+jump L_bulk_write notEqual itemMode 0
+jump L_keep_refill strictEqual it null
+sensor countBefore cb it
+jump L_stock_set greaterThanEq amt 0
+set amt 999999
+jump L_stock_set equal countBefore 0
+set amt 0
+L_stock_set:
+set keepFull 0
+setprop it cb amt
+sensor actual cb it
+set nextPaint 0
+jump L_stock_ok equal actual amt
+jump L_stock_ok notEqual actual countBefore
+effect breakBlock sx sy 1 %f25555
+jump L_keep_refill always 0 0
+L_stock_ok:
+effect placeBlock sx sy 1 %8abcd1
+jump L_keep_refill always 0 0
+L_bulk_write:
+jump L_bulk_next strictEqual it null
+setprop it cb amt
+L_bulk_next:
 op add ii ii 1
-jump L_kr_l always 0 0
+jump L_item_type lessThan ii 25
+jump L_sync_srv equal itemMode 2
+set nextPaint 0
+effect placeBlock bxFill uiY 1.4 %ffd37f
 
 # --- SERVER: 11. Periodic Sync ---
 L_sync_srv:
 op add syncTick syncTick 1
+op add debugTick debugTick 1
+jump L_send_debug notEqual debugRev boardRev
+jump L_check_stock lessThan debugTick 90
+L_send_debug:
+set debugTick 0
+sync bh
+sync bd
+sync bs
+sync uh
+sync ud
+sync us
+sync cost
+sync um
+sync board
+sync debugRev
+L_check_stock:
+jump L_bay_sync notEqual sentDrawer drawer
 jump L_client_render lessThan syncTick 20
+L_bay_sync:
 set syncTick 0
+set sentDrawer drawer
+sync drawer
 sync curName
 sync keepFull
 sync lastTint
 
 # ================= CLIENT + SERVER RENDER =================
 L_client_render:
+jump L_after_debug equal boardRev debugRev
+set boardRev debugRev
+setrule blockHealth bh bayTeam 0 0 0
+setrule blockDamage bd bayTeam 0 0 0
+setrule buildSpeed bs bayTeam 0 0 0
+setrule unitHealth uh bayTeam 0 0 0
+setrule unitDamage ud bayTeam 0 0 0
+setrule unitBuildSpeed us bayTeam 0 0 0
+setrule unitCost cost bayTeam 0 0 0
+setrule unitMineSpeed um bayTeam 0 0 0
+jump L_board_values equal board boardShown
+set boardShown board
+jump L_board_open equal board 1
+print "[#8abcd1]本舱调试"
+setmarker flushText idDebug 0 0 0
+op add lastId idFields 32
+set mid idBoard
+L_remove_debug:
+setmarker remove mid 1 0 0
+op add mid mid 1
+jump L_remove_debug lessThan mid lastId
+jump L_after_debug always 0 0
+L_board_open:
+print "[#ffd37f]收起调试"
+setmarker flushText idDebug 0 0 0
+makemarker quad idBoard 0 0 true
+setmarker posi idBoard 0 panelL boardB
+setmarker posi idBoard 1 panelR boardB
+setmarker posi idBoard 2 panelR boardT
+setmarker posi idBoard 3 panelL boardT
+setmarker color idBoard %151b29f5 0 0
+setmarker drawLayer idBoard 85 0 0
+makemarker text idGuide guideX boardY true
+print "[#8abcd1]本队倍率  [lightgray]·  标记输入  ·  点击数值复位"
+setmarker flushText idGuide 0 0 0
+setmarker fontSize idGuide 1 0 0
+setmarker drawLayer idGuide 87 0 0
+makemarker text idReset resetX boardY true
+print "[#ffd37f]全部复位"
+setmarker flushText idReset 0 0 0
+setmarker fontSize idReset 1 0 0
+setmarker drawLayer idReset 87 0 0
+L_board_values:
+jump L_after_debug equal board 0
+set debugAction 0
+set field 0
+L_field_read:
+set val bh
+set label "[#8abcd1]建筑生命"
+jump L_field_got equal field 0
+set val bd
+set label "[#8abcd1]建筑伤害"
+jump L_field_got equal field 1
+set val bs
+set label "[#8abcd1]建造速度"
+jump L_field_got equal field 2
+set val uh
+set label "[#ffb6c1]单位生命"
+jump L_field_got equal field 3
+set val ud
+set label "[#ffb6c1]单位伤害"
+jump L_field_got equal field 4
+set val us
+set label "[#ffb6c1]造兵速度"
+jump L_field_got equal field 5
+set val cost
+set label "[#ffb6c1]单位造价"
+jump L_field_got equal field 6
+set val um
+set label "[#ffb6c1]采矿速度"
+L_field_got:
+jump L_field_draw equal debugAction 0
+jump L_field_clamp equal debugAction 1
+jump L_field_down lessThan dx 15.5
+jump L_field_up greaterThan dx 20.5
+set pval 1
+jump L_field_max equal field 0
+jump L_field_clamp notEqual field 2
+set pval 5
+jump L_field_clamp always 0 0
+L_field_down:
+op sub pval val 0.1
+jump L_field_clamp lessThan val 1000000000
+set pval 50
+jump L_field_clamp always 0 0
+L_field_up:
+op add pval val 0.1
+jump L_field_clamp notEqual field 0
+jump L_field_clamp lessThan val 50
+L_field_max:
+set pval 1000000000
+L_field_clamp:
+set lower 0.1
+jump L_allow_zero equal field 1
+jump L_allow_zero equal field 4
+jump L_cap notEqual field 6
+L_allow_zero:
+set lower 0
+L_cap:
+# Match SetRuleI's 50x cap for team build and factory speeds.
+set upper 50
+jump L_set_val equal field 2
+jump L_set_val equal field 5
+set upper 100
+jump L_set_val greaterThan field 5
+set upper 1000
+jump L_set_val notEqual field 0
+set upper 1000000000
+jump L_set_val lessThan pval 100000000
+set pval upper
+L_set_val:
+op min pval pval upper
+op max pval pval lower
+op mul pval pval 10
+op add pval pval 0.5
+op floor pval pval 0
+op div pval pval 10
+op add debugRev debugRev 1
+jump L_set_bd notEqual field 0
+set bh pval
+jump L_keep_refill always 0 0
+L_set_bd:
+jump L_set_bs notEqual field 1
+set bd pval
+jump L_keep_refill always 0 0
+L_set_bs:
+jump L_set_uh notEqual field 2
+set bs pval
+jump L_keep_refill always 0 0
+L_set_uh:
+jump L_set_ud notEqual field 3
+set uh pval
+jump L_keep_refill always 0 0
+L_set_ud:
+jump L_set_us notEqual field 4
+set ud pval
+jump L_keep_refill always 0 0
+L_set_us:
+jump L_set_cost notEqual field 5
+set us pval
+jump L_keep_refill always 0 0
+L_set_cost:
+jump L_set_um notEqual field 6
+set cost pval
+jump L_keep_refill always 0 0
+L_set_um:
+set um pval
+jump L_keep_refill always 0 0
+
+# A four-marker row. The same field order drives hit tests and rendering.
+L_field_draw:
+op mul mid field 4
+op add mid mid idFields
+op idiv fx field 4
+op mul fx fx 28
+op add fx fx x0
+op add fx fx 25
+op mod fy field 4
+op mul fy fy -4
+op add fy fy y0
+op add fy fy 64
+op sub tx fx 12
+makemarker text mid tx fy true
+print label
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+op sub tx fx 5
+makemarker text mid tx fy true
+print "[#f25555]-"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.35 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+op add tx fx 5
+makemarker text mid tx fy true
+print "[#60dc8c]+"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.35 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid fx fy true
+jump L_value_max equal val 1000000000
+print val
+jump L_value_flush always 0 0
+L_value_max:
+print "[#ffd37f]MAX"
+L_value_flush:
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1 0 0
+setmarker drawLayer mid 87 0 0
+op add field field 1
+jump L_field_read lessThan field 8
+L_after_debug:
 setmarker color idQuad lastTint 0 0
 
 jump L_chk_kp strictEqual curName lastOwnerName
@@ -666,7 +1108,7 @@ print curName
 setmarker flushText idTitle 0 0 0
 
 L_chk_kp:
-jump L_sleep equal keepFull prevKeepFull
+jump L_stock_render equal keepFull prevKeepFull
 set prevKeepFull keepFull
 jump L_kp_on equal keepFull 1
 print "[gray]持续满仓:关"
@@ -675,6 +1117,93 @@ L_kp_on:
 print "[#60dc8c]持续满仓:开"
 L_kp_f:
 setmarker flushText idBtnKeep 0 0 0
+
+# Construct the panel only on open. Quantities are read locally from the
+# synced core, so 25 stock values need no extra world-processor traffic.
+L_stock_render:
+jump L_stock_same equal displayed drawer
+set displayed drawer
+jump L_stock_open equal drawer 1
+print "[#8abcd1]单项"
+setmarker flushText idStock 0 0 0
+setmarker remove idShelf 1 0 0
+setmarker remove idHint 1 0 0
+set ii 0
+L_stock_hide:
+op add iid idItems ii
+op add cid idCounts ii
+setmarker remove iid 1 0 0
+setmarker remove cid 1 0 0
+op add ii ii 1
+jump L_stock_hide lessThan ii 25
+jump L_sleep always 0 0
+L_stock_open:
+print "[#ffd37f]收起"
+setmarker flushText idStock 0 0 0
+makemarker quad idShelf 0 0 true
+setmarker posi idShelf 0 panelL panelB
+setmarker posi idShelf 1 panelR panelB
+setmarker posi idShelf 2 panelR panelTop
+setmarker posi idShelf 3 panelL panelTop
+setmarker color idShelf %151b29ec 0 0
+setmarker drawLayer idShelf 85 0 0
+makemarker text idHint midX hintY true
+print "[#8abcd1]单击补满或清零  [lightgray]·  标记数字定量  ·  操作后停止持续满仓"
+setmarker flushText idHint 0 0 0
+setmarker fontSize idHint 0.85 0 0
+setmarker drawLayer idHint 87 0 0
+set createIcons 1
+jump L_stock_refresh always 0 0
+L_stock_same:
+jump L_sleep equal drawer 0
+jump L_sleep lessThan @tick nextPaint
+set createIcons 0
+L_stock_refresh:
+op add nextPaint @tick 30
+getblock building panelCore cx cy
+set ii 0
+set itemMode 3
+jump L_item_type always 0 0
+L_paint_item:
+op add cid idCounts ii
+jump L_stock_value equal createIcons 0
+op add iid idItems ii
+op mod ix ii 5
+op mul ix ix 11
+op add ix ix panelL
+op add ix ix 2
+op idiv iy ii 5
+op mul iy iy -4
+op add iy iy panelT
+op sub iy iy 2
+jump L_stock_text strictEqual it null
+makemarker texture iid ix iy true
+setmarker textureSize iid 2.1 2.1 0
+setmarker texture iid 0 it 0
+setmarker drawLayer iid 87 0 0
+L_stock_text:
+op add tx ix 5
+makemarker text cid tx iy true
+setmarker fontSize cid 0.95 0 0
+setmarker drawLayer cid 87 0 0
+L_stock_value:
+jump L_stock_na strictEqual it null
+jump L_stock_na strictEqual panelCore null
+sensor num panelCore it
+jump L_stock_na strictEqual num null
+jump L_stock_empty equal num 0
+print "[#ffd37f]"
+print num
+jump L_stock_print always 0 0
+L_stock_empty:
+print "[gray]0"
+jump L_stock_print always 0 0
+L_stock_na:
+print "[gray]—"
+L_stock_print:
+setmarker flushText cid 0 0 0
+op add ii ii 1
+jump L_item_type lessThan ii 25
 
 L_sleep:
 wait 0
