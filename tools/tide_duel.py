@@ -99,7 +99,7 @@ def configure(name, ship):
             lifetime = 136 * 8 / bullet["speed"]
             step = bullet["trailInterval"]
             interval = step * math.ceil(lifetime / (12 * step))
-            bullet.update(lifetime=lifetime, damage=3250, trailInterval=interval, statusDuration=900)
+            bullet.update(lifetime=lifetime, damage=2100, trailInterval=interval, statusDuration=900)
         elif mount == "momentum-ciws":
             bullet.update(damage=250, lifetime=36 * 8 / bullet["speed"])
         elif mount == "tide-aa":
@@ -108,7 +108,7 @@ def configure(name, ship):
             weapon.update(inaccuracy=4)
             bullet.update(lifetime=80 * 8 / bullet["speed"], damage=75)
         elif mount == "frontier-catapult":
-            weapon["reload"] = 240
+            weapon["reload"] = 340
             bullet.update(rangeOverride=reach * 8)
             main += 1
         elif mount == "frontier-pointdefence":
@@ -130,7 +130,7 @@ def configure(name, ship):
     if name == "frontier":
         for ab in ship.get("abilities", []):
             if ab.get("type") == "UnitSpawnAbility" and ab.get("unit") == "dp-frontier-equinox":
-                ab["spawnTime"] = 780.0
+                ab["spawnTime"] = 960.0
     assert main == {"wake": 1, "flux": 2, "momentum": 4, "apex": 3, "frontier": 1}[name]
     # Reload lights, anti-air and point defense depend on existing indices.
     ship["weapons"].extend(extra)
@@ -140,17 +140,17 @@ def configure_sub(sub):
     sub.update(health=650, armor=2, speed=0.78)
     weapon = sub["weapons"][0]
     weapon.update(reload=210.0, shootStatusDuration=220.0)
-    weapon["bullet"].update(splashDamage=900.0, speed=2.0, lifetime=224.0, homingRange=64.0, statusDuration=900)
+    weapon["bullet"].update(splashDamage=600.0, speed=2.0, lifetime=224.0, homingRange=64.0, statusDuration=900)
 
 
 def configure_saiun(jet):
-    jet.update(health=900.0)
-    jet["weapons"][0]["bullet"].update(damage=110.0, statusDuration=1200.0)
-    jet["weapons"][2]["bullet"].update(splashDamage=950.0, statusDuration=900.0)
+    jet.update(health=320.0)
+    jet["weapons"][0]["bullet"].update(damage=60.0, statusDuration=1200.0)
+    jet["weapons"][2]["bullet"].update(splashDamage=520.0, statusDuration=900.0)
 
 
 def configure_equinox(jet):
-    jet.update(health=650.0)
+    jet.update(health=220.0)
 
 
 def configure_statuses(target):

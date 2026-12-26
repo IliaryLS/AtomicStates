@@ -29,7 +29,7 @@
         "lifetime": 80.0,
         "backColor": "569ce5ff",
         "frontColor": "c6fff9ff",
-        "damage": 85.0,
+        "damage": 45.0,
         "splashDamageRadius": 0.0,
         "height": 12.0,
         "accel": 0.01,
@@ -39,7 +39,7 @@
         "pierceArmor": true,
         "speed": 1.0,
         "status": "dp-naval-fire",
-        "statusChance": 0.12,
+        "statusChance": 0.08,
         "statusDuration": 600.0
       },
       "recoils": 0.0,
@@ -62,7 +62,7 @@
       "bullet": {
         "type": "ExplosionBulletType",
         "splashDamageRadius": 60.0,
-        "splashDamage": 200.0
+        "splashDamage": 120.0
       }
     },
     {
@@ -75,7 +75,7 @@
         "backColor": "69c8ffff",
         "frontColor": "edfbffff",
         "damage": 0.0,
-        "splashDamage": 460.0,
+        "splashDamage": 280.0,
         "splashDamageRadius": 36.0,
         "height": 18.0,
         "sprite": "missile-large",
@@ -145,7 +145,7 @@
         "inaccuracy": 5.0,
         "trailLength": 3.0,
         "trailColor": "8abcd1ff",
-        "statusChance": 0.65
+        "statusChance": 0.45
       },
       "recoils": 0.0,
       "recoil": 0.0,
@@ -164,7 +164,7 @@
       "bullet": {
         "type": "ExplosionBulletType",
         "splashDamageRadius": 60.0,
-        "splashDamage": 200.0
+        "splashDamage": 120.0
       },
       "alwaysShooting": true,
       "shoot": {
@@ -177,7 +177,7 @@
   "trailColor": "8abcd1ff",
   "trailLength": 3.0,
   "playerControllable": false,
-  "health": 720.0,
+  "health": 260.0,
   "useUnitCap": false,
   "fallSpeed": 0.3,
   "drag": 0.5,

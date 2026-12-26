@@ -272,7 +272,7 @@
       },
       "bullet": {
         "type": "BasicBulletType",
-        "damage": 400,
+        "damage": 280,
         "speed": 2,
         "lifetime": 112,
         "keepVelocity": false,
@@ -347,7 +347,7 @@
       },
       "bullet": {
         "type": "BasicBulletType",
-        "damage": 400,
+        "damage": 280,
         "speed": 2,
         "lifetime": 112,
         "keepVelocity": false,

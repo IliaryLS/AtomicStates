@@ -14,7 +14,7 @@
       "y": 8.0,
       "shootY": 0.0,
       "bullet": {
-        "damage": 8.0,
+        "damage": 5.0,
         "height": 7.0,
         "inaccuracy": 1.0,
         "speed": 5.0,
@@ -34,7 +34,7 @@
       "y": -2.0,
       "bullet": {
         "type": "MissileBulletType",
-        "damage": 48.0,
+        "damage": 28.0,
         "height": 10.0,
         "homingRange": 80.0,
         "homingDelay": 3.0,
@@ -54,7 +54,7 @@
       "recoilPow": 0.0,
       "shootCone": 90.0,
       "alternate": false,
-      "reload": 30.0,
+      "reload": 42.0,
       "shootSound": "shootMissile",
       "shoot": {
         "shots": 2.0
@@ -97,7 +97,7 @@
   "shownPlanets": [
     "serpulo"
   ],
-  "health": 520.0,
+  "health": 180.0,
   "hidden": true,
   "engineOffset": 8.0,
   "trailColor": "8abcd185",

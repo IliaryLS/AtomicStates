@@ -136,7 +136,7 @@ public class TideBayCheck implements ApplicationListener {
         for (int i = 0; i < 2; i++) {
             var torpedo = (mindustry.entities.bullet.BasicBulletType)friendly("flux").mounts[i].weapon.bullet;
             check(torpedo.sprite.equals("missile") && torpedo.width == 5 && torpedo.height == 18 &&
-                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 3250 : 400) && torpedo.speed == 2
+                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 2100 : 280) && torpedo.speed == 2
                 && torpedo.trailLength == 0 && torpedo.trailInterval == (duel ? 48 : 8)
                 && torpedo.trailEffect instanceof mindustry.entities.effect.ParticleEffect bubble
                 && bubble.region.equals("circle") && bubble.colorFrom.a < .4f,
@@ -354,7 +354,7 @@ public class TideBayCheck implements ApplicationListener {
         tick(30);
         var bb = target(136);
         salvo(dd, bb);
-        check(bb.dead == duel && bb.damaged(), "unexpected unescorted salvo result");
+        check(!bb.dead && bb.damaged(), "unexpected unescorted salvo result");
         float unescorted = Math.max(0, bb.health);
         System.out.println("Unescorted 14 tiles: HP " + unescorted);
         float reload = dd.mounts[0].reload;

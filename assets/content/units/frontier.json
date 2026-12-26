@@ -12,7 +12,7 @@
       "x": 1.5,
       "mirror": false,
       "recoil": -65.0,
-      "reload": 260,
+      "reload": 360,
       "layerOffset": 0.01,
       "shootY": 65.0,
       "bullet": {

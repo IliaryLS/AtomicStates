@@ -31,7 +31,7 @@
         "mixColorFrom": "ffffff94",
         "hitColor": "8593ffff",
         "collidesAir": false,
-        "splashDamage": 140.0,
+        "splashDamage": 100.0,
         "splashDamageRadius": 10.0,
         "absorbable": false,
         "status": "dp-flooding",

@@ -102,8 +102,8 @@ public class TideCombatCheck extends GlintGameplay {
 
     void profile() {
         var tube = type("flux").weapons.first().bullet;
-        duel = tube.damage == 3250;
-        check((duel || tube.damage == 400) && tube.underwater && tube.hittable
+        duel = tube.damage == 2100;
+        check((duel || tube.damage == 280) && tube.underwater && tube.hittable
             && tube.range == (duel ? 136 : 28) * tilesize, "unexpected torpedo profile");
         System.out.println("PROFILE " + (duel ? "fleet duel" : "standard"));
         profile("wake", 4, duel ? .84f : 1.1f, duel ? 112 : 20);
@@ -446,8 +446,8 @@ public class TideCombatCheck extends GlintGameplay {
         var cv = type("frontier");
         var saiun = type("frontier-saiun");
         var eq = type("frontier-equinox");
-        check(cv.health == (duel ? 16000 : 20000) && saiun.health == (duel ? 900 : 720)
-            && eq.health == (duel ? 650 : 520), "unexpected carrier/aircraft HP");
+        check(cv.health == (duel ? 16000 : 20000) && saiun.health == (duel ? 320 : 260)
+            && eq.health == (duel ? 220 : 180), "unexpected carrier/aircraft HP");
         for (var u : new mindustry.type.UnitType[]{cv, saiun, eq}) {
             for (var w : u.weapons) {
                 var st = w.bullet.status;
@@ -616,7 +616,7 @@ public class TideCombatCheck extends GlintGameplay {
         check(shots(flux, 0, 1) == 3 && shots(flux, 1, 2) == 3, "expected two triple torpedo salvos");
         check(shots(flux, 2, 4) == (tubesOnly ? 0 : 2), "unexpected deck gun count");
         check(torpedoHits == expected, "torpedo hits at " + distance + " tiles: " + torpedoHits);
-        check(apex.dead == (duel && expected == 6), "unexpected sinking at " + expected + " hits");
+        check(!apex.dead, "unexpected sinking at " + expected + " hits");
         if (tubesOnly && !apex.dead) {
             float direct = flux.mounts[0].weapon.bullet.damage - apex.armor;
             float base = apex.maxHealth - expected * direct;
@@ -692,7 +692,7 @@ public class TideCombatCheck extends GlintGameplay {
             check(shots(enemy, 8, 10) > 0, "cruiser did not try to intercept the incoming shells");
         }
         check(enemy.dead || enemy.damaged(), hull + " did not engage " + target + " under CommandAI");
-        if (hull.equals("flux")) check(enemy.dead == duel, "unexpected automatic torpedo result");
+        if (hull.equals("flux")) check(!enemy.dead && enemy.damaged(), "unexpected automatic torpedo result");
         else if (!duel) check(enemy.dead, hull + " failed to sink " + target);
         System.out.printf("PASS CommandAI %s hit stationary %s at %d tiles, %s%n", hull, target, distance,
             enemy.dead ? "sunk" : enemy.health + " HP");
