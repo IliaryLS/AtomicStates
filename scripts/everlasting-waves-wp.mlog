@@ -8,12 +8,12 @@
 #   cell1[18] tideBonusCount (累计追加的原版海陆单位数，不含 DP 编队)
 # 两版共用：若运行环境加载了 DP，开局自动注入多诺矿、
 # 遗迹修复后升级跃迁门/算子站，中后期增援浮光系与 dp-therap。
-setrate 100
-
 jump L_host equal @client 0
+setrate 100
 jump L_client always 0 0
 
 L_host:
+setrate 1000
 jump L_ready equal initDone 1
 set initDone 1
 set dpNeDone 0
@@ -162,7 +162,7 @@ spawn @dp-therap 396 152 180 @crux uOut
 # 4. 只同步通关演出，保留 waves 和原版 GameOverEvent。
 # =========================================================================
 L_victory_chk:
-jump L_end lessThan curWave 89
+jump L_nav lessThan curWave 89
 # Logic.update 在本帧世处运行前读取 canGameOver。MCV 在 (0,0) 先执行，
 # 因此沿用上帧的保护值，放核或取消收核的当帧仍处于保护期。
 jump L_guard_seen equal guardTick @tick
@@ -175,18 +175,18 @@ jump L_final greaterThanEq curWave 90
 # v160.8 先刷新 @waveNumber 再出兵。以最后一次读到旧波号的帧为起点，
 # 对齐 WaveSpawner 的 Time.run(121)，防止瞬间清场时提前庆祝。
 op add verifyAfter @tick 121
-end
+jump L_nav always 0 0
 
 L_final:
 # 非保护期已判负则补核也不再庆祝。
-jump L_end equal guarded 1
+jump L_nav equal guarded 1
 fetch coreCount coresLeft @sharded 0 0
 jump L_has_core greaterThan coresLeft 0
 set victoryDone -1
 end
 
 L_has_core:
-jump L_end lessThan @tick verifyAfter
+jump L_nav lessThan @tick verifyAfter
 # fetch 包含整支红队。扣除本图编队及其衍生单位中 isEnemy=false 的型号。
 fetch unitCount cruxLeft @crux 0 0
 fetch unitCount ignored @crux 0 @mega
@@ -203,7 +203,7 @@ jump L_counted strictEqual @dp-skim-echo null
 fetch unitCount ignored @crux 0 @dp-skim-echo
 op sub cruxLeft cruxLeft ignored
 L_counted:
-jump L_end notEqual cruxLeft 0
+jump L_nav notEqual cruxLeft 0
 
 set victoryDone 1
 write 1 cell1 13
@@ -215,6 +215,359 @@ playsound false @sfx-wave 1.0 1.25 0 224 224 0
 print "[#c9d9df][守望-04][] 外海拆解信号归零。熄灯协议已终止。维护目标「等待居民」：已交接。"
 message announce 8 msgOk
 printflush null
+end
+
+# 5. 主岛东西两翼。仅主机为从四个侧翼海点出发的舰艇引航。
+# 保留原生 GroundAI 索敌和武器。用红队空闲的单位旗标记航段，北路继续走原版核心流场。
+L_nav:
+fetch unitCount ships @crux 0 0
+jump L_yield lessThanEq ships 0
+# 沙洲格在涨潮实际覆水、且没有被建筑占用时才开放。退潮预警即撤出。
+set westOpen 0
+set eastOpen 0
+read seaState cell1 1
+jump L_scan lessThan seaState 2
+jump L_scan greaterThan seaState 3
+getblock floor bar 140 211
+jump L_east_bar notEqual bar @shallow-water
+getblock building onBar 140 211
+jump L_east_bar notEqual onBar null
+getblock building onBar 141 211
+op strictEqual westOpen onBar null
+L_east_bar:
+getblock floor bar 315 253
+jump L_scan notEqual bar @shallow-water
+getblock building onBar 315 253
+jump L_scan notEqual onBar null
+getblock building onBar 314 253
+op strictEqual eastOpen onBar null
+
+# 按型号轮询，陆空军不占用引航预算。索引跨帧保留，换型时重新读取船数。
+L_scan:
+set navBudget 816
+L_page:
+jump L_yield lessThan navBudget 75
+op sub navBudget navBudget 20
+set model @risso
+jump L_readPage equal page 0
+set model @minke
+jump L_readPage equal page 1
+set model @bryde
+jump L_readPage equal page 2
+set model @sei
+jump L_readPage equal page 3
+set model @omura
+jump L_readPage equal page 4
+set model @retusa
+jump L_readPage equal page 5
+set model @oxynoe
+jump L_readPage equal page 6
+set model @cyerce
+jump L_readPage equal page 7
+set model @aegires
+jump L_readPage equal page 8
+set model @navanax
+L_readPage:
+fetch unitCount groupSize @crux 0 model
+L_ship:
+jump L_advance greaterThanEq nextShip groupSize
+jump L_yield lessThan navBudget 70
+op sub navBudget navBudget 12
+fetch unit boat @crux nextShip model
+op add nextShip nextShip 1
+jump L_ship strictEqual boat null
+sensor leg boat @flag
+jump L_claim equal leg 0
+jump L_ship lessThan leg 17901
+jump L_ship greaterThan leg 17933
+sensor bx boat @x
+sensor by boat @y
+jump L_course always 0 0
+
+# 两处纵坐标相隔 104 格。先按高度分组，给大舰留出出生互斥的空间。
+# 正北舰队沿 x=413 南下，不能把经过东侧港外的舰艇当成新船。
+L_claim:
+sensor bx boat @x
+jump L_checkPad lessThanEq bx 50
+jump L_ship lessThan bx 398
+L_checkPad:
+sensor by boat @y
+jump L_checkSouth lessThanEq by 130
+jump L_ship lessThan by 214
+jump L_ship greaterThan by 234
+set leg 17901
+jump L_westPad lessThanEq bx 36
+jump L_ship lessThan bx 413.5
+jump L_ship greaterThan bx 432
+set leg 17922
+jump L_flagShip always 0 0
+L_westPad:
+jump L_ship lessThan bx 16
+jump L_flagShip always 0 0
+L_checkSouth:
+jump L_ship lessThan by 110
+jump L_ship greaterThan bx 418
+jump L_ship lessThan bx 30
+select leg lessThanEq bx 50 17901 17921
+L_flagShip:
+op sub navBudget navBudget 18
+sensor captain boat @controlled
+jump L_ship notEqual captain 0
+setprop @flag boat leg
+jump L_ship always 0 0
+
+L_advance:
+set nextShip 0
+op add page page 1
+jump L_page lessThan page 10
+set page 0
+op sub scanTicks @tick lastPass
+set lastPass @tick
+jump L_yield always 0 0
+
+L_course:
+op sub navBudget navBudget 44
+sensor captain boat @controlled
+jump L_ship notEqual captain 0
+jump L_east greaterThanEq leg 17921
+# 关闭时，若碰撞把舰艇挤回沙洲，优先横向退出，再继续进攻。
+jump L_westPath lessThan leg 17905
+jump L_westPath equal westOpen 1
+jump L_westPath lessThan bx 137
+jump L_westPath greaterThan by 219
+jump L_westPath lessThan by 204
+set tx 130
+set ty by
+set radius 0
+setprop @flag boat 17905
+jump L_steer always 0 0
+L_westPath:
+# 西线绕过西外岛北岬和窄口，从沙洲进南湾，再从外海侧回北湾。
+jump L_w17901 equal leg 17901
+jump L_w17902 equal leg 17902
+jump L_w17903 equal leg 17903
+jump L_w17904 equal leg 17904
+jump L_w17905 equal leg 17905
+jump L_w17906 equal leg 17906
+jump L_w17907 equal leg 17907
+jump L_w17908 equal leg 17908
+jump L_w17909 equal leg 17909
+jump L_w17910 equal leg 17910
+jump L_w17911 equal leg 17911
+jump L_w17912 equal leg 17912
+jump L_ship always 0 0
+L_w17901:
+set tx 41
+set ty 253
+set radius 4
+set nextLeg 17902
+jump L_steer always 0 0
+L_w17902:
+set tx 67.5
+set ty 263
+set radius 3.8
+set nextLeg 17903
+jump L_steer always 0 0
+L_w17903:
+set tx 69
+set ty 255
+set radius 3.7
+set nextLeg 17904
+jump L_steer always 0 0
+L_w17904:
+set tx 125
+set ty 216
+set radius 6
+set nextLeg 17905
+jump L_steer always 0 0
+L_w17905:
+select tx equal westOpen 1 142 132
+set ty 211
+set radius 2.6
+set nextLeg 17906
+jump L_steer always 0 0
+L_w17906:
+set tx 135
+set ty 199
+set radius 4.4
+set nextLeg 17907
+jump L_steer always 0 0
+L_w17907:
+set tx 157
+set ty 200
+set radius 5.8
+set nextLeg 17908
+jump L_steer always 0 0
+L_w17908:
+set tx 151
+set ty 191
+set radius 6.5
+set nextLeg 17909
+jump L_steer always 0 0
+L_w17909:
+set tx 126
+set ty 195
+set radius 6.5
+set nextLeg 17910
+jump L_steer always 0 0
+L_w17910:
+set tx 125
+set ty 221
+set radius 5
+set nextLeg 17911
+jump L_steer always 0 0
+L_w17911:
+select tx equal westOpen 1 143 137
+set ty 222
+# 西北端大舰被推到岸边时，提前离开狭小的内凹处。
+select radius greaterThan by 224 9 4.5
+set nextLeg 17912
+jump L_steer always 0 0
+L_w17912:
+set tx 133
+set ty 221
+set radius 4
+set nextLeg 17905
+jump L_steer always 0 0
+
+L_east:
+jump L_eastPath lessThan leg 17924
+jump L_eastPath equal eastOpen 1
+jump L_eastPath greaterThan bx 318
+jump L_eastPath greaterThan by 259
+jump L_eastPath lessThan by 247
+set tx 325
+set ty by
+set radius 0
+setprop @flag boat 17927
+jump L_steer always 0 0
+L_eastPath:
+# 东线绕过东北岸，靠内侧南下，沿海峡外侧北返。东南加刷先绕出岛角。
+jump L_e17921 equal leg 17921
+jump L_e17922 equal leg 17922
+jump L_e17923 equal leg 17923
+jump L_e17924 equal leg 17924
+jump L_e17925 equal leg 17925
+jump L_e17926 equal leg 17926
+jump L_e17927 equal leg 17927
+jump L_e17928 equal leg 17928
+jump L_e17929 equal leg 17929
+jump L_e17930 equal leg 17930
+jump L_e17931 equal leg 17931
+jump L_e17932 equal leg 17932
+jump L_e17933 equal leg 17933
+jump L_ship always 0 0
+L_e17921:
+set tx 417
+set ty 162
+set radius 4.5
+set nextLeg 17922
+jump L_steer always 0 0
+L_e17922:
+set tx 415
+set ty 239
+set radius 5
+set nextLeg 17923
+jump L_steer always 0 0
+L_e17923:
+set tx 371
+set ty 268
+set radius 6
+set nextLeg 17924
+jump L_steer always 0 0
+L_e17924:
+set tx 325
+set ty 270
+set radius 6.5
+set nextLeg 17925
+jump L_steer always 0 0
+L_e17925:
+set tx 310
+set ty 267
+set radius 5.5
+set nextLeg 17926
+jump L_steer always 0 0
+L_e17926:
+set tx 320
+set ty 261
+set radius 4.3
+set nextLeg 17927
+jump L_steer always 0 0
+L_e17927:
+select tx equal eastOpen 1 312 323
+set ty 253
+set radius 2.6
+set nextLeg 17928
+jump L_steer always 0 0
+L_e17928:
+set tx 322
+set ty 248
+set radius 3.5
+# 四、五阶大舰在潮口转回北湾，避开修复电网和南段两船无法错身的窄水道。
+set nextLeg 17933
+jump L_steer equal model @sei
+jump L_steer equal model @omura
+jump L_steer equal model @aegires
+jump L_steer equal model @navanax
+set nextLeg 17929
+jump L_steer always 0 0
+L_e17929:
+set tx 322.5
+set ty 232
+set radius 4.1
+set nextLeg 17930
+jump L_steer always 0 0
+L_e17930:
+set tx 313
+set ty 224
+set radius 5.2
+set nextLeg 17931
+jump L_steer always 0 0
+L_e17931:
+set tx 326
+set ty 227
+set radius 4.4
+set nextLeg 17932
+jump L_steer always 0 0
+L_e17932:
+set tx 329
+set ty 242
+set radius 5
+set nextLeg 17933
+jump L_steer always 0 0
+L_e17933:
+set tx 323
+set ty 261
+set radius 4.5
+set nextLeg 17924
+jump L_steer always 0 0
+
+# 航段旗标表示下一个目标。只修正航向，使用单位当前速度，不改坐标和控制器。
+L_steer:
+op sub dx tx bx
+op sub dy ty by
+op len gap dx dy
+jump L_move greaterThan gap radius
+setprop @flag boat nextLeg
+L_move:
+sensor pace boat @speed
+op max gap gap 2
+op div scale pace gap
+op mul dx dx scale
+op mul dy dy scale
+# 密集叫波导致巡检跨过数帧时，未开火的船同步校正船头，防止原生寻路将其带回南岸。
+jump L_holdAngle lessThan scanTicks 3
+sensor firing boat @shooting
+jump L_holdAngle notEqual firing 0
+op angle course dx dy
+setprop @rotation boat course
+L_holdAngle:
+setprop @velocityX boat dx
+setprop @velocityY boat dy
+jump L_ship always 0 0
+
+L_yield:
+wait 0
 end
 
 # 客户端仅在 ec_win 首次变为真时播放通关庆典，加入时已通关则不重播。

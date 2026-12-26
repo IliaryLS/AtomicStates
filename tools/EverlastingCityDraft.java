@@ -2636,6 +2636,17 @@ public class EverlastingCityDraft extends ClientLauncher {
                 "Wave 20 must drive both the wave processor and the host milestone");
             int wave20Bonus = (int)memGet(verifyCtrl, 18) - before20;
             check(wave20Bonus == 2, "Expected two additional ships on W20, got " + wave20Bonus);
+            // Check assignments before the two southern reinforcements leave their spawn areas.
+            int west = Groups.unit.count(u -> u.team == Team.crux && u.type.naval &&
+                u.tileX() < 60 && u.flag() == 17901);
+            int east = Groups.unit.count(u -> u.team == Team.crux && u.type.naval &&
+                u.tileX() > 388 && u.flag() == (u.tileY() < 170 ? 17921 : 17922));
+            int north = Groups.unit.count(u -> u.team == Team.crux && u.type.naval &&
+                u.tileY() > 400 && u.flag() == 0);
+            check(west == 3 && east == 9 && north == 4,
+                "W20 naval routes (W/E/N): " + west + "/" + east + "/" + north);
+            check(Groups.unit.count(u -> u.team == Team.crux && u.flag() >= 17901 && u.flag() <= 17933) == 12,
+                "Only flank ships should have route flags");
             Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
             state.wave = 89;
             state.wavetime = 30f;
