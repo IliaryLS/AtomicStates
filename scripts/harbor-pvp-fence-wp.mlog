@@ -1,0 +1,81 @@
+# One bounded, server-side roster per PvP team, including unmanned teams.
+# All four share center (95.5,351.5) and half-span 81.5. Only the outside
+# six tiles and a four-tile overrun strip apply force. Ignore SE red targets.
+jump L_setup notEqual @client 1
+stop
+L_setup:
+setrate 900
+op floor side @thisx 0
+op sub side side 10
+jump L_start lessThan side 4
+op add side side 1
+L_start:
+set cursor 0
+L_roster:
+fetch unitCount count side 0 null
+jump L_idle lessThanEq count 0
+op min budget count 16
+L_next:
+jump L_end lessThanEq budget 0
+op sub budget budget 1
+op mod cursor cursor count
+fetch unit u side cursor null
+op add cursor cursor 1
+jump L_next strictEqual u null
+sensor ctrl u @controlled
+jump L_next equal ctrl @ctrlPlayer
+# Transport effects are not combatants. Let the invisible logistics carrier finish.
+sensor type u @type
+jump L_next equal type @dp-matter-flow-carrier
+sensor ux u @x
+op sub dx ux 95.5
+op abs ax dx 0
+jump L_next greaterThan ax 85.5
+sensor uy u @y
+op sub dy uy 351.5
+op abs ay dy 0
+jump L_next greaterThan ay 85.5
+jump L_y lessThanEq ax 75.5
+sensor v u @velocityX
+set offset dx
+set dist ax
+op add back @counter 1
+jump L_normal always 0 0
+setprop @velocityX u result
+L_y:
+jump L_next lessThanEq ay 75.5
+sensor v u @velocityY
+set offset dy
+set dist ay
+op add back @counter 1
+jump L_normal always 0 0
+setprop @velocityY u result
+jump L_next always 0 0
+
+# Work in the inward normal frame, in tiles/s. Brake outbound motion and
+# increase push with penetration. Never slow a unit already heading home.
+# Along a straight edge the other component is not even written.
+L_normal:
+set normal 1
+jump L_push lessThan offset 0
+set normal -1
+L_push:
+op mul inward v normal
+op sub depth dist 75.5
+op min depth depth 6
+op mul brake inward -0.48
+op max brake brake 0
+op add impulse depth 0.7
+op add impulse impulse brake
+op add candidate inward impulse
+op min candidate candidate 12
+op max candidate candidate inward
+op mul result candidate normal
+set @counter back
+L_idle:
+set cursor 0
+wait 0.1
+jump L_roster always 0 0
+L_end:
+wait 0
+jump L_roster always 0 0

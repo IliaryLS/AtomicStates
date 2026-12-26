@@ -1,0 +1,622 @@
+# One local view per console. Only the server consumes input. Rules and the current
+# page are mirrored on clients; item quantities come from their local core.
+setrate 1000
+__STATION__
+op mul base station 150
+op add base base 14000
+op add button base 140
+set stamp -1
+set sent -1
+set epoch 0
+set heartbeat 0
+set lastPage -1
+set redrawn -1
+set page 0
+set bh defaultHp
+set bd 1
+set bs 5
+set uh 1
+set ud 1
+set us 1
+set ucost 1
+set um 1
+set solar 1
+set drag 1
+set cap 64
+set dark 0
+set eco 0
+set busy 0
+set armed 0
+set keep 0
+set lastHud -1
+set nextStock 0
+jump L_poll equal home 1
+makemarker text button toggleX toggleY true
+setmarker fontSize button 1.1 0 0
+setmarker drawLayer button 87 0 0
+L_poll:
+jump L_local equal @client 1
+read revision cell1 31
+jump L_wait lessThan revision 1
+read on cell1 22
+read lamp cell1 24
+read count cell1 25
+read purge cell1 23
+jump L_read notEqual revision sent
+jump L_read notEqual eco on
+jump L_read notEqual dark lamp
+jump L_read notEqual armed count
+jump L_read notEqual busy purge
+jump L_broadcast greaterThanEq @tick heartbeat
+jump L_local always 0 0
+L_read:
+set sent revision
+read bh cell1 40
+read bd cell1 41
+read bs cell1 42
+read uh cell1 43
+read ud cell1 44
+read us cell1 45
+read ucost cell1 46
+read um cell1 47
+read solar cell1 48
+read drag cell1 49
+read cap cell1 50
+read dark cell1 24
+read eco cell1 22
+read busy cell1 23
+read armed cell1 25
+read keep cell1 12
+read page cell1 30
+op add epoch epoch 1
+op add heartbeat @tick 6
+jump L_publish always 0 0
+L_broadcast:
+op add heartbeat @tick 150
+L_publish:
+sync bh
+sync bd
+sync bs
+sync uh
+sync ud
+sync us
+sync ucost
+sync um
+jump L_team_sync equal home 0
+sync solar
+sync drag
+sync cap
+sync dark
+sync eco
+sync busy
+sync armed
+L_team_sync:
+sync keep
+sync page
+sync epoch
+L_local:
+jump L_stock_check equal stamp epoch
+set stamp epoch
+setrule blockHealth bh team 0 0 0
+setrule blockDamage bd team 0 0 0
+setrule buildSpeed bs team 0 0 0
+setrule unitHealth uh team 0 0 0
+setrule unitDamage ud team 0 0 0
+setrule unitBuildSpeed us team 0 0 0
+setrule unitCost ucost team 0 0 0
+setrule unitMineSpeed um team 0 0 0
+jump L_button equal home 0
+setrule solarMultiplier solar 0 0 0 0
+setrule dragMultiplier drag 0 0 0 0
+setrule unitCap cap 0 0 0 0
+jump L_page always 0 0
+L_button:
+jump L_closed equal page 0
+print "[#ffd37f] 收起"
+jump L_btn_text always 0 0
+L_closed:
+print "[#8abcd1] "
+jump L_p_btn equal privateBay 0
+print "本舱调试"
+jump L_btn_text always 0 0
+L_p_btn:
+print "本队调试"
+L_btn_text:
+setmarker flushText button 0 0 0
+L_page:
+# Retain the frame while field values change. The keypad draws above the whole console.
+jump L_refresh equal lastPage page
+set lastPage page
+set mid base
+op add end base 120
+L_remove:
+setmarker remove mid 1 0 0
+op add mid mid 1
+jump L_remove lessThan mid end
+jump L_shell equal home 1
+jump L_wait equal page 0
+
+L_shell:
+set mid base
+set dx 0
+set dy 0
+set w 25
+set h 11
+set shade %101623f8
+set layer 82
+op add back @counter 1
+jump L_quad always 0 0
+set dy 9
+set h 1.7
+set w 24.7
+set layer 82.2
+set shade %243446ff
+op add back @counter 1
+jump L_quad always 0 0
+set dy -9
+set shade %212b3cff
+op add back @counter 1
+jump L_quad always 0 0
+# The public console has a fourth tab. Team panels retain their old hit boxes.
+set firstTab -16
+set pitch 16
+jump L_tabs equal home 0
+set firstTab -18.75
+set pitch 12.5
+L_tabs:
+op mul dx page pitch
+op add dx dx firstTab
+set dy 9
+set h 1.7
+op mul w pitch 0.5
+op sub w w 0.2
+set layer 82.4
+set shade %335670ff
+op add back @counter 1
+jump L_quad always 0 0
+set dy 7.35
+set h 0.1
+set shade %88e3fdff
+op add back @counter 1
+jump L_quad always 0 0
+set size 1.4
+set dy 9
+set dx firstTab
+set title "[#8abcd1]  收起面板"
+jump L_tab equal home 0
+set title "[#bde8ff]  欢迎"
+L_tab:
+op add back @counter 1
+jump L_text always 0 0
+op add dx dx pitch
+set title "[#ffd37f]  规则"
+jump L_rule_title equal home 0
+set title "[#ffd37f]  黄队与公共规则"
+L_rule_title:
+op add back @counter 1
+jump L_text always 0 0
+op add dx dx pitch
+set title "[#a5e8cc]  物品"
+jump L_item_title equal home 0
+set title "[#a5e8cc]  黄队物品"
+L_item_title:
+op add back @counter 1
+jump L_text always 0 0
+jump L_content equal home 0
+op add dx dx pitch
+set title "[#ffb6c1]  关于"
+op add back @counter 1
+jump L_text always 0 0
+L_content:
+# Content is kept below +90. Footer starts at +100.
+op add mid base 10
+jump L_rules_grid equal page 1
+jump L_stock_grid equal page 2
+jump L_about equal page 3
+
+# Visitor page. Texture markers use in-game regions from the map and vanilla atlas.
+set dx -17
+set dy 0
+set size 9
+set art @dp-AtomicStates
+op add back @counter 1
+jump L_texture always 0 0
+set dx 4.5
+set dy 4.45
+set title "[#8abcd1]原子[#ffb6c1]物态 [lightgray]  /  [white]避风港"
+set size 2.1
+op add back @counter 1
+jump L_text always 0 0
+set size 1.32
+set dy 1.15
+set title "[#ffd37f]  西北对战    [#8abcd1]  东北独立蓝图"
+op add back @counter 1
+jump L_text always 0 0
+set dy -1.6
+set title "[#90e9bd]  西南试建    [#ffb6c1]  东南综合靶场"
+op add back @counter 1
+jump L_text always 0 0
+set dy -4.7
+set size 1.2
+set title "[#c3cedc]  沿南桥参观 DP 展廊   ·   继续向南存放蓝图"
+op add back @counter 1
+jump L_text always 0 0
+jump L_footer always 0 0
+
+# Public hub only. No inventory slot, keypad or additional synchronized state.
+L_about:
+set dx -16.8
+set dy 1.8
+set size 6.6
+set art @dp-AtomicStates
+op add back @counter 1
+jump L_texture always 0 0
+set dy -2.9
+set title "[#8abcd1]原子[#ffb6c1]物态"
+set size 1.85
+op add back @counter 1
+jump L_text always 0 0
+set dy -5.1
+set title "[lightgray]避风港"
+set size 1.38
+op add back @counter 1
+jump L_text always 0 0
+
+set dx -9.5
+set dy 0
+set w 0.08
+set h 5.9
+set shade %314457ff
+set layer 82.2
+op add back @counter 1
+jump L_quad always 0 0
+set dx 7.5
+set dy 5.45
+set size 1.42
+set title "[white]《原子物态》的多人沙盒"
+op add back @counter 1
+jump L_text always 0 0
+set dy 3.35
+set size 1.25
+set title "[#c3cedc]天地不测，经纬为序。时日无度，晓暮为界。"
+op add back @counter 1
+jump L_text always 0 0
+
+set size 1.16
+set dx -3
+set dy 0.85
+set title "[#8abcd1]主要作者"
+op add back @counter 1
+jump L_text always 0 0
+set dy -1.1
+set title "[#8abcd1]贴图绘制"
+op add back @counter 1
+jump L_text always 0 0
+set dy -3.05
+set title "[#8abcd1]地图制作"
+op add back @counter 1
+jump L_text always 0 0
+set dx 11.25
+set dy 0.85
+set size 1.25
+set title "[white]Iliary艾铭   gpt6.3Astra"
+op add back @counter 1
+jump L_text always 0 0
+set dy -1.1
+set title "[white]sage   Gemini4-Neon   芥子喵   秋叶星河"
+op add back @counter 1
+jump L_text always 0 0
+set dy -3.05
+set title "[white]Iliary艾铭   sage   gpt6.3Astra"
+op add back @counter 1
+jump L_text always 0 0
+set dx 7.5
+set dy -5.6
+set size 1.45
+set title "[#ffd37f]  QQ 群   [white]1103525264"
+op add back @counter 1
+jump L_text always 0 0
+jump L_footer always 0 0
+
+L_rules_grid:
+set field 0
+L_cell:
+jump L_guide equal field 8
+L_rule_place:
+op idiv dx field 4
+op mul dx dx 16
+op sub dx dx 16
+op mod dy field 4
+op mul dy dy -3
+op add dy dy 5
+set w 7.78
+set h 1.38
+set layer 82.2
+set shade %203144ff
+jump L_cell_color lessThan field 4
+set shade %30293eff
+jump L_cell_color lessThan field 8
+set shade %203835ff
+L_cell_color:
+op add back @counter 1
+jump L_quad always 0 0
+op sub dx dx 6
+set size 1.35
+set title "[#ff987e]-"
+op add back @counter 1
+jump L_text always 0 0
+op add dx dx 12
+set title "[#89ecb3]+"
+op add back @counter 1
+jump L_text always 0 0
+op sub dx dx 6
+op add dy dy 0.62
+set size 0.98
+set title "[#92cdec]建筑生命"
+jump L_name equal field 0
+set title "[#92cdec]建筑伤害"
+jump L_name equal field 1
+set title "[#92cdec]建造速度"
+jump L_name equal field 2
+set title "[#92cdec]单位生命"
+jump L_name equal field 3
+set title "[#f7b3c5]单位伤害"
+jump L_name equal field 4
+set title "[#f7b3c5]造兵速度"
+jump L_name equal field 5
+set title "[#f7b3c5]单位造价"
+jump L_name equal field 6
+set title "[#f7b3c5]采矿速度"
+jump L_name equal field 7
+set title "[#90e2b2]太阳能"
+jump L_name equal field 8
+set title "[#90e2b2]阻力系数"
+jump L_name equal field 9
+set title "[#90e2b2]单位上限"
+jump L_name equal field 10
+set title "[#90e2b2]环境暗度 %"
+jump L_name equal field 11
+L_name:
+op add back @counter 1
+jump L_text always 0 0
+op add field field 1
+jump L_cell lessThan field 12
+set size 0.94
+set title "[#ffd37f]黄队倍率    [lightgray]·    点击数字输入"
+set dx -8
+set dy -6.4
+op add back @counter 1
+jump L_text always 0 0
+set dx 16
+set title "[#90e2b2]全图生效"
+op add back @counter 1
+jump L_text always 0 0
+jump L_footer always 0 0
+
+L_guide:
+jump L_rule_place equal home 1
+set dx 16
+set dy 3.8
+set size 3.6
+set art @core-nucleus
+op add back @counter 1
+jump L_texture always 0 0
+set dy 0.7
+set size 1.2
+set title "[#ffd37f]本队倍率"
+op add back @counter 1
+jump L_text always 0 0
+set dy -2.2
+set size 0.97
+set title "[#8abcd1]点击数字精确输入"
+op add back @counter 1
+jump L_text always 0 0
+set dy -4.6
+set title "[lightgray]加减号微调"
+op add back @counter 1
+jump L_text always 0 0
+jump L_footer always 0 0
+
+L_stock_grid:
+set itemIndex 0
+L_item:
+__ITEM__
+op mod dx itemIndex 5
+op mul dx dx 10
+op sub dx dx 20
+op idiv dy itemIndex 5
+op mul dy dy -2.75
+op add dy dy 6
+set w 4.82
+set h 1.27
+set layer 82.2
+set shade %213043ff
+jump L_shelf lessThan itemIndex 20
+set shade %273a3dff
+L_shelf:
+op add back @counter 1
+jump L_quad always 0 0
+set art it
+set size 2.05
+op sub dx dx 3
+op add back @counter 1
+jump L_texture always 0 0
+op add itemIndex itemIndex 1
+jump L_item lessThan itemIndex 25
+jump L_footer always 0 0
+
+L_refresh:
+jump L_footer equal home 1
+jump L_wait equal page 0
+L_footer:
+op add mid base 100
+set dy -9
+set size 1.12
+jump L_bottom_team equal home 0
+set dx -19.2
+set title "[gray] 生态关"
+jump L_eco equal eco 0
+set title "[#91eea6] 生态开"
+L_eco:
+op add back @counter 1
+jump L_text always 0 0
+set dx -9.5
+set title "[#a6e597] 清多诺"
+jump L_purge equal busy 0
+set title "[#ffd37f]清理中"
+L_purge:
+op add back @counter 1
+jump L_text always 0 0
+set dx -0.2
+set title "[#ffd37f] 重置规则"
+op add back @counter 1
+jump L_text always 0 0
+set dx 9
+set title "[#ffb6c1] 复原港区"
+op add back @counter 1
+jump L_text always 0 0
+set dx 18.5
+set title "[#8abcd1] 擦除"
+jump L_eraser equal armed 0
+set title "[#ff906a] 擦除中"
+L_eraser:
+op add back @counter 1
+jump L_text always 0 0
+jump L_values always 0 0
+L_bottom_team:
+set dx -18
+set title "[#ffd37f] 满仓 / 清空"
+op add back @counter 1
+jump L_text always 0 0
+set dx -6
+set title "[gray] 补给关"
+jump L_keep equal keep 0
+set title "[#86dcb4] 补给开"
+L_keep:
+op add back @counter 1
+jump L_text always 0 0
+set dx 6
+set title "[#8abcd1] 重置倍率"
+op add back @counter 1
+jump L_text always 0 0
+set dx 18
+set title "[#ffd37f] 关闭"
+op add back @counter 1
+jump L_text always 0 0
+
+L_values:
+jump L_wait equal page 3
+jump L_wait equal page 0
+jump L_counts equal page 2
+op add mid base 64
+set field 0
+set size 1.14
+L_v:
+op idiv dx field 4
+op mul dx dx 16
+op sub dx dx 16
+op mod dy field 4
+op mul dy dy -3
+op add dy dy 4.38
+set title bh
+jump L_num equal field 0
+set title bd
+jump L_num equal field 1
+set title bs
+jump L_num equal field 2
+set title uh
+jump L_num equal field 3
+set title ud
+jump L_num equal field 4
+set title us
+jump L_num equal field 5
+set title ucost
+jump L_num equal field 6
+set title um
+jump L_num equal field 7
+set title solar
+jump L_num equal field 8
+set title drag
+jump L_num equal field 9
+set title cap
+jump L_num equal field 10
+set title dark
+jump L_num equal field 11
+L_num:
+jump L_vprint lessThan title 1000000000
+set title "[#ffd37f]MAX"
+L_vprint:
+op add back @counter 1
+jump L_text always 0 0
+op add field field 1
+jump L_v lessThan field 8
+jump L_wait equal home 0
+jump L_v lessThan field 12
+jump L_wait always 0 0
+
+L_stock_check:
+jump L_wait notEqual page 2
+jump L_wait lessThan @tick nextStock
+L_counts:
+op add nextStock @tick 24
+getblock building panelCore cx cy
+jump L_wait strictEqual panelCore null
+op add mid base 64
+set itemIndex 0
+set size 1.15
+L_count:
+__COUNT_ITEM__
+op mod dx itemIndex 5
+op mul dx dx 10
+op sub dx dx 19
+op idiv dy itemIndex 5
+op mul dy dy -2.75
+op add dy dy 6
+sensor title panelCore it
+jump L_count_txt greaterThan title 0
+set title "[gray]0"
+L_count_txt:
+op add back @counter 1
+jump L_text always 0 0
+op add itemIndex itemIndex 1
+jump L_count lessThan itemIndex 25
+L_wait:
+wait 0
+jump L_poll always 0 0
+
+# Layout helpers. Coordinates are offsets from this station's centre.
+L_text:
+op add tx x dx
+op add ty y dy
+makemarker text mid tx ty true
+print title
+setmarker flushText mid 0 0 0
+setmarker fontSize mid size 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+set @counter back
+L_texture:
+op add tx x dx
+op add ty y dy
+makemarker texture mid tx ty true
+setmarker texture mid 0 art 0
+setmarker textureSize mid size size 0
+setmarker drawLayer mid 86 0 0
+op add mid mid 1
+set @counter back
+L_quad:
+op add qx x dx
+op add qy y dy
+op sub l qx w
+op add r qx w
+op sub b qy h
+op add t qy h
+makemarker quad mid 0 0 true
+setmarker posi mid 0 l b
+setmarker posi mid 1 r b
+setmarker posi mid 2 r t
+setmarker posi mid 3 l t
+setmarker color mid shade 0 0
+setmarker drawLayer mid layer 0 0
+op add mid mid 1
+set @counter back

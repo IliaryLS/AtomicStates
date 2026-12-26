@@ -1,14 +1,7 @@
-# Atomic States Harbor v3.4 - SE Multi-Select Stacking Status Panel, Iconc Badges & Expanded Ping Input (IDs 5120..5139)
-# Links:
-#   cell1: Shared world-cell at (7,3)
-#          slot 20 = cfmSeq (read from harbor-range-wp.mlog on [确认生效])
-#          slot 21 = rstSeq (read from harbor-range-wp.mlog on [重置靶场])
-#          slot 22 = statusDirty (write 1 on pending status edits; cleared on confirm/reset)
-#          slot 23 = pingNumSeq (incremented when player pings any SE numeric/page hotspot)
-#          slot 24 = pingKind (1=swarmN, 2=swarmGap, 3=winSlots, 4=scaleMax, 5=pickerPage)
-#          slot 25 = pingVal (parsed numeric value)
-# Static backdrop/borders/arrows/dynamic markers owned by harbor-markers-wp.mlog (strictly left-aligned x=282..315).
-# Removes processor1 completely; all custom/DP statuses & direct numeric inputs come via player @pingText!
+# Harbor SE status picker. Six pages of stackable effects, including all 11 DP types.
+# cell1 (7,3): [20/21] confirm/reset from range, [22] pending status edits,
+# [23/24/25] numeric action sequence, kind and normalized value sent to range.
+# cell2 (10,11): shared SE number pad. This WP is its only result consumer.
 setrate 1000
 
 set statusOn 1
@@ -25,16 +18,13 @@ set lastRstSeq 0
 set lastUiTick 0
 set appTick 0
 set syncTick 0
-set pingNumSeq 0
-set lastPingPx -999
-set lastPingPy -999
-set lastPingPt null
+set numSeq 0
+set heldBy null
 set prevOn -1
 set prevPage -1
 set prevMask -1
 set prevDpMask -1
 set prevCustEff null
-set pfx "@status-"
 wait 0.1
 
 # ================= MAIN LOOP =================
@@ -47,6 +37,7 @@ jump L_gestures strictEqual cell1 null
 read rstSeq cell1 21
 jump L_chk_cfm equal rstSeq lastRstSeq
 set lastRstSeq rstSeq
+set stPage 0
 set statusOn 1
 set stMask 0
 set dpMask 0
@@ -67,12 +58,72 @@ set actDpMask dpMask
 write 0 cell1 22
 set applyNow 1
 
-# --- SERVER: 2. Ping Hotspot Scan (Status Panel & SE 数量/间隔) + Hover Disarm + Clicks ---
+# --- SERVER: 2. Collect the completed SE keypad value once, before handling clicks. ---
 L_gestures:
-set seenPrevPing 0
+jump L_scan strictEqual cell2 null
+read padState cell2 0
+jump L_scan greaterThanEq padState 0
+read pVal cell2 7
+write 0 cell2 0
+set lastUiTick @tick
+jump L_scan equal padState -99
+op sub pKind 0 padState
+jump L_gap equal pKind 2
+jump L_win equal pKind 3
+jump L_scale equal pKind 4
+jump L_page equal pKind 5
+jump L_st_page equal pKind 6
+jump L_scan notEqual pKind 1
+op floor pVal pVal 0
+op max pVal pVal 1
+op min pVal pVal 30
+jump L_forward always 0 0
+L_gap:
+op mul pVal pVal 10
+op add pVal pVal 0.5
+op floor pVal pVal 0
+op div pVal pVal 10
+op max pVal pVal 0.5
+op min pVal pVal 12
+jump L_forward always 0 0
+L_win:
+# DPS seconds to integral quarter-second buckets.
+op mul pVal pVal 4
+op add pVal pVal 0.5
+op floor pVal pVal 0
+op max pVal pVal 1
+op min pVal pVal 20
+jump L_forward always 0 0
+L_scale:
+op add pVal pVal 0.5
+op floor pVal pVal 0
+op max pVal pVal 100
+op min pVal pVal 10000000
+jump L_forward always 0 0
+L_page:
+op floor pVal pVal 0
+op max pVal pVal 1
+op min pVal pVal 4
+op sub pVal pVal 1
+L_forward:
+jump L_scan strictEqual cell1 null
+op add numSeq numSeq 1
+write pKind cell1 24
+write pVal cell1 25
+write numSeq cell1 23
+jump L_scan always 0 0
+L_st_page:
+op floor pVal pVal 0
+op max pVal pVal 1
+op min pVal pVal 6
+op sub stPage pVal 1
+
+# Keep other pilots disarmed on hover even while the shared pad is in use.
+L_scan:
+set stillHeld 0
 set tval 1
 L_t_loop:
-jump L_after_scan greaterThan tval 13
+jump L_after_scan greaterThan tval 14
 jump L_t_next equal tval 4
 jump L_t_next equal tval 7
 jump L_t_next equal tval 8
@@ -84,300 +135,6 @@ jump L_t_next greaterThanEq pi pc
 fetch player pu tval pi 0
 jump L_p_next strictEqual pu null
 
-# Ping input check (before hover bounds so player may ping while cursor moved away)
-sensor ppx pu @pingX
-jump L_p_hover strictEqual ppx null
-sensor ppy pu @pingY
-sensor ppt pu @pingText
-jump L_p_hover strictEqual ppt null
-
-# Check Hotspot A: Status Panel (282..315, 156.5..168.5)
-jump L_chk_ping_num lessThan ppx 282
-jump L_chk_ping_num greaterThan ppx 315
-jump L_chk_ping_num lessThan ppy 156.5
-jump L_chk_ping_num greaterThan ppy 168.5
-# Dedup per handled ping (20s pingTime decay!)
-jump L_pa_new notEqual ppx lastPingPx
-jump L_pa_new notEqual ppy lastPingPy
-jump L_pa_same strictEqual ppt lastPingPt
-jump L_pa_new always 0 0
-L_pa_same:
-set seenPrevPing 1
-jump L_p_hover always 0 0
-L_pa_new:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-set seenPrevPing 1
-# Header row (163.0..165.4): direct page jump "1"/"2"/"3"
-jump L_pa_clrs lessThan ppy 163.0
-jump L_pa_clrs greaterThan ppy 165.4
-jump L_pa_pg0 strictEqual ppt "1"
-jump L_pa_pg1 strictEqual ppt "2"
-jump L_pa_pg2 strictEqual ppt "3"
-jump L_pa_clrs always 0 0
-L_pa_pg0:
-set stPage 0
-jump L_pa_pgfx always 0 0
-L_pa_pg1:
-set stPage 1
-jump L_pa_pgfx always 0 0
-L_pa_pg2:
-set stPage 2
-L_pa_pgfx:
-effect placeBlock ppx ppy 1.1 %ffd37f
-jump L_p_hover always 0 0
-# Clear shortcut
-L_pa_clrs:
-jump L_pa_match strictEqual ppt "clear"
-jump L_pa_match strictEqual ppt "none"
-jump L_pa_match strictEqual ppt "0"
-jump L_pa_match strictEqual ppt "清空"
-jump L_pa_scan always 0 0
-L_pa_match:
-set stMask 0
-set dpMask 0
-set lastCustEff null
-set lastCustName ""
-jump L_pa_mclr strictEqual cell1 null
-write 1 cell1 22
-L_pa_mclr:
-effect placeBlock ppx ppy 1.2 %f25555
-jump L_p_hover always 0 0
-
-L_pa_scan:
-sensor plen ppt @size
-read ch0 ppt 0
-set isAtPfx 0
-jump L_pm_start notEqual ch0 64
-jump L_pm_start lessThanEq plen 8
-set pfi 0
-L_pf_l:
-jump L_pf_ok greaterThanEq pfi 8
-read cA ppt pfi
-read cB pfx pfi
-jump L_pm_start notEqual cA cB
-op add pfi pfi 1
-jump L_pf_l always 0 0
-L_pf_ok:
-set isAtPfx 1
-
-L_pm_start:
-set mi 0
-L_pm_loop:
-jump L_p_hover greaterThanEq mi 32
-set stLu mi
-set retSt 0
-jump L_lookup_st always 0 0
-L_st_r0:
-jump L_pm_hit strictEqual ppt stKey
-jump L_pm_hit strictEqual ppt stAlt
-jump L_pm_next equal isAtPfx 0
-sensor klen stKey @size
-op add expectLen klen 8
-jump L_pm_next notEqual plen expectLen
-set ki 0
-L_pk_l:
-jump L_pm_hit greaterThanEq ki klen
-op add pOff ki 8
-read cA ppt pOff
-read cB stKey ki
-jump L_pm_next notEqual cA cB
-op add ki ki 1
-jump L_pk_l always 0 0
-L_pm_next:
-op add mi mi 1
-jump L_pm_loop always 0 0
-
-L_pm_hit:
-jump L_pm_dp greaterThanEq mi 17
-op shl bit 1 mi
-op xor stMask stMask bit
-jump L_pm_done always 0 0
-L_pm_dp:
-op sub dbi mi 17
-op shl bit 1 dbi
-op xor dpMask dpMask bit
-op and nowOn dpMask bit
-jump L_pm_dp_off equal nowOn 0
-set lastCustEff stObj
-set lastCustName stAlt
-jump L_pm_done always 0 0
-L_pm_dp_off:
-jump L_pm_dp_find notEqual dpMask 0
-set lastCustEff null
-set lastCustName ""
-jump L_pm_done always 0 0
-L_pm_dp_find:
-jump L_pm_done notEqual lastCustEff stObj
-# Pick lowest remaining active bit in dpMask for badge display
-set fi 0
-L_pm_fl:
-jump L_pm_done greaterThanEq fi 15
-op shl fbit 1 fi
-op and fOn dpMask fbit
-jump L_pm_fn equal fOn 0
-op add stLu 17 fi
-set retSt 1
-jump L_lookup_st always 0 0
-L_st_r1:
-set lastCustEff stObj
-set lastCustName stAlt
-jump L_pm_done always 0 0
-L_pm_fn:
-op add fi fi 1
-jump L_pm_fl always 0 0
-L_pm_done:
-set statusOn 1
-jump L_pm_fx strictEqual cell1 null
-write 1 cell1 22
-L_pm_fx:
-effect placeBlock ppx ppy 1.2 %ffd37f
-jump L_p_hover always 0 0
-
-# Check Hotspot B: ALL SE Range Numeric & Page Hotspots (x=282..315)
-#   1: Range 数量 (282..302.5, 141.7..144.7) -> 1..30 int
-#   2: Range 间隔 (282..302.5, 138.5..141.7) -> 0.5..12.0 (1 decimal)
-#   3: DPS 窗口   (282..293.5, 133.0..137.5) -> 1..20 slots (0.25s..5.0s)
-#   4: DPS 量程   (293.5..305.0, 133.0..137.5) -> 100..10M (supports k/M)
-#   5: Unit Picker Header (282..315, 113.0..116.5) -> page 1..4
-L_chk_ping_num:
-set pKind 0
-jump L_p_hover lessThan ppx 282
-jump L_p_hover greaterThan ppx 315
-jump L_cpn_n lessThan ppy 141.7
-jump L_cpn_n greaterThan ppy 144.7
-jump L_cpn_n greaterThan ppx 302.5
-set pKind 1
-jump L_cpn_hit always 0 0
-L_cpn_n:
-jump L_cpn_w lessThan ppy 138.5
-jump L_cpn_w greaterThan ppy 141.7
-jump L_cpn_w greaterThan ppx 302.5
-set pKind 2
-jump L_cpn_hit always 0 0
-L_cpn_w:
-jump L_cpn_p lessThan ppy 133.0
-jump L_cpn_p greaterThan ppy 137.5
-jump L_cpn_sc greaterThan ppx 293.5
-set pKind 3
-jump L_cpn_hit always 0 0
-L_cpn_sc:
-jump L_cpn_p greaterThan ppx 305.0
-set pKind 4
-jump L_cpn_hit always 0 0
-L_cpn_p:
-jump L_p_hover lessThan ppy 113.0
-jump L_p_hover greaterThan ppy 116.5
-set pKind 5
-L_cpn_hit:
-jump L_pb_new notEqual ppx lastPingPx
-jump L_pb_new notEqual ppy lastPingPy
-jump L_pb_same strictEqual ppt lastPingPt
-jump L_pb_new always 0 0
-L_pb_same:
-set seenPrevPing 1
-jump L_p_hover always 0 0
-L_pb_new:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-set seenPrevPing 1
-# Parse ASCII non-negative float (supports k/K = x1000, m/M = x1000000)
-sensor plen ppt @size
-set pval 0
-set hasDig 0
-set inFrac 0
-set fracMul 0.1
-set pi2 0
-L_pn_l:
-jump L_pn_done greaterThanEq pi2 plen
-read ch ppt pi2
-op add pi2 pi2 1
-jump L_pn_sp equal ch 32
-jump L_pn_dot equal ch 46
-jump L_pn_k equal ch 107
-jump L_pn_k equal ch 75
-jump L_pn_m equal ch 109
-jump L_pn_m equal ch 77
-jump L_p_hover lessThan ch 48
-jump L_p_hover greaterThan ch 57
-op sub dig ch 48
-set hasDig 1
-jump L_pn_frac equal inFrac 1
-op mul pval pval 10
-op add pval pval dig
-jump L_pn_l always 0 0
-L_pn_frac:
-op mul fd dig fracMul
-op add pval pval fd
-op mul fracMul fracMul 0.1
-jump L_pn_l always 0 0
-L_pn_k:
-jump L_p_hover equal hasDig 0
-op mul pval pval 1000
-jump L_pn_done always 0 0
-L_pn_m:
-jump L_p_hover equal hasDig 0
-op mul pval pval 1000000
-jump L_pn_done always 0 0
-L_pn_dot:
-jump L_p_hover equal inFrac 1
-set inFrac 1
-jump L_pn_l always 0 0
-L_pn_sp:
-jump L_pn_l equal hasDig 0
-L_pn_done:
-jump L_p_hover equal hasDig 0
-jump L_pb_k2 equal pKind 2
-jump L_pb_k3 equal pKind 3
-jump L_pb_k4 equal pKind 4
-jump L_pb_k5 equal pKind 5
-# pKind == 1: swarmN (1..30 int)
-op floor pVal pval 0
-op max pVal pVal 1
-op min pVal pVal 30
-jump L_pb_send always 0 0
-L_pb_k2:
-# pKind == 2: swarmGap (0.5..12.0, 1 decimal)
-op mul pVal pval 10
-op add pVal pVal 0.5
-op floor pVal pVal 0
-op div pVal pVal 10
-op max pVal pVal 0.5
-op min pVal pVal 12.0
-jump L_pb_send always 0 0
-L_pb_k3:
-# pKind == 3: winSlots (0.25s..5.0s -> 1..20 slots)
-op mul pVal pval 4
-op add pVal pVal 0.5
-op floor pVal pVal 0
-op max pVal pVal 1
-op min pVal pVal 20
-jump L_pb_send always 0 0
-L_pb_k4:
-# pKind == 4: scaleMax (100..10M)
-op add pVal pval 0.5
-op floor pVal pVal 0
-op max pVal pVal 100
-op min pVal pVal 10000000
-jump L_pb_send always 0 0
-L_pb_k5:
-# pKind == 5: pickerPage (1..4 -> 0..3)
-op floor pVal pval 0
-op max pVal pVal 1
-op min pVal pVal 4
-op sub pVal pVal 1
-L_pb_send:
-jump L_p_hover strictEqual cell1 null
-op add pingNumSeq pingNumSeq 1
-write pKind cell1 24
-write pVal cell1 25
-write pingNumSeq cell1 23
-effect placeBlock ppx ppy 1.2 %8abcd1
-
-# Hover disarm & click scan on Status Panel (x=281..316, y=156..169)
-L_p_hover:
 sensor sx pu @shootX
 sensor sy pu @shootY
 jump L_p_next lessThan sx 281
@@ -387,6 +144,11 @@ jump L_p_next greaterThan sy 169
 status false @status-disarmed pu 0.3
 sensor sh pu @shooting
 jump L_p_next equal sh 0
+jump L_first_press notEqual heldBy pu
+set stillHeld 1
+jump L_p_next always 0 0
+L_first_press:
+jump L_p_next notEqual padState 0
 op sub udt @tick lastUiTick
 jump L_p_next lessThan udt 14
 jump L_p_next lessThan sx 282
@@ -394,15 +156,21 @@ jump L_p_next greaterThan sx 315
 jump L_p_next lessThan sy 156.5
 jump L_p_next greaterThan sy 168.5
 set lastUiTick @tick
+set heldBy pu
+set stillHeld 1
 
-# Row 1 (y >= 165.4): Toggle statusOn / quick-clear Ping DP statuses
+# Row 1: toggle all, jump to DP or clear just the extra effects.
 jump L_row2 lessThan sy 165.4
 jump L_r1_clr greaterThanEq sx 298.5
 op xor statusOn statusOn 1
 effect placeBlock 288.5 166.9 1.1 %60dc8c
 jump L_mark_dirty always 0 0
 L_r1_clr:
-jump L_p_next equal dpMask 0
+jump L_clear_extra notEqual dpMask 0
+set stPage 3
+effect placeBlock 307.5 166.9 1.1 %8abcd1
+jump L_p_next always 0 0
+L_clear_extra:
 set dpMask 0
 set lastCustEff null
 set lastCustName ""
@@ -413,15 +181,33 @@ jump L_mark_dirty always 0 0
 L_row2:
 jump L_grid lessThan sy 163.0
 jump L_r2_next greaterThan sx 307.0
-jump L_p_next greaterThanEq sx 290.0
-op add stPage stPage 2
-op mod stPage stPage 3
+jump L_st_number greaterThanEq sx 290.0
+op add stPage stPage 5
+op mod stPage stPage 6
 effect placeBlock 284.8 164.4 0.9 %ffd37f
 jump L_p_next always 0 0
 L_r2_next:
 op add stPage stPage 1
-op mod stPage stPage 3
+op mod stPage stPage 6
 effect placeBlock 312.2 164.4 0.9 %ffd37f
+jump L_p_next always 0 0
+
+L_st_number:
+jump L_p_next strictEqual cell2 null
+read padState cell2 0
+jump L_p_next notEqual padState 0
+op add pageNum stPage 1
+write pu cell2 1
+write 334 cell2 2
+write 140 cell2 3
+write pageNum cell2 4
+write "状态页" cell2 5
+write 1 cell2 6
+write 0 cell2 8
+write 6 cell2 9
+write 6 cell2 0
+set padState 6
+effect placeBlock sx sy 1.1 %8abcd1
 jump L_p_next always 0 0
 
 # Chip grid (3 cols x 2 rows, 156.5 <= y < 163.0): independent toggle per bit!
@@ -441,11 +227,47 @@ op mul rOff pRow 3
 op add slot slot rOff
 op add slot slot pCol
 jump L_grid_clr equal slot 17
+jump L_grid_clr equal slot 29
+jump L_grid_clr equal slot 35
+jump L_clear_extra equal slot 34
+jump L_grid_extra greaterThan slot 17
 op shl bit 1 slot
 op xor stMask stMask bit
 set statusOn 1
 effect placeBlock sx sy 1.0 %60dc8c
 jump L_mark_dirty always 0 0
+# DP slots 18..28, then the four supplemental vanilla statuses in 30..33.
+L_grid_extra:
+op sub dbi slot 18
+jump L_extra_bit lessThan slot 30
+op sub dbi dbi 1
+L_extra_bit:
+op shl bit 1 dbi
+op xor dpMask dpMask bit
+set statusOn 1
+effect placeBlock sx sy 1.0 %60dc8c
+op and onBit dpMask bit
+jump L_extra_lookup notEqual onBit 0
+set lastCustEff null
+set lastCustName ""
+jump L_mark_dirty equal dpMask 0
+set dbi 0
+L_first_extra:
+op shl bit 1 dbi
+op and onBit dpMask bit
+jump L_extra_lookup notEqual onBit 0
+op add dbi dbi 1
+jump L_first_extra lessThan dbi 15
+jump L_mark_dirty always 0 0
+L_extra_lookup:
+op add stLu dbi 17
+set retSt 1
+jump L_lookup_st always 0 0
+L_st_r1:
+set lastCustEff stObj
+set lastCustName stDisp
+jump L_mark_dirty always 0 0
+
 L_grid_clr:
 set stMask 0
 set dpMask 0
@@ -465,8 +287,8 @@ op add tval tval 1
 jump L_t_loop always 0 0
 
 L_after_scan:
-jump L_apply equal seenPrevPing 1
-set lastPingPt null
+jump L_apply equal stillHeld 1
+set heldBy null
 
 # --- SERVER: 3. Apply ALL active stacked statuses to top-half @crux targets ---
 L_apply:
@@ -484,6 +306,8 @@ L_au_l:
 jump L_sync_srv greaterThanEq ui uc
 fetch unit cu @crux ui 0
 jump L_au_n strictEqual cu null
+sensor pilot cu @controlled
+jump L_au_n equal pilot 2
 sensor ux cu @x
 sensor uy cu @y
 jump L_au_n lessThan ux 316
@@ -586,34 +410,44 @@ print selCnt
 print ")"
 setmarker flushText 5125 0 0 0
 
-# 5126 & TextureMarker 5139: Ping custom/DP status badge
+# Badge for the last added extra status. Tap to clear the entire extra group.
 jump L_dp_empty equal dpCnt 0
 jump L_dp_empty strictEqual lastCustEff null
 setmarker texture 5139 0 lastCustEff 0
 setmarker color 5139 %ffffffff 0 0
 print "[#ffd37f]"
 print lastCustName
-jump L_dp_fl lessThanEq dpCnt 1
-print "(+"
+print " [#f25555]×"
 print dpCnt
-print ")"
 jump L_dp_fl always 0 0
 L_dp_empty:
 setmarker color 5139 %ffffff00 0 0
-print "[#8abcd1]Ping状态"
+print "[#8abcd1]DP 状态 »"
 L_dp_fl:
 setmarker flushText 5126 0 0 0
 
-# 5128: Page header & total selected count
+# Page marker opens the keypad. Arrow buttons wrap across all six pages.
 jump L_hp1 equal stPage 1
 jump L_hp2 equal stPage 2
-print "[#ffd37f]1/3 增益 ("
+jump L_hp3 equal stPage 3
+jump L_hp4 equal stPage 4
+jump L_hp5 equal stPage 5
+print "[#ffd37f]1/6 增益 ("
 jump L_hdr_f always 0 0
 L_hp1:
-print "[#ffd37f]2/3 元素 ("
+print "[#ffd37f]2/6 元素 ("
 jump L_hdr_f always 0 0
 L_hp2:
-print "[#ffd37f]3/3 控制 ("
+print "[#ffd37f]3/6 控制 ("
+jump L_hdr_f always 0 0
+L_hp3:
+print "[#ffd37f]4/6 DP I ("
+jump L_hdr_f always 0 0
+L_hp4:
+print "[#ffd37f]5/6 DP II ("
+jump L_hdr_f always 0 0
+L_hp5:
+print "[#ffd37f]6/6 其他 ("
 L_hdr_f:
 print selCnt
 print ")"
@@ -627,11 +461,25 @@ op mul stLu stPage 6
 op add stLu stLu rci
 op add cid 5130 rci
 jump L_rc_clr equal stLu 17
+jump L_rc_clr equal stLu 29
+jump L_rc_clr equal stLu 35
+jump L_rc_extra_clr equal stLu 34
+jump L_rc_base lessThan stLu 17
+jump L_rc_dp lessThan stLu 30
+op sub stLu stLu 1
+L_rc_dp:
+op sub stLu stLu 1
+op sub cbi stLu 17
+op shl cbit 1 cbi
+op and cOn dpMask cbit
+jump L_rc_query always 0 0
+L_rc_base:
+op shl cbit 1 stLu
+op and cOn stMask cbit
+L_rc_query:
 set retSt 4
 jump L_lookup_st always 0 0
 L_st_r4:
-op shl cbit 1 stLu
-op and cOn stMask cbit
 jump L_rc_on notEqual cOn 0
 print "[gray]"
 print stDisp
@@ -641,8 +489,11 @@ print "[#60dc8c]"
 print stDisp
 print "●"
 jump L_rc_fl always 0 0
+L_rc_extra_clr:
+print "[#f25555]清扩展"
+jump L_rc_fl always 0 0
 L_rc_clr:
-print "[#f25555]✕清空"
+print "[#f25555]全清"
 L_rc_fl:
 setmarker flushText cid 0 0 0
 op add rci rci 1
@@ -686,182 +537,132 @@ jump LS28 equal stLu 28
 jump LS29 equal stLu 29
 jump LS30 equal stLu 30
 set stObj @status-blasted
-set stKey "blasted"
-set stAlt "爆破"
+set stDisp "爆破"
 jump LS_ret always 0 0
 LS0:
 set stObj @status-overclock
-set stKey "overclock"
-set stAlt "超频"
 set stDisp "超频"
 jump LS_ret always 0 0
 LS1:
 set stObj @status-overdrive
-set stKey "overdrive"
-set stAlt "超速"
 set stDisp "超速"
 jump LS_ret always 0 0
 LS2:
 set stObj @status-boss
-set stKey "boss"
-set stAlt "首领"
 set stDisp "首领"
 jump LS_ret always 0 0
 LS3:
 set stObj @status-shielded
-set stKey "shielded"
-set stAlt "护盾"
 set stDisp "护盾"
 jump LS_ret always 0 0
 LS4:
 set stObj @status-fast
-set stKey "fast"
-set stAlt "加速"
 set stDisp "加速"
 jump LS_ret always 0 0
 LS5:
 set stObj @status-disarmed
-set stKey "disarmed"
-set stAlt "缴械"
 set stDisp "缴械"
 jump LS_ret always 0 0
 LS6:
 set stObj @status-wet
-set stKey "wet"
-set stAlt "潮湿"
 set stDisp "潮湿"
 jump LS_ret always 0 0
 LS7:
 set stObj @status-freezing
-set stKey "freezing"
-set stAlt "冻结"
 set stDisp "冻结"
 jump LS_ret always 0 0
 LS8:
 set stObj @status-burning
-set stKey "burning"
-set stAlt "燃烧"
 set stDisp "燃烧"
 jump LS_ret always 0 0
 LS9:
 set stObj @status-melting
-set stKey "melting"
-set stAlt "熔化"
 set stDisp "熔化"
 jump LS_ret always 0 0
 LS10:
 set stObj @status-tarred
-set stKey "tarred"
-set stAlt "焦油"
 set stDisp "焦油"
 jump LS_ret always 0 0
 LS11:
 set stObj @status-corroded
-set stKey "corroded"
-set stAlt "腐蚀"
 set stDisp "腐蚀"
 jump LS_ret always 0 0
 LS12:
 set stObj @status-sapped
-set stKey "sapped"
-set stAlt "削弱"
 set stDisp "削弱"
 jump LS_ret always 0 0
 LS13:
 set stObj @status-electrified
-set stKey "electrified"
-set stAlt "感电"
 set stDisp "感电"
 jump LS_ret always 0 0
 LS14:
 set stObj @status-spore-slowed
-set stKey "spore-slowed"
-set stAlt "孢子"
 set stDisp "孢子"
 jump LS_ret always 0 0
 LS15:
 set stObj @status-slow
-set stKey "slow"
-set stAlt "减速"
 set stDisp "减速"
 jump LS_ret always 0 0
 LS16:
 set stObj @status-muddy
-set stKey "muddy"
-set stAlt "泥泞"
 set stDisp "泥泞"
 jump LS_ret always 0 0
 LS17:
 set stObj @status-dp-wither
-set stKey "dp-wither"
-set stAlt "wither"
+set stDisp "凋零"
 jump LS_ret always 0 0
 LS18:
 set stObj @status-dp-annealed
-set stKey "dp-annealed"
-set stAlt "annealed"
+set stDisp "退火"
 jump LS_ret always 0 0
 LS19:
 set stObj @status-dp-assimtherizing
-set stKey "dp-assimtherizing"
-set stAlt "assimtherizing"
+set stDisp "同化"
 jump LS_ret always 0 0
 LS20:
 set stObj @status-dp-diving
-set stKey "dp-diving"
-set stAlt "diving"
+set stDisp "潜伏"
 jump LS_ret always 0 0
 LS21:
 set stObj @status-dp-echoing
-set stKey "dp-echoing"
-set stAlt "echoing"
+set stDisp "回响"
 jump LS_ret always 0 0
 LS22:
 set stObj @status-dp-hysteron
-set stKey "dp-hysteron"
-set stAlt "hysteron"
+set stDisp "果因"
 jump LS_ret always 0 0
 LS23:
 set stObj @status-dp-nelumbo-overdrive
-set stKey "dp-nelumbo-overdrive"
-set stAlt "nelumbo-overdrive"
+set stDisp "芙蓉超速"
 jump LS_ret always 0 0
 LS24:
 set stObj @status-dp-resonancing
-set stKey "dp-resonancing"
-set stAlt "resonancing"
+set stDisp "共振"
 jump LS_ret always 0 0
 LS25:
 set stObj @status-dp-release
-set stKey "dp-release"
-set stAlt "release"
+set stDisp "离弦"
 jump LS_ret always 0 0
 LS26:
 set stObj @status-dp-lilium-dwell
-set stKey "dp-lilium-dwell"
-set stAlt "lilium-dwell"
+set stDisp "悬停解离"
 jump LS_ret always 0 0
 LS27:
 set stObj @status-dp-skim-approach
-set stKey "dp-skim-approach"
-set stAlt "skim-approach"
+set stDisp "投弹减速"
 jump LS_ret always 0 0
 LS28:
 set stObj @status-invincible
-set stKey "invincible"
-set stAlt "无敌"
+set stDisp "无敌"
 jump LS_ret always 0 0
 LS29:
 set stObj @status-unmoving
-set stKey "unmoving"
-set stAlt "定身"
+set stDisp "定身"
 jump LS_ret always 0 0
 LS30:
 set stObj @status-shocked
-set stKey "shocked"
-set stAlt "电击"
+set stDisp "电击"
 LS_ret:
-jump L_st_r0 equal retSt 0
 jump L_st_r1 equal retSt 1
 jump L_st_r2 equal retSt 2
 jump L_st_r3 equal retSt 3

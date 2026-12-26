@@ -1,0 +1,282 @@
+# Slots 2..5 share the entire NW arena, 6..9 each own one private bay,
+# 10 owns the right half of the target range. Only the server adjudicates.
+setrate 900
+jump L_client equal @client 1
+set returned null
+set repeatAt -1
+set lastPlayers 0
+set lastFirst null
+op floor slot @thisx 0
+op add side slot 4
+set lampX -1
+jump L_range equal slot 10
+jump L_private greaterThanEq slot 6
+set side slot
+jump L_arena lessThan side 4
+op add side side 1
+L_arena:
+set x0 14
+set y0 270
+set x1 177
+set y1 433
+jump L_idle always 0 0
+L_range:
+set x0 353
+set y0 20
+set x1 427
+set y1 93
+jump L_idle always 0 0
+L_private:
+op sub index slot 6
+op mod x0 index 2
+op mul x0 x0 80
+op add x0 x0 276
+op idiv y0 index 2
+op mul y0 y0 -80
+op add y0 y0 356
+op add x1 x0 71
+op add y1 y0 71
+# Only the bay's own preset tint lamp may sit outside the footprint.
+op add lampX x0 35
+op add lampY y1 2
+
+L_idle:
+set pi 0
+set audit 0
+set nextAudit 0
+set previous -1
+set seen -1
+L_roster:
+# The local movement owner needs the same correction as the server.
+# Repeat only the short handoff, never a continuous player position stream.
+jump L_players lessThan repeatAt 0
+jump L_players lessThan @tick repeatAt
+sync returned
+sync returnedAt
+set repeatAt -1
+L_players:
+fetch playerCount online side 0 0
+jump L_active greaterThan online 0
+set lastPlayers 0
+wait 0
+jump L_idle always 0 0
+
+# Newcomers never inherit a return for something already built. 'seen' is
+# last frame's length, separate from 'previous', the mixed-plan backlog.
+L_active:
+set started @tick
+fetch player first side 0 0
+jump L_reset_roster notEqual online lastPlayers
+jump L_ready strictEqual first lastFirst
+L_reset_roster:
+set lastPlayers online
+set lastFirst first
+set seen -1
+L_ready:
+# Take turns even when one pilot leaves, dies or clears their selection.
+# Never pass an empty selection as a filter (it fetches ALL team buildings).
+op mod pi pi online
+fetch player pilot side pi 0
+op add pi pi 1
+jump L_all strictEqual pilot null
+sensor choice pilot @selectedBlock
+jump L_all strictEqual choice null
+set selected choice
+fetch buildCount count side 0 selected
+op sub endAt count 4
+op max endAt endAt 0
+op add resume @counter 1
+jump L_batch always 0 0
+
+# Also rotate through older matches, even on a busy conveyor network.
+# A roster turn, rather than the active player's index, drives this cursor.
+jump L_all lessThanEq endAt 0
+op idiv turn @tick online
+op mul offset turn 2
+op mod offset offset endAt
+op sub count endAt offset
+op sub endAt count 2
+op max endAt endAt 0
+op add resume @counter 1
+jump L_batch always 0 0
+
+# Drain a newly appended plan in bounded batches. Do not jump the cursor
+# to the end of a long blueprint after checking just its last few entries.
+# Deletion may swap a fresh entry into the hole. Revisit the first such hole.
+L_all:
+fetch buildCount total side 0 null
+set selected null
+jump L_baseline lessThan previous 0
+jump L_baseline lessThanEq total previous
+set endAt previous
+op add count previous 6
+op min count count total
+set nextIndex count
+op add resume @counter 1
+jump L_batch always 0 0
+set previous nextIndex
+fetch buildCount total side 0 null
+jump L_audit always 0 0
+L_baseline:
+set previous total
+L_audit:
+set count total
+jump L_sleep lessThan @tick nextAudit
+op add nextAudit @tick 3
+jump L_reset lessThanEq audit 0
+jump L_ok lessThanEq audit count
+L_reset:
+set audit count
+L_ok:
+set count audit
+op sub endAt count 6
+op max endAt endAt 0
+set audit endAt
+op add resume @counter 1
+jump L_batch always 0 0
+L_sleep:
+fetch buildCount seen side 0 null
+wait 0
+jump L_roster always 0 0
+
+L_batch:
+jump L_return lessThanEq count endAt
+op sub count count 1
+fetch build target side count selected
+jump L_batch strictEqual target null
+sensor bx target @x
+sensor by target @y
+sensor size target @size
+# A 2x2 has a half-tile center, a 3x3 an integer center. Check all occupied
+# tiles, including the row outside the anchor on a straddling blueprint.
+op sub half size 1
+op mul half half 0.5
+op sub edge bx half
+jump L_out lessThan edge x0
+op add edge bx half
+jump L_out greaterThan edge x1
+op sub edge by half
+jump L_out lessThan edge y0
+op add edge by half
+jump L_batch lessThanEq edge y1
+L_out:
+sensor kind target @type
+jump L_batch equal kind @world-processor
+jump L_batch equal kind @world-cell
+jump L_batch equal kind @world-switch
+jump L_batch equal kind @world-message
+jump L_verify notEqual bx lampX
+jump L_verify notEqual by lampY
+jump L_batch equal kind @illuminator
+L_verify:
+op floor tx bx 0
+op floor ty by 0
+set actor null
+# Old entries, including old blueprints awaiting a background scan, may
+# only be removed. Never infer who built them from today's selection.
+jump L_drop lessThan seen 0
+jump L_drop notEqual started @tick
+jump L_by_type notEqual selected null
+jump L_drop lessThan count seen
+jump L_match always 0 0
+L_by_type:
+# A filtered index is not a global index. Confirm the target is actually
+# in the newly appended team tail before attributing it to a pilot.
+fetch buildCount pos side 0 null
+op sub lower pos 6
+op max lower lower seen
+L_find:
+jump L_drop lessThanEq pos lower
+op sub pos pos 1
+fetch build recent side pos null
+jump L_find notEqual recent target
+
+L_match:
+sensor planned target @building
+jump L_block strictEqual planned null
+set kind planned
+L_block:
+op mul radius size 0.5
+set index 0
+L_pick:
+jump L_drop greaterThanEq index online
+fetch player candidate side index 0
+op add index index 1
+jump L_pick strictEqual candidate null
+sensor controlling candidate @controller
+jump L_pick notEqual controlling candidate
+sensor ctrl candidate @controlled
+jump L_pick notEqual ctrl @ctrlPlayer
+sensor team candidate @team
+jump L_pick notEqual team side
+sensor removing candidate @breaking
+jump L_ambiguous strictEqual removing target
+jump L_found equal online 1
+# The current plan is conclusive. A one-tick placement may have already
+# left the queue; require BOTH the selected type and aim inside its tiles.
+sensor placing candidate @building
+jump L_found strictEqual placing target
+sensor pick candidate @selectedBlock
+jump L_pick notEqual pick kind
+sensor aim candidate @shootX
+op sub dist aim bx
+op abs dist dist 0
+jump L_pick greaterThan dist radius
+sensor aim candidate @shootY
+op sub dist aim by
+op abs dist dist 0
+jump L_pick greaterThan dist radius
+L_found:
+jump L_ambiguous notEqual actor null
+set actor candidate
+jump L_pick always 0 0
+L_ambiguous:
+set actor null
+L_drop:
+# Re-read after scanning pilots. Do not touch a replacement, even if the
+# instruction budget ended in the middle of a scan.
+getblock building live tx ty
+jump L_batch notEqual live target
+sensor owner live @team
+jump L_batch notEqual owner side
+setblock block @air tx ty @derelict 0
+set nextIndex count
+jump L_batch strictEqual actor null
+jump L_batch notEqual started @tick
+sensor ctrl actor @controlled
+jump L_batch notEqual ctrl @ctrlPlayer
+sensor team actor @team
+jump L_batch notEqual team side
+# One incident cannot be reassigned to the remaining teammate. Switch now
+# even if the original client still has pending yellow construction plans.
+set seen -1
+set returned actor
+set returnedAt @tick
+op add repeatAt @tick 6
+sync returned
+sync returnedAt
+setprop @team actor @sharded
+jump L_home always 0 0
+L_return:
+set @counter resume
+
+# A client never walks building lists or decides a team. Apply only the
+# new event for the local pilot, once, and ignore the repeated notification.
+L_client:
+set handled -1
+L_client_poll:
+wait 0
+jump L_client_poll strictEqual @clientUnit null
+jump L_client_poll notEqual returned @clientUnit
+jump L_client_poll lessThanEq returnedAt handled
+set handled returnedAt
+op sub age @tick returnedAt
+jump L_client_poll greaterThan age 120
+set actor @clientUnit
+L_home:
+setprop @velocityX actor 0
+setprop @velocityY actor 0
+setprop @x actor 224.5
+setprop @y actor 224.5
+jump L_client_poll equal @client 1
+jump L_batch always 0 0

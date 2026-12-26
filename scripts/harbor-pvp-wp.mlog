@@ -7,6 +7,9 @@
 #   - Toolbar Marker drawLayer = 87 (cleanly below flyingUnitLow=90 & effect=110)
 #   - Runs on BOTH Server & Client (no @client skip).
 setrate 1000
+# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
+set qBase 320
+set qNext 0
 
 # Init switch on BOTH Server & Client so switch bounces back visually!
 jump L_ui_init strictEqual switch1 null
@@ -31,11 +34,15 @@ setmarker flushText 4003 0 0 0
 setmarker fontSize 4003 1.0 0 0
 setmarker drawLayer 4003 87 0 0
 
+set seconds 0
+set deadline 0
+set sent 0
+set repeatAt -1
+set lastShown 0
 set coreTier 1
-set lastUiTick 0
-set lastPingPx -999
-set lastPingPy -999
-set lastPingPt null
+set heldRebuild 0
+set heldReset 0
+set heldCycle 0
 set prevLocalTeam -1
 set lastTeamFxTick 0
 
@@ -67,6 +74,8 @@ jump L_lt_fx equal lt 11
 set lcol %6818a3
 jump L_lt_fx equal lt 12
 set lcol %3ab651
+jump L_lt_fx notEqual lt 14
+set lcol %17ac84
 L_lt_fx:
 effect placeBlock lux luy 1.8 lcol
 L_lt_upd:
@@ -88,6 +97,9 @@ L_srv_main:
 set reqRebuild 0
 set reqReset 0
 set reqCycle 0
+set pressRebuild 0
+set pressReset 0
+set pressCycle 0
 
 jump L_team_scan strictEqual switch1 null
 sensor s1 switch1 @enabled
@@ -99,7 +111,7 @@ effect placeBlock sx sy 1.5 %ffb6c1
 set reqReset 1
 
 L_team_scan:
-set seenPrevPing 0
+set occupied 0
 set ti 0
 L_t_loop:
 jump L_exec greaterThanEq ti 5
@@ -113,56 +125,23 @@ set tval 5
 jump L_tv_ok equal ti 3
 set tval 6
 L_tv_ok:
-fetch playerCount pc tval 0 0
-set pi 0
+# Changing teams can remove a pilot from the list being traversed.
+fetch playerCount pi tval 0 0
 L_p_loop:
-jump L_t_next greaterThanEq pi pc
+jump L_t_next lessThanEq pi 0
+op sub pi pi 1
 fetch player pu tval pi 0
-jump L_p_next strictEqual pu null
+jump L_alive notEqual pu null
+# During respawn the player is still counted but has no unit to sense.
+jump L_p_next equal tval 1
+set occupied 1
+jump L_p_next always 0 0
+L_alive:
 sensor px pu @x
 sensor py pu @y
 sensor pt pu @team
 
-# Ping core tier input on [切换核心规格] (106..118, 269.5..274.5): 1..3
-sensor ppx pu @pingX
-jump L_p_tb_clk strictEqual ppx null
-sensor ppy pu @pingY
-jump L_p_tb_clk lessThan ppx 106
-jump L_p_tb_clk greaterThan ppx 118
-jump L_p_tb_clk lessThan ppy 269.5
-jump L_p_tb_clk greaterThan ppy 274.5
-sensor ppt pu @pingText
-jump L_p_tb_clk strictEqual ppt null
-jump L_pp_new notEqual ppx lastPingPx
-jump L_pp_new notEqual ppy lastPingPy
-jump L_pp_same strictEqual ppt lastPingPt
-jump L_pp_new always 0 0
-L_pp_same:
-set seenPrevPing 1
-jump L_p_tb_clk always 0 0
-L_pp_new:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-set seenPrevPing 1
-jump L_pp_t0 strictEqual ppt "1"
-jump L_pp_t1 strictEqual ppt "2"
-jump L_pp_t2 strictEqual ppt "3"
-jump L_p_tb_clk always 0 0
-L_pp_t0:
-set coreTier 0
-jump L_pp_go always 0 0
-L_pp_t1:
-set coreTier 1
-jump L_pp_go always 0 0
-L_pp_t2:
-set coreTier 2
-L_pp_go:
-set reqRebuild 1
-effect placeBlock 112 272 1.4 %ffd37f
-
 # Toolbar hover disarm & click detection (y=269.5..274.5, x=73..119)
-L_p_tb_clk:
 sensor sx pu @shootX
 sensor sy pu @shootY
 jump L_chk_zone lessThan sx 73
@@ -172,12 +151,12 @@ jump L_chk_zone greaterThan sy 274.5
 status false @status-disarmed pu 0.3
 sensor sh pu @shooting
 jump L_chk_zone equal sh 0
-op sub dt @tick lastUiTick
-jump L_chk_zone lessThan dt 14
+# Only trigger each shared action once until its button is released.
 op sub dx sx 80
 op abs dx dx 0
 jump L_u2 greaterThan dx 6.0
-set lastUiTick @tick
+set pressRebuild 1
+jump L_chk_zone equal heldRebuild 1
 set reqRebuild 1
 effect placeBlock 80 272 1.4 %8abcd1
 jump L_chk_zone always 0 0
@@ -185,7 +164,8 @@ L_u2:
 op sub dx sx 96
 op abs dx dx 0
 jump L_u3 greaterThan dx 6.5
-set lastUiTick @tick
+set pressReset 1
+jump L_chk_zone equal heldReset 1
 set reqReset 1
 effect placeBlock 96 272 1.4 %f25555
 jump L_chk_zone always 0 0
@@ -193,32 +173,27 @@ L_u3:
 op sub dx sx 112
 op abs dx dx 0
 jump L_chk_zone greaterThan dx 6.0
-set lastUiTick @tick
+set pressCycle 1
+jump L_chk_zone equal heldCycle 1
 set reqCycle 1
 effect placeBlock 112 272 1.4 %ffd37f
 
 L_chk_zone:
-# Wide outer hysteresis for returning PvP teams (2,3,5,6) to Team 1
+# A yellow pilot in a corridor also keeps all four quadrants occupied.
+jump L_outside greaterThan px 177
+jump L_outside lessThan py 270
+jump L_outside lessThan px 14
+jump L_outside greaterThan py 433
+set occupied 1
 jump L_chk_enter equal pt 1
-# Don't steal @crux (Team 2) players standing inside SE Custom Target Right Zone (350..430, 17..96)!
-jump L_chk_nw notEqual pt 2
-jump L_chk_nw lessThan px 350
-jump L_chk_nw greaterThan px 430
-jump L_chk_nw lessThan py 17
-jump L_chk_nw greaterThan py 96
 jump L_p_next always 0 0
-L_chk_nw:
-jump L_do_ret greaterThan px 177
-jump L_do_ret lessThan py 270
-jump L_do_ret lessThan px 14
-jump L_do_ret greaterThan py 433
-jump L_p_next always 0 0
-L_do_ret:
+L_outside:
+jump L_p_next equal pt 1
 setprop @team pu @sharded
 jump L_p_next always 0 0
 
 L_chk_enter:
-# Wide inner hysteresis: require stepping 1 tile inside quadrant
+# Wide inner hysteresis: require a 1-tile margin inside the quadrant
 jump L_p_next lessThan px 21
 jump L_p_next greaterThan px 170
 jump L_p_next lessThan py 277
@@ -244,23 +219,22 @@ L_do_sw:
 setprop @team pu newT
 
 L_p_next:
-op add pi pi 1
 jump L_p_loop always 0 0
 L_t_next:
 op add ti ti 1
 jump L_t_loop always 0 0
 
 L_exec:
-jump L_ex_go equal seenPrevPing 1
-set lastPingPt null
-L_ex_go:
+set heldRebuild pressRebuild
+set heldReset pressReset
+set heldCycle pressCycle
 jump L_chk_rst equal reqCycle 0
 op add coreTier coreTier 1
-op mod coreTier coreTier 3
+op mod coreTier coreTier 8
 set reqRebuild 1
 
 L_chk_rst:
-jump L_chk_reb equal reqReset 0
+jump L_idle_check equal reqReset 0
 set ti 0
 L_ku_t:
 jump L_clr_blocks greaterThanEq ti 4
@@ -273,16 +247,24 @@ jump L_kt_ok equal ti 2
 set tval 6
 L_kt_ok:
 fetch unitCount uc tval 0 0
-set ui 0
+op sub ui uc 1
 L_ku_u:
-jump L_ku_nt greaterThanEq ui uc
+jump L_ku_nt lessThan ui 0
 fetch unit cu tval ui 0
 jump L_ku_nu strictEqual cu null
 sensor ct cu @controlled
 jump L_ku_nu equal ct 2
-setprop @health cu 0
+# Red also operates the southeast target range. Reset only the NW arena.
+sensor ux cu @x
+jump L_ku_nu lessThan ux 14
+jump L_ku_nu greaterThan ux 177
+sensor uy cu @y
+jump L_ku_nu lessThan uy 270
+jump L_ku_nu greaterThan uy 433
+op add qRet @counter 1
+jump L_queue always 0 0
 L_ku_nu:
-op add ui ui 1
+op sub ui ui 1
 jump L_ku_u always 0 0
 L_ku_nt:
 op add ti ti 1
@@ -304,6 +286,9 @@ jump L_qb_s equal qIdx 2
 set qx0 100
 set qy0 276
 L_qb_s:
+op add cx qx0 35
+op add cy qy0 35
+getblock building anchor cx cy
 op add qx1 qx0 71
 op add qy1 qy0 71
 set y qy0
@@ -312,7 +297,10 @@ jump L_qb_n greaterThan y qy1
 set x qx0
 L_q_x:
 jump L_q_ny greaterThan x qx1
+getblock building existing x y
+jump L_clear_floor strictEqual existing anchor
 setblock block @air x y @derelict 0
+L_clear_floor:
 setblock ore @air x y @derelict 0
 op mod mx x 8
 jump L_q_dk notEqual mx 0
@@ -334,46 +322,286 @@ jump L_qb_l always 0 0
 L_qb_done:
 set reqRebuild 1
 
-L_chk_reb:
-jump L_sleep equal reqRebuild 0
+# Occupancy belongs to the whole arena, including yellow pilots in the aisles.
+# Also check pilots crossing directly from a private bay or the southeast range.
+L_idle_check:
+jump L_busy equal occupied 1
+set other 10
+L_other_team:
+fetch playerCount pc other 0 0
+set pi 0
+L_other_player:
+jump L_other_next greaterThanEq pi pc
+fetch player pu other pi 0
+op add pi pi 1
+jump L_other_player strictEqual pu null
+sensor px pu @x
+jump L_other_player lessThan px 14
+jump L_other_player greaterThan px 177
+sensor py pu @y
+jump L_other_player lessThan py 270
+jump L_other_player greaterThan py 433
+jump L_busy always 0 0
+L_other_next:
+op add other other 1
+jump L_other_team lessThanEq other 14
+
+# One sweep per vacancy. Resume the reverse index only after checking players again.
+jump L_cores lessThan deadline 0
+jump L_timed greaterThan deadline 0
+op add deadline @tick 900
+set sweep 0
+set cursor -1
+L_timed:
+op sub seconds deadline @tick
+op div seconds seconds 60
+op ceil seconds seconds 0
+jump L_cores greaterThan seconds 0
+set seconds -1
+set budget 24
+L_sweep:
+jump L_cores lessThanEq budget 0
+set qi sweep
+op add back @counter 1
+jump L_quadrant always 0 0
+getblock building anchor cx cy
+jump L_take greaterThanEq cursor 0
+fetch buildCount cursor side 0 null
+L_take:
+jump L_next_side lessThanEq cursor 0
+jump L_cores lessThanEq budget 0
+op sub budget budget 1
+op sub cursor cursor 1
+fetch build target side cursor null
+jump L_take strictEqual target null
+jump L_take strictEqual target anchor
+sensor bx target @x
+jump L_take lessThan bx 14
+jump L_take greaterThan bx 177
+sensor by target @y
+jump L_take lessThan by 270
+jump L_take greaterThan by 433
+op floor bx bx 0
+op floor by by 0
+# Re-read the tile before deleting. A stale index must not remove a replacement.
+getblock building live bx by
+jump L_take notEqual live target
+sensor owner live @team
+jump L_take notEqual owner side
+setblock block @air bx by @derelict 0
+jump L_take always 0 0
+L_next_side:
+set cursor -1
+op add sweep sweep 1
+jump L_sweep lessThan sweep 4
+set deadline -1
+set seconds 0
+set reqRebuild 1
+jump L_cores always 0 0
+L_busy:
+set deadline 0
+set seconds 0
+
+# Four fixed spawns. Damage during combat is real; only replace missing/wrong
+# cores, and repair existing ones on explicit rebuild or completed cleanup.
+L_cores:
 set cBlk @core-shard
 jump L_rb_go equal coreTier 0
 set cBlk @core-foundation
 jump L_rb_go equal coreTier 1
 set cBlk @core-nucleus
+jump L_rb_go equal coreTier 2
+set cBlk @core-bastion
+jump L_rb_go equal coreTier 3
+set cBlk @core-citadel
+jump L_rb_go equal coreTier 4
+set cBlk @core-acropolis
+jump L_rb_go equal coreTier 5
+set cBlk @dp-core-detector
+jump L_rb_go equal coreTier 6
+set cBlk @dp-core-marine
 L_rb_go:
-setblock block cBlk 55 391 2 0
-setblock block cBlk 135 391 3 0
-setblock block cBlk 55 311 5 0
-setblock block cBlk 135 311 6 0
 set qi 0
 L_rf_q:
-jump L_sleep greaterThanEq qi 4
-set rcx 55
-set rcy 391
-jump L_rf_s equal qi 0
-set rcx 135
-set rcy 391
-jump L_rf_s equal qi 1
-set rcx 55
-set rcy 311
-jump L_rf_s equal qi 2
-set rcx 135
-set rcy 311
-L_rf_s:
-getblock building cb rcx rcy
+op add back @counter 1
+jump L_quadrant always 0 0
+# Original explosions can deliver 25 delayed damage waves through tick 48.
+# Keep this spawn vacant for 60 ticks, then hold all panel supply for 60
+# more. Deadlines live in the individual panel and survive toolbar clicks.
+getblock building cb cx cy
+read rebuildAt panel 13
+jump L_present equal rebuildAt 0
+jump L_rf_n lessThan @tick rebuildAt
+jump L_rebuild always 0 0
+L_present:
+jump L_lost strictEqual cb null
+sensor kind cb @type
+jump L_rebuild notEqual kind cBlk
+sensor belongs cb @team
+jump L_rebuild notEqual belongs side
+sensor ax cb @x
+sensor ay cb @y
+op floor ax ax 0
+op floor ay ay 0
+jump L_rebuild notEqual ax cx
+jump L_rebuild notEqual ay cy
+jump L_rf_n equal reqRebuild 0
+# Only the manual terrain reset needs to recreate an existing berth.
+jump L_repair equal reqReset 0
+jump L_ground always 0 0
+L_lost:
+op add rebuildAt @tick 60
+op add stockAt rebuildAt 60
+write rebuildAt panel 13
+write stockAt panel 14
+jump L_rf_n always 0 0
+L_rebuild:
+jump L_ground strictEqual cb null
+setblock block @air cx cy @derelict 0
+
+# Store the 4x4 berth's prior floors in this station's own world cell.
+# A manual battlefield reset supplies a fresh grid. On exit respect player edits.
+L_ground:
+read wet panel 79
+jump L_water equal coreTier 7
+jump L_place equal wet 0
+L_water:
+set pos 0
+L_pad:
+op mod wx pos 4
+op idiv wy pos 4
+op add wx wx cx
+op add wy wy cy
+op sub wx wx 1
+op sub wy wy 1
+op add addr pos 80
+getblock floor ground wx wy
+jump L_dry notEqual coreTier 7
+jump L_flood equal wet 0
+jump L_flood equal reqReset 1
+jump L_wet always 0 0
+L_flood:
+write ground panel addr
+L_wet:
+set tileFloor @shallow-water
+jump L_pave always 0 0
+L_dry:
+jump L_pad_next notEqual ground @shallow-water
+read tileFloor panel addr
+jump L_pad_next strictEqual tileFloor null
+L_pave:
+jump L_pad_next equal tileFloor ground
+getblock ore oreType wx wy
+setblock floor tileFloor wx wy @derelict 0
+jump L_pad_next equal oreType @air
+setblock ore oreType wx wy @derelict 0
+L_pad_next:
+op add pos pos 1
+jump L_pad lessThan pos 16
+op equal wet coreTier 7
+write wet panel 79
+L_place:
+setblock block cBlk cx cy side 0
+getblock building cb cx cy
 jump L_rf_n strictEqual cb null
-set ii 0
-L_rf_i:
-lookup item it ii
-jump L_rf_n strictEqual it null
-setprop it cb 999999
-op add ii ii 1
-jump L_rf_i always 0 0
+# The second window starts when the replacement actually exists.
+jump L_repair equal rebuildAt 0
+op add stockAt @tick 60
+write stockAt panel 14
+write 0 panel 13
+L_repair:
+sensor hp cb @maxHealth
+setprop @health cb hp
+write 1 panel 11
 L_rf_n:
 op add qi qi 1
-jump L_rf_q always 0 0
+jump L_rf_q lessThan qi 4
+# If a quick return follows a countdown update, the engine can throttle
+# the hide message. Repeat the final zero once after the sync interval.
+jump L_changed notEqual seconds sent
+jump L_sleep lessThan repeatAt 0
+jump L_sleep lessThan @tick repeatAt
+set repeatAt -1
+jump L_send always 0 0
+L_changed:
+set sent seconds
+set repeatAt -1
+jump L_send notEqual seconds 0
+op add repeatAt @tick 12
+L_send:
+sync seconds
+jump L_sleep always 0 0
 
+# Same order as the four PvP stations and their console world cells.
+L_quadrant:
+set cx 55
+set cy 391
+set side 2
+set panel cell2
+jump L_return equal qi 0
+set cx 135
+set side 3
+set panel cell3
+jump L_return equal qi 1
+set cx 55
+set cy 311
+set side 5
+set panel cell4
+jump L_return equal qi 2
+set cx 135
+set side 6
+set panel cell5
+L_return:
+set @counter back
+
+# Read the actual core locally so late joiners see the current specification.
 L_sleep:
+getblock block shown 55 391
+jump L_notice equal shown prevCore
+set prevCore shown
+set label "初代"
+jump L_caption equal shown @core-shard
+set label "次代"
+jump L_caption equal shown @core-foundation
+set label "终代"
+jump L_caption equal shown @core-nucleus
+set label "城堡"
+jump L_caption equal shown @core-bastion
+set label "堡垒"
+jump L_caption equal shown @core-citadel
+set label "卫城"
+jump L_caption equal shown @core-acropolis
+set label "侦查"
+jump L_caption equal shown @dp-core-detector
+set label "水上"
+jump L_caption equal shown @dp-core-marine
+set label "重建中"
+L_caption:
+print "[#ffd37f]核心规格 · "
+print label
+setmarker flushText 4003 0 0 0
+L_notice:
+jump L_wait equal seconds lastShown
+set lastShown seconds
+jump L_hide equal seconds 0
+makemarker text 4004 95.5 275.5 true
+setmarker fontSize 4004 0.88 0 0
+setmarker drawLayer 4004 87 0 0
+jump L_cleaning lessThan seconds 0
+print "[#ffd37f]"
+print seconds
+print " 秒后清理四队建筑"
+jump L_show always 0 0
+L_cleaning:
+print "[#ffd37f]正在清理四队建筑"
+L_show:
+setmarker flushText 4004 0 0 0
+jump L_wait always 0 0
+L_hide:
+setmarker remove 4004 1 0 0
+L_wait:
 wait 0
 jump L_poll always 0 0
+
+# Publish a unit ref before its due tick. Fall back to immediate removal when full.
+__QUEUE__

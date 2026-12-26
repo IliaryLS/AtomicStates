@@ -1,0 +1,63 @@
+# South exhibition. Both map variants share the same list in HarborMapBuilder.
+# Signs are local; only the server places exhibits. cell1[6] is the public restore pulse.
+setrate 1000
+set pass 0
+set prevHit -1
+set lastRestore 0
+L_signs:
+set mid 7200
+__CAPTIONS__
+jump L_second equal @client 1
+jump L_refill equal pass 0
+L_poll:
+jump L_look equal @client 1
+jump L_look strictEqual cell1 null
+read serial cell1 6
+jump L_look equal serial lastRestore
+set lastRestore serial
+L_refill:
+__EXHIBITS__
+L_second:
+jump L_look notEqual pass 0
+set pass 1
+wait 1.5
+jump L_signs always 0 0
+
+# Only local aim changes the sign. No network traffic or per-player server scan.
+L_look:
+set hit -1
+jump L_focus_done strictEqual @clientUnit null
+sensor ay @clientUnit @shootY
+jump L_focus_done lessThan ay 178
+jump L_focus_done greaterThan ay 199
+sensor ax @clientUnit @shootX
+__FOCUS__
+L_focus_done:
+jump L_rest equal hit prevHit
+set prevHit hit
+__DETAILS__
+L_rest:
+wait 0.1
+jump L_poll always 0 0
+
+# Do not replace an occupied footprint, including the off-centre tiles of even-size blocks.
+L_sample:
+jump L_return strictEqual specimen null
+getblock block current cx cy
+jump L_return notEqual current @air
+op add left cx low
+op add right cx high
+op add yy cy low
+op add top cy high
+L_row:
+set xx left
+L_tile:
+getblock block current xx yy
+jump L_return notEqual current @air
+op add xx xx 1
+jump L_tile lessThanEq xx right
+op add yy yy 1
+jump L_row lessThanEq yy top
+setblock block specimen cx cy @sharded 0
+L_return:
+set @counter resume
