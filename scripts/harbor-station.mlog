@@ -1,0 +1,40 @@
+# Stations 1=public, 2..5=PvP, 6..9=private. Their processors share source and relative links.
+op floor station @thisx 0
+set home 0
+set privateBay 0
+set team 1
+set cx 224
+set cy 224
+set x 227
+set y 258
+set defaultHp 1000000000
+jump L_station notEqual station 1
+set home 1
+jump L_configured always 0 0
+L_station:
+op sub index station 2
+op mod x0 index 2
+op mul x0 x0 80
+op add x0 x0 20
+op mod pair index 4
+op idiv y0 pair 2
+op mul y0 y0 -80
+op add y0 y0 356
+jump L_pvp lessThan station 6
+set privateBay 1
+op add x0 x0 256
+op add team station 4
+jump L_geometry always 0 0
+L_pvp:
+set defaultHp 1
+set team station
+jump L_geometry lessThan team 4
+op add team team 1
+L_geometry:
+op add x x0 35.5
+op add y y0 53
+op add cx x0 35
+op add cy y0 35
+op add toggleX x0 59
+op add toggleY y0 73.5
+L_configured:

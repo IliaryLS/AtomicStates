@@ -1,0 +1,228 @@
+# Harbor public services at (4,2). Only the server consumes commands.
+# cell1 (3,2): ecology gate [0], purge sequence [1], four busy flags [2..5], ecology pass in flight [6].
+# cell2 (9,2): armed erasers [5], shared plaza and gallery restore sequence [6].
+# cell3 (1,11): command [20], ambient percentage [21], outputs [22..25]
+#               ecology enabled, purge busy, ambient percentage, armed erasers.
+# Backup switches toggle ecology and restore public floors, respectively.
+setrate 1000
+set lastColor -1
+set ambientOn 0
+set ambientPct 0
+set red 0
+set green 0
+set blue 0
+set alpha 0
+set lastOn -1
+set heartbeat 0
+jump L_switch2_init strictEqual switch1 null
+control enabled switch1 0 0 0 0
+L_switch2_init:
+jump L_init strictEqual switch2 null
+control enabled switch2 0 0 0 0
+L_init:
+jump L_poll equal @client 1
+jump L_poll strictEqual cell1 null
+write 0 cell1 0
+write 0 cell1 1
+write 0 cell1 2
+write 0 cell1 3
+write 0 cell1 4
+write 0 cell1 5
+
+L_poll:
+# Switch.enabled is local. Bounce the visual state on remote clients too.
+jump L_guard notEqual @client 1
+jump L_client_restore_switch strictEqual switch1 null
+sensor toggled switch1 @enabled
+jump L_client_restore_switch equal toggled 0
+control enabled switch1 0 0 0 0
+L_client_restore_switch:
+jump L_apply strictEqual switch2 null
+sensor toggled switch2 @enabled
+jump L_apply equal toggled 0
+control enabled switch2 0 0 0 0
+jump L_apply always 0 0
+
+L_guard:
+getblock block kind 224 224
+jump L_replace notEqual kind @core-acropolis
+getblock building hub 224 224
+jump L_replace strictEqual hub null
+sensor team hub @team
+jump L_lamp equal team 1
+L_replace:
+setblock block @core-acropolis 224 224 @sharded 0
+
+# A white/transparent lamp means daylight. Half-alpha maps brightness
+# to darkness. Other alpha values use the selected RGBA directly.
+L_lamp:
+jump L_commands strictEqual illuminator1 null
+sensor color illuminator1 @color
+jump L_commands strictEqual color lastColor
+set lastColor color
+unpackcolor r g b a color
+jump L_off lessThanEq a 0.02
+jump L_color lessThan r 0.96
+jump L_color lessThan g 0.96
+jump L_off greaterThanEq b 0.96
+L_color:
+set ambientOn 1
+op sub delta a 0.5
+op abs delta delta 0
+jump L_direct greaterThanEq delta 0.03
+op max lum r g
+op max lum lum b
+op sub inv 1 lum
+op mul alpha 0.92 inv
+op mul red r 0.45
+op mul green g 0.45
+op mul blue b 0.45
+jump L_pct always 0 0
+L_direct:
+set red r
+set green g
+set blue b
+set alpha a
+L_pct:
+op mul ambientPct alpha 100
+op floor ambientPct ambientPct 0
+jump L_commands always 0 0
+L_off:
+set ambientOn 0
+set ambientPct 0
+set alpha 0
+
+L_commands:
+set command 0
+jump L_backup strictEqual cell3 null
+read command cell3 20
+L_backup:
+op equal toggle command 1
+op equal restore command 3
+jump L_sw2 strictEqual switch1 null
+sensor pressed switch1 @enabled
+jump L_sw2 equal pressed 0
+control enabled switch1 0 0 0 0
+set toggle 1
+L_sw2:
+jump L_eco strictEqual switch2 null
+sensor pressed switch2 @enabled
+jump L_eco equal pressed 0
+control enabled switch2 0 0 0 0
+set restore 1
+
+L_eco:
+set ecoOn 0
+set purgeBusy 0
+jump L_light_setting strictEqual cell1 null
+read ecoOn cell1 0
+read busy cell1 2
+read band cell1 3
+op or busy busy band
+read band cell1 4
+op or busy busy band
+read band cell1 5
+op or purgeBusy busy band
+# A purge wins over the backup switch. Arm all bands before publishing the
+# sequence, so the ecology cannot restart while the workers are still asleep.
+jump L_gate_off equal command 2
+jump L_gate_off notEqual purgeBusy 0
+jump L_light_setting equal toggle 0
+op xor ecoOn ecoOn 1
+write ecoOn cell1 0
+jump L_light_setting always 0 0
+L_gate_off:
+set ecoOn 0
+write 0 cell1 0
+jump L_light_setting notEqual purgeBusy 0
+set purgeBusy 1
+write 1 cell1 2
+write 1 cell1 3
+write 1 cell1 4
+write 1 cell1 5
+read seq cell1 1
+op add seq seq 1
+write seq cell1 1
+
+L_light_setting:
+jump L_report notEqual command 4
+read ambientPct cell3 21
+op floor ambientPct ambientPct 0
+op max ambientPct ambientPct 0
+op min ambientPct ambientPct 100
+op greaterThan ambientOn ambientPct 0
+set red 0.08
+set green 0.10
+set blue 0.16
+op div alpha ambientPct 100
+
+L_report:
+set armedCount 0
+jump L_result strictEqual cell2 null
+read armedCount cell2 5
+jump L_result equal restore 0
+# The terrain banks restore the island and the exhibition processor
+# fills missing exhibits without overwriting occupied footprints.
+read serial cell2 6
+op add serial serial 1
+write serial cell2 6
+L_result:
+jump L_frames strictEqual cell3 null
+write ecoOn cell3 22
+write purgeBusy cell3 23
+write ambientPct cell3 24
+write armedCount cell3 25
+jump L_frames equal command 0
+write 0 cell3 20
+
+# Only touch the perimeter floors of the eight southern blueprint lots.
+L_frames:
+jump L_sync equal restore 0
+set gi 0
+L_lot:
+op idiv gc gi 4
+op mod gr gi 4
+op mul gx0 gc 46
+op add gx0 gx0 182
+op add gx1 gx0 37
+op mul gy0 gr 38
+op add gy0 gy0 24
+op add gy1 gy0 31
+set x gx0
+L_row:
+setblock floor @dp-weathered-paving x gy0 @derelict 0
+setblock floor @dp-weathered-paving x gy1 @derelict 0
+op add x x 1
+jump L_row lessThanEq x gx1
+op add y gy0 1
+L_col:
+setblock floor @dp-weathered-paving gx0 y @derelict 0
+setblock floor @dp-weathered-paving gx1 y @derelict 0
+op add y y 1
+jump L_col lessThan y gy1
+op add gi gi 1
+jump L_lot lessThan gi 8
+
+# Refresh the color channels periodically for late-joining clients.
+L_sync:
+op add heartbeat heartbeat 1
+jump L_apply lessThan heartbeat 15
+set heartbeat 0
+sync red
+sync green
+sync blue
+sync alpha
+sync ambientOn
+L_apply:
+packcolor ambient red green blue alpha
+jump L_lighting notEqual ambientOn lastOn
+jump L_wait strictEqual ambient lastAmbient
+L_lighting:
+set lastOn ambientOn
+set lastAmbient ambient
+setrule lighting ambientOn 0 0 0 0
+jump L_wait equal ambientOn 0
+setrule ambientLight ambient 0 0 0 0
+L_wait:
+wait 0
+jump L_poll always 0 0

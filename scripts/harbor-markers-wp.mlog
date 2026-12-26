@@ -8,16 +8,6 @@ set pass 0
 
 L_build:
 # --- 1. Static UI Panel Frames (refreshed on both pass 0 and pass 1) ---
-# HUB Console frame (2000..2004)
-set spRet 0
-set spQ 2000
-set spL 2001
-set sx0 203
-set sy0 247.5
-set sx1 251
-set sy1 268.5
-set spCol %8abcd1cc
-jump L_se_box always 0 0
 L_sp_r0:
 # SE Range Panel (5000, 5006..5009) — strictly left-aligned to x=282..315
 set spRet 1
@@ -63,13 +53,6 @@ set sy1 168.5
 set spCol %ffd37fcc
 jump L_se_box always 0 0
 L_sp_r4:
-
-# HUB Console title (2005)
-makemarker text 2005 227 267.3 true
-print "[#8abcd1]规则控制台"
-setmarker flushText 2005 0 0 0
-setmarker fontSize 2005 1.12 0 0
-setmarker drawLayer 2005 87 0 0
 
 # 3 DPS bar track lines (5060..5062)
 set bi 0
@@ -229,13 +212,13 @@ setmarker fontSize 5027 0.95 0 0
 setmarker drawLayer 5027 87 0 0
 
 makemarker text 5020 288.0 135.0 true
-print "[#8abcd1]窗口:1.0s"
+print "[#8abcd1]窗口 [white]1s"
 setmarker flushText 5020 0 0 0
 setmarker fontSize 5020 0.85 0 0
 setmarker drawLayer 5020 87 0 0
 
 makemarker text 5021 299.5 135.0 true
-print "[#ffd37f]量程:5k"
+print "[#ffd37f]量程 [white]5k"
 setmarker flushText 5021 0 0 0
 setmarker fontSize 5021 0.85 0 0
 setmarker drawLayer 5021 87 0 0
@@ -324,13 +307,13 @@ setmarker color 5139 %ffffff00 0 0
 setmarker drawLayer 5139 87 0 0
 
 makemarker text 5126 307.5 166.9 true
-print "[#8abcd1]Ping状态"
+print "[#8abcd1]DP 状态 »"
 setmarker flushText 5126 0 0 0
 setmarker fontSize 5126 0.78 0 0
 setmarker drawLayer 5126 87 0 0
 
 makemarker text 5128 298.5 164.4 true
-print "[#ffd37f]1/3 增益 (0)"
+print "[#ffd37f]1/6 增益 (0)"
 setmarker flushText 5128 0 0 0
 setmarker fontSize 5128 0.78 0 0
 setmarker drawLayer 5128 87 0 0
@@ -355,76 +338,7 @@ setmarker drawLayer scid 87 0 0
 op add sci sci 1
 jump L_mk_sc_l always 0 0
 
-# HUB dynamic team chips (2080..2086), action buttons (2090..2094) & hover reticle (2095)
 L_mk_hub_dyn:
-makemarker text 2080 206.5 265.2 true
-print "全部"
-setmarker flushText 2080 0 0 0
-setmarker fontSize 2080 0.85 0 0
-setmarker drawLayer 2080 87 0 0
-makemarker text 2081 212.5 265.2 true
-print "黄1"
-setmarker flushText 2081 0 0 0
-setmarker fontSize 2081 0.85 0 0
-setmarker drawLayer 2081 87 0 0
-makemarker text 2082 218 265.2 true
-print "红2"
-setmarker flushText 2082 0 0 0
-setmarker fontSize 2082 0.85 0 0
-setmarker drawLayer 2082 87 0 0
-makemarker text 2083 223.5 265.2 true
-print "紫3"
-setmarker flushText 2083 0 0 0
-setmarker fontSize 2083 0.85 0 0
-setmarker drawLayer 2083 87 0 0
-makemarker text 2084 229 265.2 true
-print "蓝5"
-setmarker flushText 2084 0 0 0
-setmarker fontSize 2084 0.85 0 0
-setmarker drawLayer 2084 87 0 0
-makemarker text 2085 234.5 265.2 true
-print "瘤6"
-setmarker flushText 2085 0 0 0
-setmarker fontSize 2085 0.85 0 0
-setmarker drawLayer 2085 87 0 0
-makemarker text 2086 243 265.2 true
-print "孤10~13"
-setmarker flushText 2086 0 0 0
-setmarker fontSize 2086 0.85 0 0
-setmarker drawLayer 2086 87 0 0
-makemarker text 2090 207.8 249.0 true
-print "[#7dff6e]多诺生态:关"
-setmarker flushText 2090 0 0 0
-setmarker fontSize 2090 0.88 0 0
-setmarker drawLayer 2090 87 0 0
-makemarker text 2094 217.5 249.0 true
-print "[#54d67d]清多诺矿"
-setmarker flushText 2094 0 0 0
-setmarker fontSize 2094 0.88 0 0
-setmarker drawLayer 2094 87 0 0
-makemarker text 2091 226.8 249.0 true
-print "[#ffd37f]重置系数"
-setmarker flushText 2091 0 0 0
-setmarker fontSize 2091 0.88 0 0
-setmarker drawLayer 2091 87 0 0
-makemarker text 2092 236.0 249.0 true
-print "[#ffb6c1]还原公共区"
-setmarker flushText 2092 0 0 0
-setmarker fontSize 2092 0.88 0 0
-setmarker drawLayer 2092 87 0 0
-makemarker text 2093 245.5 249.0 true
-print "[#80e8ff]万能擦除(关)"
-setmarker flushText 2093 0 0 0
-setmarker fontSize 2093 0.88 0 0
-setmarker drawLayer 2093 87 0 0
-makemarker shape 2095 -10 -10 true
-setmarker radius 2095 1.5 0 0
-setmarker shape 2095 4 0 1
-setmarker rotation 2095 45 0 0
-setmarker color 2095 %8abcd1cc 0 0
-setmarker stroke 2095 1.5 0 0
-setmarker drawLayer 2095 85.5 0 0
-
 # --- 3. Macro 3x3 grid separator lines & zone borders ---
 L_after_dyn:
 set mid 1000
@@ -679,13 +593,13 @@ op add mid mid 1
 makemarker line mid 0 0 true
 setmarker posi mid 0 351.5 20
 setmarker posi mid 1 351.5 93.5
-setmarker color mid %f25555cc 0 0
+setmarker color mid %17ac84cc 0 0
 setmarker stroke mid 2.2 0 0
 setmarker outline mid 0 0 0
 setmarker drawLayer mid 32 0 0
 
 set bstr 2.0
-set bcol %f25555bb
+set bcol %17ac84bb
 set bx0 352.5
 set by0 19.5
 set bx1 427.5
@@ -912,31 +826,9 @@ setmarker flushText mid 0 0 0
 setmarker fontSize mid 0.85 0 0
 setmarker drawLayer mid 87 0 0
 
-# NE C1..C4 switch hints
-op add mid mid 1
-makemarker text mid 282 351.8 true
-print "[#6063d9]清舱"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.8 0 0
-setmarker drawLayer mid 87 0 0
-op add mid mid 1
-makemarker text mid 362 351.8 true
-print "[#bf5c09]清舱"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.8 0 0
-setmarker drawLayer mid 87 0 0
-op add mid mid 1
-makemarker text mid 282 271.8 true
-print "[#6818a3]清舱"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.8 0 0
-setmarker drawLayer mid 87 0 0
-op add mid mid 1
-makemarker text mid 362 271.8 true
-print "[#3ab651]清舱"
-setmarker flushText mid 0 0 0
-setmarker fontSize mid 0.8 0 0
-setmarker drawLayer mid 87 0 0
+# The four owner-only clear buttons now belong to the private toolbars.
+# Keep all later static marker IDs stable.
+op add mid mid 4
 
 # SE Range Equal 2-Way Banners
 op add mid mid 1
@@ -955,7 +847,7 @@ setmarker drawLayer mid 87 0 0
 
 op add mid mid 1
 makemarker text mid 390 90.5 true
-print "[#f25555]自定义靶 · 敌军"
+print "[#17ac84]自定义靶 · 14队"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
 setmarker drawLayer mid 87 0 0

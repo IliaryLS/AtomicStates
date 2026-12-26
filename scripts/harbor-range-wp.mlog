@@ -3,15 +3,19 @@
 #   switch1..switch4: Backup edge-triggered switches (mode / swarm / full reset / custom array reset)
 #   router1:          @payload-router at (279,154) — detects ANY vanilla or DP UnitType via @flying!
 #   cell1:            world-cell at (7,3) holding 20-slot 0.25s rolling DPS ring buffer
-#                     slots 20..22: status WP handshake | slots 23..25: Ping input (1..5)
+#                     slots 20..22: status WP handshake | slots 23..25: numeric results (kinds 1..5)
+#   cell2:            SE marker keypad shared with status picker at (10,11)
+#   cell3:            delayed removal queue, SE partition [448..511]
 # Dynamic/static markers (5000..5147) are owned by harbor-markers-wp.mlog (strictly left-aligned x=282..315).
 # Features:
 #   - Equal Top Half (y=96..169): Unit Target Range (fixed/moving cycle, Golden-Angle swarm, Current/Avg/Peak DPS HUD,
 #     AND 4-page × 8-unit clickable Marker UI Unit Picker List with real TextureMarker sprite badges!)
-#   - Equal Bottom Half (y=20..93): Merged Custom Target Bay (left=Team 1, right=Team 2 default wall+tar array)
+#   - Equal Bottom Half (y=20..93): Merged Custom Target Bay (left=Team 1, right=Team 14 default wall+tar array)
 #   - Shooting 7x7 tar patch (375..383, 33..41) auto-ignites fire (3s cooldown)
 #   - Full client-side visual switch bounceback + sync + cursor-hover disarm + drawLayer 82..87
 setrate 1000
+set qBase 448
+set qNext 0
 
 # Boot switch init runs on BOTH Server & Client (never stuck ON!)
 set si 0
@@ -47,7 +51,7 @@ set dirty 0
 set prevDirty -1
 set cfmSeq 0
 set rstSeq 0
-set lastPingNumSeq 0
+set lastNumSeq 0
 set winIdx 2
 set winSlots 4
 set winSec 1.0
@@ -115,15 +119,16 @@ set reqRespawn 0
 set reqConfirm 0
 set reqClearPeak 0
 
-# Poll status WP dirty flag (cell1 slot 22) & Ping numeric input (slots 23..25)
+# Poll status WP dirty flag (cell1 slot 22) & keypad result (slots 23..25)
 jump L_r_router strictEqual cell1 null
 read sDirty cell1 22
 jump L_r_pnum notEqual sDirty 1
 set dirty 1
 L_r_pnum:
 read pSeq cell1 23
-jump L_r_router equal pSeq lastPingNumSeq
-set lastPingNumSeq pSeq
+jump L_r_router equal pSeq lastNumSeq
+set lastNumSeq pSeq
+set lastUiTick @tick
 read pKind cell1 24
 read pVal cell1 25
 jump L_rp_gap equal pKind 2
@@ -131,31 +136,22 @@ jump L_rp_win equal pKind 3
 jump L_rp_sc equal pKind 4
 jump L_rp_pg equal pKind 5
 jump L_r_router notEqual pKind 1
-op floor swarmN pVal 0
-op max swarmN swarmN 1
-op min swarmN swarmN 30
+set swarmN pVal
 set dirty 1
 jump L_r_router always 0 0
 L_rp_gap:
-op max swarmGap pVal 0.5
-op min swarmGap swarmGap 12
+set swarmGap pVal
 set dirty 1
 jump L_r_router always 0 0
 L_rp_win:
-op floor winSlots pVal 0
-op max winSlots winSlots 1
-op min winSlots winSlots 20
+set winSlots pVal
 op mul winSec winSlots 0.25
 jump L_r_router always 0 0
 L_rp_sc:
-op floor scaleMax pVal 0
-op max scaleMax scaleMax 100
-op min scaleMax scaleMax 10000000
+set scaleMax pVal
 jump L_r_router always 0 0
 L_rp_pg:
-op floor pickerPage pVal 0
-op max pickerPage pickerPage 0
-op min pickerPage pickerPage 3
+set pickerPage pVal
 
 # --- SERVER: 1. Read payload-router (router1) ONLY when @config changes (deferred until Confirm!) ---
 L_r_router:
@@ -204,11 +200,11 @@ jump L_gestures equal s4 0
 control enabled switch4 0 0 0 0
 set reqResetCustom 1
 
-# --- SERVER: 3. Hover Disarm & Click Scan (teams 1..13) ---
+# --- SERVER: 3. Hover Disarm & Click Scan (teams 1..14) ---
 L_gestures:
 set tval 1
 L_t_loop:
-jump L_exec greaterThan tval 13
+jump L_exec greaterThan tval 14
 fetch playerCount pc tval 0 0
 set pi 0
 L_p_loop:
@@ -256,6 +252,8 @@ effect placeBlock sx sy 1.5 %ffa048
 jump L_p_next always 0 0
 
 L_chk_click:
+read padState cell2 0
+jump L_p_next notEqual padState 0
 sensor sh pu @shooting
 jump L_p_next equal sh 0
 op sub udt @tick lastUiTick
@@ -291,7 +289,8 @@ effect placeBlock 308.8 141.7 1.4 %60dc8c
 jump L_p_next always 0 0
 L_lp_confirm:
 jump L_lp_r4 lessThan sy 141.7
-jump L_lp_r3_p greaterThan sx 295.5
+jump L_lp_r3_p greaterThan sx 297.75
+jump L_pad_n greaterThanEq sx 293.25
 set lastUiTick @tick
 op add swarmN swarmN -1
 op max swarmN swarmN 1
@@ -306,7 +305,8 @@ set dirty 1
 effect placeBlock 300.0 143.1 1.0 %60dc8c
 jump L_p_next always 0 0
 L_lp_r4:
-jump L_lp_r4_p greaterThan sx 295.5
+jump L_lp_r4_p greaterThan sx 297.75
+jump L_pad_gap greaterThanEq sx 293.25
 set lastUiTick @tick
 op add swarmGap swarmGap -1
 op max swarmGap swarmGap 0.5
@@ -329,6 +329,7 @@ jump L_chk_pick_clk lessThan sx 282
 jump L_chk_pick_clk greaterThan sx 315
 set lastUiTick @tick
 jump L_hud_sc greaterThan sx 293.5
+jump L_pad_win greaterThanEq sx 287.5
 op add winIdx winIdx 1
 op mod winIdx winIdx 5
 set winSlots 4
@@ -346,6 +347,7 @@ effect placeBlock 288.0 135.0 1.2 %8abcd1
 jump L_p_next always 0 0
 L_hud_sc:
 jump L_hud_cp greaterThan sx 305.0
+jump L_pad_scale greaterThanEq sx 298.5
 op add scaleIdx scaleIdx 1
 op mod scaleIdx scaleIdx 6
 set scaleMax 5000
@@ -376,7 +378,8 @@ jump L_chk_div_clk greaterThan sx 315
 set lastUiTick @tick
 # Header row: [<] / [>] page turn (y >= 113.0)
 jump L_pk_grid lessThan sy 113.0
-jump L_pk_next greaterThan sx 298.5
+jump L_pk_next greaterThan sx 307
+jump L_pad_page greaterThanEq sx 290
 op add pickerPage pickerPage 3
 op mod pickerPage pickerPage 4
 effect placeBlock 285.0 114.6 1.0 %8abcd1
@@ -409,6 +412,53 @@ set selUnit luObj
 set selName luName
 set dirty 1
 effect placeBlock sx sy 1.1 %60dc8c
+jump L_p_next always 0 0
+
+# Clicking the labels cycles DPS presets. Click the numeric values or the page
+# heading for the shared SE keypad. Publish the request only after its payload.
+L_pad_n:
+set padKind 1
+write swarmN cell2 4
+write "群靶数量" cell2 5
+write 8 cell2 6
+write 30 cell2 9
+jump L_pad_open always 0 0
+L_pad_gap:
+set padKind 2
+write swarmGap cell2 4
+write "群靶间距" cell2 5
+write 3 cell2 6
+write 12 cell2 9
+jump L_pad_open always 0 0
+L_pad_win:
+set padKind 3
+write winSec cell2 4
+write "窗口秒数" cell2 5
+write 1 cell2 6
+write 5 cell2 9
+jump L_pad_open always 0 0
+L_pad_scale:
+set padKind 4
+write scaleMax cell2 4
+write "量程" cell2 5
+write 5000 cell2 6
+write 10000000 cell2 9
+jump L_pad_open always 0 0
+L_pad_page:
+set padKind 5
+op add pageNum pickerPage 1
+write pageNum cell2 4
+write "单位页" cell2 5
+write 1 cell2 6
+write 4 cell2 9
+L_pad_open:
+set lastUiTick @tick
+write pu cell2 1
+write 334 cell2 2
+write 140 cell2 3
+write 0 cell2 8
+write padKind cell2 0
+effect placeBlock sx sy 1.1 %8abcd1
 jump L_p_next always 0 0
 
 # Bottom Custom Target Divider buttons (x=351.5, y=86.0 / 80.5)
@@ -483,24 +533,29 @@ write 0 cell1 22
 
 L_chk_resp:
 jump L_do_fire equal reqRespawn 0
-# Clear top-half @crux units (y=96..169)
+# Confirm and reset share this sweep. Iterate backwards, since kill mutates the list.
+L_clear_upper:
 fetch unitCount uc @crux 0 0
-set ui 0
+op sub ui uc 1
 L_cl1_l:
-jump L_cl1_done greaterThanEq ui uc
+jump L_cl1_done lessThan ui 0
 fetch unit cu @crux ui 0
 jump L_cl1_n strictEqual cu null
+sensor pilot cu @controlled
+jump L_cl1_n equal pilot 2
 sensor ux cu @x
 sensor uy cu @y
 jump L_cl1_n lessThan ux 316
 jump L_cl1_n greaterThan ux 428
 jump L_cl1_n lessThan uy 96
 jump L_cl1_n greaterThan uy 169
-setprop @health cu 0
+op add qRet @counter 1
+jump L_queue always 0 0
 L_cl1_n:
-op add ui ui 1
+op sub ui ui 1
 jump L_cl1_l always 0 0
 L_cl1_done:
+jump L_ru_done equal reqReset 1
 set movU null
 set respawnAt 0
 jump L_do_fire equal actMode 0
@@ -530,16 +585,16 @@ L_f_nr:
 op add fy fy 1
 jump L_f_r always 0 0
 L_f_ig:
-setblock block @vault 377 35 @crux 0
+setblock block @vault 377 35 14 0
 getblock building vb1 377 35
 setprop @pyratite vb1 300
-setblock block @vault 381 35 @crux 0
+setblock block @vault 381 35 14 0
 getblock building vb2 381 35
 setprop @pyratite vb2 300
-setblock block @vault 377 39 @crux 0
+setblock block @vault 377 39 14 0
 getblock building vb3 377 39
 setprop @pyratite vb3 300
-setblock block @vault 381 39 @crux 0
+setblock block @vault 381 39 14 0
 getblock building vb4 381 39
 setprop @pyratite vb4 300
 explosion @sharded 379 37 7 50000 false true true false
@@ -577,22 +632,7 @@ set respawnAt 0
 set retCd 2
 jump L_sub_clr_dps always 0 0
 L_cd_r2:
-fetch unitCount uc @crux 0 0
-set ui 0
-L_ru_l:
-jump L_ru_done greaterThanEq ui uc
-fetch unit cu @crux ui 0
-jump L_ru_n strictEqual cu null
-sensor ux cu @x
-sensor uy cu @y
-jump L_ru_n lessThan ux 316
-jump L_ru_n greaterThan ux 428
-jump L_ru_n lessThan uy 19
-jump L_ru_n greaterThan uy 170
-setprop @health cu 0
-L_ru_n:
-op add ui ui 1
-jump L_ru_l always 0 0
+jump L_clear_upper always 0 0
 L_ru_done:
 getblock block rblk 279 154
 jump L_rst_cr equal rblk @payload-router
@@ -614,6 +654,12 @@ jump L_cr_u greaterThan cy 93
 set cx 353
 L_cr_x:
 jump L_cr_ny greaterThan cx 427
+# Reserve the entire 5x5 nucleus footprint, including its linked tiles.
+jump L_cr_check lessThan cy 22
+jump L_cr_check greaterThan cy 26
+jump L_cr_check lessThan cx 421
+jump L_cr_nx lessThanEq cx 425
+L_cr_check:
 getblock building rb cx cy
 jump L_cr_nx strictEqual rb null
 setblock block @air cx cy @derelict 0
@@ -624,21 +670,24 @@ L_cr_ny:
 op add cy cy 1
 jump L_cr_y always 0 0
 L_cr_u:
-fetch unitCount uc @crux 0 0
-set ui 0
+fetch unitCount uc 14 0 0
+op sub ui uc 1
 L_cu_l:
-jump L_cr_ret greaterThanEq ui uc
-fetch unit cu @crux ui 0
+jump L_cr_ret lessThan ui 0
+fetch unit cu 14 ui 0
 jump L_cu_n strictEqual cu null
+sensor pilot cu @controlled
+jump L_cu_n equal pilot 2
 sensor ux cu @x
 sensor uy cu @y
 jump L_cu_n lessThan ux 352
 jump L_cu_n greaterThan ux 428
 jump L_cu_n lessThan uy 19
 jump L_cu_n greaterThan uy 94
-setprop @health cu 0
+op add qRet @counter 1
+jump L_queue always 0 0
 L_cu_n:
-op add ui ui 1
+op sub ui ui 1
 jump L_cu_l always 0 0
 L_cr_ret:
 jump L_cr_r0 equal retCr 0
@@ -650,9 +699,9 @@ L_sub_build_custom:
 set wy 58
 L_rw1:
 jump L_rw2 greaterThan wy 78
-setblock block @plastanium-wall-large 368 wy @crux 0
-setblock block @plastanium-wall-large 372 wy @crux 0
-setblock block @surge-wall-large 378 wy @crux 0
+setblock block @plastanium-wall-large 368 wy 14 0
+setblock block @plastanium-wall-large 372 wy 14 0
+setblock block @surge-wall-large 378 wy 14 0
 op add wy wy 2
 jump L_rw1 always 0 0
 L_rw2:
@@ -660,11 +709,11 @@ jump L_rw3 strictEqual @dp-crystal-thorium-wall null
 set wy 58
 L_rw2_l:
 jump L_rw3 greaterThan wy 79
-setblock block @dp-crystal-thorium-wall 384 wy @crux 0
+setblock block @dp-crystal-thorium-wall 384 wy 14 0
 op add wy wy 1
 jump L_rw2_l always 0 0
 L_rw3:
-setblock block @thorium-reactor 388 69 @crux 0
+setblock block @thorium-reactor 388 69 14 0
 set fy 34
 L_rt_y:
 jump L_rc_ret greaterThan fy 40
@@ -690,6 +739,8 @@ L_h_loop:
 jump L_h_done greaterThanEq ui uc
 fetch unit cu @crux ui 0
 jump L_h_n strictEqual cu null
+sensor pilot cu @controlled
+jump L_h_n equal pilot 2
 sensor ud cu @dead
 jump L_h_n equal ud 1
 sensor ux cu @x
@@ -901,7 +952,7 @@ setmarker flushText 5027 0 0 0
 L_cr_win:
 jump L_cr_sc equal winSec prevWinSec
 set prevWinSec winSec
-print "[#8abcd1]窗口:"
+print "[#8abcd1]窗口 [white]"
 print winSec
 print "s"
 setmarker flushText 5020 0 0 0
@@ -909,7 +960,7 @@ setmarker flushText 5020 0 0 0
 L_cr_sc:
 jump L_cr_pick equal scaleMax prevScaleMax
 set prevScaleMax scaleMax
-print "[#ffd37f]量程:"
+print "[#ffd37f]量程 [white]"
 jump L_sc_m greaterThanEq scaleMax 1000000
 jump L_sc_k greaterThanEq scaleMax 1000
 print scaleMax
@@ -934,9 +985,7 @@ setmarker flushText 5021 0 0 0
 
 # Refresh Marker UI Unit Picker List when page or active selection changes
 L_cr_pick:
-jump L_cr_hud equal pickerPage prevPage
-jump L_do_pick always 0 0
-L_cr_pick2:
+jump L_do_pick notEqual pickerPage prevPage
 jump L_cr_hud equal selIdx prevSelIdx
 L_do_pick:
 set prevPage pickerPage
@@ -982,10 +1031,6 @@ op add rci rci 1
 jump L_rc_chip always 0 0
 
 L_cr_hud:
-# Check selIdx change separately if page didn't change
-jump L_hud_go equal selIdx prevSelIdx
-jump L_do_pick always 0 0
-L_hud_go:
 op add hudTick hudTick 1
 jump L_sleep lessThan hudTick 12
 set hudTick 0
@@ -1220,3 +1265,7 @@ LU_ret:
 sensor luName luObj @name
 jump L_lu_r0 equal retLu 0
 jump L_lu_r1 always 0 0
+
+# Move targets away and let clients receive the position before the shared
+# recycler kills them. Overflow still kills only after teleporting.
+__QUEUE__

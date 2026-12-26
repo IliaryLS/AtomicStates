@@ -6,12 +6,13 @@
 #   - Incremental foreign-team building sweeper (replaces non-bayTeam buildings with @air!)
 #   - Periodic foreign non-player unit sweeper (kills stray non-bayTeam AI units inside bay!)
 #   - Personal floor-tint QuadMarker driven by illuminator1 (drawLayer=1)
-#   - Compact clickable Marker UI toolbar (drawLayer=87) with cursor-hover disarm!
-#   - Runs on BOTH Server & Client (server-authoritative state + sync + client rendering).
+#   - The console reads cell1[10] for exclusive control. Slot 11 sends reset events.
 # Placeholders: __BAY_IDX__, __BAY_TEAM__, __BAY_COLOR__, __BAY_X0__, __BAY_Y0__, __BAY_X1__, __BAY_Y1__, __BAY_CX__, __BAY_CY__, __BAY_INIT_TIER__
 setrate 1000
 
 set bayIdx __BAY_IDX__
+op mul qBase bayIdx 64
+set qNext 0
 set bayTeam __BAY_TEAM__
 sensor bayTeamObj @this @team
 set bayCol __BAY_COLOR__
@@ -32,36 +33,34 @@ op add idBtnFill idBase 4
 op add idBtnKeep idBase 5
 op add idBtnUnit idBase 6
 op add idTintLbl idBase 7
+op add idStock idBase 8
+op add idBtnClear idBase 9
 
 # Wide entry/exit hysteresis to prevent boundary jitter
 op add xInL x0 1
 op add xInR x1 -1
 op add yInB y0 1
 op add yInT y1 -1
-op add xOutL x0 -3.5
-op add xOutR x1 3.5
-op add yOutB y0 -3.5
-op add yOutT y1 3.5
+op add xOutL x0 -0.25
+op add xOutR x1 0.25
+op add yOutB y0 -0.25
+op add yOutT y1 0.25
 op add xHysL x0 -3
 op add xHysR x1 3
 op add yHysB y0 -3
 op add yHysT y1 3
 
 op add uiY y0 -2
+op add bxClear x0 8.5
 op add bxCore x0 19
 op add bxFill x0 31
 op add bxKeep x0 43
 op add bxUnit x0 55
-op add tbL x0 13
-op add tbR x0 61
+op add bxStock x0 66
+op add tbL x0 4.5
+op add tbR x0 71
 op add tbB uiY -2.6
 op add tbT uiY 2.6
-
-# Init switch on BOTH Server & Client so switches bounce back visually!
-jump L_mk_init strictEqual switch1 null
-control enabled switch1 0 0 0 0
-
-L_mk_init:
 # Personal floor-tint QuadMarker (drawLayer=1)
 makemarker quad idQuad 0 0 true
 setmarker posi idQuad 0 x0 y0
@@ -91,56 +90,99 @@ setmarker flushText idTintLbl 0 0 0
 setmarker fontSize idTintLbl 0.75 0 0
 setmarker drawLayer idTintLbl 87 0 0
 
+# Six low-contrast plates under the labels make the local hover readable
+# on pale paving. The plate gaps match the gaps between the click targets.
+op add plate idBase 10
+op sub plateB uiY 1.35
+op add plateT uiY 1.35
+set halfW 4
+set buttonX bxClear
+set shade %442737e8
+op add resume @counter 1
+jump L_plate always 0 0
+set shade %182a3dea
+set halfW 5
+set buttonX bxCore
+op add resume @counter 1
+jump L_plate always 0 0
+set buttonX bxFill
+op add resume @counter 1
+jump L_plate always 0 0
+set buttonX bxKeep
+op add resume @counter 1
+jump L_plate always 0 0
+set halfW 4.5
+set buttonX bxUnit
+op add resume @counter 1
+jump L_plate always 0 0
+set buttonX bxStock
+op add resume @counter 1
+jump L_plate always 0 0
+jump L_labels always 0 0
+L_plate:
+op sub plateL buttonX halfW
+op add plateR buttonX halfW
+makemarker quad plate 0 0 true
+setmarker posi plate 0 plateL plateB
+setmarker posi plate 1 plateR plateB
+setmarker posi plate 2 plateR plateT
+setmarker posi plate 3 plateL plateT
+setmarker color plate shade 0 0
+setmarker drawLayer plate 84 0 0
+op add plate plate 1
+set @counter resume
+L_labels:
+# The leftmost marker replaces the old yellow switch. Only the owner
+# may clear this bay, by a fresh press with no pending keypad entry.
+makemarker text idBtnClear bxClear uiY true
+print "[#ffaba1] 清舱"
+setmarker flushText idBtnClear 0 0 0
+setmarker fontSize idBtnClear 1.16 0 0
+setmarker drawLayer idBtnClear 87 0 0
+
 makemarker text idBtnCore bxCore uiY true
 print "[#8abcd1]切换核心"
 setmarker flushText idBtnCore 0 0 0
-setmarker fontSize idBtnCore 0.9 0 0
+setmarker fontSize idBtnCore 1.16 0 0
 setmarker drawLayer idBtnCore 87 0 0
 
 makemarker text idBtnFill bxFill uiY true
 print "[#ffd37f]满仓/清库"
 setmarker flushText idBtnFill 0 0 0
-setmarker fontSize idBtnFill 0.9 0 0
+setmarker fontSize idBtnFill 1.16 0 0
 setmarker drawLayer idBtnFill 87 0 0
 
 makemarker text idBtnKeep bxKeep uiY true
-print "[gray]持续满仓:关"
+print "[#afbed2]持续满仓:关"
 setmarker flushText idBtnKeep 0 0 0
-setmarker fontSize idBtnKeep 0.9 0 0
+setmarker fontSize idBtnKeep 1.16 0 0
 setmarker drawLayer idBtnKeep 87 0 0
 
 makemarker text idBtnUnit bxUnit uiY true
-print "[#f25555]清单位"
+print "[#ff9283]清单位"
 setmarker flushText idBtnUnit 0 0 0
-setmarker fontSize idBtnUnit 0.9 0 0
+setmarker fontSize idBtnUnit 1.16 0 0
 setmarker drawLayer idBtnUnit 87 0 0
 
+makemarker text idStock bxStock uiY true
+print "[#8abcd1]单项"
+setmarker flushText idStock 0 0 0
+setmarker fontSize idStock 1.16 0 0
+setmarker drawLayer idStock 87 0 0
 set owner null
 set keepFull 0
 set prevKeepFull -1
 set lastUiTick 0
 set lastSwitchTick 0
-set lastPingPx -999
-set lastPingPy -999
-set lastPingPt null
 set curName "空闲"
 set lastOwnerName ""
 set lastTint -1
-set nextRefill 0
 set sweepY y0
 set unitSweepTick 0
 set syncTick 0
 
 L_poll:
-# Client-side visual switch bounceback
-jump L_srv_main notEqual @client 1
-jump L_client_render strictEqual switch1 null
-sensor csw1 switch1 @enabled
-jump L_client_render equal csw1 0
-control enabled switch1 0 0 0 0
-jump L_client_render always 0 0
-
-L_srv_main:
+jump L_client_render equal @client 1
 
 # --- SERVER: 1. Indestructible Core Guardian (every tick!) ---
 set tgtCore @core-shard
@@ -188,23 +230,21 @@ setprop @health cb mh
 
 # --- SERVER: 2. Floor-Tint Illuminator ---
 L_tint:
-jump L_sw strictEqual illuminator1 null
+jump L_sweep_blk strictEqual illuminator1 null
 sensor fc illuminator1 @color
-jump L_sw strictEqual fc lastTint
+jump L_sweep_blk strictEqual fc lastTint
 set lastTint fc
 
-# --- SERVER: 3. Edge-triggered Clear Bay Switch (preserves core!) ---
-L_sw:
-jump L_sweep_blk strictEqual switch1 null
-sensor s1 switch1 @enabled
-jump L_sweep_blk equal s1 0
-control enabled switch1 0 0 0 0
-sensor sx switch1 @x
-sensor sy switch1 @y
-effect placeBlock sx sy 1.5 bayCol
+jump L_sweep_blk always 0 0
+
+# --- SERVER: 3. Clear the owner's bay. Keep the existing spawn pad. ---
+L_clear_bay:
+set lastUiTick @tick
+set cue bxClear
+write 1 cell1 11
 set y y0
 L_cl_y:
-jump L_sweep_blk greaterThan y y1
+jump L_clear_units greaterThan y y1
 set x x0
 L_cl_x:
 jump L_cl_ny greaterThan x x1
@@ -262,34 +302,18 @@ L_sweep_unit:
 op add unitSweepTick unitSweepTick 1
 jump L_owner_chk lessThan unitSweepTick 6
 set unitSweepTick 0
-set sti 0
-L_su_t:
-jump L_owner_chk greaterThanEq sti 10
+# Public/combat teams 1..6, private 10..13, custom range 14.
 set stv 1
-jump L_su_tok equal sti 0
-set stv 2
-jump L_su_tok equal sti 1
-set stv 3
-jump L_su_tok equal sti 2
-set stv 4
-jump L_su_tok equal sti 3
-set stv 5
-jump L_su_tok equal sti 4
-set stv 6
-jump L_su_tok equal sti 5
+L_su_t:
+jump L_owner_chk greaterThan stv 14
+jump L_su_tok notEqual stv 7
 set stv 10
-jump L_su_tok equal sti 6
-set stv 11
-jump L_su_tok equal sti 7
-set stv 12
-jump L_su_tok equal sti 8
-set stv 13
 L_su_tok:
 jump L_su_tn equal stv bayTeam
 fetch unitCount uc stv 0 0
-set sui 0
+op sub sui uc 1
 L_su_u:
-jump L_su_tn greaterThanEq sui uc
+jump L_su_tn lessThan sui 0
 fetch unit cu stv sui 0
 jump L_su_un strictEqual cu null
 sensor ct cu @controlled
@@ -300,12 +324,13 @@ jump L_su_un lessThan ux x0
 jump L_su_un greaterThan ux x1
 jump L_su_un lessThan uy y0
 jump L_su_un greaterThan uy y1
-setprop @health cu 0
+op add qRet @counter 1
+jump L_queue always 0 0
 L_su_un:
-op add sui sui 1
+op sub sui sui 1
 jump L_su_u always 0 0
 L_su_tn:
-op add sti sti 1
+op add stv stv 1
 jump L_su_t always 0 0
 
 # --- SERVER: 6. Verify Current Single-Player Owner & Auto-Return on Exit ---
@@ -329,29 +354,17 @@ setprop @team owner @sharded
 set lastSwitchTick @tick
 L_rel:
 set owner null
+write null cell1 10
+write 1 cell1 11
 
 # --- SERVER: 7. Scan Active Players: Auto-Entry Claim, Exclusive Push-Out, Hover Disarm ---
 L_scan:
-set ti 0
-L_t_loop:
-jump L_upd_name greaterThanEq ti 9
 set tval 1
-jump L_tv_ok equal ti 0
-set tval 2
-jump L_tv_ok equal ti 1
-set tval 3
-jump L_tv_ok equal ti 2
-set tval 5
-jump L_tv_ok equal ti 3
-set tval 6
-jump L_tv_ok equal ti 4
+L_t_loop:
+jump L_upd_name greaterThan tval 14
+jump L_t_next equal tval 4
+jump L_tv_ok notEqual tval 7
 set tval 10
-jump L_tv_ok equal ti 5
-set tval 11
-jump L_tv_ok equal ti 6
-set tval 12
-jump L_tv_ok equal ti 7
-set tval 13
 L_tv_ok:
 fetch playerCount pc tval 0 0
 set pi 0
@@ -363,10 +376,11 @@ jump L_p_next strictEqual pu null
 # Hover disarm over south toolbar for ANY player
 sensor csx pu @shootX
 sensor csy pu @shootY
+jump L_no_tb_dis greaterThan csy tbT
 jump L_no_tb_dis lessThan csx tbL
 jump L_no_tb_dis greaterThan csx tbR
 jump L_no_tb_dis lessThan csy tbB
-jump L_no_tb_dis greaterThan csy tbT
+L_hover_ui:
 status false @status-disarmed pu 0.3
 L_no_tb_dis:
 
@@ -404,18 +418,32 @@ op min dMin dMin dT
 jump L_pL equal dMin dL
 jump L_pR equal dMin dR
 jump L_pB equal dMin dB
+# Clip only inward motion. Both sides use the same contact surface, so holding
+# a diagonal direction slides along the edge instead of bouncing off the bay.
 setprop @y pu yOutT
-jump L_pf always 0 0
+sensor vn pu @velocityY
+jump L_pf greaterThanEq vn 0
+jump L_zero_y always 0 0
 L_pL:
 setprop @x pu xOutL
-jump L_pf always 0 0
+sensor vn pu @velocityX
+jump L_pf lessThanEq vn 0
+jump L_zero_x always 0 0
 L_pR:
 setprop @x pu xOutR
+sensor vn pu @velocityX
+jump L_pf greaterThanEq vn 0
+L_zero_x:
+setprop @velocityX pu 0
 jump L_pf always 0 0
 L_pB:
 setprop @y pu yOutB
+sensor vn pu @velocityY
+jump L_pf lessThanEq vn 0
+L_zero_y:
+setprop @velocityY pu 0
 L_pf:
-effect breakBlock px py 1.5 %f25555
+jump L_client_labels equal @client 1
 jump L_p_next always 0 0
 
 L_chk_claim:
@@ -429,126 +457,51 @@ jump L_p_next lessThan sdt 45
 setprop @team pu bayTeam
 set owner pu
 set lastSwitchTick @tick
+sensor pressed owner @shooting
 
 L_p_next:
 op add pi pi 1
 jump L_p_loop always 0 0
 L_t_next:
-op add ti ti 1
+op add tval tval 1
 jump L_t_loop always 0 0
 
-# --- SERVER: 8. Track Owner Name ---
 L_upd_name:
+write owner cell1 10
 set curName "空闲"
-jump L_toolbar strictEqual owner null
+jump L_done strictEqual owner null
 sensor curName owner @name
-
-# --- SERVER: 9. Compact Bay UI Toolbar Click & Ping Input Detection (owner only!) ---
-L_toolbar:
-jump L_keep_refill strictEqual owner null
-sensor ppx owner @pingX
-jump L_tb_ping_clr strictEqual ppx null
-sensor ppt owner @pingText
-jump L_tb_ping_clr strictEqual ppt null
-sensor ppy owner @pingY
-op sub pdy ppy uiY
-op abs pdy pdy 0
-jump L_tb_clk greaterThan pdy 2.5
-jump L_tb_pnew notEqual ppx lastPingPx
-jump L_tb_pnew notEqual ppy lastPingPy
-jump L_tb_clk strictEqual ppt lastPingPt
-L_tb_pnew:
-# Determine which button was pinged
-set pAct 0
-op sub pdx ppx bxCore
-op abs pdx pdx 0
-jump L_tb_pf greaterThan pdx 6.0
-set pAct 1
-jump L_tb_pparse always 0 0
-L_tb_pf:
-op sub pdx ppx bxFill
-op abs pdx pdx 0
-jump L_tb_clk greaterThan pdx 6.0
-set pAct 2
-L_tb_pparse:
-set lastPingPx ppx
-set lastPingPy ppy
-set lastPingPt ppt
-sensor plen ppt @size
-set pval 0
-set hasDig 0
-set inFrac 0
-set fracMul 0.1
-set pi2 0
-L_cp_l:
-jump L_cp_done greaterThanEq pi2 plen
-read ch ppt pi2
-op add pi2 pi2 1
-jump L_cp_sp equal ch 32
-jump L_cp_dot equal ch 46
-jump L_cp_k equal ch 107
-jump L_cp_k equal ch 75
-jump L_tb_clk lessThan ch 48
-jump L_tb_clk greaterThan ch 57
-op sub dig ch 48
-set hasDig 1
-jump L_cp_frac equal inFrac 1
-op mul pval pval 10
-op add pval pval dig
-jump L_cp_l always 0 0
-L_cp_frac:
-op mul fd dig fracMul
-op add pval pval fd
-op mul fracMul fracMul 0.1
-jump L_cp_l always 0 0
-L_cp_k:
-jump L_tb_clk equal hasDig 0
-op mul pval pval 1000
-jump L_cp_done always 0 0
-L_cp_dot:
-jump L_tb_clk equal inFrac 1
-set inFrac 1
-jump L_cp_l always 0 0
-L_cp_sp:
-jump L_cp_l equal hasDig 0
-L_cp_done:
-jump L_tb_clk equal hasDig 0
-jump L_tb_pfill equal pAct 2
-# Ping core tier 1..4 -> 0..3
-op floor tier pval 0
-op max tier tier 1
-op min tier tier 4
-op sub tier tier 1
-jump L_tb_set_tier always 0 0
-L_tb_pfill:
-# Ping exact core item count 0..999999 (supports k/K)
-getblock building cb cx cy
-jump L_tb_clk strictEqual cb null
-op floor amt pval 0
-op max amt amt 0
-op min amt amt 999999
-jump L_fi_go always 0 0
-L_tb_ping_clr:
-set lastPingPt null
-L_tb_clk:
+# Sample even while a keypad owns the input. Holding through dismissal
+# or dragging onto clear must never count as a fresh press.
 sensor sh owner @shooting
-jump L_keep_refill equal sh 0
+set wasPressed pressed
+set pressed sh
+read locked cell1 0
+jump L_done notEqual locked 0
+jump L_done equal sh 0
+jump L_done equal wasPressed 1
 op sub dt @tick lastUiTick
-jump L_keep_refill lessThan dt 14
+jump L_done lessThan dt 14
 sensor sx owner @shootX
 sensor sy owner @shootY
 op sub dy sy uiY
 op abs dy dy 0
-jump L_keep_refill greaterThan dy 2.4
+jump L_done greaterThan dy 2.4
+
+# [清舱]
+op sub dx sx bxClear
+op abs dx dx 0
+jump L_clear_bay lessThanEq dx 4
 
 # [切换核心]
 op sub dx sx bxCore
 op abs dx dx 0
-jump L_tb_fill greaterThan dx 5.0
+jump L_tb_unit greaterThan dx 5.0
 set lastUiTick @tick
 op add tier tier 1
 op mod tier tier 4
 L_tb_set_tier:
+write 2 cell1 11
 jump L_tb_c_done equal tier 3
 op add wx0 cx -1
 op add wx1 cx 2
@@ -569,89 +522,63 @@ jump L_uw_y always 0 0
 L_tb_c_done:
 setblock block @air cx cy @derelict 0
 effect placeBlock bxCore uiY 1.4 %8abcd1
-jump L_keep_refill always 0 0
-
-# [满仓/清库]
-L_tb_fill:
-op sub dx sx bxFill
-op abs dx dx 0
-jump L_tb_keep greaterThan dx 5.0
-set lastUiTick @tick
-getblock building cb cx cy
-jump L_keep_refill strictEqual cb null
-sensor tot cb @totalItems
-set amt 999999
-jump L_fi_go lessThan tot 2000
-set amt 0
-L_fi_go:
-set ii 0
-L_fi_l:
-lookup item it ii
-jump L_fi_done strictEqual it null
-setprop it cb amt
-op add ii ii 1
-jump L_fi_l always 0 0
-L_fi_done:
-effect placeBlock bxFill uiY 1.4 %ffd37f
-jump L_keep_refill always 0 0
-
-# [持续满仓]
-L_tb_keep:
-op sub dx sx bxKeep
-op abs dx dx 0
-jump L_tb_unit greaterThan dx 5.0
-set lastUiTick @tick
-op xor keepFull keepFull 1
-effect placeBlock bxKeep uiY 1.4 %60dc8c
-jump L_keep_refill always 0 0
+jump L_done always 0 0
 
 # [清单位]
 L_tb_unit:
 op sub dx sx bxUnit
 op abs dx dx 0
-jump L_keep_refill greaterThan dx 4.5
+jump L_done greaterThan dx 4.5
 set lastUiTick @tick
+set cue bxUnit
+L_clear_units:
 fetch unitCount uc bayTeam 0 0
-set ui 0
+op sub ui uc 1
 L_ku_l:
-jump L_ku_done greaterThanEq ui uc
+jump L_ku_done lessThan ui 0
 fetch unit cu bayTeam ui 0
 jump L_ku_n strictEqual cu null
 sensor ct cu @controlled
 jump L_ku_n equal ct 2
-setprop @health cu 0
+op add qRet @counter 1
+jump L_queue always 0 0
 L_ku_n:
-op add ui ui 1
+op sub ui ui 1
 jump L_ku_l always 0 0
 L_ku_done:
-effect breakBlock bxUnit uiY 1.5 %f25555
+effect breakBlock cue uiY 1.5 %f25555
+jump L_done always 0 0
 
-# --- SERVER: 10. Auto-Refill when keepFull == 1 ---
-L_keep_refill:
-jump L_sync_srv equal keepFull 0
-jump L_sync_srv lessThan @tick nextRefill
-op add nextRefill @tick 30
-getblock building cb cx cy
-jump L_sync_srv strictEqual cb null
-set ii 0
-L_kr_l:
-lookup item it ii
-jump L_sync_srv strictEqual it null
-setprop it cb 999999
-op add ii ii 1
-jump L_kr_l always 0 0
-
-# --- SERVER: 11. Periodic Sync ---
-L_sync_srv:
+L_done:
+read keepFull cell1 12
 op add syncTick syncTick 1
-jump L_client_render lessThan syncTick 20
+jump L_now notEqual keepFull prevKeepFull
+jump L_now notEqual curName lastOwnerName
+jump L_client_render lessThan syncTick 30
+L_now:
 set syncTick 0
 sync curName
 sync keepFull
 sync lastTint
-
-# ================= CLIENT + SERVER RENDER =================
 L_client_render:
+# Predict against the local roster without waiting for a marker, sync or RPC.
+# The host still arbitrates simultaneous claims and alone changes teams.
+jump L_client_labels notEqual @client 1
+set pu @clientUnit
+jump L_client_labels strictEqual pu null
+sensor px pu @x
+jump L_client_labels lessThan px x0
+jump L_client_labels greaterThan px x1
+sensor py pu @y
+jump L_client_labels lessThan py y0
+jump L_client_labels greaterThan py y1
+sensor pt pu @team
+jump L_client_labels equal pt bayTeamObj
+sensor dead pu @dead
+jump L_client_labels equal dead 1
+fetch playerCount occupied bayTeam 0 0
+jump L_push_ok greaterThan occupied 0
+L_client_labels:
 setmarker color idQuad lastTint 0 0
 
 jump L_chk_kp strictEqual curName lastOwnerName
@@ -669,7 +596,7 @@ L_chk_kp:
 jump L_sleep equal keepFull prevKeepFull
 set prevKeepFull keepFull
 jump L_kp_on equal keepFull 1
-print "[gray]持续满仓:关"
+print "[#afbed2]持续满仓:关"
 jump L_kp_f always 0 0
 L_kp_on:
 print "[#60dc8c]持续满仓:开"
@@ -679,3 +606,5 @@ setmarker flushText idBtnKeep 0 0 0
 L_sleep:
 wait 0
 jump L_poll always 0 0
+
+__QUEUE__

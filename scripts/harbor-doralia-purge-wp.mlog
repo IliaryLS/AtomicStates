@@ -3,7 +3,8 @@
 #   cell1: Shared ecoCell at (3,2)
 #          slot 0 = ecoOn (ecology gate)
 #          slot 1 = purgeSeq (monotonic trigger incremented by HUB [清多诺矿] button)
-#          slots 2..5 = busy0..busy3 (1 while band is purging, 0 when idle)
+#          slots 2..5 = busy0..busy3 (armed by the hub, cleared here)
+#          slot 6 = ecology still finishing the last pass
 # Placeholders: __Y0__, __Y1__, __BUSY_SLOT__, __KILL_SEEDS__
 setrate 1000
 jump L_done equal @client 1
@@ -20,8 +21,11 @@ L_wait:
 jump L_sleep strictEqual cell1 null
 read seq cell1 1
 jump L_sleep equal seq lastSeq
+# Closing the gate prevents another pass. Wait for an already running pass
+# to leave, so it cannot plant a crystal behind this band's sweep.
+read passing cell1 6
+jump L_sleep notEqual passing 0
 set lastSeq seq
-write 1 cell1 bSlot
 
 # Sweep x=16..431, y=y0..y1 removing all 4 Doralia ore tiers + activated-doralia
 set y y0

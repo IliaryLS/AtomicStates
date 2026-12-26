@@ -1,17 +1,28 @@
-"""Compile & run HarborMapBuilder.java, then pack AtomicStatesAssets-compact.zip +
-map-local patch-harbor-sandbox-palette.json (tid=0) into both Harbor v3.0 maps (< 780 KB each).
-"""
-import os, pathlib, struct, subprocess, sys, zlib
+"""Build both Harbor maps with the seed's embedded DP and Harbor's local palette."""
+import argparse
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import zlib
 
-SCRATCH = pathlib.Path(r"C:\Users\lliary\.gemini\antigravity\brain\c1aa2172-79bb-4c48-97d3-99b3874fd73c\scratch")
-REPO = pathlib.Path(r"D:\Develop\AtomicStates")
-WT = pathlib.Path(__file__).resolve().parent.parent
-DIST = REPO / "dist/AtomicStates-v3.12"
-OUT_DIR = DIST / "compact-latest"
-
-JAVA = r"C:\Users\lliary\.jdks\temurin-17\jdk-17.0.21.1+2\bin\java.exe"
-JAVAC = r"C:\Users\lliary\.jdks\temurin-17\jdk-17.0.21.1+2\bin\javac.exe"
-JAR = r"D:\Develop\Ap66\build\downloads\mindustry-v160.8-client.jar"
+WT = Path(__file__).resolve().parent.parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--seed", type=Path, default=WT / "dist/AtomicStates-v3.12/compact-latest/S-原子物态-恒存城（测试）.msav")
+parser.add_argument("--output-dir", type=Path, default=WT / "dist/harbor")
+parser.add_argument("--jar", type=Path, default=os.getenv("MINDUSTRY_JAR", "D:/Develop/Ap66/build/downloads/mindustry-v160.8-client.jar"))
+parser.add_argument("--strong", action="store_true", help="use lossless zopfli compression")
+args = parser.parse_args()
+seed_map = args.seed.resolve(strict=True)
+JAR = str(args.jar.resolve(strict=True))
+OUT_DIR = args.output_dir.resolve()
+SCRATCH = OUT_DIR / ".build"
+if args.strong:
+    from zopfli.zlib import compress
+java_home = os.getenv("JAVA_HOME")
+JAVA = str(Path(java_home) / "bin/java") if java_home else "java"
+JAVAC = str(Path(java_home) / "bin/javac") if java_home else "javac"
 CLS = SCRATCH / "cls-harbor"
 CLS.mkdir(parents=True, exist_ok=True)
 
@@ -22,14 +33,13 @@ env["MINDUSTRY_DATA_DIR"] = str(SCRATCH / "mdt-data-terrain")
 print(f"Compiling HarborMapBuilder.java from {WT}...")
 subprocess.run([JAVAC, "-encoding", "UTF-8", "-cp", JAR, "-d", str(CLS), str(WT / "tools/HarborMapBuilder.java")], check=True)
 
-seed_map = OUT_DIR / "S-原子物态-恒存城（测试）.msav"
 raw_direct = SCRATCH / "C-原子物态-避风港.raw.msav"
 raw_wp = SCRATCH / "C-避风港-世处替换版.raw.msav"
 
 # 2. Run HarborMapBuilder
 print("Running HarborMapBuilder.java...")
 res = subprocess.run(
-    [JAVA, "-cp", f"{CLS};{JAR}", "HarborMapBuilder", str(seed_map), str(WT / "scripts"), str(raw_direct), str(raw_wp)],
+    [JAVA, "-cp", f"{CLS}{os.pathsep}{JAR}", "HarborMapBuilder", str(seed_map), str(WT / "scripts"), str(raw_direct), str(raw_wp)],
     env=env, encoding="utf-8", errors="replace", capture_output=True
 )
 print((res.stdout or "").strip())
@@ -56,8 +66,12 @@ for src_raw, out_name in [
     raw_bytes = src_raw.read_bytes()
     mraw, m_start, m_end = a._read_map(raw_bytes)
     rebuilt = mraw[:m_start] + dp_chunk + mraw[m_end:]
-    comp = zlib.compress(rebuilt, 9)
+    comp = compress(rebuilt, numiterations=5) if args.strong else zlib.compress(rebuilt, 9)
+    if zlib.decompress(comp) != rebuilt:
+        raise ValueError(f"Map roundtrip failed: {out_name}")
     dst = OUT_DIR / out_name
+    if dst == seed_map:
+        raise ValueError("Output would overwrite the seed")
     dst.write_bytes(comp)
     print(f"PACKED {out_name}: {len(comp):,d} B (headroom vs 800 KB: {800_000 - len(comp):+,d} B)")
     if len(comp) > LIMIT:
