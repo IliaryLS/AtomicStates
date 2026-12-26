@@ -137,6 +137,7 @@ public final class HarborCheck implements ApplicationListener {
         pvpCores(Blocks.coreFoundation);
         check(world.tile(224,224).block() == Blocks.coreNucleus && world.tile(224,224).team() == Team.sharded, "Missing hub core");
         System.out.printf("Harbor %s %s processors=%d DP tiles=%d -> %d%n", Version.buildString(), mode, processors, before, dpTiles());
+        scenery();
         Player pilot = pilot("A");
         tick(30);
         gallery(pilot);
@@ -222,6 +223,21 @@ public final class HarborCheck implements ApplicationListener {
                 check(state.markers.get(base + 10) instanceof TextureMarker logo && logo.texture.value != null,
                     "Public welcome logo missing");
             }
+            if (expected == 3) {
+                check(station == 1 && !state.markers.has(base + 64), "About page leaked into team UI or retained stock values");
+                var about = new StringBuilder();
+                for (int i = 10; i < 64; i++) {
+                    if (state.markers.get(base + i) instanceof TextMarker text) about.append(text.text);
+                }
+                for (var line : List.of("多人沙盒", "天地不测，经纬为序。时日无度，晓暮为界。",
+                    "主要作者", "贴图绘制", "地图制作", "Iliary艾铭   gpt6.3Astra",
+                    "sage   Gemini4-Neon   芥子喵   秋叶星河", "Iliary艾铭   sage   gpt6.3Astra", "1103525264")) {
+                    check(about.indexOf(line) >= 0, "Missing from About: " + line);
+                }
+            } else if (station == 1) {
+                check(!(state.markers.get(base + 22) instanceof TextMarker text && text.text.contains("1103525264")),
+                    "About contact visible on a different page");
+            }
             int slots = expected == 2 ? 25 : expected == 1 ? (station == 1 ? 12 : 8) : 0;
             for (int i = 0; i < slots; i++) {
                 check(state.markers.get(base + 64 + i) instanceof TextMarker v && !v.text.isBlank(),
@@ -300,6 +316,39 @@ public final class HarborCheck implements ApplicationListener {
         return names;
     }
 
+    private static void scenery() {
+        for (int side : new int[]{-1, 1}) for (int end : new int[]{-1, 1}) {
+            int x = 224 + side * 16, y = 224 + end * 16;
+            check(world.tile(x, y).block() == Blocks.illuminator &&
+                world.tile(224 + side * 32, 224 + end * 4).block() == Blocks.illuminator,
+                "Missing original quayside lights near " + x + "," + y);
+            for (int i = 0; i < 4; i++) {
+                var tile = world.tile(x + side * (i + 1), y - end * i);
+                check(tile.block().name.equals("dp-ruined-parapet"), "Moved parapet at " + tile);
+            }
+        }
+        for (int cross = -2; cross <= 2; cross++) {
+            for (int along = -45; along <= 45; along++) {
+                if (Math.abs(along) < 12) continue;
+                dryLane(224 + along, 224 + cross);
+                if (along >= -20 && along <= 20) dryLane(224 + cross, 224 + along);
+            }
+            for (int y = 171; y <= 203; y++) dryLane(224 + cross, y);
+        }
+        for (int left : new int[]{182, 228}) for (int bottom = 24; bottom <= 138; bottom += 38) {
+            for (int y = bottom + 1; y < bottom + 31; y++) for (int x = left + 1; x < left + 37; x++) {
+                var t = world.tile(x, y);
+                check(t.block() == Blocks.air && t.floor().name.equals("dark-panel-3"), "Archive plot intruded at " + t);
+            }
+        }
+        System.out.println("PASS five-tile entrances and eight unobstructed blueprint lots");
+    }
+
+    private static void dryLane(int x, int y) {
+        var t = world.tile(x, y);
+        check(t.block() == Blocks.air && !t.floor().isLiquid, "Blocked road at " + x + "," + y);
+    }
+
     private static void gallery(Player p) {
         var before = exhibits();
         for (int id = 7201; id <= 7246; id++) {
@@ -338,11 +387,16 @@ public final class HarborCheck implements ApplicationListener {
 
         // Exercise the public restore button with broken floors, one missing and one occupied exhibit.
         var floors = new ArrayList<Floor>();
-        for (int y = 174; y <= 244; y++) for (int x = 179; x <= 269; x++) {
+        for (int y = 174; y <= 270; y++) for (int x = 179; x <= 269; x++) {
             var t = world.tile(x, y);
             floors.add(t.floor());
             if ((x * 23 + y * 7) % 21 == 0 && t.block() == Blocks.air) t.setFloor(Blocks.sand.asFloor());
         }
+        var flowers = world.tile(185, 268);
+        var tree = world.tile(183, 237);
+        check(flowers.block().name.equals("dp-ruin-flowers") && tree.block().name.equals("dp-coastal-tree"), "Scenery missing");
+        flowers.setBlock(Blocks.air);
+        tree.setBlock(Blocks.copperWall, Team.sharded, 0);
         var missing = world.tile(264, 181);
         var blocked = world.tile(258, 181);
         var expected = missing.block();
@@ -357,14 +411,17 @@ public final class HarborCheck implements ApplicationListener {
         check(pulse(6) == serial + 1 && missing.block() == expected, "Restore failed");
         check(blocked.block() == Blocks.air && corner.block() == Blocks.copperWall, "Overwrote occupied exhibit");
         int k = 0;
-        for (int y = 174; y <= 244; y++) for (int x = 179; x <= 269; x++) {
+        for (int y = 174; y <= 270; y++) for (int x = 179; x <= 269; x++) {
             check(world.tile(x, y).floor() == floors.get(k++), "Floor mismatch at " + x + "," + y);
         }
+        check(flowers.block().name.equals("dp-ruin-flowers") && tree.block() == Blocks.copperWall, "Garden repair overwrote a player");
+        tree.setBlock(Blocks.air);
         corner.setBlock(Blocks.air);
         click(p, 236, 249);
         tick(200);
         check(pulse(6) == serial + 2 && exhibits().equals(before), "Second restore failed");
-        System.out.println("PASS 24 exhibits, 46 signs, protected wings, aisle and 6461 floor cells");
+        check(tree.block().name.equals("dp-coastal-tree"), "Tree not restored");
+        System.out.println("PASS 24 exhibits, 46 signs, protected wings, gardens, aisle and 8827 floor cells");
     }
 
     private static void health(String stage) {
@@ -396,6 +453,12 @@ public final class HarborCheck implements ApplicationListener {
         var core = Team.sharded.core();
         defaults();
         hub.page(0);
+        hub.press(p, 18.75f, 9);
+        hub.page(3);
+        hub.press(p, -23, 6);
+        hub.keyboard(false);
+        hub.press(p, -18.75f, 9);
+        hub.page(0);
         click(p, 208, 249);
         check(cell(3, 2, 0) == 1 && cell(1, 11, 22) == 1, "Ecology toggle did not reach gate");
         click(p, 208, 249);
@@ -403,7 +466,7 @@ public final class HarborCheck implements ApplicationListener {
         int serial = cell(3, 2, 1);
         click(p, 217.5f, 249);
         check(cell(3, 2, 1) == serial + 1 && cell(1, 11, 23) == 1, "Ore purge did not start");
-        hub.press(p, 0, 9);
+        hub.press(p, -6.25f, 9);
         hub.page(1);
         hub.field(p, 0);
         hub.keys(other, "8="); // Another pilot cannot type or submit the current entry.
@@ -432,7 +495,7 @@ public final class HarborCheck implements ApplicationListener {
         defaults();
         check(state.rules.solarMultiplier == 1 && state.rules.dragMultiplier == 1 && state.rules.unitCap == 64
             && !state.rules.lighting, "Global reset failed");
-        hub.press(p, 16, 9);
+        hub.press(p, 6.25f, 9);
         hub.page(2);
         hub.item(p, 0);
         hub.keys(p, "123=");
@@ -441,13 +504,21 @@ public final class HarborCheck implements ApplicationListener {
         check(core.items.get(Items.copper) == 0, "Public stock quick clear failed");
         hub.press(p, -23, 6);
         check(core.items.get(Items.copper) == core.storageCapacity, "Public stock quick fill failed");
+        hub.press(p, 18.75f, 9);
+        hub.page(3);
         aim(other, 225, 219, false, 1);
-        aim(p, 224, 224, false, 960);
+        aim(p, 224, 224, false, 860);
+        hub.page(3);
+        aim(p, 224, 224, false, 100);
+        hub.page(0);
+        hub.press(other, 6.25f, 9);
+        hub.page(2);
+        aim(other, 224, 224, false, 960);
         hub.page(0);
         hub.press(p, -23, 6);
         check(core.items.get(Items.copper) == core.storageCapacity, "Public panel did not time out");
         check(cell(1, 11, 23) == 0, "Ore purge did not finish");
-        System.out.println("PASS public keypad, entry lock, global controls, inventory and timeout");
+        System.out.println("PASS four hub tabs, credits, public keypad, entry lock, global controls, inventory and timeout");
     }
 
     private static void debug(Player p, Team team, Panel panel) {
@@ -892,7 +963,20 @@ public final class HarborCheck implements ApplicationListener {
         tick(210);
         check(Team.crux.core() == replacement && Team.get(5).core() == later
             && later.items.total() == 225000, "Chain of inventory explosions");
-        System.out.println("PASS simultaneous full-stock PvP explosions, staggered respawns and refill");
+        // A premature bulk-load request must not cancel the queued automatic fill.
+        move(pilot, 26, 363);
+        var panel = new Panel(55.5f, 409, 2);
+        click(pilot, 79, 429.5f);
+        panel.page(1);
+        replacement.kill();
+        tick(68);
+        var retry = Team.crux.core();
+        check(retry != null && retry.items.total() == 0 && !pilot.dead(), "Bulk retry setup");
+        panel.press(pilot, -18, -9);
+        check(retry.items.total() == 0, "Manual fill bypassed the safety window");
+        tick(55);
+        check(retry == Team.crux.core() && retry.items.total() == 225000, "Early manual click cancelled automatic fill");
+        System.out.println("PASS simultaneous full-stock PvP explosions, staggered respawns and premature manual fill");
     }
 
     private static void workshop(Player p) {

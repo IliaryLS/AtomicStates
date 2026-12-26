@@ -188,8 +188,17 @@ op sub idle @tick lastUse
 jump L_refill lessThan idle 900
 jump L_close always 0 0
 L_header:
+# Four tabs in the public hub, three tabs (including close) in the team panels.
+jump L_team_tabs equal home 0
+jump L_close lessThan dx -12.5
+jump L_open lessThan dx 0
+jump L_stock_tab lessThan dx 12.5
+set page 3
+jump L_changed always 0 0
+L_team_tabs:
 jump L_close lessThan dx -8
 jump L_open lessThan dx 8
+L_stock_tab:
 set page 2
 jump L_changed always 0 0
 L_toggle:
@@ -360,7 +369,7 @@ set amount 999999
 jump L_bulk_start equal total 0
 set amount 0
 L_bulk_start:
-set keep 0
+# L_manual turns off automatic supply only after a successful inventory change.
 set mode 2
 set itemIndex 0
 L_item:

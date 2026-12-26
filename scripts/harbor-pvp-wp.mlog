@@ -432,7 +432,6 @@ getblock building cb cx cy
 read rebuildAt panel 13
 jump L_present equal rebuildAt 0
 jump L_rf_n lessThan @tick rebuildAt
-write 0 panel 13
 jump L_rebuild always 0 0
 L_present:
 jump L_lost strictEqual cb null
@@ -505,6 +504,11 @@ L_place:
 setblock block cBlk cx cy side 0
 getblock building cb cx cy
 jump L_rf_n strictEqual cb null
+# The second window starts when the replacement actually exists.
+jump L_repair equal rebuildAt 0
+op add stockAt @tick 60
+write stockAt panel 14
+write 0 panel 13
 L_repair:
 sensor hp cb @maxHealth
 setprop @health cb hp

@@ -157,11 +157,19 @@ set dy -9
 set shade %212b3cff
 op add back @counter 1
 jump L_quad always 0 0
-op mul dx page 16
-op sub dx dx 16
+# The public console has a fourth tab. Team panels retain their old hit boxes.
+set firstTab -16
+set pitch 16
+jump L_tabs equal home 0
+set firstTab -18.75
+set pitch 12.5
+L_tabs:
+op mul dx page pitch
+op add dx dx firstTab
 set dy 9
 set h 1.7
-set w 7.8
+op mul w pitch 0.5
+op sub w w 0.2
 set layer 82.4
 set shade %335670ff
 op add back @counter 1
@@ -173,31 +181,38 @@ op add back @counter 1
 jump L_quad always 0 0
 set size 1.4
 set dy 9
-set dx -16
+set dx firstTab
 set title "[#8abcd1]  收起面板"
 jump L_tab equal home 0
 set title "[#bde8ff]  欢迎"
 L_tab:
 op add back @counter 1
 jump L_text always 0 0
-set dx 0
+op add dx dx pitch
 set title "[#ffd37f]  规则"
 jump L_rule_title equal home 0
 set title "[#ffd37f]  黄队与公共规则"
 L_rule_title:
 op add back @counter 1
 jump L_text always 0 0
-set dx 16
+op add dx dx pitch
 set title "[#a5e8cc]  物品"
 jump L_item_title equal home 0
 set title "[#a5e8cc]  黄队物品"
 L_item_title:
 op add back @counter 1
 jump L_text always 0 0
+jump L_content equal home 0
+op add dx dx pitch
+set title "[#ffb6c1]  关于"
+op add back @counter 1
+jump L_text always 0 0
+L_content:
 # Content is kept below +90. Footer starts at +100.
 op add mid base 10
 jump L_rules_grid equal page 1
 jump L_stock_grid equal page 2
+jump L_about equal page 3
 
 # Visitor page. Texture markers use in-game regions from the map and vanilla atlas.
 set dx -17
@@ -224,6 +239,81 @@ jump L_text always 0 0
 set dy -4.7
 set size 1.2
 set title "[#c3cedc]  沿南桥参观 DP 展廊   ·   继续向南存放蓝图"
+op add back @counter 1
+jump L_text always 0 0
+jump L_footer always 0 0
+
+# Public hub only. No inventory slot, keypad or additional synchronized state.
+L_about:
+set dx -16.8
+set dy 1.8
+set size 6.6
+set art @dp-AtomicStates
+op add back @counter 1
+jump L_texture always 0 0
+set dy -2.9
+set title "[#8abcd1]原子[#ffb6c1]物态"
+set size 1.85
+op add back @counter 1
+jump L_text always 0 0
+set dy -5.1
+set title "[lightgray]避风港"
+set size 1.38
+op add back @counter 1
+jump L_text always 0 0
+
+set dx -9.5
+set dy 0
+set w 0.08
+set h 5.9
+set shade %314457ff
+set layer 82.2
+op add back @counter 1
+jump L_quad always 0 0
+set dx 7.5
+set dy 5.45
+set size 1.42
+set title "[white]《原子物态》的多人沙盒"
+op add back @counter 1
+jump L_text always 0 0
+set dy 3.35
+set size 1.25
+set title "[#c3cedc]天地不测，经纬为序。时日无度，晓暮为界。"
+op add back @counter 1
+jump L_text always 0 0
+
+set size 1.16
+set dx -3
+set dy 0.85
+set title "[#8abcd1]主要作者"
+op add back @counter 1
+jump L_text always 0 0
+set dy -1.1
+set title "[#8abcd1]贴图绘制"
+op add back @counter 1
+jump L_text always 0 0
+set dy -3.05
+set title "[#8abcd1]地图制作"
+op add back @counter 1
+jump L_text always 0 0
+set dx 11.25
+set dy 0.85
+set size 1.25
+set title "[white]Iliary艾铭   gpt6.3Astra"
+op add back @counter 1
+jump L_text always 0 0
+set dy -1.1
+set title "[white]sage   Gemini4-Neon   芥子喵   秋叶星河"
+op add back @counter 1
+jump L_text always 0 0
+set dy -3.05
+set title "[white]Iliary艾铭   sage   gpt6.3Astra"
+op add back @counter 1
+jump L_text always 0 0
+set dx 7.5
+set dy -5.6
+set size 1.45
+set title "[#ffd37f]  QQ 群   [white]1103525264"
 op add back @counter 1
 jump L_text always 0 0
 jump L_footer always 0 0
@@ -415,6 +505,7 @@ op add back @counter 1
 jump L_text always 0 0
 
 L_values:
+jump L_wait equal page 3
 jump L_wait equal page 0
 jump L_counts equal page 2
 op add mid base 64

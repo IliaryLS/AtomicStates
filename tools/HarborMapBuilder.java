@@ -444,9 +444,9 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("L_wait:\n");
         sb.append("jump L_wait_slp strictEqual cell1 null\n");
         // The public restore pulse is independent of simultaneous eraser requests.
-        if (minY <= 244 && maxY >= 174) {
+        if (minY <= 270 && maxY >= 174) {
             sb.append("read serial cell1 6\njump L_erase equal serial lastRestore\nset lastRestore serial\n");
-            sb.append("set rx0 179\nset rx1 269\nset ry0 174\nset ry1 244\njump L_scan always 0 0\nL_erase:\n");
+            sb.append("set rx0 179\nset rx1 269\nset ry0 174\nset ry1 270\njump L_scan always 0 0\nL_erase:\n");
         }
         sb.append("read seq cell1 0\n");
         sb.append("jump L_wait_slp equal seq lastSeq\n");
@@ -563,12 +563,217 @@ public class HarborMapBuilder extends ClientLauncher {
             "cutstream 切流 用高压射流贯穿一线敌人", "wasteland 荒原 散射弹簇，压制密集的敌群", "sundial 日晷 引导天基打击，优先锁定重甲单位")
     };
 
+    // A broken shelf of rock or silt. The outer two bands follow the old tide line.
+    // Clip to the bank so the five playable bridge tiles and the gallery never get wet.
+    static void shoal(int cx, int cy, int rx, int ry, int seed, boolean sand) {
+        for (int y = Math.max(205, cy - ry); y <= Math.min(243, cy + ry); y++) {
+            for (int x = Math.max(180, cx - rx); x <= Math.min(268, cx + rx); x++) {
+                if (Math.abs(y - 224) <= 3 || Math.abs(x - 224) <= 17) continue;
+                double rough = smoothNoise(x * .33, y * .33, seed);
+                double d = Math.hypot((x - cx) / (double)rx, (y - cy) / (double)ry) + .38 * (rough - .44);
+                // Join the outer garden to land, even where two lobes overlap.
+                int margin = Math.min(Math.min(x - 180, 268 - x), Math.min(y - 205, 243 - y));
+                if (margin < 3) d -= (3 - margin) * .12;
+                if (d > 1) continue;
+                Floor existing = world.tile(x, y).floor();
+                if (d > .53 && (existing == Blocks.grass || existing == Blocks.basalt ||
+                    existing == Blocks.sand || existing == fl("dp-overgrown-plaza"))) continue;
+                String floor = d > .84 ? "shallow-water" : d > .65 ? (sand ? "sand-water" : "darksand-water")
+                    : d > .53 ? (sand ? "sand-floor" : "basalt") : d > .36 ? "dp-overgrown-plaza"
+                    : rough < .32 ? "dp-weathered-paving" : "grass";
+                if (margin == 0 && d > .4) floor = rough < .44 ? "dp-overgrown-plaza" : "dp-weathered-paving";
+                world.tile(x, y).setFloor(fl(floor));
+            }
+        }
+    }
+
+    static void scatter(String block, int... xy) {
+        Block prop = blk(block);
+        for (int i = 0; i < xy.length; i += 2) {
+            Tile t = world.tile(xy[i], xy[i + 1]);
+            if (t.block() != Blocks.air) throw new IllegalStateException("Occupied scenery tile " + t);
+            if (t.floor().isLiquid) t.setFloor(fl("dp-overgrown-plaza"));
+            t.setBlock(prop, Team.derelict, 0);
+        }
+    }
+
+    static void tidalQuays() {
+        Floor pier = fl("dp-weathered-deck"), stone = fl("dp-weathered-paving");
+        Floor wet = fl("dp-submerged-tile"), step = fl("metal-floor-4");
+        Floor growth = fl("dp-overgrown-plaza"), grass = fl("grass");
+
+        // Northwest. Parallel loading strips fade out below the waterline.
+        shoal(184, 237, 10, 8, 73, false);
+        shoal(190, 241, 8, 5, 74, false);
+        shoal(199, 235, 6, 4, 75, false);
+        setFloorRect(186, 228, 193, 235, pier);
+        setFloorRect(187, 229, 192, 234, stone);
+        for (int x : new int[]{187, 191}) {
+            setFloorRect(x, 228, x, 234, step);
+            setFloorRect(x, 235, x, x == 187 ? 239 : 237, wet);
+        }
+        setFloorRect(193, 233, 197, 234, wet);
+        setFloorRect(193, 233, 194, 234, pier);
+        setFloorRect(186, 233, 189, 235, growth);
+        setFloorRect(189, 234, 190, 236, grass);
+        scatter("dp-coastal-tree", 183,237, 186,241, 188,234, 198,235, 194,242);
+        scatter("dp-blossom-tree", 185,238, 190,235);
+        scatter("dp-wild-tuft", 184,235, 189,241, 191,240, 193,233, 200,236, 192,230);
+        scatter("dp-ruin-flowers", 182,236, 184,239, 188,241, 189,233, 193,241, 199,234);
+
+        // Northeast. Salt water seeps through an old octagonal foundation.
+        shoal(264, 238, 8, 8, 82, true);
+        shoal(263, 231, 6, 6, 83, false);
+        setFloorRect(255, 228, 257, 235, pier);
+        setFloorRect(255, 230, 257, 230, step);
+        for (int y = -5; y <= 5; y++) for (int x = -6; x <= 6; x++) {
+            int d = Math.max(Math.max(Math.abs(x) - 1, Math.abs(y)), Math.abs(x) + Math.abs(y) - 4);
+            if (d > 5) continue;
+            double n = smoothNoise(x * .32, y * .28, 44);
+            Floor f = d == 5 ? wet : d == 4 ? pier : d == 3 ? stone : wet;
+            if (x + y > -1 && d < 5) f = n > .65 ? stone : n > .46 ? growth : grass;
+            if (x < -2 && y <= 0 && n < .54) f = wet;
+            world.tile(257 + x, 236 + y).setFloor(f);
+        }
+        setFloorRect(249, 231, 253, 231, wet);
+        setFloorRect(252, 232, 253, 232, wet);
+        scatter("dp-blossom-tree", 265,239, 257,238);
+        scatter("dp-coastal-tree", 263,237, 264,231, 259,236, 255,239, 262,230);
+        scatter("dp-ruin-flowers", 264,238, 263,240, 262,231, 256,237, 258,239, 260,235);
+        scatter("dp-wild-tuft", 265,236, 263,230, 254,238, 258,236, 260,233, 253,233);
+
+        // Southwest. The outer wall has fallen below the reed bed.
+        shoal(186, 210, 12, 7, 40, false);
+        shoal(184, 216, 7, 6, 41, true);
+        shoal(195, 207, 9, 5, 47, true);
+        shoal(194, 216, 7, 3, 49, false);
+        setFloorRect(190, 213, 192, 220, wet);
+        setFloorRect(190, 217, 192, 220, pier);
+        setFloorRect(192, 218, 194, 219, growth);
+        for (int i = 0; i <= 6; i++) {
+            int x = 194 + i, y = 208 + i;
+            setFloorRect(x, y, x + 1, y, i == 3 || i >= 5 ? wet : pier);
+        }
+        scatter("dp-coastal-tree", 184,209, 186,211, 183,217, 196,206, 188,211, 194,216, 194,209);
+        scatter("dp-blossom-tree", 184,212, 188,208, 192,217);
+        scatter("dp-wild-tuft", 187,210, 185,208, 182,216, 184,218, 194,206, 195,217, 194,208, 197,211);
+        scatter("dp-ruin-flowers", 185,210, 185,212, 183,215, 189,207, 193,207, 193,216, 196,215, 196,209);
+
+        // Southeast. Shallow sand partially covers the submerged foundations.
+        shoal(262, 209, 10, 7, 154, true);
+        shoal(256, 208, 12, 5, 153, true);
+        shoal(265, 215, 5, 6, 155, false);
+        shoal(249, 212, 7, 5, 152, true);
+        for (int x = 249; x < 266; x++) {
+            int y = 208 + Math.max(0, x - 257);
+            if (x % 6 < 4) setFloorRect(x, y, x, y + 1, wet);
+        }
+        setFloorRect(255, 217, 257, 220, pier);
+        setFloorRect(255, 216, 257, 216, wet);
+        setFloorRect(255, 218, 257, 218, step);
+        setFloorRect(257, 217, 260, 217, wet);
+        scatter("dp-coastal-tree", 264,209, 261,207, 248,212, 265,215, 253,207);
+        scatter("dp-blossom-tree", 250,211, 262,211);
+        scatter("dp-wild-tuft", 262,208, 258,207, 266,215, 247,211, 250,213, 254,206);
+        scatter("dp-ruin-flowers", 263,208, 260,206, 249,212, 255,207, 264,214);
+    }
+
+    // Rainwater basins flank the console. A clipped rim and broken cross wall
+    // distinguish the surviving intake from the abandoned settling pool.
+    static void rainCourts() {
+        Floor deck = fl("dp-weathered-deck"), paving = fl("dp-weathered-paving");
+        Floor broken = fl("dp-overgrown-plaza"), grass = fl("grass");
+        Floor wet = fl("dp-submerged-tile"), shallow = fl("shallow-water"), silt = fl("darksand-water");
+        for (int side : new int[]{-1, 1}) {
+            int cx = 224 + side * 38;
+            for (int x = -6; x <= 6; x++) for (int y = -12; y <= 12; y++) {
+                int X = cx + x * side, Y = 258 + y;
+                int d = Math.max(Math.max(Math.abs(x), Math.abs(y) - 6), Math.abs(x) + Math.abs(y) - 9);
+                if (d > 6) continue;
+                double n = smoothNoise(.29 * X, .24 * Y, 33);
+                double reach = Math.abs(x + 1.7 * Math.sin(.4 * y + side)) + 3.5 * n;
+                Floor floor = d == 6 ? deck : d == 5 ? (n > .48 ? broken : paving) :
+                    reach > 5.4 ? broken : reach > 4 || y > 6 ? grass : reach > 3.1 ? silt : shallow;
+                if (d <= 5 && (y == 1 || y == 2)) floor = (side < 0 || x < 0) ? deck : wet;
+                if (d <= 4 && y <= -8) floor = n > .55 ? wet : shallow;
+                if (d <= 4 && y == 6) floor = wet;
+                world.tile(X, Y).setFloor(floor);
+            }
+        }
+        scatter("dp-coastal-tree", 182,263, 189,267, 182,254, 190,250, 259,266, 266,261, 266,249, 258,252);
+        scatter("dp-blossom-tree", 184,267, 190,255, 264,266, 266,256);
+        scatter("dp-ruin-flowers", 181,264, 185,268, 190,266, 181,255, 189,251,
+            258,265, 263,267, 259,251, 261,248, 267,259);
+        scatter("dp-wild-tuft", 181,253, 189,256, 183,249, 188,268, 257,263, 266,257, 267,251);
+        scatter("dp-wild-tuft", 181,260, 183,260, 190,259, 259,260, 265,260);
+    }
+
+    // Narrow planting strips between archive rows. Leave all eight 38x32 lots
+    // untouched, with a continuous aisle along the centre of each cross street.
+    static void archiveGardens() {
+        Floor paving = fl("dp-weathered-paving"), deck = fl("dp-weathered-deck");
+        Floor grass = fl("grass"), broken = fl("dp-overgrown-plaza");
+        for (int side : new int[]{-1, 1}) {
+            int a = side < 0 ? 182 : 265;
+            for (int row = 0; row <= 3; row++) {
+                int top = 55 + row * 38;
+                int start = a - side * (3 + ((row + side + 2) % 3) * 4);
+                for (int k = 0; k <= 33; k++) {
+                    int x = a - k * side;
+                    int outer = Math.abs(x - start);
+                    for (int i = 1; i <= 5; i++) {
+                        boolean planted = outer <= 8 && (i == 1 || i == 5);
+                        Floor f = planted ? (hash2(x, top + i, 7) < .42 ? broken : grass) :
+                            i == 1 || i == 5 ? deck : paving;
+                        world.tile(x, top + i).setFloor(f);
+                    }
+                }
+                int y = (row + side + 1) % 2 == 0 ? top + 1 : top + 5;
+                scatter(row % 2 == 0 ? "dp-coastal-tree" : "dp-blossom-tree", start, y);
+                scatter("dp-ruin-flowers", start - 2 * side, y, start - 6 * side, top + 6 - (y - top));
+                scatter("dp-wild-tuft", start + 2 * side, top + 1);
+                scatter("dp-coastal-tree", start - 4 * side, y);
+                scatter("dp-ruin-flowers", start - 3 * side, y);
+                scatter("dp-wild-tuft", start - 5 * side, y);
+            }
+        }
+    }
+
+    // Remains of the heat station's seawater feed. Keep the hot spring, ore pads,
+    // reset switch, isolation moat and all working space inside the lab unchanged.
+    static void northAqueduct() {
+        Floor wet = fl("dp-submerged-tile"), deck = fl("dp-weathered-deck");
+        Floor paving = fl("dp-weathered-paving"), grass = fl("grass"), broken = fl("dp-overgrown-plaza");
+        for (int side : new int[]{-1, 1}) {
+            for (int n = 7; n <= 40; n++) {
+                int x = 224 + side * n;
+                for (int y = 350; y <= 362; y++) {
+                    int d = Math.abs(y - 356);
+                    double v = smoothNoise(x * .18, y * .31, 12);
+                    if (d + Math.max(0, Math.abs(n - 23) - 12) > 6) continue;
+                    Floor f = d >= 5 ? (v > .6 ? broken : paving) :
+                        d == 4 ? deck : d == 3 ? (v < .4 ? broken : grass) :
+                        v < .25 ? wet : v < .58 ? fl("shallow-water") : fl("darksand-water");
+                    if (n <= 10 || n >= 37) f = v > .5 ? broken : grass;
+                    if (n == 13 || n == 14 || n == 29) f = d >= 4 || d <= 1 && n == 29 ? wet : deck;
+                    world.tile(x, y).setFloor(f);
+                }
+            }
+        }
+        scatter("dp-wild-tuft", 194,360, 198,360, 197,352, 238,352, 252,360, 255,360);
+        scatter("dp-coastal-tree", 186,355, 192,353, 206,359, 215,356, 233,357, 249,353, 262,355);
+        scatter("dp-blossom-tree", 188,358, 201,353, 214,358, 241,359, 257,353);
+        scatter("dp-wild-tuft", 187,353, 203,359, 213,357, 232,354, 250,359, 261,357);
+        scatter("dp-ruin-flowers", 187,357, 196,353, 205,359, 216,357, 234,357, 247,353, 260,354);
+    }
+
     // Draw a sheltered basin around an octagonal stone island. The dry spokes stay five tiles wide.
     static void centralBasin(List<LogicLink> lights) {
         Floor sea = fl("deep-water"), wake = fl("shallow-water"), quay = fl("dp-submerged-tile");
         Floor pier = fl("dp-weathered-deck"), stone = fl("dp-weathered-paving"), border = fl("metal-tiles-1");
         Floor road = fl("metal-floor-2"), dark = fl("metal-tiles-9"), inset = fl("metal-tiles-13");
         Floor trim = fl("metal-tiles-7"), grass = fl("grass"), step = fl("metal-floor-4");
+        Floor growth = fl("dp-overgrown-plaza");
         for (int dx = -45; dx <= 45; dx++) {
             for (int dy = -20; dy <= 20; dy++) {
                 int x = 224 + dx, y = 224 + dy, u = Math.abs(dx), v = Math.abs(dy);
@@ -585,46 +790,44 @@ public class HarborMapBuilder extends ClientLauncher {
                     f = b == 3 ? border : (a >= 17 && a <= 41) ? pier : road;
                     if (b <= 2 && a > 16 && a % 6 == 0) f = step;
                 }
+                // Vegetation follows seams and the outer lip. Keep the central five tiles dry.
+                double cover = smoothNoise(x * .21, y * .24, 96);
+                if (b >= 4 && d >= 12 && d <= 16 && cover > .54) {
+                    f = cover > .72 ? grass : growth;
+                }
+                if (b == 3 && a > 16 && cover > .70) f = growth;
                 if (a <= 6 && u + v <= 9) f = (a == 6 || u + v == 9) ? trim : inset;
                 if (a == 4 && u + v <= 6) f = road;
                 world.tile(x, y).setFloor(f);
             }
         }
-        // Four garden quays, paired beacons and piles on each side of the fairway.
+        tidalQuays();
+        scatter("dp-wild-tuft", 210,230, 217,210, 231,238, 238,218);
+        scatter("dp-ruin-flowers", 211,217, 230,211, 217,237, 238,230);
+        // Keep the original parapets and all eight lamps on their existing tiles.
         for (int side : new int[]{-1, 1}) {
             for (int end : new int[]{-1, 1}) {
-                int cx = 224 + side * 32, cy = 224 + end * 13;
-                for (int dx = -7; dx <= 7; dx++) {
-                    for (int dy = -6; dy <= 6; dy++) {
-                        int r = Math.max(Math.abs(dx), Math.abs(dy) + 1);
-                        r = Math.max(r, Math.abs(dx) + Math.abs(dy) - 3);
-                        if (r > 7) continue;
-                        Floor f = r == 7 ? quay : r == 6 ? pier : r == 5 ? stone :
-                            hash2(cx + dx, cy + dy, 39) < 0.3 ? fl("dp-overgrown-plaza") : grass;
-                        world.tile(cx + dx, cy + dy).setFloor(f);
-                    }
-                }
-                for (int i = 4; i <= 10; i++) {
-                    int row = 224 + end * i;
-                    setFloorRect(cx - 1, row, cx + 1, row, i == 6 ? step : pier);
-                }
-                world.tile(cx - side, cy).setBlock(blk(end == side ? "dp-blossom-tree" : "dp-coastal-tree"));
-                world.tile(cx + 2 * side, cy + end).setBlock(blk("dp-wild-tuft"));
-                world.tile(cx, cy - 2 * end).setBlock(blk("dp-ruin-flowers"));
-                for (int i = 0; i < 4; i++) {
-                    int x = 224 + side * (17 + i), y = 224 + end * (16 - i);
-                    world.tile(x, y).setFloor(pier);
-                    world.tile(x, y - end).setFloor(pier);
-                    world.tile(x, y).setBlock(blk("dp-ruined-parapet"));
-                }
                 int bx = 224 + 16 * side, by = 224 + 16 * end;
+                for (int i = 0; i < 6; i++) {
+                    int x = bx + side * (i + 1), y = by - end * i;
+                    world.tile(x, y).setFloor(i < 4 ? pier : quay);
+                    world.tile(x, y - end).setFloor(i < 4 ? pier : quay);
+                    if (i < 4) world.tile(x, y).setBlock(blk("dp-ruined-parapet"));
+                }
                 setFloorRect(bx - 1, by - 1, bx + 1, by + 1, trim);
                 addSceneLight(lights, bx, by);
-                addSceneLight(lights, cx, 224 + end * 4);
+                addSceneLight(lights, 224 + side * 32, 224 + end * 4);
                 int tx = 224 + side * 10, ty = 224 + end * 10;
-                setFloorRect(tx - 1, ty - 1, tx + 1, ty + 1, grass);
-                world.tile(tx, ty).setBlock(blk(end == side ? "dp-blossom-tree" : "dp-coastal-tree"));
-                world.tile(tx - side, ty).setBlock(blk("dp-ruin-flowers"));
+                for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 2; dy++) {
+                    if (Math.abs(dx) + Math.abs(dy) > 3 || dx + dy < -2) continue;
+                    Floor f = dx + dy >= 3 ? pier : hash2(tx + dx, ty + dy, 93) < .35 ?
+                        fl("dp-overgrown-plaza") : grass;
+                    world.tile(tx + dx * side, ty + dy * end).setFloor(f);
+                }
+                scatter(end == side ? "dp-blossom-tree" : "dp-coastal-tree", tx, ty);
+                scatter("dp-ruin-flowers", tx - side, ty, tx + 2 * side, ty + end);
+                scatter("dp-wild-tuft", tx + side, ty - 2 * end);
+                if (side == end) scatter("dp-coastal-tree", tx + 2 * side, ty - end);
             }
         }
     }
@@ -1025,6 +1228,8 @@ public class HarborMapBuilder extends ClientLauncher {
         // 8. The console sits north of the central harbor.
         List<LogicLink> sceneLightLinks = new ArrayList<>();
         addSceneLight(sceneLightLinks, 198, 266); // Master color must be illuminator1.
+        northAqueduct();
+        rainCourts();
         centralBasin(sceneLightLinks);
         world.tile(224, 224).setBlock(Blocks.coreNucleus, Team.sharded, 0);
         world.tile(224, 232).setBlock(signAS, Team.sharded, 0);
@@ -1093,6 +1298,7 @@ public class HarborMapBuilder extends ClientLauncher {
                 world.tile(gx1, gy1).setFloor(metal12);
             }
         }
+        archiveGardens();
         addSceneLight(sceneLightLinks, 220, 38);
         addSceneLight(sceneLightLinks, 227, 76);
         addSceneLight(sceneLightLinks, 220, 114);
