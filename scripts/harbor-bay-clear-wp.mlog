@@ -9,9 +9,6 @@
 # Shared cleanup also removes non-player units inside the selected area.
 # DrawLayers: red quad=81, red borders=84, countdown text & cursor tooltip=87 (ALL below units/effects!).
 setrate 1000
-# cell1 (13,11): exclusive 32-entry lane for delayed unit removal.
-set qBase 256
-set qNext 0
 
 # Boot switch init runs on BOTH Server & Client (so clients never stay stuck ON!)
 set initIdx 0
@@ -27,6 +24,7 @@ jump L_init always 0 0
 L_mk_init:
 # Reusable warning overlay markers (hidden at -100, -100)
 makemarker quad 6001 0 0 true
+setmarker minimap 6001 1 0 0
 setmarker posi 6001 0 -100 -100
 setmarker posi 6001 1 -100 -100
 setmarker posi 6001 2 -100 -100
@@ -35,6 +33,7 @@ setmarker color 6001 %f2303050 0 0
 setmarker drawLayer 6001 81 0 0
 
 makemarker line 6002 0 0 true
+setmarker minimap 6002 1 0 0
 setmarker posi 6002 0 -100 -100
 setmarker posi 6002 1 -100 -100
 setmarker color 6002 %ff3030ee 0 0
@@ -43,6 +42,7 @@ setmarker outline 6002 0 0 0
 setmarker drawLayer 6002 84 0 0
 
 makemarker line 6003 0 0 true
+setmarker minimap 6003 1 0 0
 setmarker posi 6003 0 -100 -100
 setmarker posi 6003 1 -100 -100
 setmarker color 6003 %ff3030ee 0 0
@@ -51,6 +51,7 @@ setmarker outline 6003 0 0 0
 setmarker drawLayer 6003 84 0 0
 
 makemarker line 6004 0 0 true
+setmarker minimap 6004 1 0 0
 setmarker posi 6004 0 -100 -100
 setmarker posi 6004 1 -100 -100
 setmarker color 6004 %ff3030ee 0 0
@@ -59,6 +60,7 @@ setmarker outline 6004 0 0 0
 setmarker drawLayer 6004 84 0 0
 
 makemarker line 6005 0 0 true
+setmarker minimap 6005 1 0 0
 setmarker posi 6005 0 -100 -100
 setmarker posi 6005 1 -100 -100
 setmarker color 6005 %ff3030ee 0 0
@@ -67,12 +69,14 @@ setmarker outline 6005 0 0 0
 setmarker drawLayer 6005 84 0 0
 
 makemarker text 6006 -100 -100 true
+setmarker minimap 6006 1 0 0
 print ""
 setmarker flushText 6006 0 0 0
 setmarker fontSize 6006 1.7 0 0
 setmarker drawLayer 6006 87 0 0
 
 makemarker text 6010 -100 -100 true
+setmarker minimap 6010 1 0 0
 print ""
 setmarker flushText 6010 0 0 0
 setmarker fontSize 6010 1.05 0 0
@@ -328,12 +332,15 @@ L_clear:
 # Sweep once before the long floor pass and again after factories are gone.
 set unitPass 0
 L_clear_units:
+set qCount 0
 op sub ux0 x0 0.5
 op sub uy0 y0 0.5
 op add ux1 x1 0.5
 op add uy1 y1 0.5
 set teamId 0
 L_units_team:
+set qStart @tick
+L_rescan_units_done:
 fetch unitCount ui teamId 0 0
 L_units_next:
 op sub ui ui 1
@@ -352,6 +359,13 @@ op add qRet @counter 1
 jump L_queue always 0 0
 jump L_units_next always 0 0
 L_units_done:
+# Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
+jump L_done_units_done lessThan qStart 0
+jump L_done_units_done equal qStart @tick
+set qStart -1
+wait 0
+jump L_rescan_units_done always 0 0
+L_done_units_done:
 op add teamId teamId 1
 jump L_units_team lessThanEq teamId 14
 jump L_sw_next equal unitPass 2
@@ -532,5 +546,4 @@ L_sleep:
 wait 0
 jump L_poll always 0 0
 
-# Publish a unit ref before its due tick. Fall back to immediate removal when full.
 __QUEUE__

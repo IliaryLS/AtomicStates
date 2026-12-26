@@ -32,6 +32,7 @@ set lastHud -1
 set nextStock 0
 jump L_poll equal home 1
 makemarker text button toggleX toggleY true
+setmarker minimap button 1 0 0
 setmarker fontSize button 1.1 0 0
 setmarker drawLayer button 87 0 0
 L_poll:
@@ -589,6 +590,7 @@ L_text:
 op add tx x dx
 op add ty y dy
 makemarker text mid tx ty true
+setmarker minimap mid 1 0 0
 print title
 setmarker flushText mid 0 0 0
 setmarker fontSize mid size 0 0
@@ -599,6 +601,7 @@ L_texture:
 op add tx x dx
 op add ty y dy
 makemarker texture mid tx ty true
+setmarker minimap mid 1 0 0
 setmarker texture mid 0 art 0
 setmarker textureSize mid size size 0
 setmarker drawLayer mid 86 0 0
@@ -612,6 +615,7 @@ op add r qx w
 op sub b qy h
 op add t qy h
 makemarker quad mid 0 0 true
+setmarker minimap mid 1 0 0
 setmarker posi mid 0 l b
 setmarker posi mid 1 r b
 setmarker posi mid 2 r t

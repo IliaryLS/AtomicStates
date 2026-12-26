@@ -9,6 +9,7 @@ import mindustry.content.Items;
 import mindustry.content.StatusEffects;
 import mindustry.content.UnitTypes;
 import mindustry.core.*;
+import mindustry.game.MapObjectives.ShapeMarker;
 import mindustry.game.MapObjectives.TextMarker;
 import mindustry.game.MapObjectives.TextureMarker;
 import mindustry.game.Team;
@@ -133,22 +134,27 @@ public final class HarborCheck implements ApplicationListener {
         health("saved rules");
         int before = dpTiles();
         check(mode.equals("wp") && before == 0 || mode.equals("direct") && before > 0, "Unexpected static DP tile count " + before);
+        checkHubCore();
         if (mode.equals("direct")) exhibits();
         logic.play();
         Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
         tick(240);
         health("startup");
+        checkMinimap();
+        System.out.println("PASS minimap mirrors " + state.markers.mapMarkers.size + " live UI markers");
         pvpCores(Blocks.coreFoundation);
-        check(world.tile(224,224).block() == Blocks.coreAcropolis && world.tile(224,224).team() == Team.sharded, "Missing hub core");
+        checkHubCore();
         System.out.printf("Harbor %s %s processors=%d DP tiles=%d -> %d%n", Version.buildString(), mode, processors, before, dpTiles());
         scenery();
         Player pilot = pilot("A");
         tick(30);
         gallery(pilot);
+        checkHubCore();
         var second = pilot("B");
         feedback(pilot, second);
         checkHub(pilot, second);
         for (int i = 0; i < 4; i++) stock(pilot, second, i);
+        concurrentKilns(pilot, second);
         checkIsolation(pilot, second);
         attribution(pilot, second);
         pvp(pilot, second);
@@ -157,6 +163,7 @@ public final class HarborCheck implements ApplicationListener {
         workshop(pilot);
         pvpExplosion(pilot);
         yellowSpawn(pilot);
+        checkMinimap();
         check(!state.gameOver && errors == 0, "Game over or errors logged: " + errors);
         System.out.printf("PASS %s ticks=%d markers=%d%n", mode, (long) state.tick, state.markers.size());
     }
@@ -222,6 +229,7 @@ public final class HarborCheck implements ApplicationListener {
 
         void press(Player p, float dx, float dy) { click(p, x + dx, y + dy); }
         void page(int expected) {
+            checkMinimap();
             int actual = cell(station, 11, 30);
             check(actual == expected, "Station " + station + " page " + actual + " expected " + expected);
             int base = VIEW_BASE + 150 * station;
@@ -254,6 +262,7 @@ public final class HarborCheck implements ApplicationListener {
             }
         }
         void keyboard(boolean open) {
+            checkMinimap();
             check((cell(station, 11, 0) > 0) == open, "Station " + station + " keyboard state expected open=" + open);
             for (int i = 0; i < 16; i++) {
                 int id = KEYPAD_BASE + station * 50 + 17 + i;
@@ -479,6 +488,7 @@ public final class HarborCheck implements ApplicationListener {
         local.objval = p.unit();
         try {
             aim(p, x, y, false, 5);
+            checkMinimap();
             check(state.markers.has(17000) == expected && state.markers.has(17001) == expected,
                 "Unexpected hover at " + x + "," + y + " for " + p.team());
             if (expected) {
@@ -550,24 +560,53 @@ public final class HarborCheck implements ApplicationListener {
         System.out.println("PASS local hover, click edge, keyboard owner, read-only areas, range and toolbar focus");
     }
 
+    // UI markers share their world instance with the minimap. The furnace rings
+    // and sparks are plain shapes and belong to the world view only.
+    private static void checkMinimap() {
+        var shown = state.markers.mapMarkers;
+        int count = 0;
+        for (var marker : state.markers) {
+            if (marker.getClass() == ShapeMarker.class) {
+                check(marker.minimap < 0, "Furnace FX leaked onto minimap");
+                continue;
+            }
+            check(marker.world >= 0 && marker.minimap >= 0 && marker.minimap < shown.size
+                && shown.get(marker.minimap) == marker, "Missing minimap marker " + marker);
+            count++;
+        }
+        check(count > 0 && count == shown.size, "Stale or duplicate minimap markers");
+    }
+
+    private static void checkHubCore() {
+        var core = world.build(224, 224);
+        check(core != null && core.block == Blocks.coreCitadel && core.team == Team.sharded
+            && core.x == 224 * 8 && core.y == 224 * 8, "Expected a centered yellow Citadel");
+        for (int dx = -3; dx <= 3; dx++) for (int dy = -3; dy <= 3; dy++) {
+            boolean inside = Math.abs(dx) <= 2 && Math.abs(dy) <= 2;
+            check((world.build(224 + dx, 224 + dy) == core) == inside, "Citadel footprint at " + dx + "," + dy);
+        }
+        for (int x = 224; x <= 225; x++) for (int y = 232; y <= 233; y++) {
+            check(world.tile(x, y).block() == Blocks.air, "Blocked north approach at " + x + "," + y);
+        }
+    }
+
     private static void yellowSpawn(Player pilot) {
         move(pilot, 224, 218);
         check(pilot.team() == Team.sharded, "Yellow respawn test setup");
         var old = Team.sharded.core();
-        check(old == world.build(224, 224) && old.block == Blocks.coreAcropolis, "Wrong yellow core");
+        checkHubCore();
+        check(old == world.build(224, 224), "Wrong yellow core");
         old.tile.setBlock(Blocks.air);
         tick(8);
         var core = Team.sharded.core();
-        check(core != null && core != old && core.block == Blocks.coreAcropolis && core.team == Team.sharded
-            && Team.sharded.cores().size == 1, "Failed to replace the hub with Acropolis");
-        for (int x = 222; x <= 227; x++) for (int y = 222; y <= 227; y++) {
-            check(world.build(x, y) == core, "Broken 6x6 footprint at " + x + "," + y);
-        }
+        checkHubCore();
+        check(core != old && core == world.build(224, 224) && Team.sharded.cores().size == 1,
+            "Failed to rebuild a single yellow Citadel");
         pilot.unit().kill();
         tick(120);
-        check(!pilot.dead() && pilot.team() == Team.sharded && pilot.unit().type == UnitTypes.emanate
+        check(!pilot.dead() && pilot.team() == Team.sharded && pilot.unit().type == UnitTypes.incite
             && pilot.unit().spawnedByCore && pilot.unit().within(core, 5 * 8), "Wrong yellow respawn");
-        System.out.println("PASS Acropolis rebuild, full 6x6 footprint and Emanate respawn");
+        System.out.println("PASS centered 5x5 Citadel, clear north approach, rebuild and Incite respawn");
     }
 
     private static void checkHub(Player p, Player other) {
@@ -714,7 +753,7 @@ public final class HarborCheck implements ApplicationListener {
 
     private static boolean atHub(Player p) {
         return !p.dead() && p.team() == Team.sharded && p.unit().team == Team.sharded
-            && p.unit().within(224.5f * 8, 224.5f * 8, 2);
+            && p.unit().within(Team.sharded.core(), 2);
     }
 
     private static void attribution(Player a, Player b) {
@@ -762,14 +801,14 @@ public final class HarborCheck implements ApplicationListener {
         }
         var wp = logicAt(13, 12).executor;
         var bystander = cleanupTarget(Team.sharded, 211, 438);
-        var rescued = cleanupTarget(side, x + 12, y + 25);
-        var moved = cleanupTarget(side, x + 22, y + 25);
-        var expired = cleanupTarget(side, x + 32, y + 25);
-        var second = cleanupTarget(side, x + 42, y + 25);
+        var all = new ArrayList<Unit>();
+        for (int i = 0; i < 4; i++) all.add(cleanupTarget(side, x + 12 + i * 10, y + 25));
         aim(p, x + 55, y - 2, true, 8);
-        var all = List.of(rescued, moved, expired, second);
-        check(all.stream().allMatch(u -> !u.dead() && inKiln(u))
-            && all.stream().filter(u -> u.within(left, 16)).count() == 2, "Unbalanced twin kiln intake");
+        var held = all.stream().filter(u -> !u.dead()).toList();
+        check(held.size() == 2 && all.stream().allMatch(HarborCheck::inKiln)
+            && held.stream().filter(u -> u.within(left, 16)).count() == 1, "Expected one animation per kiln");
+        var rescued = held.get(0);
+        var moved = held.get(1);
         check(state.markers.has(17108) && wp.optionalVar("hotMask").numi() == 1
             && wp.optionalVar("leftDue").num() > state.tick && wp.optionalVar("rightDue").num() > state.tick,
             "Ignition did not match intake");
@@ -781,7 +820,7 @@ public final class HarborCheck implements ApplicationListener {
         moved.set(230 * 8, 427 * 8);
         moved.snapInterpolation();
         aim(p, x + 55, y - 2, false, 32);
-        check(expired.dead() && second.dead() && rescued.isPlayer() && !rescued.dead() && !moved.dead()
+        check(rescued.isPlayer() && !rescued.dead() && !moved.dead()
             && !bystander.dead() && !p.dead(), "Kiln harmed an unrelated, relocated or player-controlled unit");
         tick(40);
         check(wp.optionalVar("hotMask").numi() == 0, "Kiln did not cool");
@@ -790,8 +829,50 @@ public final class HarborCheck implements ApplicationListener {
         rescued.remove();
         moved.remove();
         bystander.remove();
-        for (int i = 0; i < 64; i += 2) check(cell(13, 11, i) == 0, "Queue pair not released " + i);
-        System.out.println("PASS twin kilns, delayed removal, player takeover, bystander, relocation and cooldown");
+        for (int i : new int[]{0, 2}) check(cell(13, 11, i) == 0, "Kiln slot not released " + i);
+        System.out.println("PASS twin kilns, two animated units, immediate overflow, player takeover, bystander, relocation and cooldown");
+    }
+
+    private static void concurrentKilns(Player a, Player b) {
+        var owners = new Player[]{a, b, pilot("C"), pilot("D")};
+        int[] xs = {276, 356, 276, 356}, ys = {356, 356, 276, 276};
+        for (int i = 0; i < 4; i++) {
+            move(owners[i], xs[i] + 19, ys[i] + 31);
+            check(owners[i].team() == Team.get(10 + i), "Concurrent cleanup missing owner " + i);
+        }
+        var targets = new ArrayList<Unit>();
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 48; j++) {
+                targets.add(cleanupTarget(owners[i].team(), xs[i] + 10 + 6 * (j % 8), ys[i] + 7 + 4 * (j / 8)));
+            }
+        }
+        var observer = cleanupTarget(Team.sharded, 237, 438);
+        int clearedAt = 0;
+        for (int frame = 1; frame <= 18; frame++) {
+            for (int i = 0; i < 4; i++) point(owners[i], xs[i] + 55, ys[i] - 2, frame < 14);
+            tick(1);
+            check(targets.stream().filter(u -> u.dead() && !inKiln(u)).findAny().isEmpty(), "Death outside the kilns");
+            check(targets.stream().filter(u -> !u.dead() && inKiln(u)).count() <= 2, "More than two animations");
+            if (clearedAt == 0 && targets.stream().allMatch(HarborCheck::inKiln)) clearedAt = frame;
+        }
+        long dead = targets.stream().filter(Unit::dead).count();
+        check(clearedAt > 0 && dead == 190 && cell(13, 11, 0) > 0 && cell(13, 11, 2) > 0,
+            "Concurrent cleanup dead=" + dead + ", cleared=" + clearedAt);
+        tick(46);
+        check(targets.stream().allMatch(Unit::dead) && !observer.dead(), "Missed unit or harmed a bystander");
+        observer.remove();
+        for (Player owner : owners) {
+            check(!owner.dead(), "Pilot killed by concurrent cleanup");
+            move(owner, 224, 218);
+            check(owner.team() == Team.sharded, "Failed to release player after cleanup");
+        }
+        for (int i = 2; i < 4; i++) {
+            var u = owners[i].unit();
+            owners[i].clearUnit();
+            owners[i].remove();
+            u.remove();
+        }
+        System.out.println("PASS four simultaneous clears, 192 moved in " + clearedAt + " ticks, 190 immediate + 2 animated");
     }
 
     private static void buildings(Player p, int slot, int xmin, int ymin, int xmax, int ymax) {
@@ -935,9 +1016,11 @@ public final class HarborCheck implements ApplicationListener {
             var batch = new ArrayList<Unit>();
             for (int i = 0; i < 35; i++) batch.add(cleanupTarget(team, x + 14 + i % 7 * 5, y + 9 + i / 7 * 4));
             aim(p, x + 55, bar, true, 6);
-            check(batch.stream().filter(Unit::dead).count() == 3, "Full removal queue did not handle overflow");
+            check(batch.stream().filter(Unit::dead).count() == 33 && batch.stream().allMatch(HarborCheck::inKiln),
+                "Batch must move before killing all but two, dead=" + batch.stream().filter(Unit::dead).count());
             aim(p, x + 55, bar, false, 70);
-            check(batch.stream().allMatch(Unit::dead) && !p.dead(), "Queued units survived cleanup");
+            check(batch.stream().allMatch(Unit::dead) && !p.dead(), "Animated units survived cleanup");
+            System.out.println("PASS 35 units, 33 immediate kills and 2 delayed");
         }
         privateClear(p, other, idx, panel, x, y);
         click(p, x + 43, bar);
@@ -1369,7 +1452,31 @@ public final class HarborCheck implements ApplicationListener {
         check(m != null && m.text.contains(text), "SE " + id + " expected " + text + " found " + (m == null ? "-" : m.text));
     }
 
+    private static void checkUnitPicker(Player p) {
+        String[] units = ("dagger mace fortress scepter reign flare zenith eclipse "
+            + "crawler atrax spiroct arkyid toxopid poly oct omura "
+            + "dp-aleph dp-bet dp-gimel dp-glint dp-skim dp-wake dp-prelude dp-equinox "
+            + "dp-therap dp-plantago dp-frontier dp-lilium dp-lycoris dp-nelumbo dp-centaurea dp-mygalix").split(" ");
+        var range = logicAt(7, 2).executor;
+        for (int page = 0; page < 4; page++) {
+            seText(5106, (page + 1) + "/4");
+            for (int slot = 0; slot < 8; slot++) {
+                var unit = content.unit(units[page * 8 + slot]);
+                check(unit != null && state.markers.get(5140 + slot) instanceof TextureMarker icon
+                    && icon.texture.value == unit, "Wrong picker icon for " + units[page * 8 + slot]);
+                click(p, 289 + 16 * (slot % 2), 111.4f - 3.2f * (slot / 2));
+                check(range.optionalVar("selUnit").obj() == unit, "Wrong picker selection for " + unit.name);
+                seText(5108 + slot, ">" + unit.name + "<");
+            }
+            click(p, 312, 114.6f);
+        }
+        click(p, 289, 108.2f);
+        check(range.optionalVar("selUnit").obj() == UnitTypes.fortress, "Picker did not wrap back to Fortress");
+        System.out.println("PASS 32 target icons, labels and selections across four pages");
+    }
+
     private static void checkSe(Player p, Player other) {
+        checkUnitPicker(p);
         var pad = new Panel(334, 140, 10);
         float[][] controls = {{295.5f,143.1f},{295.5f,140.3f},{290,135},{301,135},{298.5f,114.6f},{298.5f,164.4f}};
         String[] keys = {"17=", "2.37=", "2.75=", "12500=", "3=", "4="};

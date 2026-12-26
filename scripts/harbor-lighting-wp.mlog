@@ -8,6 +8,7 @@ set lastCol -1
 set prevLit -1
 
 makemarker text 2096 198 263.8 true
+setmarker minimap 2096 1 0 0
 print "[#ffe0b2]全场灯: 开"
 setmarker flushText 2096 0 0 0
 setmarker fontSize 2096 0.78 0 0

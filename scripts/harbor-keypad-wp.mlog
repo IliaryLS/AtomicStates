@@ -205,6 +205,7 @@ op add r ox w
 op sub b oy h
 op add t oy h
 makemarker quad mid 0 0 true
+setmarker minimap mid 1 0 0
 setmarker posi mid 0 l b
 setmarker posi mid 1 r b
 setmarker posi mid 2 r t
@@ -218,6 +219,7 @@ setmarker drawLayer mid layer 0 0
 jump L_next lessThan i 0
 op add mid mid 16
 makemarker text mid ox oy true
+setmarker minimap mid 1 0 0
 jump L_action equal col 3
 jump L_bottom equal row 3
 op mul key row -3
@@ -265,6 +267,7 @@ op add mid base 33
 op add ty y 7
 op add tx x 12
 makemarker text mid tx ty true
+setmarker minimap mid 1 0 0
 print "[#ffb6c1] 取消"
 setmarker flushText mid 0 0 0
 setmarker fontSize mid 1.1 0 0
@@ -272,6 +275,7 @@ setmarker drawLayer mid 91 0 0
 op add display base 34
 op sub tx x 4
 makemarker text display tx ty true
+setmarker minimap display 1 0 0
 setmarker fontSize display 1.4 0 0
 setmarker drawLayer display 91 0 0
 L_display:
