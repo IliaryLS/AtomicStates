@@ -1,0 +1,649 @@
+# 《保卫纽波特海军基地》远海行动主控世界处理器
+# 链接：cell1 (430, 16) 持久化行动状态
+#   cell1[0] lastStage    (0..10, 已触发的行动波次)
+#   cell1[1] perimFail    (0=守住主防线, 1=第8波前被敌舰闯入)
+#   cell1[2] gunkanSpawn  (0=未登场, 1=已登场)
+#   cell1[3] gunkanDead   (0=未击沉, 1=已击沉 -> 星4)
+#   cell1[4] romeoSpawn   (0=未增援, 1=已抵达)
+#   cell1[5] romeoLost    (0=存活, 1=战沉)
+#   cell1[6] victoryDone  (0=进行中, 1=行动胜利)
+#   cell1[7] radarFail    (bit0=北, bit1=西, bit2=南; 任意置位则失去星1)
+#   cell1[8] supplyFail   (bit0=北补给栈, bit1=南补给栈; 任意置位则失去星2)
+#   cell1[9] lastHudTick  (HUD 刷新节流)
+#   cell1[10] lastRepTick (修理区刷新节流)
+#   cell1[11] romeoTick   (罗密欧入场推进截止 tick)
+#   cell1[12] dpPlaced    (0=待开局世处替换注入, 1=已完成 DP 建筑与初始舰队部署)
+setrate 800
+jump host equal @client 0
+stop
+
+host:
+jump ready equal initDone 1
+set initDone 1
+read lastStage cell1 0
+read perimFail cell1 1
+read gunkanSpawn cell1 2
+read gunkanDead cell1 3
+read romeoSpawn cell1 4
+read romeoLost cell1 5
+read victoryDone cell1 6
+read radarFail cell1 7
+read supplyFail cell1 8
+read romeoTick cell1 11
+read dpPlaced cell1 12
+set hudDue 0
+set repDue 0
+
+# 开局世处替换注入全部 DP 内容（零静态 DP 地图站兼容，仅首次执行）
+jump skipInject equal dpPlaced 1
+write 1 cell1 12
+set dpPlaced 1
+# 1) 注入三座前沿放射雷达站 (@dp-station-radar, 120 格视野) 并预装钍燃料
+setblock block @dp-station-radar 276 294 @sharded 0
+getblock building tmpB 276 294
+setprop @thorium tmpB 1
+setblock block @dp-station-radar 148 214 @sharded 0
+getblock building tmpB 148 214
+setprop @thorium tmpB 1
+setblock block @dp-station-radar 192 92 @sharded 0
+getblock building tmpB 192 92
+setprop @thorium tmpB 1
+# 2) 注入六座荒原海岸炮台 (@dp-wasteland, 预装硫化物与矿渣)
+setblock block @dp-wasteland 272 294 @sharded 0
+getblock building tmpB 272 294
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+setblock block @dp-wasteland 144 214 @sharded 0
+getblock building tmpB 144 214
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+setblock block @dp-wasteland 188 92 @sharded 0
+getblock building tmpB 188 92
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+setblock block @dp-wasteland 342 152 @sharded 0
+getblock building tmpB 342 152
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+setblock block @dp-wasteland 292 86 @sharded 0
+getblock building tmpB 292 86
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+setblock block @dp-wasteland 384 98 @sharded 0
+getblock building tmpB 384 98
+setprop @pyratite tmpB 24
+setprop @slag tmpB 16
+# 3) 注入我方初始特遣队：一航二战三巡四驱逐 (10 艘主力舰)
+spawn @dp-frontier 356 74 135 @sharded uInit
+spawn @dp-apex 346 98 135 @sharded uInit
+spawn @dp-apex 336 78 135 @sharded uInit
+spawn @dp-momentum 334 118 135 @sharded uInit
+spawn @dp-momentum 324 96 135 @sharded uInit
+spawn @dp-momentum 318 72 135 @sharded uInit
+spawn @dp-flux 322 134 135 @sharded uInit
+spawn @dp-flux 312 116 135 @sharded uInit
+spawn @dp-flux 308 96 135 @sharded uInit
+spawn @dp-flux 306 74 135 @sharded uInit
+
+skipInject:
+wait 0.25
+jump ready greaterThan lastStage 0
+print "[#ffda86]【行动开始 · 保卫纽波特海军基地】[]\n敌舰队正从北、西、南三条航道列队逼近！\n[accent]Ctrl+左键[] 接管港内舰船，进入[#7affb8]绿色港内修理区[]可维修并清除起火/进水。"
+message announce 9 msgOk
+printflush null
+
+ready:
+# =========================================================================
+# 1. 监控三座前沿雷达侦察站 (星1) 与两座港内补给栈 (星2)
+# =========================================================================
+set radAlive 0
+getblock building bN 276 294
+sensor bType bN @type
+jump chkRadW notEqual bType @dp-station-radar
+sensor bTeam bN @team
+jump chkRadW notEqual bTeam 1
+op add radAlive radAlive 1
+jump radW always 0 0
+chkRadW:
+op and hadN radarFail 1
+jump radW notEqual hadN 0
+op or radarFail radarFail 1
+write radarFail cell1 7
+print "[salmon]北侦察站 · 已失守"
+setmarker flushText 611 0 0 0
+print "[salmon]【哨站失守】北航道前沿雷达站已被击毁！"
+message toast 5 msgOk
+printflush null
+
+radW:
+getblock building bW 148 214
+sensor bType bW @type
+jump chkRadS notEqual bType @dp-station-radar
+sensor bTeam bW @team
+jump chkRadS notEqual bTeam 1
+op add radAlive radAlive 1
+jump radS always 0 0
+chkRadS:
+op and hadW radarFail 2
+jump radS notEqual hadW 0
+op or radarFail radarFail 2
+write radarFail cell1 7
+print "[salmon]西侦察站 · 已失守"
+setmarker flushText 612 0 0 0
+print "[salmon]【哨站失守】西航道前沿雷达站已被击毁！"
+message toast 5 msgOk
+printflush null
+
+radS:
+getblock building bS 192 92
+sensor bType bS @type
+jump chkRadDone notEqual bType @dp-station-radar
+sensor bTeam bS @team
+jump chkRadDone notEqual bTeam 1
+op add radAlive radAlive 1
+jump chkSup always 0 0
+chkRadDone:
+op and hadS radarFail 4
+jump chkSup notEqual hadS 0
+op or radarFail radarFail 4
+write radarFail cell1 7
+print "[salmon]南侦察站 · 已失守"
+setmarker flushText 613 0 0 0
+print "[salmon]【哨站失守】南航道前沿雷达站已被击毁！"
+message toast 5 msgOk
+printflush null
+
+chkSup:
+set supAlive 0
+getblock building sN 370 122
+sensor bType sN @type
+jump chkSupS notEqual bType @vault
+sensor bTeam sN @team
+jump chkSupS notEqual bTeam 1
+op add supAlive supAlive 1
+jump supS always 0 0
+chkSupS:
+op and hadSN supplyFail 1
+jump supS notEqual hadSN 0
+op or supplyFail supplyFail 1
+write supplyFail cell1 8
+print "[salmon]北补给栈 · 损毁"
+setmarker flushText 614 0 0 0
+print "[salmon]【基地遇袭】北补给栈已被摧毁！"
+message toast 5 msgOk
+printflush null
+
+supS:
+getblock building sS 322 42
+sensor bType sS @type
+jump chkSupDone notEqual bType @vault
+sensor bTeam sS @team
+jump chkSupDone notEqual bTeam 1
+op add supAlive supAlive 1
+jump scanUnits always 0 0
+chkSupDone:
+op and hadSS supplyFail 2
+jump scanUnits notEqual hadSS 0
+op or supplyFail supplyFail 2
+write supplyFail cell1 8
+print "[salmon]南补给栈 · 损毁"
+setmarker flushText 615 0 0 0
+print "[salmon]【基地遇袭】南补给栈已被摧毁！"
+message toast 5 msgOk
+printflush null
+
+# =========================================================================
+# 2. 扫描敌舰（统计存活、检查主防线突破星3、追踪总攻旗舰「军舰」星4）
+# =========================================================================
+scanUnits:
+set activeEnemies 0
+set gunkanRef null
+fetch unitCount ec @crux 0 null
+set ei 0
+eLoop:
+jump eDone greaterThanEq ei ec
+fetch unit eu @crux ei null
+jump eNext strictEqual eu null
+sensor et eu @type
+jump eNext equal et @dp-wake-sinking
+jump eNext equal et @dp-flux-sinking
+jump eNext equal et @dp-momentum-sinking
+jump eNext equal et @dp-apex-sinking
+jump eNext equal et @dp-frontier-wreck
+op add activeEnemies activeEnemies 1
+# 检查第8波总攻前是否闯入纽波特主防线 (距核心 392,58 <= 148 格)
+jump chkGunkan greaterThanEq lastStage 8
+jump chkGunkan equal perimFail 1
+sensor ex eu @x
+sensor ey eu @y
+op sub dx ex 392
+op sub dy ey 58
+op len dist dx dy
+jump chkGunkan greaterThan dist 148
+set perimFail 1
+write 1 cell1 1
+print "[salmon]【防线告急】敌舰已突破纽波特主防线！"
+message toast 6 msgOk
+printflush null
+chkGunkan:
+sensor eflag eu @flag
+jump eNext notEqual eflag 702
+set gunkanRef eu
+eNext:
+op add ei ei 1
+jump eLoop always 0 0
+eDone:
+# 更新旗舰「军舰」标点或判定击沉
+jump chkRomeo equal gunkanSpawn 0
+jump chkRomeo equal gunkanDead 1
+jump gunkanAlive notEqual gunkanRef null
+set gunkanDead 1
+write 1 cell1 3
+setmarker pos 690 -40 -40 0
+print ""
+setmarker flushText 690 0 0 0
+print "[#ffda86]【战果辉煌】敌军总攻旗舰「军舰」已被击沉！ ★"
+message announce 6 msgOk
+printflush null
+jump chkRomeo always 0 0
+gunkanAlive:
+sensor gx gunkanRef @x
+sensor gy gunkanRef @y
+sensor ghp gunkanRef @health
+op ceil ghp ghp 0
+op add gy gy 8
+setmarker pos 690 gx gy 0
+print "[scarlet]★ 敌旗舰 · 军舰  [white]"
+print ghp
+setmarker flushText 690 0 0 0
+
+# =========================================================================
+# 3. 追踪友军增援巡洋舰「罗密欧」(星5) + 港内绿色修理区（每 30 tick 维修）
+# =========================================================================
+chkRomeo:
+set doRep 0
+jump skipRepClock lessThan @tick repDue
+op add repDue @tick 30
+set doRep 1
+skipRepClock:
+set romeoRef null
+fetch unitCount fc @sharded 0 null
+set fi 0
+fLoop:
+jump fDone greaterThanEq fi fc
+fetch unit fu @sharded fi null
+jump fNext strictEqual fu null
+sensor ft fu @type
+jump fNext equal ft @dp-wake-sinking
+jump fNext equal ft @dp-flux-sinking
+jump fNext equal ft @dp-momentum-sinking
+jump fNext equal ft @dp-apex-sinking
+jump fNext equal ft @dp-frontier-wreck
+sensor fflag fu @flag
+jump chkRepair notEqual fflag 701
+set romeoRef fu
+chkRepair:
+jump fNext equal doRep 0
+sensor fx fu @x
+sensor fy fu @y
+op sub rdx fx 344
+op sub rdy fy 92
+op len rdist rdx rdy
+jump fNext greaterThan rdist 26
+# 港内修理区：清除起火/进水并回复 2.5% 最大生命（每秒约 5%）
+status true @status-dp-naval-fire fu 0
+status true @status-dp-flooding fu 0
+sensor fhp fu @health
+sensor fmax fu @maxHealth
+jump fNext greaterThanEq fhp fmax
+op mul heal fmax 0.025
+op add nhp fhp heal
+op min nhp nhp fmax
+setprop @health fu nhp
+effect wave fx fy 4 %6effb0
+fNext:
+op add fi fi 1
+jump fLoop always 0 0
+fDone:
+jump chkWaves equal romeoSpawn 0
+jump chkWaves equal romeoLost 1
+jump romeoAlive notEqual romeoRef null
+set romeoLost 1
+write 1 cell1 5
+setmarker pos 691 -40 -40 0
+print ""
+setmarker flushText 691 0 0 0
+print "[salmon]【友军阵亡】增援旗舰「罗密欧」已沉没！"
+message toast 6 msgOk
+printflush null
+jump chkWaves always 0 0
+romeoAlive:
+sensor rx romeoRef @x
+sensor ry romeoRef @y
+sensor rhp romeoRef @health
+op ceil rhp rhp 0
+op add ryTop ry 7
+setmarker pos 691 rx ryTop 0
+print "[#69faff]友军旗舰 · 罗密欧  [white]"
+print rhp
+setmarker flushText 691 0 0 0
+# 增援入场前 14 秒自动向战区中线推进，玩家接管或下令后立即放手
+jump chkWaves greaterThan @tick romeoTick
+sensor rCtrl romeoRef @controlled
+jump chkWaves equal rCtrl @ctrlPlayer
+jump chkWaves equal rCtrl @ctrlCommand
+ubind romeoRef
+ucontrol approach 314 176 14 0 0
+
+# =========================================================================
+# 4. 波次调度（@waveNumber >= 2 时映射为第 1..10 行动波次）
+# =========================================================================
+chkWaves:
+jump chkVictory equal victoryDone 1
+op sub curStage @waveNumber 1
+jump chkVictory lessThanEq curStage lastStage
+jump chkVictory greaterThan curStage 10
+op add nextStage lastStage 1
+set lastStage nextStage
+write lastStage cell1 0
+
+jump w1 equal nextStage 1
+jump w2 equal nextStage 2
+jump w3 equal nextStage 3
+jump w4 equal nextStage 4
+jump w5 equal nextStage 5
+jump w6 equal nextStage 6
+jump w7 equal nextStage 7
+jump w8 equal nextStage 8
+jump w9 equal nextStage 9
+jump w10 equal nextStage 10
+jump chkVictory always 0 0
+
+# --- 第 1 波：北航道侦察纵队 (2 护卫 + 2 驱逐，列队南下) ---
+w1:
+spawn @dp-flux 202 424 270 @crux uTmp
+spawn @dp-flux 218 424 270 @crux uTmp
+spawn @dp-wake 205 432 270 @crux uTmp
+spawn @dp-wake 215 432 270 @crux uTmp
+effect wave 210 426 22 %ff5252
+print "[#ffda86]【第 1 / 10 波 · 北航道】[] 敌轻舰侦察编队（2 驱逐 2 护卫）正列队沿北航道南下！"
+message announce 6 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 2 波：西航道驱逐雷击横队 (4 驱逐) ---
+w2:
+spawn @dp-flux 26 242 0 @crux uTmp
+spawn @dp-flux 26 235 0 @crux uTmp
+spawn @dp-flux 26 228 0 @crux uTmp
+spawn @dp-flux 26 221 0 @crux uTmp
+effect wave 26 232 22 %ff5252
+print "[#ffda86]【第 2 / 10 波 · 西航道】[] 敌 4 艘驱逐舰组成雷击横队列队逼近西航道！"
+message announce 6 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 3 波：南航道巡驱编队 (2 巡洋 + 2 驱逐) ---
+w3:
+spawn @dp-flux 124 34 25 @crux uTmp
+spawn @dp-flux 128 24 25 @crux uTmp
+spawn @dp-momentum 114 30 25 @crux uTmp
+spawn @dp-momentum 118 20 25 @crux uTmp
+effect wave 116 26 22 %ff5252
+print "[#ffda86]【第 3 / 10 波 · 南航道】[] 敌巡驱编队从南航道列队侧翼包抄，保护南雷达站！"
+message announce 6 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 4 波：北 + 西双翼夹击 (各 1 巡洋 + 2 驱逐) ---
+w4:
+spawn @dp-flux 202 422 270 @crux uTmp
+spawn @dp-flux 218 422 270 @crux uTmp
+spawn @dp-momentum 210 432 270 @crux uTmp
+spawn @dp-flux 28 240 0 @crux uTmp
+spawn @dp-flux 28 224 0 @crux uTmp
+spawn @dp-momentum 18 232 0 @crux uTmp
+effect wave 210 426 22 %ff5252
+effect wave 24 232 22 %ff5252
+print "[#ffda86]【第 4 / 10 波 · 北/西双线】[] 敌两支巡驱编队正以统一航速双翼夹击！"
+message announce 6 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 5 波：西航道主力前锋（首艘战列舰领衔五舰楔阵） ---
+w5:
+spawn @dp-flux 32 242 0 @crux uTmp
+spawn @dp-flux 32 222 0 @crux uTmp
+spawn @dp-momentum 24 240 0 @crux uTmp
+spawn @dp-momentum 24 224 0 @crux uTmp
+spawn @dp-apex 16 232 0 @crux uTmp
+effect wave 24 232 28 %ff3d3d
+print "[salmon]【第 5 / 10 波 · 西航道主力】[] 敌战列舰「潮极」率 2 巡 2 驱组成主力楔阵强攻西翼！"
+message announce 7 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 6 波：北雷击舰队 + 南战巡突击 ---
+w6:
+spawn @dp-flux 200 422 270 @crux uTmp
+spawn @dp-flux 210 422 270 @crux uTmp
+spawn @dp-flux 220 422 270 @crux uTmp
+spawn @dp-momentum 210 432 270 @crux uTmp
+spawn @dp-momentum 124 32 25 @crux uTmp
+spawn @dp-apex 114 24 25 @crux uTmp
+effect wave 210 426 22 %ff5252
+effect wave 116 26 26 %ff3d3d
+print "[#ffda86]【第 6 / 10 波 · 南/北钳形】[] 北航道巡驱横队南下，南航道敌战列舰切入侧翼！"
+message announce 7 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 7 波：北 + 西双战列破防突击 ---
+w7:
+spawn @dp-flux 202 420 270 @crux uTmp
+spawn @dp-momentum 218 424 270 @crux uTmp
+spawn @dp-apex 210 434 270 @crux uTmp
+spawn @dp-flux 30 222 0 @crux uTmp
+spawn @dp-momentum 26 242 0 @crux uTmp
+spawn @dp-apex 16 232 0 @crux uTmp
+effect wave 210 426 26 %ff3d3d
+effect wave 24 232 26 %ff3d3d
+print "[salmon]【第 7 / 10 波 · 防线考验收官】[] 双战列重编队列队逼近！第 8 波前勿令敌舰闯入主防线！"
+message announce 7 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 8 波：三线总攻序幕（结算星3主防线任务） ---
+w8:
+spawn @dp-flux 202 420 270 @crux uTmp
+spawn @dp-momentum 218 424 270 @crux uTmp
+spawn @dp-apex 210 434 270 @crux uTmp
+spawn @dp-flux 28 240 0 @crux uTmp
+spawn @dp-flux 28 224 0 @crux uTmp
+spawn @dp-momentum 18 232 0 @crux uTmp
+spawn @dp-wake 124 34 25 @crux uTmp
+spawn @dp-wake 126 24 25 @crux uTmp
+spawn @dp-momentum 114 26 25 @crux uTmp
+effect wave 210 426 26 %ff3d3d
+effect wave 24 232 26 %ff3d3d
+effect wave 116 26 26 %ff3d3d
+jump w8Fail equal perimFail 1
+print "[#ffda86]【第 8 / 10 波 · 总攻开始】[] 主防线坚守达标 ★！敌军三线全面施压！"
+message announce 7 msgOk
+printflush null
+jump chkVictory always 0 0
+w8Fail:
+print "[salmon]【第 8 / 10 波 · 总攻开始】[] 敌军三线全面施压，准备迎接决战！"
+message announce 7 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 9 波：敌航母打击群 + 友军「罗密欧」编队抵援 ---
+w9:
+spawn @dp-flux 34 242 0 @crux uTmp
+spawn @dp-flux 34 222 0 @crux uTmp
+spawn @dp-momentum 26 242 0 @crux uTmp
+spawn @dp-momentum 26 222 0 @crux uTmp
+spawn @dp-frontier 16 232 0 @crux uTmp
+spawn @dp-flux 124 34 25 @crux uTmp
+spawn @dp-flux 128 24 25 @crux uTmp
+spawn @dp-momentum 114 26 25 @crux uTmp
+effect wave 24 232 30 %ff3d3d
+effect wave 116 26 24 %ff5252
+# 友军增援编队从东北安全航道进场
+spawn @dp-momentum 398 232 225 @sharded uRom
+setprop @flag uRom 701
+spawn @dp-flux 406 242 225 @sharded uEsc1
+spawn @dp-flux 390 242 225 @sharded uEsc2
+set romeoSpawn 1
+write 1 cell1 4
+op add romeoTick @tick 840
+write romeoTick cell1 11
+effect wave 398 232 24 %69faff
+print "[#69faff]【第 9 / 10 波 · 友军抵援】[] 巡洋舰「罗密欧」编队已抵达东北航道！\n[salmon]警报：敌航空母舰「潮界」打击群自西航道压境，请展开防空火力！"
+message announce 9 msgOk
+printflush null
+jump chkVictory always 0 0
+
+# --- 第 10 波：最终决战 · 敌旗舰「军舰」三线总攻 ---
+w10:
+# 停表等待全歼最终波次，避免提前刷出第 11 波
+setrule waveTimer false
+spawn @dp-apex 210 432 270 @crux uBoss
+setprop @flag uBoss 702
+status false @status-boss uBoss 99999
+status false @status-overclock uBoss 99999
+set gunkanSpawn 1
+write 1 cell1 2
+op add winCheckTick @tick 30
+spawn @dp-momentum 198 422 270 @crux uTmp
+spawn @dp-momentum 222 422 270 @crux uTmp
+spawn @dp-flux 34 242 0 @crux uTmp
+spawn @dp-flux 34 222 0 @crux uTmp
+spawn @dp-momentum 26 232 0 @crux uTmp
+spawn @dp-apex 16 232 0 @crux uTmp
+spawn @dp-momentum 124 34 25 @crux uTmp
+spawn @dp-momentum 128 24 25 @crux uTmp
+spawn @dp-frontier 112 24 25 @crux uTmp
+set activeEnemies 10
+effect wave 210 426 34 %ff2222
+effect wave 24 232 30 %ff3d3d
+effect wave 116 26 30 %ff3d3d
+playsound false @sfx-wave 1.0 0.85 0 392 58 0
+print "[scarlet]【第 10 / 10 波 · 最终总攻】[]\n敌旗舰战列舰「军舰」（北）协同战列与航母编队三线合围！\n[accent]全歼所有敌舰即可赢得纽波特保卫战大捷！"
+message announce 10 msgOk
+printflush null
+jump drawHud always 0 0
+
+# =========================================================================
+# 5. 行动胜利判定与实时五星任务面板 HUD
+# =========================================================================
+chkVictory:
+jump drawHud equal victoryDone 1
+jump drawHud lessThan lastStage 10
+jump drawHud equal gunkanSpawn 0
+jump drawHud lessThan @tick winCheckTick
+jump drawHud greaterThan activeEnemies 0
+
+set victoryDone 1
+write 1 cell1 6
+setrule waves false
+setrule waveTimer false
+set stars 0
+jump s1Skip notEqual radarFail 0
+op add stars stars 1
+s1Skip:
+jump s2Skip notEqual supplyFail 0
+op add stars stars 1
+s2Skip:
+jump s3Skip notEqual perimFail 0
+op add stars stars 1
+s3Skip:
+jump s4Skip equal gunkanDead 0
+op add stars stars 1
+s4Skip:
+jump s5Skip equal romeoSpawn 0
+jump s5Skip notEqual romeoLost 0
+op add stars stars 1
+s5Skip:
+effect wave 392 58 28 %ffda86
+effect wave 354 92 32 %69faff
+playsound false @sfx-wave 1.0 1.25 0 392 58 0
+print "[#ffda86]【行动胜利 · 纽波特海军基地守卫成功！】[]\n次要任务星级评定：[accent]"
+print stars
+print " / 5 ★[]\n基地航道已全面肃清，感谢指挥官！"
+message announce 12 msgOk
+printflush null
+set hudDue 0
+
+drawHud:
+jump done lessThan @tick hudDue
+op add hudDue @tick 45
+print "[#ffda86]保卫纽波特海军基地[]  "
+jump hudWin equal victoryDone 1
+jump hudPrep equal lastStage 0
+print "[white]第 "
+print lastStage
+print "/10 波  [salmon]敌舰 "
+print activeEnemies
+jump hudObj always 0 0
+hudPrep:
+print "[#69faff]备战阶段 (等待第 1 波)"
+jump hudObj always 0 0
+hudWin:
+print "[lime]行动大捷！"
+hudObj:
+print "\n[lightgray]主目标：保卫核心并击退第 10 波总攻"
+# ★1 雷达站
+jump h1Fail notEqual radarFail 0
+print "\n[lime]★[] 前沿雷达站 ("
+print radAlive
+print "/3)"
+jump h2 always 0 0
+h1Fail:
+print "\n[salmon]☆[] 前沿雷达站 ("
+print radAlive
+print "/3)"
+h2:
+# ★2 补给栈
+jump h2Fail notEqual supplyFail 0
+print "  [lime]★[] 补给栈 ("
+print supAlive
+print "/2)"
+jump h3 always 0 0
+h2Fail:
+print "  [salmon]☆[] 补给栈 ("
+print supAlive
+print "/2)"
+h3:
+# ★3 主防线
+jump h3Fail notEqual perimFail 0
+print "\n[lime]★[] 第8波前守住主防线"
+jump h4 always 0 0
+h3Fail:
+print "\n[salmon]☆[] 主防线已被突破"
+h4:
+# ★4 旗舰军舰
+jump h4Done equal gunkanDead 1
+print "  [lightgray]☆[] 击沉旗舰「军舰」"
+jump h5 always 0 0
+h4Done:
+print "  [lime]★[] 已击沉「军舰」"
+h5:
+# ★5 罗密欧
+jump h5Wait equal romeoSpawn 0
+jump h5Fail notEqual romeoLost 0
+print "\n[lime]★[] 友军「罗密欧」存活"
+jump flushHud always 0 0
+h5Wait:
+print "\n[lightgray]☆[] 护卫增援「罗密欧」(第9波)"
+jump flushHud always 0 0
+h5Fail:
+print "\n[salmon]☆[] 友军「罗密欧」战沉"
+flushHud:
+message mission 0 msgOk
+printflush null
+
+done:
+wait 0.05
+end

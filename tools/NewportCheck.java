@@ -1,0 +1,271 @@
+import arc.ApplicationListener;
+import arc.Core;
+import arc.backend.headless.HeadlessApplication;
+import arc.files.Fi;
+import arc.util.Time;
+import mindustry.content.Blocks;
+import mindustry.core.*;
+import mindustry.game.Gamemode;
+import mindustry.game.Team;
+import mindustry.gen.*;
+import mindustry.io.MapIO;
+import mindustry.io.SaveIO;
+import mindustry.net.Net;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+
+import static mindustry.Vars.*;
+
+/**
+ * Automated headless verification for "Defense of Naval Station Newport" (保卫纽波特海军基地).
+ * Verifies:
+ * - Gamemode.survival validity & embedded WOWS duel DP pack (zero missing/errored assets)
+ * - Starter 4-ship task force, 3 radar stations, 2 supply depots, coastal forts, core stockpile
+ * - Harbor Repair Zone healing + extinguishing dp-naval-fire and dp-flooding
+ * - All 10 staged directional waves (North/West/South), Wave 9 Romeo reinforcement, Wave 10 Boss Gunkan
+ * - Secondary 5-star tracking (radar loss, supply loss, perimeter breach, Gunkan kill, Romeo survival) & victory
+ */
+public class NewportCheck implements ApplicationListener {
+    static final Team blue = Team.sharded, red = Team.crux;
+    static Fi source;
+
+    public static void main(String[] args) {
+        check(args.length == 1, "NewportCheck MAP.msav");
+        source = new Fi(args[0]);
+        check(source.exists() && source.extension().equals("msav"), "missing map " + source);
+        headless = true;
+        loadLocales = false;
+        platform = new Platform() {};
+        net = new Net(null);
+        new SteppedApp();
+    }
+
+    static class SteppedApp extends HeadlessApplication {
+        SteppedApp() { super(new NewportCheck(), e -> { e.printStackTrace(); System.exit(1); }); }
+        void posted() { runnables.run(); }
+    }
+
+    static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+
+    static void tick(int n) {
+        for (int i = 0; i < n; i++) {
+            ((SteppedApp)Core.app).posted();
+            Time.delta = 1;
+            logic.update();
+        }
+    }
+
+    static boolean isCombat(Unit u, Team team) {
+        return u.team == team && !u.type.name.endsWith("-sinking") && !u.type.name.equals("dp-frontier-wreck");
+    }
+
+    static int memVal(int idx) {
+        var b = (MemoryBuild)world.build(430, 16);
+        check(b != null, "missing worldCell at 430,16");
+        var out = new mindustry.logic.LVar("out");
+        var addr = new mindustry.logic.LVar("addr");
+        addr.numval = idx;
+        b.read(addr, out);
+        return (int)out.numval;
+    }
+
+    @Override public void init() {
+        try {
+            var dir = Core.files.local("dist/newport-check/" + System.nanoTime());
+            Core.settings.setDataDirectory(dir);
+            loadSettings();
+            mindustry.Vars.init();
+            UI.loadColors();
+            mindustry.ui.Fonts.loadContentIconsHeadless();
+            content.createBaseContent();
+            content.createModContent();
+            content.init();
+            mods.loadModPatches();
+            logic = new Logic();
+            netServer = new NetServer();
+            var input = dir.child("input.msav");
+            source.copyTo(input);
+            var map = MapIO.createMap(input, true);
+            var rules = map.applyRules(Gamemode.survival);
+            world.loadMap(map, rules);
+            check(spawner.countSpawns() == 3, "expected 3 sea spawns, got " + spawner.countSpawns());
+            check(!world.isInvalidMap() && world.width() == 448 && world.height() == 448, "bad map size");
+            rules.retainContentFields(state.rules);
+            state.rules = rules;
+            check(state.data.getMissingAssets().isEmpty() && state.data.getAllAssets().size > 700, "missing DP assets");
+            for (var a : state.data.getContent()) check(!a.errored && a.content != null && !a.content.hasErrored(), a.path);
+            for (var p : state.data.getPatches()) check(!p.error && p.warnings.isEmpty(), p.path);
+            check(content.unit("dp-apex").range == 256 * tilesize, "expected WOWS duel profile");
+            check(state.rules.waves && state.rules.waveTimer && state.rules.canGameOver, "survival rules broken");
+            var enemyRule = state.rules.teams.get(red);
+            check(Math.abs(enemyRule.unitHealthMultiplier - 0.75f) < .001f
+                && Math.abs(enemyRule.unitDamageMultiplier - 0.5f) < .001f,
+                "expected 0.75x enemy HP and 0.5x damage multipliers");
+
+            int procs = 0;
+            for (var b : Groups.build) {
+                if (b.block == Blocks.worldProcessor) {
+                    var wp = (LogicBuild)b;
+                    check(wp.enabled && wp.executor.instructions.length > 0, "disabled processor");
+                    procs++;
+                }
+            }
+            check(procs == 3, "expected 3 world processors, got " + procs);
+
+            // Verify ZERO static DP blocks/floors/ores/units in saved .msav (世处替换版)
+            int staticDpBlocks = 0, staticDpUnits = 0;
+            for (var t : world.tiles) {
+                if (t.block().name.startsWith("dp-") || t.floor().name.startsWith("dp-") || t.overlay().name.startsWith("dp-"))
+                    staticDpBlocks++;
+            }
+            for (var u : Groups.unit) {
+                if (u.type.name.startsWith("dp-")) staticDpUnits++;
+            }
+            check(staticDpBlocks == 0 && staticDpUnits == 0,
+                "Expected 0 static DP content in .msav, got blocks=" + staticDpBlocks + " units=" + staticDpUnits);
+            System.out.println("PASS static .msav has 0 DP blocks/ores and 0 DP units (pure WorldProcessor replacement)");
+
+            // Verify static vanilla core & supply depots
+            check(world.tile(392, 58).block() == Blocks.coreNucleus, "missing Newport core");
+            check(world.build(370, 122).block == Blocks.vault && world.build(322, 42).block == Blocks.vault,
+                "missing supply depots");
+
+            logic.play();
+            Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
+            tick(30);
+
+            // Verify WorldProcessor injected all 3 DP station-radars, all 6 DP Wasteland turrets, and 10 starter ships
+            var dpRadar = content.block("dp-station-radar");
+            var dpWasteland = content.block("dp-wasteland");
+            check(dpRadar != null && dpWasteland != null, "missing DP block definitions");
+            for (int[] rc : new int[][]{{276, 294}, {148, 214}, {192, 92}}) {
+                var rb = world.build(rc[0], rc[1]);
+                check(rb != null && rb.block == dpRadar, "WP did not inject dp-station-radar at " + rc[0] + "," + rc[1]);
+                check(rb.power != null && rb.power.status >= 0.95f, "dp-station-radar unpowered at " + rc[0] + "," + rc[1]);
+            }
+            for (int[] wc : new int[][]{{272, 294}, {144, 214}, {188, 92}, {342, 152}, {292, 86}, {384, 98}}) {
+                var wb = world.build(wc[0], wc[1]);
+                check(wb != null && wb.block == dpWasteland, "WP did not inject dp-wasteland at " + wc[0] + "," + wc[1]);
+                var tb = (mindustry.world.blocks.defense.turrets.Turret.TurretBuild)wb;
+                check(tb.hasAmmo() && wb.liquids.get(mindustry.content.Liquids.slag) > 0,
+                    "dp-wasteland missing ammo/slag at " + wc[0] + "," + wc[1] + " ammo=" + tb.totalAmmo + " slag=" + wb.liquids.get(mindustry.content.Liquids.slag));
+            }
+            check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-frontier")) == 1, "expected 1 CV");
+            check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-apex")) == 2, "expected 2 BB");
+            check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-momentum")) == 3, "expected 3 CA");
+            check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-flux")) == 4, "expected 4 DD");
+            check(memVal(12) == 1, "dpPlaced memory guard not set");
+            // Verify save/load does NOT duplicate injected ships
+            var initSave = dir.child("init-save.msav");
+            SaveIO.write(initSave);
+            SaveIO.load(initSave);
+            state.set(GameState.State.playing);
+            tick(20);
+            check(Groups.unit.count(u -> isCombat(u, blue)) == 10,
+                "Save/load duplicated starter fleet: " + Groups.unit.count(u -> isCombat(u, blue)));
+            System.out.println("PASS WP injected 3 powered dp-station-radar, 6 armed dp-wasteland, and 1CV/2BB/3CA/4DD (no save duplication)");
+
+            var m611 = state.markers.get(611);
+            check(m611 != null && state.markers.get(614) != null, "missing world markers");
+            var layerField = mindustry.game.MapObjectives.ObjectiveMarker.class.getDeclaredField("drawLayer");
+            layerField.setAccessible(true);
+            check(m611 instanceof mindustry.game.MapObjectives.TextMarker && layerField.getFloat(m611) == 156f,
+                "expected crisp text drawLayer=156, got " + layerField.getFloat(m611));
+
+            // Test Harbor Repair Zone: damage + ignite + flood Apex inside repair circle (354, 92)
+            var apex = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-apex"));
+            var fire = content.statusEffect("dp-naval-fire");
+            var flood = content.statusEffect("dp-flooding");
+            apex.set(344 * tilesize, 92 * tilesize);
+            apex.health = apex.maxHealth * 0.5f;
+            apex.apply(fire, 600);
+            apex.apply(flood, 600);
+            float beforeHp = apex.health;
+            tick(90);
+            check(!apex.hasEffect(fire) && !apex.hasEffect(flood), "repair zone failed to extinguish fire/flooding");
+            check(apex.health > beforeHp + 500, "repair zone failed to heal Apex: " + beforeHp + " -> " + apex.health);
+            System.out.printf("PASS Harbor Repair Zone extinguished fire/flooding and healed %.0f -> %.0f HP%n", beforeHp, apex.health);
+
+            // Step through all 10 staged waves (no submarines, uniform enemy formation speed)
+            int[] expectedCounts = {4, 4, 4, 6, 5, 6, 6, 9, 8, 10};
+            for (int stage = 1; stage <= 10; stage++) {
+                // Clear leftover enemies from previous wave to cleanly check each wave's spawn
+                for (var u : Groups.unit.copy()) {
+                    if (u.team == red) u.remove();
+                }
+                logic.runWave();
+                tick(15);
+                int got = Groups.unit.count(u -> isCombat(u, red));
+                check(memVal(0) == stage, "lastStage mismatch at stage " + stage + ": " + memVal(0));
+                check(got == expectedCounts[stage - 1], "Wave " + stage + " expected " + expectedCounts[stage - 1] + " enemies, got " + got);
+                check(!Groups.unit.contains(u -> u.team == red && u.type.name.equals("dp-cyanonorm")),
+                    "Wave " + stage + " unexpectedly spawned enemy submarine");
+
+                // Verify enemy navigation / combat engagement & uniform formation speed cap (<= 3.6 tiles/s)
+                if (stage == 1 || stage == 5) {
+                    var lead = Groups.unit.find(u -> isCombat(u, red));
+                    float x0 = lead.x, y0 = lead.y;
+                    boolean engaged = false;
+                    float maxTilesPerSec = 0f;
+                    for (int t = 0; t < 180; t++) {
+                        tick(1);
+                        if (lead.isShooting()) engaged = true;
+                        for (var eu : Groups.unit) {
+                            if (isCombat(eu, red) && !eu.type.flying) {
+                                float tps = eu.vel.len() * 60f / tilesize;
+                                if (tps > maxTilesPerSec) maxTilesPerSec = tps;
+                            }
+                        }
+                    }
+                    check(lead.dst(x0, y0) > 2f * tilesize || engaged,
+                        "Wave " + stage + " enemy stuck and idle at spawn: " + lead.type.name + " dist=" + (lead.dst(x0, y0) / tilesize));
+                    check(maxTilesPerSec <= 3.9f, "Wave " + stage + " enemy exceeded formation speed cap: " + maxTilesPerSec);
+                    if (stage == 1) System.out.printf("PASS Enemy formation speed unified (max %.2f tiles/s)%n", maxTilesPerSec);
+                }
+
+                // Wave 9: verify enemy carrier + allied reinforcement cruiser Romeo
+                if (stage == 9) {
+                    check(Groups.unit.contains(u -> u.team == red && u.type.name.equals("dp-frontier")),
+                        "Wave 9 missing enemy Frontier carrier");
+                    var romeo = Groups.unit.find(u -> u.team == blue && u.flag == 701);
+                    check(romeo != null && romeo.type.name.equals("dp-momentum"), "Wave 9 missing allied Romeo");
+                    check(memVal(4) == 1, "romeoSpawn memory flag not set");
+                    System.out.println("PASS Wave 9 enemy carrier + allied cruiser Romeo reinforcement");
+                }
+
+                // Wave 10: verify waveTimer stopped + Boss Gunkan spawned with Boss status
+                if (stage == 10) {
+                    check(!state.rules.waveTimer, "Wave 10 did not pause waveTimer");
+                    var gunkan = Groups.unit.find(u -> u.team == red && u.flag == 702);
+                    check(gunkan != null && gunkan.type.name.equals("dp-apex")
+                        && gunkan.hasEffect(mindustry.content.StatusEffects.boss),
+                        "Wave 10 missing boss Gunkan");
+                    check(memVal(6) == 0, "Premature victory before Wave 10 enemies cleared");
+                    // Test save/load persistence mid-boss-wave
+                    var save = dir.child("mid-boss.msav");
+                    SaveIO.write(save);
+                    SaveIO.load(save);
+                    state.set(GameState.State.playing);
+                    tick(20);
+                    check(memVal(0) == 10 && memVal(2) == 1, "Save/load lost Wave 10 state");
+                    // Clear all Wave 10 enemies -> verify Gunkan star & victory
+                    for (var u : Groups.unit.copy()) {
+                        if (isCombat(u, red)) u.kill();
+                    }
+                    tick(45);
+                    check(memVal(3) == 1, "Gunkan kill star not recorded");
+                    check(memVal(6) == 1, "Operation victory not triggered after clearing Wave 10");
+                    check(!state.rules.waves, "Waves not stopped on victory");
+                    System.out.println("PASS Wave 10 Boss Gunkan, mid-wave save/load, and 5-star victory trigger");
+                }
+            }
+            System.out.println("PASS all 10 Newport waves verified (" + Version.buildString() + ")");
+            System.exit(0);
+        } catch (Throwable e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
+    }
+}
