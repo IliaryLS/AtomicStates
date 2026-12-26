@@ -31,8 +31,23 @@
   ],
   "fullOverride": "dp-solar-collector-full",
   "drawer": {
-    "type": "DrawRegion",
-    "suffix": "-full"
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {
+        "type": "DrawRegion",
+        "suffix": "-bottom"
+      },
+      {
+        "type": "DrawLiquidTile",
+        "drawLiquid": "water",
+        "padding": 12.75
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-glass"
+      }
+    ]
   },
   "displayEfficiency": false,
   "warmupSpeed": 0.009,

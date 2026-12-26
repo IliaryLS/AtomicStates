@@ -3,7 +3,7 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Editable pixel sources for the #15 machines. Run with JDK 17 from the repo root. */
+/** Run from the repo root. Pass --windows to rebuild just the collector and the two heat converters. */
 public class HeatSprites {
     static final int hole = -1, well = 0x2e2f34;
     static final int shadow = 0x4a4b53, grey = 0x6e7080, steel = 0x989aa4, silver = 0xb0bac0;
@@ -172,6 +172,22 @@ public class HeatSprites {
     }
 
 
+    // The unmodified full icon defines both the panel and the reflection. Leave only
+    // the dark pane open above DrawLiquidTile, keeping the reflection on a single layer.
+    static void solarGlass() throws IOException {
+        var full=ImageIO.read(new File("assets/sprites/solar-collector-full.png"));
+        var bed=new Layer(32);
+        bed.rect(0,0,32,32,shadow);
+        bed.save("solar-collector-bottom");
+        var glass=new Layer(128);
+        for (int y=0; y<128; y++) for (int x=0; x<128; x++) {
+            int c=full.getRGB(x,y);
+            boolean pane=x>=51 && x<77 && y>=51 && y<77 && c==(0xff000000|shadow);
+            if (!pane) glass.setRGB(x,y,c);
+        }
+        glass.save("solar-collector-glass");
+    }
+
     static void exchanger() throws IOException {
         String name="infinite-heat-exchanger";
         var base=new Layer(64);
@@ -190,27 +206,29 @@ public class HeatSprites {
             top.face(q<2?steel:shadow, 44,32, 58,18, 64,18, 64,46, 58,46);
             top.face(q<2?peach:red, 51,32, 61,22, 64,22, 64,42, 61,42);
             top.face(rose, 57,32, 64,25, 64,39);
-            rotor.face(steel, 29,32, 29,23, 26,20, 34,20, 34,24, 32,26, 32,32);
+            rotor.face(steel, 35,32, 35,24, 39,20, 30,20, 30,23, 32,25, 32,32);
         }
         heat.face(white, 47,32, 59,20, 64,20, 64,44, 59,44);
         heat.radiate(9);
 
-        // Blue feed and white return share one diagonal manifold.
+        // Water in the NE, steam in the SW. The rim is raised and the inner lip recessed.
         for (int q=0; q<2; q++) {
-            top.turn=2*q;
+            top.turn=q==0?3:1;
             var liquid=q==0?water:steam;
             liquid.turn=top.turn;
-            top.face(q==0?steel:shadow, 36,21, 50,7, 57,14, 43,28);
+            top.face(q==0?shadow:steel, 36,21, 50,7, 57,14, 43,28);
+            top.face(q==0?steel:shadow, 36,21, 50,7, 54,11, 40,25);
             top.face(grey, 41,20, 50,11, 53,14, 44,23);
             top.cut(0,0,36,36,15,grey);
             top.casting(4,4,32,32,10,4,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
+            top.casting(8,8,28,28,7,3,q==0?blue:ice,grey,shadow);
             top.cut(10,10,26,26,5,hole);
             liquid.cut(10,10,26,26,5,white);
         }
         top.turn=0;
         top.casting(17,17,47,47,10,5,shadow,grey,steel);
         top.center(11,6,hole);
-        top.center(4,2,silver);
+        top.casting(28,28,36,36,2,1,grey,steel,silver);
         base.save(name+"-bottom");
         top.save(name);
         water.save(name+"-water");
@@ -233,14 +251,14 @@ public class HeatSprites {
 
         // Fixed gauges leave the middle of every side free for the rotating outlet.
         for (int q=0; q<2; q++) {
-            frame.turn=2*q;
+            frame.turn=q==0?3:1;
             var liquid=q==0?water:steam;
             liquid.turn=frame.turn;
             frame.casting(1,1,11,11,3,2,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
             frame.cut(4,4,9,9,1,hole);
             liquid.cut(4,4,9,9,1,white);
-            frame.face(q==0?steel:shadow, 20,7, 25,2, 30,7, 25,12);
-            frame.face(grey, 23,7, 25,5, 27,7, 25,9);
+            frame.casting(20,2,30,12,4,1,shadow,grey,steel);
+            frame.casting(23,5,27,9,1,0,steel,grey,shadow);
         }
         frame.turn=0;
         frame.casting(8,8,24,24,6,3,grey,steel,silver);
@@ -256,8 +274,11 @@ public class HeatSprites {
             top.face(lit?shadow:steel, 0,11, 3,11, 8,16, 3,21, 0,21);
             top.face(grey, 0,13, 3,16, 0,19);
             top.face(lit?steel:shadow, 17,16, 23,10, 32,10, 32,22, 23,22);
-            top.face(lit?peach:red, 20,16, 25,11, 32,11, 32,21, 25,21);
-            top.face(rose, 24,16, 26,14, 32,14, 32,18, 26,18);
+            // The outlet rotates independently of the gauges. Keep the raised edge bright
+            // for east/north and shade it for west/south, without reversing the chevrons.
+            top.face(rose, 20,16, 25,11, 32,11, 32,21, 25,21);
+            top.face(lit?peach:red, 25,11, 32,11, 32,21, 30,21, 25,16);
+            top.face(lit?red:peach, 20,16, 23,13, 23,16, 28,21, 25,21);
             top.face(shadow, 9,14, 12,11, 18,11, 23,16, 18,21, 12,21, 9,18);
             for (int tip : new int[]{16,22}) top.notch(tip,5,3,white);
             top.save(name+"-top"+(pass+1));
@@ -345,12 +366,16 @@ public class HeatSprites {
     }
 
     public static void main(String[] args) throws IOException {
-        dir=new File(args.length>0 ? args[0] : "assets/sprites");
+        boolean windows=args.length>0 && args[0].equals("--windows");
+        int output=windows ? 1 : 0;
+        dir=new File(args.length>output ? args[output] : "assets/sprites");
         dir.mkdirs();
-        conductor(false);
-        conductor(true);
         exchanger();
         releaser();
+        solarGlass();
+        if (windows) return;
+        conductor(false);
+        conductor(true);
         smelter();
     }
 }
