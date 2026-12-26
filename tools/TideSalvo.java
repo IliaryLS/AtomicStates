@@ -11,22 +11,23 @@ import mindustry.core.GameState;
 import mindustry.entities.Effect;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.effect.MultiEffect;
+import mindustry.entities.effect.ParticleEffect;
+import mindustry.entities.effect.WaveEffect;
 import mindustry.game.Gamemode;
 import mindustry.game.Rules;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.type.Weapon;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import static mindustry.Vars.*;
 
 /** Compile alongside PlantagoRender. Run TideSalvo ASSETS from an empty working directory. */
 public class TideSalvo extends PlantagoRender {
     static final int[] captures = {0, 3, 10, 20, 40, 75, 120};
-    static final Effect[] broadside = {
-        Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeDisperse,
-        Fx.shootSmokeTitan, Fx.shootSmokeTitan, Fx.shootSmokeTitan
-    };
+    List<Effect> railEffects = new ArrayList<>();
     Unit ship;
     int tick = -12, next;
 
@@ -34,16 +35,52 @@ public class TideSalvo extends PlantagoRender {
         return w.controllable && w.bullet instanceof ArtilleryBulletType;
     }
 
-    static void checkSmoke(String hull, int turrets, int barrels, Effect... smoke) {
+    static void checkWorldSmoke(Effect effect, String label, float minLifetime) {
+        if (effect == Fx.none) return;
+        Effect[] parts = effect instanceof MultiEffect m ? m.effects : new Effect[]{effect};
+        float maxLife = 0;
+        for (var e : parts) {
+            if (e.followParent || e.rotWithParent)
+                throw new AssertionError("Smoke still follows unit on " + label);
+            maxLife = Math.max(maxLife, e.lifetime);
+        }
+        if (maxLife < minLifetime)
+            throw new AssertionError("Smoke dissipates too quickly on " + label + ": " + maxLife);
+    }
+
+    static void checkTurretArrangement(String hull, int turrets, int barrels, boolean railgun, float minSmokeLife) {
         var type = content.unit("dp-" + hull);
         var guns = type.weapons;
         // Only the long-range variant splits a multi-barrel turret into independent weapons.
         boolean split = type.range > 100 * tilesize && barrels > 1;
         int visible = 0, hidden = 0, shells = 0;
         for (var w : guns) {
-            if (!mainGun(w)) continue;
-            if (!(w.bullet.smokeEffect instanceof MultiEffect fx) || !Arrays.equals(fx.effects, smoke))
-                throw new AssertionError("Unexpected vanilla smoke effects on " + w.name);
+            if (!mainGun(w)) {
+                if (w.bullet != null && w.bullet.smokeEffect != null) checkWorldSmoke(w.bullet.smokeEffect, hull + "/" + w.name, 0);
+                continue;
+            }
+            if (railgun) {
+                if (!(w.bullet.shootEffect instanceof MultiEffect se) || se.effects.length != 5
+                    || !(se.effects[0] instanceof ParticleEffect) || !(se.effects[1] instanceof WaveEffect))
+                    throw new AssertionError("Unexpected railgun shootEffect on " + w.name);
+                for (var e : se.effects) if (e.followParent || e.rotWithParent)
+                    throw new AssertionError("Railgun shootEffect follows unit on " + w.name);
+                if (!(w.bullet.smokeEffect instanceof MultiEffect me) || me.effects.length != 3
+                    || !(me.effects[0] instanceof ParticleEffect) || !(me.effects[1] instanceof ParticleEffect)
+                    || !(me.effects[2] instanceof WaveEffect))
+                    throw new AssertionError("Unexpected railgun smokeEffect on " + w.name);
+                checkWorldSmoke(w.bullet.smokeEffect, hull + "/" + w.name, minSmokeLife);
+                if (!(w.bullet.trailEffect instanceof MultiEffect te) || te.effects.length != 2 || !w.bullet.trailRotation)
+                    throw new AssertionError("Unexpected railgun trailEffect on " + w.name);
+                if (w.bullet.lightning < 3 || w.bullet.lightningDamage != 0 || w.bullet.lightningType == null)
+                    throw new AssertionError("Missing railgun lightning on " + w.name);
+                if (!(w.bullet.hitEffect instanceof MultiEffect) || !(w.bullet.despawnEffect instanceof MultiEffect))
+                    throw new AssertionError("Unexpected railgun impact effects on " + w.name);
+            } else {
+                if (!(w.bullet.smokeEffect instanceof MultiEffect fx) || fx.effects.length < 2)
+                    throw new AssertionError("Unexpected lingering smoke effects on " + w.name);
+                checkWorldSmoke(w.bullet.smokeEffect, hull + "/" + w.name, minSmokeLife);
+            }
             if (w.shoot.shots != (split ? 1 : barrels)) throw new AssertionError("Wrong shot count " + hull);
             shells += w.shoot.shots;
             if (w.display) {
@@ -59,13 +96,14 @@ public class TideSalvo extends PlantagoRender {
                     throw new AssertionError("Extra barrel draws a second turret on " + hull);
                 var pivot = guns.find(g -> mainGun(g) && g.display && g.x == w.x && g.y == w.y);
                 if (pivot == null || !w.rotate || w.rotateSpeed != pivot.rotateSpeed || w.baseRotation != pivot.baseRotation ||
-                    w.rotationLimit != pivot.rotationLimit || w.shootY != pivot.shootY || w.reload != pivot.reload)
+                    w.rotationLimit != pivot.rotationLimit || w.shootY != pivot.shootY)
                     throw new AssertionError("Extra barrel out of alignment on " + hull);
             }
         }
         if (visible != turrets || hidden != (split ? turrets * (barrels - 1) : 0) || shells != turrets * barrels)
             throw new AssertionError("Unexpected turret arrangement on " + hull);
-        System.out.printf("PASS %s smoke: %d turrets, %d hidden mounts, %d shells%n", hull, visible, hidden, shells);
+        System.out.printf("PASS %s %s: %d turrets, %d hidden mounts, %d shells%n",
+            hull, railgun ? "railgun" : "smoke", visible, hidden, shells);
     }
 
     public static void main(String[] args) {
@@ -82,10 +120,16 @@ public class TideSalvo extends PlantagoRender {
     void begin() {
         logic.reset();
         loadAssets();
-        checkSmoke("wake", 1, 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2);
-        checkSmoke("flux", 2, 1, Fx.shootSmallSmoke, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse);
-        checkSmoke("momentum", 4, 2, Fx.shootBigSmoke, Fx.shootBigSmoke2, Fx.shootSmokeDisperse, Fx.shootSmokeTitan);
-        checkSmoke("apex", 3, 3, broadside);
+        checkTurretArrangement("wake", 1, 1, false, 85);
+        checkTurretArrangement("flux", 2, 1, false, 100);
+        checkTurretArrangement("momentum", 4, 2, false, 120);
+        checkTurretArrangement("apex", 3, 3, true, 60);
+        railEffects.clear();
+        for (var w : content.unit("dp-apex").weapons) {
+            if (!mainGun(w)) continue;
+            railEffects.addAll(Arrays.asList(((MultiEffect)w.bullet.shootEffect).effects));
+            railEffects.addAll(Arrays.asList(((MultiEffect)w.bullet.smokeEffect).effects));
+        }
         state.rules = Gamemode.sandbox.apply(new Rules());
         state.rules.waves = state.rules.canGameOver = false;
         state.rules.disableUnitCap = true;
@@ -148,12 +192,11 @@ public class TideSalvo extends PlantagoRender {
             // totalShots also counts queued shots. Verify nine real shells after the last delay.
             if (tick == 20 && Groups.bullet.count(b -> b.owner == ship && b.type instanceof ArtilleryBulletType) != 9)
                 throw new AssertionError("Expected nine shells in flight");
-            var layers = Arrays.asList(broadside);
-            int smoke = Groups.effect.count(e -> layers.contains(e.effect));
-            System.out.printf("tick %d shots %d effects %d smoke %d%n", tick, shots, Groups.effect.size(), smoke);
-            if ((tick == 0 || tick == 120) && smoke != 0) throw new AssertionError("Lingering muzzle smoke");
-            if (tick >= 3 && tick <= 20 && smoke == 0) throw new AssertionError("Missing muzzle smoke");
-            if (tick == 40 && smoke < 27) throw new AssertionError("Expected three long plumes per shell");
+            int discharge = Groups.effect.count(e -> railEffects.contains(e.effect));
+            System.out.printf("tick %d shots %d effects %d railgun %d%n", tick, shots, Groups.effect.size(), discharge);
+            if ((tick == 0 || tick == 120) && discharge != 0) throw new AssertionError("Lingering railgun discharge");
+            if (tick >= 3 && tick <= 20 && discharge == 0) throw new AssertionError("Missing railgun discharge");
+            if (tick == 40 && discharge == 0) throw new AssertionError("Expected railgun vapor wake at tick 40");
             if (tick >= 20 && shots != 9) throw new AssertionError("Incomplete broadside");
             ScreenUtils.saveScreenshot(new Fi(String.format("salvo-%03d.png", tick)));
             if (++next == captures.length) System.exit(0);

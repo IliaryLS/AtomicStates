@@ -12,6 +12,7 @@ import mindustry.game.EventType.UnitDamageEvent;
 import mindustry.game.Team;
 import mindustry.gen.*;
 import mindustry.type.weapons.PointDefenseBulletWeapon;
+import java.util.*;
 
 import static mindustry.Vars.*;
 
@@ -101,7 +102,7 @@ public class TideCombatCheck extends GlintGameplay {
 
     void profile() {
         var tube = type("flux").weapons.first().bullet;
-        duel = tube.damage == 2800;
+        duel = tube.damage == 3250;
         check((duel || tube.damage == 400) && tube.underwater && tube.hittable
             && tube.range == (duel ? 136 : 28) * tilesize, "unexpected torpedo profile");
         System.out.println("PROFILE " + (duel ? "fleet duel" : "standard"));
@@ -116,17 +117,25 @@ public class TideCombatCheck extends GlintGameplay {
             var w = cruiser.weapons.get(i);
             check(w instanceof PointDefenseBulletWeapon && w.autoTarget && !w.controllable
                 && w.bullet instanceof InterceptorBulletType && !w.bullet.collides && !w.bullet.hittable
-                && w.bullet.damage == (duel ? 200 : 50), "invalid interceptor " + i);
+                && w.bullet.damage == (duel ? 250 : 50), "invalid interceptor " + i);
         }
     }
 
     void runChecks() {
         profile();
+        navalFire();
+        torpedoFlooding();
+        carrierAndFlak();
+        sinking();
         if (duel) {
             dispersion("wake", 1, 2.5);
             dispersion("flux", 2, 3);
             dispersion("momentum", 8, 3.3);
             dispersion("apex", 9, 4.1);
+            barrels("wake", 1, 80, Set.of(1));
+            barrels("flux", 2, 75, Set.of(1));
+            barrels("momentum", 8, 135, Set.of(1, 2));
+            barrels("apex", 9, 760, Set.of(7, 8, 9, 10));
         }
         overWall("wake", 14, 1);
         overWall("flux", 17, 2);
@@ -186,8 +195,8 @@ public class TideCombatCheck extends GlintGameplay {
             for (var m : u.mounts) {
                 if (mainGun(m)) {
                     var b = m.weapon.bullet;
-                    check(m.weapon.lifeRnd == 0 && b.lifeScaleRandMin == 1 && b.lifeScaleRandMax == 1,
-                        hull + " randomized shell lifetime");
+                    check(m.weapon.lifeRnd == 0 && b.lifeScaleRandMin == .9925f && b.lifeScaleRandMax == 1.0075f,
+                        hull + " invalid shell lifetime variation");
                 } else m.reload = 1000;
             }
             u.aim(u.x + .8f * distance, u.y + .6f * distance);
@@ -200,7 +209,9 @@ public class TideCombatCheck extends GlintGameplay {
         var shells = Groups.bullet.copy();
         int count = shells.size;
         check(count == ships * salvo, hull + " incomplete salvo, expected " + ships * salvo + ", got " + count);
-        var impacts = new java.util.IdentityHashMap<Unit, java.util.IntSummaryStatistics>();
+        var impacts = new IdentityHashMap<Unit, IntSummaryStatistics>();
+        var lifeScale = new DoubleSummaryStatistics();
+        var nominal = new DoubleSummaryStatistics();
         double along = 0, across = 0, along2 = 0, across2 = 0;
         for (int frame = 0; frame < 500 && !shells.isEmpty(); frame++) {
             tick();
@@ -210,9 +221,12 @@ public class TideCombatCheck extends GlintGameplay {
                 // Read the actual despawn position once, before the entity is recycled on the next tick.
                 shells.remove(i);
                 check(b.type instanceof ArtilleryBulletType && b.time >= b.lifetime, hull + " premature despawn");
-                impacts.computeIfAbsent((Unit)b.owner, u -> new java.util.IntSummaryStatistics()).accept(frame);
+                impacts.computeIfAbsent((Unit)b.owner, u -> new IntSummaryStatistics()).accept(frame);
                 double dx = b.aimX - b.originX, dy = b.aimY - b.originY;
                 double length = Math.hypot(dx, dy);
+                double flight = b.type.lifetime * length / b.type.range;
+                nominal.accept(flight);
+                lifeScale.accept(b.lifetime / flight);
                 double ex = (b.x - b.aimX) / tilesize, ey = (b.y - b.aimY) / tilesize;
                 double x = (ex * dx + ey * dy) / length, y = (ey * dx - ex * dy) / length;
                 if (Math.abs(x) <= 1.6 * centerWidth && Math.abs(y) <= centerWidth) centerHits++;
@@ -224,20 +238,75 @@ public class TideCombatCheck extends GlintGameplay {
         }
         check(shells.isEmpty(), hull + " unresolved shells");
         check(impacts.size() == ships, hull + " missing firing ship");
-        int maxGap = 0;
+        var gaps = new IntSummaryStatistics();
         for (var times : impacts.values()) {
             check(times.getCount() == salvo, hull + " missing impacts from one ship");
-            maxGap = Math.max(maxGap, times.getMax() - times.getMin());
+            gaps.accept(times.getMax() - times.getMin());
         }
         double longitudinal = Math.sqrt((along2 - along * along / count) / (count - 1));
         double lateral = Math.sqrt((across2 - across * across / count) / (count - 1));
         System.out.printf("%s at %.0f tiles, n=%d, SD along/across %.2f/%.2f tiles, mean along %+.2f tiles, "
-            + "%d salvos, max impact gap %d ticks, center %d/%d (%.1f%%)%n",
-            hull, distance / tilesize, count, longitudinal, lateral, along / count, ships, maxGap,
-            centerHits, count, 100.0 * centerHits / count);
-        check(maxGap <= 1, hull + " staggered broadside impacts");
+            + "%d salvos, mean/max impact gap %.2f/%d ticks, center %d/%d (%.1f%%), lifetime %.5f..%.5f%n",
+            hull, distance / tilesize, count, longitudinal, lateral, along / count, ships, gaps.getAverage(), gaps.getMax(),
+            centerHits, count, 100.0 * centerHits / count, lifeScale.getMin(), lifeScale.getMax());
+        check(lifeScale.getMin() >= .99249 && lifeScale.getMax() <= 1.00751
+            && lifeScale.getMin() < .995 && lifeScale.getMax() > 1.005, hull + " observed lifetime spread");
+        double maxGap = Math.ceil(nominal.getMax() * 1.0075) - Math.ceil(nominal.getMin() * .9925);
+        check(gaps.getMax() <= maxGap && (salvo == 1 || gaps.getMax() > 0), hull + " broadside timing");
         check(longitudinal > lateral && lateral > 0, hull + " expected greater longitudinal spread");
         check(Math.abs(along / count) < .35 * longitudinal, hull + " systematic range bias");
+    }
+
+    // Observe real shells and the second discharge of each mount. Arrange direct CIWS crossings
+    // to isolate hit durability from target selection and misses, tested separately in escort().
+    void barrels(String hull, int count, int splash, Set<Integer> required) {
+        sea();
+        var ship = vessel(hull, blue, 35);
+        ship.rotation = 90;
+        holdSecondaries(ship);
+        ship.aim(115 * tilesize, 80 * tilesize);
+        ship.controlWeapons(true, false);
+        ticks(110);
+        ship.controlWeapons(true);
+        tick();
+        var shells = Groups.bullet.copy();
+        check(shells.size == count, hull + " first volley has " + shells.size + " shells");
+        var hp = new TreeSet<Float>();
+        var hits = new TreeSet<Integer>();
+        var ciws = type("momentum").weapons.get(8).bullet;
+        for (var shell : shells) {
+            check(shell.owner == ship && shell.type.splashDamage == splash && shell.damage == shell.type.damage,
+                hull + " unexpected live shell power");
+            hp.add(shell.damage);
+            int n = 0;
+            while (shell.isAdded() && n < 12) {
+                float before = shell.damage;
+                var shot = ciws.create(null, red, shell.x + 6, shell.y + 6, 225);
+                shot.data = shell;
+                shot.deltaX = shot.vel.x;
+                shot.deltaY = shot.vel.y;
+                ciws.update(shot);
+                check(!shot.isAdded() && (before > 250 ? shell.isAdded() && shell.damage == before - 250 : !shell.isAdded()),
+                    hull + " CIWS damage at " + before);
+                n++;
+            }
+            check(!shell.isAdded(), hull + " CIWS did not remove shell");
+            hits.add(n);
+        }
+        check(hp.size() == count && hits.equals(required), hull + " durability=" + hp + " CIWS hits=" + hits);
+        var reloaded = new HashSet<WeaponMount>();
+        var reloads = new TreeSet<Integer>();
+        for (int elapsed = 1; elapsed <= 620 && reloaded.size() < count; elapsed++) {
+            tick();
+            for (var m : ship.mounts) {
+                if (!mainGun(m) || m.totalShots != 2 || !reloaded.add(m)) continue;
+                check(m.weapon.reload == elapsed, hull + " second shot at " + elapsed + ", expected " + m.weapon.reload);
+                reloads.add(elapsed);
+            }
+        }
+        check(reloads.size() == count, hull + " missing independent reloads " + reloads);
+        System.out.printf("PASS %s reload ticks %s, shell HP %s, splash %d, CIWS hits %s%n",
+            hull, reloads, hp, splash, hits);
     }
 
     // Aim at an enemy building behind a continuous wall. Only the main guns may fire.
@@ -276,6 +345,174 @@ public class TideCombatCheck extends GlintGameplay {
             hull, expected, rear.maxHealth - rear.health, distance);
     }
 
+    void navalFire() {
+        var fire = content.statusEffect("dp-naval-fire");
+        float expectedDps = duel ? 60f : 21f;
+        float expectedDur = duel ? 1200f : 600f;
+        check(fire != null && Math.abs(fire.damage * 60f - expectedDps) < .01f,
+            "unexpected dp-naval-fire DPS: " + (fire == null ? "null" : fire.damage * 60f));
+        String[] hulls = {"wake", "flux", "momentum", "apex"};
+        float[] chances = {.05f, .06f, .10f, .07f};
+        for (int i = 0; i < hulls.length; i++) {
+            var u = type(hulls[i]);
+            int checked = 0;
+            for (var w : u.weapons) {
+                if (!w.controllable || !(w.bullet instanceof ArtilleryBulletType b)) continue;
+                check(b.fragBullets == 1 && !b.fragOnAbsorb && b.fragBullet != null
+                    && b.fragBullet.status == fire && b.fragBullet.statusDuration == expectedDur
+                    && Math.abs(b.fragBullet.createChance - chances[i]) < .0001f,
+                    hulls[i] + " invalid incendiary frag");
+                checked++;
+            }
+            check(checked > 0, hulls[i] + " missing main gun fire frag");
+        }
+        // Verify live ignition on water and armor-piercing fire DOT against heavy battleship armor.
+        sea();
+        var target = vessel("apex", red, 80);
+        holdSecondaries(target);
+        var cruiser = vessel("momentum", blue, 55);
+        for (var m : cruiser.mounts) if (!mainGun(m)) m.reload = 2000;
+        cruiser.aim(target);
+        boolean ignited = false;
+        for (int t = 0; t < 500 && !ignited; t++) {
+            cruiser.controlWeapons(true);
+            for (var m : cruiser.mounts) if (mainGun(m) && m.reload > 15) m.reload = 15;
+            tick();
+            ignited = target.hasEffect(fire);
+        }
+        check(ignited, "sustained cruiser fire failed to ignite battleship");
+        cruiser.remove();
+        Groups.bullet.clear();
+        float before = target.health;
+        ticks(60);
+        float burned = before - target.health;
+        check(Math.abs(burned - expectedDps) < 1.5f, "unexpected armor-piercing fire burn " + burned);
+        System.out.printf("PASS dp-naval-fire %.0f DPS (%.0fs), burned %.1f HP in 60 ticks through %.0f armor%n",
+            expectedDps, expectedDur / 60f, burned, target.armor);
+    }
+
+    void torpedoFlooding() {
+        var flood = content.statusEffect("dp-flooding");
+        float expectedDps = duel ? 96f : 33f;
+        float expectedDur = duel ? 900f : 480f;
+        float expectedSpd = duel ? .75f : .78f;
+        check(flood != null && Math.abs(flood.damage * 60f - expectedDps) < .01f
+            && Math.abs(flood.speedMultiplier - expectedSpd) < .001f,
+            "unexpected dp-flooding stats");
+        for (int i = 0; i < 2; i++) {
+            var b = type("flux").weapons.get(i).bullet;
+            check(b.status == flood && b.statusDuration == expectedDur
+                && Math.abs(b.statusChance - .45f) < .0001f,
+                "flux torpedo missing flooding status " + i);
+        }
+        var subB = type("cyanonorm").weapons.first().bullet;
+        check(subB.status == flood && subB.statusDuration == expectedDur
+            && Math.abs(subB.statusChance - .35f) < .0001f,
+            "cyanonorm torpedo missing flooding status");
+        // Verify live torpedo flooding proc, armor-piercing DOT and speed reduction on a battleship.
+        sea();
+        var target = vessel("apex", red, 64);
+        holdSecondaries(target);
+        var dd = vessel("flux", blue, 50);
+        dd.mounts[2].reload = dd.mounts[3].reload = 2000;
+        dd.aim(target);
+        boolean flooded = false;
+        for (int t = 0; t < 400 && !flooded; t++) {
+            if (target.health < target.maxHealth * .6f) target.health = target.maxHealth;
+            dd.controlWeapons(true);
+            for (int i = 0; i < 2; i++) if (dd.mounts[i].reload > 20) dd.mounts[i].reload = 20;
+            tick();
+            flooded = target.hasEffect(flood);
+        }
+        check(flooded, "torpedo hits failed to trigger dp-flooding");
+        dd.remove();
+        Groups.bullet.clear();
+        float before = target.health;
+        ticks(60);
+        check(Math.abs(target.speedMultiplier - expectedSpd) < .001f,
+            "flooding did not slow hull: " + target.speedMultiplier);
+        float drained = before - target.health;
+        check(Math.abs(drained - expectedDps) < 1.5f, "unexpected flooding DOT " + drained);
+        System.out.printf("PASS dp-flooding %.0f DPS (%.0fs, speed x%.2f), drained %.1f HP in 60 ticks through %.0f armor%n",
+            expectedDps, expectedDur / 60f, expectedSpd, drained, target.armor);
+    }
+
+    void carrierAndFlak() {
+        var fire = content.statusEffect("dp-naval-fire");
+        var flood = content.statusEffect("dp-flooding");
+        var assim = content.statusEffect("dp-assimtherizing");
+        var annealed = content.statusEffect("dp-annealed");
+        var wither = content.statusEffect("dp-wither");
+        var cv = type("frontier");
+        var saiun = type("frontier-saiun");
+        var eq = type("frontier-equinox");
+        check(cv.health == (duel ? 16000 : 20000) && saiun.health == (duel ? 900 : 720)
+            && eq.health == (duel ? 650 : 520), "unexpected carrier/aircraft HP");
+        for (var u : new mindustry.type.UnitType[]{cv, saiun, eq}) {
+            for (var w : u.weapons) {
+                var st = w.bullet.status;
+                check(st != assim && st != annealed && st != wither, "legacy status on " + u.name + "/" + w.name);
+            }
+        }
+        check(cv.weapons.find(w -> w.name.equals("dp-frontier-annealing")).bullet.status == fire,
+            "carrier laser should apply dp-naval-fire");
+        check(saiun.weapons.get(0).bullet.status == fire && saiun.weapons.get(4).bullet.status == flood,
+            "saiun ordnance should apply fire (rockets) and flooding (bomb)");
+        for (String hull : new String[]{"wake", "flux", "momentum", "apex"}) {
+            for (var w : type(hull).weapons) {
+                if (w.controllable && w.bullet instanceof ArtilleryBulletType b) {
+                    check(b.keepVelocity, hull + " main gun missing keepVelocity");
+                }
+            }
+        }
+        for (String hull : new String[]{"flux", "momentum", "apex", "frontier"}) {
+            var u = type(hull);
+            int flak = 0;
+            for (var w : u.weapons) {
+                if (!(w.bullet instanceof mindustry.entities.bullet.FlakBulletType f)) continue;
+                check(f.splashDamageRadius >= (duel ? 56 : 36) && f.splashDamage >= (duel ? 90 : 48),
+                    "weak AOE flak on " + hull);
+                flak++;
+            }
+            int minFlak = switch (hull) {
+                case "flux" -> 1;
+                case "momentum", "frontier" -> 4;
+                case "apex" -> 6;
+                default -> 0;
+            };
+            check(flak >= minFlak, hull + " missing AOE flak mounts: " + flak);
+        }
+        System.out.println("PASS carrier balance, fire/flooding ordnance (no assim/radiation) and fleet AOE flak");
+    }
+
+    void sinking() {
+        String[] hulls = {"wake", "flux", "momentum", "apex"};
+        int[] lifetimes = {450, 575, 725, 950};
+        float[] headings = {0, 90, 185, 305};
+        for (int i = 0; i < hulls.length; i++) {
+            sea();
+            var ship = vessel(hulls[i], blue, 50);
+            ship.rotation = headings[i];
+            ship.apply(StatusEffects.disarmed, 120);
+            tick();
+            float sx = ship.x, sy = ship.y;
+            ship.kill();
+            var expectedType = type(hulls[i] + "-sinking");
+            check(expectedType != null && expectedType.hidden && !expectedType.useUnitCap
+                && !expectedType.physics && !expectedType.hittable && !expectedType.targetable,
+                hulls[i] + " invalid sinking wreck type");
+            var wreck = Groups.unit.find(u -> u.type == expectedType);
+            check(wreck != null && wreck instanceof TimedKillc && wreck.within(sx, sy, 1f)
+                && arc.math.Angles.within(wreck.rotation, headings[i], 6f),
+                hulls[i] + " missing or misaligned sinking wreck");
+            ticks(lifetimes[i] - 2);
+            check(wreck.isAdded(), hulls[i] + " sinking wreck vanished early");
+            ticks(5);
+            check(!wreck.isAdded(), hulls[i] + " sinking wreck lingered past lifetime " + lifetimes[i]);
+        }
+        System.out.println("PASS sinking wrecks for wake(450), flux(575), momentum(725), apex(950)");
+    }
+
     void wake() {
         sea();
         var wake = vessel("wake", blue, 50);
@@ -285,12 +522,20 @@ public class TideCombatCheck extends GlintGameplay {
             type("flux").fogRadius >= wake.type.fogRadius, "scouting ranges");
         var echo = content.statusEffect("dp-echoing");
         var diving = content.statusEffect("dp-diving");
+        var fire = content.statusEffect("dp-naval-fire");
         sub.aim(wake);
         sub.controlWeapons(true);
         ticks(35);
         sub.controlWeapons(false);
+        float expectedMult = duel ? 1000000f : 5f;
         check(shots(sub, 0, 2) == 1 && sub.getDuration(diving) > 0 &&
-            sub.healthMultiplier == 5 && sub.speedMultiplier == .5f, "Cyanonorm did not dive after firing");
+            sub.healthMultiplier == expectedMult && sub.speedMultiplier == .5f, "Cyanonorm did not dive after firing");
+        if (duel) {
+            float hpBefore = sub.health;
+            sub.damage(760);
+            check(hpBefore - sub.health < .01f, "WOWS diving failed to negate direct damage: " + (hpBefore - sub.health));
+            sub.health = hpBefore;
+        }
         wake.aim(sub);
         if (duel) wake.mounts[2].reload = wake.mounts[3].reload = 120;
         wake.controlWeapons(true);
@@ -303,23 +548,51 @@ public class TideCombatCheck extends GlintGameplay {
         ticks(45);
         check(shots(wake, 2, 4) == 0, "depth charge wasted on distant target");
         float damage = sub.maxHealth - sub.health;
-        check(shots(wake, 4, 5) == 1 && (duel ? damage > 0 && damage <= 80 : damage == 60),
+        check(shots(wake, 4, 5) == 1 && (sub.hasEffect(fire) ? damage >= 60 : (duel ? damage > 0 && damage <= 80 : damage == 60)),
             "unexpected cannon damage " + damage);
-        System.out.printf("PASS Wake 14 tiles, sonar removed Diving and retained half speed, cannon HP %.0f%n", sub.health);
+        System.out.printf("PASS Wake 14 tiles, sonar removed Diving (mult=%.0f) and retained half speed, cannon HP %.0f%n",
+            expectedMult, sub.health);
         ticks(480);
         check(sub.getDuration(echo) == 0 && sub.speedMultiplier == 1, "Echoing did not expire");
 
         // No manual firing. Only the independent depth charges may engage at this distance.
+        // Splashdown spawns an invisible 30-tick fuse; damage and Echoing must wait for detonation.
+        // In WOWS mode the fuse strips Diving 1 tick before the blast so ASW still deals full damage.
         sea();
         wake = vessel("wake", blue, 50);
         sub = vessel("cyanonorm", red, 55);
-        sub.apply(diving, 80);
-        ticks(65);
+        sub.apply(diving, 120);
+        ticks(52);
         check(shots(wake, 0, 2) == 0 && shots(wake, 4, 5) == 0 && shots(wake, 2, 4) > 0,
             "automatic depth charge attack failed");
+        check(!sub.damaged() && sub.getDuration(diving) > 0 && sub.getDuration(echo) == 0,
+            "depth charge dealt damage before underwater detonation");
+        ticks(45);
         check(sub.damaged() && sub.getDuration(diving) == 0 && sub.getDuration(echo) > 0 &&
             sub.healthMultiplier == 1 && sub.speedMultiplier == .5f, "depth charges failed to break Diving");
-        System.out.printf("PASS Wake 5 tiles, depth charges fired %d, alone triggered Echoing, HP %.2f%n",
+        if (duel) check(sub.maxHealth - sub.health >= 100, "WOWS depth charge blocked by Diving immunity: " + (sub.maxHealth - sub.health));
+        System.out.printf("PASS Wake 5 tiles, depth charges fired %d, detonated after sink fuse, HP %.2f%n",
+            shots(wake, 2, 4), sub.health);
+
+        // Moving submarine: outer MultiBulletType speed includes the 30-tick sink fuse so Predict.intercept leads ahead.
+        sea();
+        sub = vessel("cyanonorm", red, 55);
+        sub.y -= 18;
+        sub.rotation = 90;
+        sub.apply(diving, 150);
+        var swim = new arc.math.geom.Vec2(0, .45f);
+        for (int t = 0; t < 4; t++) {
+            sub.moveAt(swim);
+            tick();
+        }
+        wake = vessel("wake", blue, 50);
+        for (int t = 0; t < 85; t++) {
+            sub.moveAt(swim);
+            tick();
+        }
+        check(shots(wake, 2, 4) > 0 && sub.damaged() && sub.getDuration(echo) > 0,
+            "depth charge lead prediction missed moving sub, shots=" + shots(wake, 2, 4) + " HP=" + sub.health);
+        System.out.printf("PASS Wake led moving sub, depth charges fired %d, HP %.2f%n",
             shots(wake, 2, 4), sub.health);
     }
 
@@ -333,7 +606,7 @@ public class TideCombatCheck extends GlintGameplay {
         var flux = vessel("flux", blue, 50);
         var apex = vessel("apex", red, 50 + distance);
         holdSecondaries(apex);
-        check(apex.health == (duel ? 15000 : 11000) && apex.armor == (duel ? 18 : 12), "Apex HP/armor");
+        check(apex.health == (duel ? 18000 : 11000) && apex.armor == (duel ? 24 : 12), "Apex HP/armor");
         if (tubesOnly) flux.mounts[2].reload = flux.mounts[3].reload = 60;
         flux.aim(apex);
         flux.controlWeapons(true);
@@ -346,7 +619,10 @@ public class TideCombatCheck extends GlintGameplay {
         check(apex.dead == (duel && expected == 6), "unexpected sinking at " + expected + " hits");
         if (tubesOnly && !apex.dead) {
             float direct = flux.mounts[0].weapon.bullet.damage - apex.armor;
-            check(apex.health == apex.maxHealth - expected * direct, "incorrect torpedo damage at " + distance);
+            float base = apex.maxHealth - expected * direct;
+            var flood = content.statusEffect("dp-flooding");
+            check(apex.hasEffect(flood) ? apex.health < base && apex.health > base - (duel ? 400 : 150) : apex.health == base,
+                "incorrect torpedo damage at " + distance + ": " + apex.health + " vs " + base);
         }
         if (island) check(!apex.damaged(), "torpedoes crossed dry land");
         System.out.printf("PASS Flux %d tiles (%s), %d/6 torpedoes hit, Apex %s%n", distance,
@@ -431,8 +707,10 @@ public class TideCombatCheck extends GlintGameplay {
         cruiser.aim(flux);
         cruiser.controlWeapons(true);
         ticks(85);
+        var fire = content.statusEffect("dp-naval-fire");
         check(mainShots(cruiser) == 8 && flux.damaged(), "cruiser failed to engage with eight shells");
-        if (!duel) check(flux.health == 352, "expected eight standard shell hits, HP " + flux.health);
+        if (!duel) check(flux.hasEffect(fire) ? flux.health < 352 : flux.health == 352,
+            "expected eight standard shell hits, HP " + flux.health);
         check(shots(cruiser, 4, 8) > 0 && air.damaged(), "AA did not engage aircraft");
         System.out.printf("PASS Momentum 30 tiles, 8 shells, Flux HP %.0f, simultaneous AA at 16 tiles dealt %.2f%n",
             flux.health, air.maxHealth - air.health);

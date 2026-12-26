@@ -34,76 +34,316 @@
   "targetGround": true,
   "parts": [
     {
-      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
-      "x": 9.5, "y": 25, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+      "type": "ShapePart",
+      "weaponIndex": 0,
+      "mirror": true,
+      "x": 9.5,
+      "y": 25,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0,
+            "end": 0.333333
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
-      "x": 9.5, "y": 27, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+      "type": "ShapePart",
+      "weaponIndex": 0,
+      "mirror": true,
+      "x": 9.5,
+      "y": 27,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.333333,
+            "end": 0.666667
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
-      "x": 9.5, "y": 29, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+      "type": "ShapePart",
+      "weaponIndex": 0,
+      "mirror": true,
+      "x": 9.5,
+      "y": 29,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.666667,
+            "end": 0.99999
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 0, "mirror": true,
-      "x": 9.5, "y": 31, "sides": 4, "rotation": 0, "radius": 1.28,
-      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+      "type": "ShapePart",
+      "weaponIndex": 0,
+      "mirror": true,
+      "x": 9.5,
+      "y": 31,
+      "sides": 4,
+      "rotation": 0,
+      "radius": 1.28,
+      "color": "263345",
+      "colorTo": "91ffab",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.99999,
+            "end": 1
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
-      "x": 9.5, "y": 11, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+      "type": "ShapePart",
+      "weaponIndex": 1,
+      "mirror": true,
+      "x": 9.5,
+      "y": 11,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0,
+            "end": 0.333333
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
-      "x": 9.5, "y": 13, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+      "type": "ShapePart",
+      "weaponIndex": 1,
+      "mirror": true,
+      "x": 9.5,
+      "y": 13,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.333333,
+            "end": 0.666667
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
-      "x": 9.5, "y": 15, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+      "type": "ShapePart",
+      "weaponIndex": 1,
+      "mirror": true,
+      "x": 9.5,
+      "y": 15,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.666667,
+            "end": 0.99999
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 1, "mirror": true,
-      "x": 9.5, "y": 17, "sides": 4, "rotation": 0, "radius": 1.28,
-      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+      "type": "ShapePart",
+      "weaponIndex": 1,
+      "mirror": true,
+      "x": 9.5,
+      "y": 17,
+      "sides": 4,
+      "rotation": 0,
+      "radius": 1.28,
+      "color": "263345",
+      "colorTo": "91ffab",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.99999,
+            "end": 1
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
-      "x": 9.5, "y": -28, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0, "end": 0.333333}]}
+      "type": "ShapePart",
+      "weaponIndex": 2,
+      "mirror": true,
+      "x": 9.5,
+      "y": -28,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0,
+            "end": 0.333333
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
-      "x": 9.5, "y": -26, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.333333, "end": 0.666667}]}
+      "type": "ShapePart",
+      "weaponIndex": 2,
+      "mirror": true,
+      "x": 9.5,
+      "y": -26,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.333333,
+            "end": 0.666667
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
-      "x": 9.5, "y": -24, "sides": 4, "rotation": 45, "radius": 1.03,
-      "color": "263345", "colorTo": "69faff", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.666667, "end": 0.99999}]}
+      "type": "ShapePart",
+      "weaponIndex": 2,
+      "mirror": true,
+      "x": 9.5,
+      "y": -24,
+      "sides": 4,
+      "rotation": 45,
+      "radius": 1.03,
+      "color": "263345",
+      "colorTo": "69faff",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.666667,
+            "end": 0.99999
+          }
+        ]
+      }
     },
     {
-      "type": "ShapePart", "weaponIndex": 2, "mirror": true,
-      "x": 9.5, "y": -22, "sides": 4, "rotation": 0, "radius": 1.28,
-      "color": "263345", "colorTo": "91ffab", "layerOffset": 0.02,
-      "progress": {"type": "reload", "ops": [{"op": "inv"}, {"op": "compress", "start": 0.99999, "end": 1}]}
+      "type": "ShapePart",
+      "weaponIndex": 2,
+      "mirror": true,
+      "x": 9.5,
+      "y": -22,
+      "sides": 4,
+      "rotation": 0,
+      "radius": 1.28,
+      "color": "263345",
+      "colorTo": "91ffab",
+      "layerOffset": 0.02,
+      "progress": {
+        "type": "reload",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.99999,
+            "end": 1
+          }
+        ]
+      }
     }
   ],
   "weapons": [
@@ -128,7 +368,17 @@
       "shoot": {
         "type": "ShootBarrel",
         "shots": 3,
-        "barrels": [-3, 0, 0, 0, 0, 0, 3, 0, 0],
+        "barrels": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0
+        ],
         "shotDelay": 1
       },
       "bullet": {
@@ -137,7 +387,7 @@
         "speed": 5.2,
         "lifetime": 67.69231,
         "scaleLife": true,
-        "keepVelocity": false,
+        "keepVelocity": true,
         "collides": false,
         "collidesTiles": false,
         "collidesAir": false,
@@ -148,49 +398,360 @@
         "splashDamageRadius": 18,
         "shrinkInterp": "slope",
         "trailInterp": "slope",
-        "trailEffect": "artilleryTrail",
+        "trailRotation": true,
+        "trailMult": 1.1,
+        "lightning": 4,
+        "lightningLength": 8,
+        "lightningLengthRand": 5,
+        "lightningDamage": 0,
+        "lightningColor": "69faff",
+        "lightningType": {
+          "type": "BulletType",
+          "damage": 0,
+          "speed": 0,
+          "lifetime": 1,
+          "collides": false,
+          "collidesTiles": false,
+          "collidesAir": false,
+          "collidesGround": false,
+          "hittable": false,
+          "absorbable": false,
+          "status": "none",
+          "hitEffect": "none",
+          "despawnEffect": "none",
+          "shootEffect": "none",
+          "smokeEffect": "none"
+        },
+        "trailEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 22,
+              "baseRotation": 180,
+              "length": 10,
+              "baseLength": 1,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 5.5,
+              "lenTo": 1,
+              "strokeFrom": 1.25,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 75,
+              "baseRotation": 180,
+              "length": 11,
+              "baseLength": 2,
+              "lifetime": 9,
+              "line": true,
+              "lenFrom": 6,
+              "lenTo": 1.5,
+              "strokeFrom": 1.4,
+              "strokeTo": 0.25,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 16,
+              "length": 38,
+              "baseLength": 4,
+              "lifetime": 36,
+              "sizeFrom": 3.2,
+              "sizeTo": 0.5,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "9beeff78",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.3
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 28,
+              "length": 26,
+              "baseLength": 2,
+              "lifetime": 68,
+              "sizeFrom": 2.6,
+              "sizeTo": 5.6,
+              "interp": "pow2Out",
+              "colorFrom": "8abcd152",
+              "colorTo": "4f7f9e00",
+              "lightOpacity": 0
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "lifetime": 20,
+              "sizeFrom": 4,
+              "sizeTo": 24,
+              "strokeFrom": 1.5,
+              "strokeTo": 0,
+              "interp": "pow2Out",
+              "colorFrom": "69faff88",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.2
+            }
+          ]
         },
         "trailSize": 3.6,
         "width": 11,
         "height": 24,
-        "trailWidth": 3.2,
-        "trailLength": 18,
-        "frontColor": "edfbff",
-        "backColor": "8abcd1",
-        "trailColor": "8abcd1",
-        "hitColor": "8abcd1",
-        "hitEffect": "titanExplosionSmall",
-        "shootEffect": "shootTitan",
+        "trailWidth": 3.0,
+        "trailLength": 20,
+        "frontColor": "ffffff",
+        "backColor": "69faff",
+        "trailColor": "69faff",
+        "hitColor": "69faff",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 18,
+              "sizeFrom": 3,
+              "sizeTo": 26,
+              "strokeFrom": 3,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 20,
+              "line": true,
+              "lenFrom": 8.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
+        "shootEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 8,
+              "length": 46,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 15,
+              "lenTo": 1,
+              "strokeFrom": 2.2,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "lifetime": 12,
+              "sizeFrom": 2,
+              "sizeTo": 16,
+              "strokeFrom": 2.6,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 7,
+              "cone": 42,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 12,
+              "line": true,
+              "lenFrom": 9.5,
+              "lenTo": 2.5,
+              "strokeFrom": 1.9,
+              "strokeTo": 0.35,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "particles": 7,
+              "cone": 70,
+              "length": 24,
+              "baseLength": 6,
+              "lifetime": 15,
+              "line": true,
+              "lenFrom": 7.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.35,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "c8f8ff",
+              "colorTo": "3ba8ff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 5,
+              "particles": 5,
+              "cone": 52,
+              "length": 19,
+              "baseLength": 3,
+              "lifetime": 11,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "despawnEffect": {
           "type": "MultiEffect",
           "effects": [
             {
               "type": "WaveEffect",
-              "lifetime": 22,
+              "lifetime": 20,
               "sizeFrom": 2,
-              "sizeTo": 24,
-              "strokeFrom": 2.5,
+              "sizeTo": 26,
+              "strokeFrom": 2.8,
               "strokeTo": 0,
-              "colorFrom": "d5f8ff",
-              "colorTo": "8abcd100"
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
             },
             {
               "type": "ParticleEffect",
-              "particles": 12,
-              "length": 24,
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 22,
+              "line": true,
+              "lenFrom": 9,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 22,
               "lifetime": 25,
               "sizeFrom": 3,
               "sizeTo": 0,
-              "colorFrom": "f0fcff",
+              "interp": "pow2Out",
+              "colorFrom": "d5f8ff",
               "colorTo": "8abcd100"
             }
           ]
         },
         "buildingDamageMultiplier": 0.65,
-        "hitShake": 1.3
+        "hitShake": 1.3,
+        "fragBullets": 1,
+        "fragRandomSpread": 0,
+        "fragSpread": 0,
+        "fragOffsetMin": 0,
+        "fragOffsetMax": 0,
+        "fragVelocityMin": 1,
+        "fragVelocityMax": 1,
+        "fragOnHit": true,
+        "fragOnDespawn": true,
+        "fragOnAbsorb": false,
+        "fragBullet": {
+          "type": "EmptyBulletType",
+          "createChance": 0.07,
+          "speed": 0,
+          "lifetime": 1,
+          "damage": 0,
+          "splashDamage": 0,
+          "splashDamageRadius": 18,
+          "status": "dp-naval-fire",
+          "statusDuration": 600,
+          "collides": false,
+          "collidesAir": false,
+          "collidesTiles": false,
+          "collidesGround": true,
+          "hittable": false,
+          "absorbable": false,
+          "despawnHit": true,
+          "hitEffect": "none",
+          "hitSound": "none",
+          "despawnEffect": {
+            "type": "MultiEffect",
+            "effects": [
+              {
+                "type": "WaveEffect",
+                "lifetime": 18,
+                "sizeFrom": 3,
+                "sizeTo": 22,
+                "strokeFrom": 2.4,
+                "strokeTo": 0,
+                "interp": "pow3Out",
+                "colorFrom": "ffcf70",
+                "colorTo": "ff6a2b00"
+              },
+              {
+                "type": "ParticleEffect",
+                "particles": 9,
+                "length": 24,
+                "baseLength": 3,
+                "lifetime": 22,
+                "line": true,
+                "lenFrom": 7.5,
+                "lenTo": 1.5,
+                "strokeFrom": 1.6,
+                "strokeTo": 0.3,
+                "interp": "pow3Out",
+                "colorFrom": "fff0b8",
+                "colorTo": "ff6a2b00"
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -214,7 +775,17 @@
       "shoot": {
         "type": "ShootBarrel",
         "shots": 3,
-        "barrels": [-3, 0, 0, 0, 0, 0, 3, 0, 0],
+        "barrels": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0
+        ],
         "firstShotDelay": 6,
         "shotDelay": 1
       },
@@ -224,7 +795,7 @@
         "speed": 5.2,
         "lifetime": 67.69231,
         "scaleLife": true,
-        "keepVelocity": false,
+        "keepVelocity": true,
         "collides": false,
         "collidesTiles": false,
         "collidesAir": false,
@@ -235,49 +806,360 @@
         "splashDamageRadius": 18,
         "shrinkInterp": "slope",
         "trailInterp": "slope",
-        "trailEffect": "artilleryTrail",
+        "trailRotation": true,
+        "trailMult": 1.1,
+        "lightning": 4,
+        "lightningLength": 8,
+        "lightningLengthRand": 5,
+        "lightningDamage": 0,
+        "lightningColor": "69faff",
+        "lightningType": {
+          "type": "BulletType",
+          "damage": 0,
+          "speed": 0,
+          "lifetime": 1,
+          "collides": false,
+          "collidesTiles": false,
+          "collidesAir": false,
+          "collidesGround": false,
+          "hittable": false,
+          "absorbable": false,
+          "status": "none",
+          "hitEffect": "none",
+          "despawnEffect": "none",
+          "shootEffect": "none",
+          "smokeEffect": "none"
+        },
+        "trailEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 22,
+              "baseRotation": 180,
+              "length": 10,
+              "baseLength": 1,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 5.5,
+              "lenTo": 1,
+              "strokeFrom": 1.25,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 75,
+              "baseRotation": 180,
+              "length": 11,
+              "baseLength": 2,
+              "lifetime": 9,
+              "line": true,
+              "lenFrom": 6,
+              "lenTo": 1.5,
+              "strokeFrom": 1.4,
+              "strokeTo": 0.25,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 16,
+              "length": 38,
+              "baseLength": 4,
+              "lifetime": 36,
+              "sizeFrom": 3.2,
+              "sizeTo": 0.5,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "9beeff78",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.3
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 28,
+              "length": 26,
+              "baseLength": 2,
+              "lifetime": 68,
+              "sizeFrom": 2.6,
+              "sizeTo": 5.6,
+              "interp": "pow2Out",
+              "colorFrom": "8abcd152",
+              "colorTo": "4f7f9e00",
+              "lightOpacity": 0
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "lifetime": 20,
+              "sizeFrom": 4,
+              "sizeTo": 24,
+              "strokeFrom": 1.5,
+              "strokeTo": 0,
+              "interp": "pow2Out",
+              "colorFrom": "69faff88",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.2
+            }
+          ]
         },
         "trailSize": 3.6,
         "width": 11,
         "height": 24,
-        "trailWidth": 3.2,
-        "trailLength": 18,
-        "frontColor": "edfbff",
-        "backColor": "8abcd1",
-        "trailColor": "8abcd1",
-        "hitColor": "8abcd1",
-        "hitEffect": "titanExplosionSmall",
-        "shootEffect": "shootTitan",
+        "trailWidth": 3.0,
+        "trailLength": 20,
+        "frontColor": "ffffff",
+        "backColor": "69faff",
+        "trailColor": "69faff",
+        "hitColor": "69faff",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 18,
+              "sizeFrom": 3,
+              "sizeTo": 26,
+              "strokeFrom": 3,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 20,
+              "line": true,
+              "lenFrom": 8.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
+        "shootEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 8,
+              "length": 46,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 15,
+              "lenTo": 1,
+              "strokeFrom": 2.2,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "lifetime": 12,
+              "sizeFrom": 2,
+              "sizeTo": 16,
+              "strokeFrom": 2.6,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 7,
+              "cone": 42,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 12,
+              "line": true,
+              "lenFrom": 9.5,
+              "lenTo": 2.5,
+              "strokeFrom": 1.9,
+              "strokeTo": 0.35,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "particles": 7,
+              "cone": 70,
+              "length": 24,
+              "baseLength": 6,
+              "lifetime": 15,
+              "line": true,
+              "lenFrom": 7.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.35,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "c8f8ff",
+              "colorTo": "3ba8ff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 5,
+              "particles": 5,
+              "cone": 52,
+              "length": 19,
+              "baseLength": 3,
+              "lifetime": 11,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "despawnEffect": {
           "type": "MultiEffect",
           "effects": [
             {
               "type": "WaveEffect",
-              "lifetime": 22,
+              "lifetime": 20,
               "sizeFrom": 2,
-              "sizeTo": 24,
-              "strokeFrom": 2.5,
+              "sizeTo": 26,
+              "strokeFrom": 2.8,
               "strokeTo": 0,
-              "colorFrom": "d5f8ff",
-              "colorTo": "8abcd100"
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
             },
             {
               "type": "ParticleEffect",
-              "particles": 12,
-              "length": 24,
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 22,
+              "line": true,
+              "lenFrom": 9,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 22,
               "lifetime": 25,
               "sizeFrom": 3,
               "sizeTo": 0,
-              "colorFrom": "f0fcff",
+              "interp": "pow2Out",
+              "colorFrom": "d5f8ff",
               "colorTo": "8abcd100"
             }
           ]
         },
         "buildingDamageMultiplier": 0.65,
-        "hitShake": 1.3
+        "hitShake": 1.3,
+        "fragBullets": 1,
+        "fragRandomSpread": 0,
+        "fragSpread": 0,
+        "fragOffsetMin": 0,
+        "fragOffsetMax": 0,
+        "fragVelocityMin": 1,
+        "fragVelocityMax": 1,
+        "fragOnHit": true,
+        "fragOnDespawn": true,
+        "fragOnAbsorb": false,
+        "fragBullet": {
+          "type": "EmptyBulletType",
+          "createChance": 0.07,
+          "speed": 0,
+          "lifetime": 1,
+          "damage": 0,
+          "splashDamage": 0,
+          "splashDamageRadius": 18,
+          "status": "dp-naval-fire",
+          "statusDuration": 600,
+          "collides": false,
+          "collidesAir": false,
+          "collidesTiles": false,
+          "collidesGround": true,
+          "hittable": false,
+          "absorbable": false,
+          "despawnHit": true,
+          "hitEffect": "none",
+          "hitSound": "none",
+          "despawnEffect": {
+            "type": "MultiEffect",
+            "effects": [
+              {
+                "type": "WaveEffect",
+                "lifetime": 18,
+                "sizeFrom": 3,
+                "sizeTo": 22,
+                "strokeFrom": 2.4,
+                "strokeTo": 0,
+                "interp": "pow3Out",
+                "colorFrom": "ffcf70",
+                "colorTo": "ff6a2b00"
+              },
+              {
+                "type": "ParticleEffect",
+                "particles": 9,
+                "length": 24,
+                "baseLength": 3,
+                "lifetime": 22,
+                "line": true,
+                "lenFrom": 7.5,
+                "lenTo": 1.5,
+                "strokeFrom": 1.6,
+                "strokeTo": 0.3,
+                "interp": "pow3Out",
+                "colorFrom": "fff0b8",
+                "colorTo": "ff6a2b00"
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -301,7 +1183,17 @@
       "shoot": {
         "type": "ShootBarrel",
         "shots": 3,
-        "barrels": [-3, 0, 0, 0, 0, 0, 3, 0, 0],
+        "barrels": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0
+        ],
         "firstShotDelay": 12,
         "shotDelay": 1
       },
@@ -311,7 +1203,7 @@
         "speed": 5.2,
         "lifetime": 67.69231,
         "scaleLife": true,
-        "keepVelocity": false,
+        "keepVelocity": true,
         "collides": false,
         "collidesTiles": false,
         "collidesAir": false,
@@ -322,49 +1214,360 @@
         "splashDamageRadius": 18,
         "shrinkInterp": "slope",
         "trailInterp": "slope",
-        "trailEffect": "artilleryTrail",
+        "trailRotation": true,
+        "trailMult": 1.1,
+        "lightning": 4,
+        "lightningLength": 8,
+        "lightningLengthRand": 5,
+        "lightningDamage": 0,
+        "lightningColor": "69faff",
+        "lightningType": {
+          "type": "BulletType",
+          "damage": 0,
+          "speed": 0,
+          "lifetime": 1,
+          "collides": false,
+          "collidesTiles": false,
+          "collidesAir": false,
+          "collidesGround": false,
+          "hittable": false,
+          "absorbable": false,
+          "status": "none",
+          "hitEffect": "none",
+          "despawnEffect": "none",
+          "shootEffect": "none",
+          "smokeEffect": "none"
+        },
+        "trailEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 22,
+              "baseRotation": 180,
+              "length": 10,
+              "baseLength": 1,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 5.5,
+              "lenTo": 1,
+              "strokeFrom": 1.25,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 2,
+              "cone": 75,
+              "baseRotation": 180,
+              "length": 11,
+              "baseLength": 2,
+              "lifetime": 9,
+              "line": true,
+              "lenFrom": 6,
+              "lenTo": 1.5,
+              "strokeFrom": 1.4,
+              "strokeTo": 0.25,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "smokeEffect": {
           "type": "MultiEffect",
-          "effects": ["shootBigSmoke", "shootBigSmoke2", "shootSmokeDisperse", "shootSmokeDisperse", "shootSmokeTitan", "shootSmokeTitan", "shootSmokeTitan"]
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 16,
+              "length": 38,
+              "baseLength": 4,
+              "lifetime": 36,
+              "sizeFrom": 3.2,
+              "sizeTo": 0.5,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "9beeff78",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.3
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 28,
+              "length": 26,
+              "baseLength": 2,
+              "lifetime": 68,
+              "sizeFrom": 2.6,
+              "sizeTo": 5.6,
+              "interp": "pow2Out",
+              "colorFrom": "8abcd152",
+              "colorTo": "4f7f9e00",
+              "lightOpacity": 0
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "lifetime": 20,
+              "sizeFrom": 4,
+              "sizeTo": 24,
+              "strokeFrom": 1.5,
+              "strokeTo": 0,
+              "interp": "pow2Out",
+              "colorFrom": "69faff88",
+              "colorTo": "69faff00",
+              "lightOpacity": 0.2
+            }
+          ]
         },
         "trailSize": 3.6,
         "width": 11,
         "height": 24,
-        "trailWidth": 3.2,
-        "trailLength": 18,
-        "frontColor": "edfbff",
-        "backColor": "8abcd1",
-        "trailColor": "8abcd1",
-        "hitColor": "8abcd1",
-        "hitEffect": "titanExplosionSmall",
-        "shootEffect": "shootTitan",
+        "trailWidth": 3.0,
+        "trailLength": 20,
+        "frontColor": "ffffff",
+        "backColor": "69faff",
+        "trailColor": "69faff",
+        "hitColor": "69faff",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 18,
+              "sizeFrom": 3,
+              "sizeTo": 26,
+              "strokeFrom": 3,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 20,
+              "line": true,
+              "lenFrom": 8.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
+        "shootEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 5,
+              "cone": 8,
+              "length": 46,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 15,
+              "lenTo": 1,
+              "strokeFrom": 2.2,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "WaveEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "lifetime": 12,
+              "sizeFrom": 2,
+              "sizeTo": 16,
+              "strokeFrom": 2.6,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "particles": 7,
+              "cone": 42,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 12,
+              "line": true,
+              "lenFrom": 9.5,
+              "lenTo": 2.5,
+              "strokeFrom": 1.9,
+              "strokeTo": 0.35,
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 2,
+              "particles": 7,
+              "cone": 70,
+              "length": 24,
+              "baseLength": 6,
+              "lifetime": 15,
+              "line": true,
+              "lenFrom": 7.5,
+              "lenTo": 1.5,
+              "strokeFrom": 1.35,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "c8f8ff",
+              "colorTo": "3ba8ff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "followParent": false,
+              "rotWithParent": false,
+              "startDelay": 5,
+              "particles": 5,
+              "cone": 52,
+              "length": 19,
+              "baseLength": 3,
+              "lifetime": 11,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow2Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
+            }
+          ]
+        },
         "despawnEffect": {
           "type": "MultiEffect",
           "effects": [
             {
               "type": "WaveEffect",
-              "lifetime": 22,
+              "lifetime": 20,
               "sizeFrom": 2,
-              "sizeTo": 24,
-              "strokeFrom": 2.5,
+              "sizeTo": 26,
+              "strokeFrom": 2.8,
               "strokeTo": 0,
-              "colorFrom": "d5f8ff",
-              "colorTo": "8abcd100"
+              "interp": "pow3Out",
+              "colorFrom": "ffffff",
+              "colorTo": "69faff00"
             },
             {
               "type": "ParticleEffect",
-              "particles": 12,
-              "length": 24,
+              "particles": 10,
+              "length": 28,
+              "baseLength": 3,
+              "lifetime": 22,
+              "line": true,
+              "lenFrom": 9,
+              "lenTo": 1.5,
+              "strokeFrom": 1.8,
+              "strokeTo": 0.3,
+              "interp": "pow3Out",
+              "colorFrom": "edfbff",
+              "colorTo": "69faff00"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 10,
+              "length": 22,
               "lifetime": 25,
               "sizeFrom": 3,
               "sizeTo": 0,
-              "colorFrom": "f0fcff",
+              "interp": "pow2Out",
+              "colorFrom": "d5f8ff",
               "colorTo": "8abcd100"
             }
           ]
         },
         "buildingDamageMultiplier": 0.65,
-        "hitShake": 1.3
+        "hitShake": 1.3,
+        "fragBullets": 1,
+        "fragRandomSpread": 0,
+        "fragSpread": 0,
+        "fragOffsetMin": 0,
+        "fragOffsetMax": 0,
+        "fragVelocityMin": 1,
+        "fragVelocityMax": 1,
+        "fragOnHit": true,
+        "fragOnDespawn": true,
+        "fragOnAbsorb": false,
+        "fragBullet": {
+          "type": "EmptyBulletType",
+          "createChance": 0.07,
+          "speed": 0,
+          "lifetime": 1,
+          "damage": 0,
+          "splashDamage": 0,
+          "splashDamageRadius": 18,
+          "status": "dp-naval-fire",
+          "statusDuration": 600,
+          "collides": false,
+          "collidesAir": false,
+          "collidesTiles": false,
+          "collidesGround": true,
+          "hittable": false,
+          "absorbable": false,
+          "despawnHit": true,
+          "hitEffect": "none",
+          "hitSound": "none",
+          "despawnEffect": {
+            "type": "MultiEffect",
+            "effects": [
+              {
+                "type": "WaveEffect",
+                "lifetime": 18,
+                "sizeFrom": 3,
+                "sizeTo": 22,
+                "strokeFrom": 2.4,
+                "strokeTo": 0,
+                "interp": "pow3Out",
+                "colorFrom": "ffcf70",
+                "colorTo": "ff6a2b00"
+              },
+              {
+                "type": "ParticleEffect",
+                "particles": 9,
+                "length": 24,
+                "baseLength": 3,
+                "lifetime": 22,
+                "line": true,
+                "lenFrom": 7.5,
+                "lenTo": 1.5,
+                "strokeFrom": 1.6,
+                "strokeTo": 0.3,
+                "interp": "pow3Out",
+                "colorFrom": "fff0b8",
+                "colorTo": "ff6a2b00"
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -390,7 +1593,7 @@
         "damage": 36,
         "speed": 8,
         "lifetime": 24,
-        "keepVelocity": false,
+        "keepVelocity": true,
         "collidesAir": false,
         "width": 5,
         "height": 10,
@@ -400,7 +1603,23 @@
         "backColor": "8abcd1",
         "trailColor": "8abcd1",
         "hitColor": "8abcd1",
-        "hitEffect": "hitBulletColor"
+        "hitEffect": "hitBulletColor",
+        "smokeEffect": {
+          "type": "ParticleEffect",
+          "followParent": false,
+          "rotWithParent": false,
+          "particles": 4,
+          "cone": 26,
+          "length": 16,
+          "baseLength": 1,
+          "lifetime": 60,
+          "sizeFrom": 2.0,
+          "sizeTo": 4.2,
+          "interp": "pow3Out",
+          "colorFrom": "c4cfd696",
+          "colorTo": "7d8d9b00",
+          "lightOpacity": 0
+        }
       }
     },
     {
@@ -426,7 +1645,7 @@
         "damage": 36,
         "speed": 8,
         "lifetime": 24,
-        "keepVelocity": false,
+        "keepVelocity": true,
         "collidesAir": false,
         "width": 5,
         "height": 10,
@@ -436,7 +1655,23 @@
         "backColor": "8abcd1",
         "trailColor": "8abcd1",
         "hitColor": "8abcd1",
-        "hitEffect": "hitBulletColor"
+        "hitEffect": "hitBulletColor",
+        "smokeEffect": {
+          "type": "ParticleEffect",
+          "followParent": false,
+          "rotWithParent": false,
+          "particles": 4,
+          "cone": 26,
+          "length": 16,
+          "baseLength": 1,
+          "lifetime": 60,
+          "sizeFrom": 2.0,
+          "sizeTo": 4.2,
+          "interp": "pow3Out",
+          "colorFrom": "c4cfd696",
+          "colorTo": "7d8d9b00",
+          "lightOpacity": 0
+        }
       }
     },
     {
@@ -446,43 +1681,514 @@
       "shootY": 2.5,
       "mirror": true,
       "rotate": true,
-      "rotateSpeed": 13,
-      "shootCone": 18,
-      "reload": 40,
+      "rotateSpeed": 15,
+      "shootCone": 20,
+      "reload": 28,
       "shootSound": "shootScatter",
       "controllable": false,
       "autoTarget": true,
       "useAttackRange": false,
-      "targetInterval": 8,
-      "targetSwitchInterval": 18,
+      "targetInterval": 6,
+      "targetSwitchInterval": 14,
       "alternate": false,
-      "shootSoundVolume": 0.38,
-      "recoil": 0.3,
+      "shootSoundVolume": 0.36,
+      "recoil": 0.35,
       "bullet": {
         "type": "FlakBulletType",
-        "damage": 25,
-        "speed": 10,
-        "lifetime": 19,
+        "damage": 32,
+        "speed": 11,
+        "lifetime": 22,
         "keepVelocity": false,
         "collidesAir": true,
-        "width": 4,
-        "height": 8,
-        "trailWidth": 1,
+        "width": 4.5,
+        "height": 9,
+        "trailWidth": 1.1,
         "trailLength": 5,
         "frontColor": "edfbff",
         "backColor": "8abcd1",
         "trailColor": "8abcd1",
         "hitColor": "8abcd1",
-        "hitEffect": "flakExplosion",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 16,
+              "sizeFrom": 4,
+              "sizeTo": 36,
+              "strokeFrom": 2.4,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "d8f6ff",
+              "colorTo": "8abcd100"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 7,
+              "length": 26,
+              "baseLength": 3,
+              "lifetime": 38,
+              "sizeFrom": 4.2,
+              "sizeTo": 1.2,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "3a434ecc",
+              "colorTo": "262e3800",
+              "lightOpacity": 0
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 8,
+              "length": 30,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow3Out",
+              "colorFrom": "fff0c8",
+              "colorTo": "8abcd100"
+            }
+          ]
+        },
+        "smokeEffect": {
+          "type": "ParticleEffect",
+          "followParent": false,
+          "rotWithParent": false,
+          "particles": 3,
+          "cone": 26,
+          "length": 14,
+          "baseLength": 1,
+          "lifetime": 44,
+          "sizeFrom": 1.8,
+          "sizeTo": 3.8,
+          "interp": "pow3Out",
+          "colorFrom": "c8d3da88",
+          "colorTo": "7f909e00",
+          "lightOpacity": 0
+        },
         "collidesGround": false,
         "collidesTiles": false,
         "targetBlocks": false,
-        "explodeRange": 12,
-        "splashDamage": 28,
-        "splashDamageRadius": 18,
+        "explodeRange": 26,
+        "splashDamage": 56,
+        "splashDamageRadius": 42,
+        "despawnEffect": "none"
+      },
+      "shoot": {
+        "shots": 2,
+        "shotDelay": 4
+      }
+    },
+    {
+      "name": "tide-aa",
+      "x": 12,
+      "y": 18,
+      "shootY": 2.5,
+      "mirror": true,
+      "rotate": true,
+      "rotateSpeed": 15,
+      "shootCone": 20,
+      "reload": 32,
+      "shootSound": "shootScatter",
+      "controllable": false,
+      "autoTarget": true,
+      "useAttackRange": false,
+      "targetInterval": 6,
+      "targetSwitchInterval": 14,
+      "alternate": false,
+      "shootSoundVolume": 0.36,
+      "recoil": 0.35,
+      "bullet": {
+        "type": "FlakBulletType",
+        "damage": 28,
+        "speed": 11,
+        "lifetime": 22,
+        "keepVelocity": false,
+        "collidesAir": true,
+        "width": 4.5,
+        "height": 9,
+        "trailWidth": 1.1,
+        "trailLength": 5,
+        "frontColor": "edfbff",
+        "backColor": "8abcd1",
+        "trailColor": "8abcd1",
+        "hitColor": "8abcd1",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 16,
+              "sizeFrom": 4,
+              "sizeTo": 36,
+              "strokeFrom": 2.4,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "d8f6ff",
+              "colorTo": "8abcd100"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 7,
+              "length": 26,
+              "baseLength": 3,
+              "lifetime": 38,
+              "sizeFrom": 4.2,
+              "sizeTo": 1.2,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "3a434ecc",
+              "colorTo": "262e3800",
+              "lightOpacity": 0
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 8,
+              "length": 30,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow3Out",
+              "colorFrom": "fff0c8",
+              "colorTo": "8abcd100"
+            }
+          ]
+        },
+        "smokeEffect": {
+          "type": "ParticleEffect",
+          "followParent": false,
+          "rotWithParent": false,
+          "particles": 3,
+          "cone": 26,
+          "length": 14,
+          "baseLength": 1,
+          "lifetime": 44,
+          "sizeFrom": 1.8,
+          "sizeTo": 3.8,
+          "interp": "pow3Out",
+          "colorFrom": "c8d3da88",
+          "colorTo": "7f909e00",
+          "lightOpacity": 0
+        },
+        "collidesGround": false,
+        "collidesTiles": false,
+        "targetBlocks": false,
+        "explodeRange": 24,
+        "splashDamage": 52,
+        "splashDamageRadius": 40,
+        "despawnEffect": "none"
+      }
+    },
+    {
+      "name": "tide-aa",
+      "x": 12,
+      "y": -18,
+      "shootY": 2.5,
+      "mirror": true,
+      "rotate": true,
+      "rotateSpeed": 15,
+      "shootCone": 20,
+      "reload": 32,
+      "shootSound": "shootScatter",
+      "controllable": false,
+      "autoTarget": true,
+      "useAttackRange": false,
+      "targetInterval": 6,
+      "targetSwitchInterval": 14,
+      "alternate": false,
+      "shootSoundVolume": 0.36,
+      "recoil": 0.35,
+      "bullet": {
+        "type": "FlakBulletType",
+        "damage": 28,
+        "speed": 11,
+        "lifetime": 22,
+        "keepVelocity": false,
+        "collidesAir": true,
+        "width": 4.5,
+        "height": 9,
+        "trailWidth": 1.1,
+        "trailLength": 5,
+        "frontColor": "edfbff",
+        "backColor": "8abcd1",
+        "trailColor": "8abcd1",
+        "hitColor": "8abcd1",
+        "hitEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WaveEffect",
+              "lifetime": 16,
+              "sizeFrom": 4,
+              "sizeTo": 36,
+              "strokeFrom": 2.4,
+              "strokeTo": 0,
+              "interp": "pow3Out",
+              "colorFrom": "d8f6ff",
+              "colorTo": "8abcd100"
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 7,
+              "length": 26,
+              "baseLength": 3,
+              "lifetime": 38,
+              "sizeFrom": 4.2,
+              "sizeTo": 1.2,
+              "interp": "pow3Out",
+              "sizeInterp": "pow2In",
+              "colorFrom": "3a434ecc",
+              "colorTo": "262e3800",
+              "lightOpacity": 0
+            },
+            {
+              "type": "ParticleEffect",
+              "particles": 8,
+              "length": 30,
+              "baseLength": 2,
+              "lifetime": 14,
+              "line": true,
+              "lenFrom": 6.5,
+              "lenTo": 1,
+              "strokeFrom": 1.3,
+              "strokeTo": 0.2,
+              "interp": "pow3Out",
+              "colorFrom": "fff0c8",
+              "colorTo": "8abcd100"
+            }
+          ]
+        },
+        "smokeEffect": {
+          "type": "ParticleEffect",
+          "followParent": false,
+          "rotWithParent": false,
+          "particles": 3,
+          "cone": 26,
+          "length": 14,
+          "baseLength": 1,
+          "lifetime": 44,
+          "sizeFrom": 1.8,
+          "sizeTo": 3.8,
+          "interp": "pow3Out",
+          "colorFrom": "c8d3da88",
+          "colorTo": "7f909e00",
+          "lightOpacity": 0
+        },
+        "collidesGround": false,
+        "collidesTiles": false,
+        "targetBlocks": false,
+        "explodeRange": 24,
+        "splashDamage": 52,
+        "splashDamageRadius": 40,
         "despawnEffect": "none"
       }
     }
   ],
-  "faceTarget": false
+  "faceTarget": false,
+  "createScorch": false,
+  "createWreck": false,
+  "deathExplosionEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 112,
+        "particles": 1,
+        "length": 0,
+        "lifetime": 18,
+        "sizeFrom": 35.8,
+        "sizeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "fffef2ff",
+        "colorTo": "ff9e3800",
+        "lightOpacity": 1.0
+      },
+      {
+        "type": "WaveEffect",
+        "followParent": false,
+        "layer": 111.5,
+        "lifetime": 28,
+        "sizeFrom": 8.2,
+        "sizeTo": 66.0,
+        "strokeFrom": 9.0,
+        "strokeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "ffe28cff",
+        "colorTo": "ff4a1400",
+        "lightOpacity": 0.9
+      },
+      {
+        "type": "WaveEffect",
+        "followParent": false,
+        "layer": 21,
+        "lifetime": 92,
+        "sizeFrom": 11.0,
+        "sizeTo": 88.0,
+        "strokeFrom": 5.5,
+        "strokeTo": 0,
+        "interp": "pow2Out",
+        "colorFrom": "e2f8ffff",
+        "colorTo": "58b4f000",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 111,
+        "particles": 24,
+        "lifetime": 64,
+        "length": 39.9,
+        "sizeFrom": 14.3,
+        "sizeTo": 1.4,
+        "interp": "pow3Out",
+        "sizeInterp": "pow2In",
+        "colorFrom": "ffe07aff",
+        "colorTo": "c92a0e00",
+        "lightOpacity": 0.85
+      },
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 110.5,
+        "particles": 24,
+        "lifetime": 155,
+        "length": 50.9,
+        "sizeFrom": 12.1,
+        "sizeTo": 28.9,
+        "interp": "pow3Out",
+        "colorFrom": "262a32ee",
+        "colorTo": "161a2000",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 112.5,
+        "particles": 26,
+        "lifetime": 40,
+        "length": 68.8,
+        "line": true,
+        "lenFrom": 15.1,
+        "lenTo": 1.2,
+        "strokeFrom": 3.0,
+        "strokeTo": 0.2,
+        "interp": "pow3Out",
+        "colorFrom": "fff0b3ff",
+        "colorTo": "ff551400",
+        "lightOpacity": 0.9
+      },
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 21.5,
+        "particles": 26,
+        "lifetime": 62,
+        "length": 57.8,
+        "sizeFrom": 6.9,
+        "sizeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "f6fdffff",
+        "colorTo": "84d4ff00",
+        "lightOpacity": 0
+      },
+      {
+        "type": "WaveEffect",
+        "startDelay": 18,
+        "followParent": false,
+        "layer": 111.5,
+        "lifetime": 26,
+        "sizeFrom": 6.1,
+        "sizeTo": 53.6,
+        "strokeFrom": 7.0,
+        "strokeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "ffea9eff",
+        "colorTo": "ff541800",
+        "lightOpacity": 0.85
+      },
+      {
+        "type": "ParticleEffect",
+        "startDelay": 18,
+        "followParent": false,
+        "layer": 111,
+        "particles": 16,
+        "lifetime": 54,
+        "length": 34.4,
+        "sizeFrom": 12.6,
+        "sizeTo": 1.1,
+        "interp": "pow3Out",
+        "sizeInterp": "pow2In",
+        "colorFrom": "ffdd6eff",
+        "colorTo": "bd240a00",
+        "lightOpacity": 0.8
+      },
+      {
+        "type": "WaveEffect",
+        "startDelay": 42,
+        "followParent": false,
+        "layer": 111.5,
+        "lifetime": 28,
+        "sizeFrom": 6.9,
+        "sizeTo": 60.5,
+        "strokeFrom": 7.5,
+        "strokeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "fff0b8ff",
+        "colorTo": "ff441100",
+        "lightOpacity": 0.85
+      },
+      {
+        "type": "ParticleEffect",
+        "startDelay": 42,
+        "followParent": false,
+        "layer": 110.5,
+        "particles": 19,
+        "lifetime": 145,
+        "length": 42.6,
+        "sizeFrom": 11.6,
+        "sizeTo": 27.0,
+        "interp": "pow3Out",
+        "colorFrom": "242830e6",
+        "colorTo": "14181e00",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "startDelay": 42,
+        "followParent": false,
+        "layer": 111.2,
+        "particles": 14,
+        "lifetime": 44,
+        "length": 38.5,
+        "line": true,
+        "lenFrom": 12.1,
+        "lenTo": 1.0,
+        "strokeFrom": 1.8,
+        "strokeTo": 0.2,
+        "interp": "pow3Out",
+        "colorFrom": "ffebb0ff",
+        "colorTo": "ff4d1200",
+        "lightOpacity": 0.8
+      }
+    ]
+  },
+  "abilities": [
+    {
+      "type": "SpawnDeathAbility",
+      "unit": "dp-apex-sinking",
+      "amount": 1,
+      "spread": 0,
+      "faceOutwards": false
+    }
+  ],
+  "deathShake": 18,
+  "deathSound": "explosionTitan"
 }

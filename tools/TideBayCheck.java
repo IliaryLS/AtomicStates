@@ -136,30 +136,44 @@ public class TideBayCheck implements ApplicationListener {
         for (int i = 0; i < 2; i++) {
             var torpedo = (mindustry.entities.bullet.BasicBulletType)friendly("flux").mounts[i].weapon.bullet;
             check(torpedo.sprite.equals("missile") && torpedo.width == 5 && torpedo.height == 18 &&
-                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 2800 : 400) && torpedo.speed == 2
+                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 3250 : 400) && torpedo.speed == 2
                 && torpedo.trailLength == 0 && torpedo.trailInterval == (duel ? 48 : 8)
                 && torpedo.trailEffect instanceof mindustry.entities.effect.ParticleEffect bubble
                 && bubble.region.equals("circle") && bubble.colorFrom.a < .4f,
                 "unexpected torpedo " + i);
         }
+        var diving = content.statusEffect("dp-diving");
+        var fire = content.statusEffect("dp-naval-fire");
+        var flood = content.statusEffect("dp-flooding");
+        check(diving != null && diving.healthMultiplier == (duel ? 1000000f : 5f), "unexpected diving multiplier");
+        check(fire != null && Math.abs(fire.damage * 60f - (duel ? 60f : 21f)) < .01f, "unexpected naval fire DPS");
+        check(flood != null && Math.abs(flood.damage * 60f - (duel ? 96f : 33f)) < .01f
+            && Math.abs(flood.speedMultiplier - (duel ? .75f : .78f)) < .001f, "unexpected flooding status");
+        check(content.unit("dp-cyanonorm").health == (duel ? 650 : 180)
+            && content.unit("dp-frontier").health == (duel ? 16000 : 20000), "unexpected sub/carrier HP");
         check(friendly("apex").type.range == (duel ? 256 : 44)*tilesize, "wrong battleship range");
         for (String name : new String[]{"wake", "flux", "momentum", "apex"}) {
             int guns = 0;
             var angles = new java.util.HashSet<Float>();
+            var reloads = new java.util.HashSet<Float>();
+            var damages = new java.util.HashSet<Float>();
             for (var mount : friendly(name).mounts) {
                 var w = mount.weapon;
                 var b = w.bullet;
                 if (!w.controllable || !(b instanceof mindustry.entities.bullet.ArtilleryBulletType)) continue;
                 double width = Math.tan(Math.toRadians(w.inaccuracy));
                 double depth = duel ? 1.6 * width : 0;
+                float lifeMin = duel ? .9925f : 1f;
+                float lifeMax = duel ? 1.0075f : 1f;
                 check(b.scaleLife && (!duel || width > 0)
-                    && b.lifeScaleRandMin == 1 && b.lifeScaleRandMax == 1 && w.lifeRnd == 0
+                    && b.lifeScaleRandMin == lifeMin && b.lifeScaleRandMax == lifeMax && w.lifeRnd == 0
                     && Math.abs(b.velocityScaleRandMin - (1 - depth)) < .00001
                     && Math.abs(b.velocityScaleRandMax - (1 + depth)) < .00001
                     && (!duel || (w.shoot.firstShotDelay == 0 && w.shoot.shotDelay == 0)),
                     "wrong range dispersion on " + name);
-                if (duel) check(w.shoot.shots == 1 && angles.add(w.inaccuracy),
-                    "expected an independent spread per barrel on " + name);
+                if (duel) check(w.shoot.shots == 1 && angles.add(w.inaccuracy)
+                    && reloads.add(w.reload) && damages.add(b.damage),
+                    "expected independent spread, reload and HP per barrel on " + name);
                 guns++;
             }
             int expected = switch (name) {
@@ -225,8 +239,12 @@ public class TideBayCheck implements ApplicationListener {
             && ship.within(x * tilesize, y * tilesize, 1f), "target " + name + " at " + x + "," + y + " got " + ship);
     }
 
+    static boolean activeRed(Unit u) {
+        return u.team == red && !u.type.name.endsWith("-sinking");
+    }
+
     static void checkTargets(String center) {
-        check(Groups.unit.count(u -> u.team == red) == targets(), "red count " + Groups.unit.count(u -> u.team == red));
+        check(Groups.unit.count(TideBayCheck::activeRed) == targets(), "red count " + Groups.unit.count(TideBayCheck::activeRed));
         checkTarget(center, 236, 136);
         checkTarget("cyanonorm", 230, 227);
         checkTarget("momentum", 230, 45);
@@ -348,7 +366,7 @@ public class TideBayCheck implements ApplicationListener {
             "escort toggle failed to preserve firing position, reload or restore target");
         for (int i = 8; i < 10; i++) {
             var w = screen.mounts[i].weapon;
-            check(w.reload == 24 && w.shoot.shots == 3 && w.bullet.damage == (duel ? 200 : 50), "mirrored CIWS cycle");
+            check(w.reload == 24 && w.shoot.shots == 3 && w.bullet.damage == (duel ? 250 : 50), "mirrored CIWS cycle");
         }
         tick(1150);
         salvo(dd, bb);
@@ -364,7 +382,7 @@ public class TideBayCheck implements ApplicationListener {
         SaveIO.load(save);
         state.set(GameState.State.playing);
         tick(300);
-        check(escort() != null && Groups.unit.count(u -> u.team == red) == targets()+1 && toggle(guard).enabled
+        check(escort() != null && Groups.unit.count(TideBayCheck::activeRed) == targets()+1 && toggle(guard).enabled
             && world.build(216,115).enabled, "saved escort missing or duplicated");
         click(move);
         tick(160);
@@ -460,7 +478,7 @@ public class TideBayCheck implements ApplicationListener {
         check(!hull.damaged() && !hull.isPlayer(), "abandoned ship did not return and repair");
         System.out.println("PASS possession, fast lane, live exchange, automatic return and repair");
 
-        var lost = Groups.unit.copy().select(u -> u.team == red || u.team == blue && u.type.naval);
+        var lost = Groups.unit.copy().select(u -> activeRed(u) || u.team == blue && u.type.naval);
         check(lost.size == 5+targets(), "unexpected hull count " + lost.size);
         double start = state.tick;
         for (var ship : lost) ship.kill();
@@ -468,7 +486,7 @@ public class TideBayCheck implements ApplicationListener {
         check(Arrays.stream(fleet).noneMatch(name -> friendly(name) != null) && target(136) == null,
             "premature ship replacement");
         await(() -> Arrays.stream(fleet).allMatch(name -> friendly(name) != null)
-            && Groups.unit.count(u -> u.team == red) == targets(), 410, "ship replacement");
+            && Groups.unit.count(TideBayCheck::activeRed) == targets(), 410, "ship replacement");
         int elapsed = (int)(state.tick - start);
         tick(420); // also let the old carrier wreck detonate
         checkFleet();

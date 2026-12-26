@@ -33,7 +33,10 @@
         "collidesAir": false,
         "splashDamage": 140.0,
         "splashDamageRadius": 10.0,
-        "absorbable": false
+        "absorbable": false,
+        "status": "dp-flooding",
+        "statusChance": 0.35,
+        "statusDuration": 480
       },
       "reload": 60.0,
       "x": 3.0,

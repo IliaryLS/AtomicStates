@@ -8,14 +8,18 @@ import mindustry.content.Blocks;
 import mindustry.core.GameState;
 import mindustry.entities.part.DrawPart.PartParams;
 import mindustry.entities.part.ShapePart;
+import mindustry.entities.units.WeaponMount;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
+import java.util.Arrays;
 
 import static mindustry.Vars.*;
 
 /** Compile alongside PlantagoRender and TideRender. Run in a fresh scratch directory with assets/ as argument. */
 public class TideLights extends TideRender {
+    static final int[][] apexOffsets = {{4, -4, 0}, {3, -2, -1}, {2, 1, -3}};
+
     public static void main(String[] args) {
         source = new Fi(args[0]);
         System.setProperty("mindustry.data.dir", new Fi("tide-lights-home").absolutePath());
@@ -32,18 +36,32 @@ public class TideLights extends TideRender {
         if (!condition) throw new AssertionError(message);
     }
 
-    // UnitType supplies remaining cooldown / reload to each mount's parts.
-    static void checkLights(Unit u, int count) {
-        require(u.type.parts.size == count*4, "Missing parts on " + u.type.name);
+    // Extra barrels share the visible mount's pivot but are appended after the secondary weapons.
+    static WeaponMount[][] turrets(Unit u, int count) {
+        var result = new WeaponMount[count][];
         for (int i = 0; i < count; i++) {
-            var m = u.mounts[i];
+            var pivot = u.mounts[i];
+            result[i] = Arrays.stream(u.mounts).filter(m -> m == pivot ||
+                (!m.weapon.display && m.weapon.controllable &&
+                 m.weapon.x == pivot.weapon.x && m.weapon.y == pivot.weapon.y)).toArray(WeaponMount[]::new);
+        }
+        return result;
+    }
+
+    // The bars follow the first barrel. After a synchronized salvo its green lamp
+    // must stay off until every barrel on this turret is ready.
+    static void checkLights(Unit u, WeaponMount[][] turrets) {
+        require(u.type.parts.size == turrets.length*4, "Missing parts on " + u.type.name);
+        for (int i = 0; i < turrets.length; i++) {
+            var m = turrets[i][0];
+            boolean ready = Arrays.stream(turrets[i]).allMatch(b -> b.reload == 0);
             var params = new PartParams();
             params.reload = m.reload / m.weapon.reload;
             for (int j = 0; j < 4; j++) {
                 var light = (ShapePart)u.type.parts.get(i*4+j);
                 require(light.weaponIndex == i && light.mirror, "Wrong mount for lamp " + i + "/" + j);
                 float actual = light.progress.getClamp(params);
-                float expected = j == 3 ? (m.reload == 0 ? 1 : 0)
+                float expected = j == 3 ? (ready ? 1 : 0)
                     : Math.min(1,Math.max(0,(1-params.reload)*3-j));
                 require(Math.abs(actual-expected) < .0001f, u.type.name + " " + i + "/" + j
                     + " remaining=" + m.reload + " progress=" + actual + " expected=" + expected);
@@ -58,28 +76,39 @@ public class TideLights extends TideRender {
         var u = hull(id).spawn(Team.sharded,400,400);
         u.controller(new NoAI());
         u.rotation = 90;
-        checkLights(u,count);
-        for (int tick = 0; tick <= frames; tick++) {
-            for (int i = 0; i < u.mounts.length; i++) {
-                var m = u.mounts[i];
-                if (i >= count && !(id.equals("apex") && m.weapon.controllable &&
-                    m.weapon.bullet instanceof mindustry.entities.bullet.ArtilleryBulletType)) continue;
+        var mounts = turrets(u,count);
+        boolean split = id.equals("apex") && u.type.range > 100 * tilesize;
+        int last = frames;
+        for (int i = 0; i < count; i++) {
+            require(mounts[i].length == (split ? 3 : 1), "Wrong barrel count on " + id + " turret " + i);
+            for (int j = 0; j < mounts[i].length; j++) {
+                var w = mounts[i][j].weapon;
+                int period = frames + (split ? apexOffsets[i][j] : 0);
+                require(w.reload == period && w.display == (j == 0), "Wrong timer or pivot " + id + " " + i + "/" + j);
+                last = Math.max(last, period);
+            }
+        }
+        checkLights(u,mounts);
+        for (int tick = 0; tick <= last; tick++) {
+            for (int i = 0; i < count; i++) for (var m : mounts[i]) {
                 m.aimX = u.x;
                 m.aimY = u.y + (m.weapon.baseRotation == 180 ? -250 : 250);
                 m.rotate = true;
                 m.shoot = tick == 0;
                 m.weapon.update(u,m);
-                require(m.reload == frames-tick, "Unexpected timer " + id + " " + i + " at " + tick + ": " + m.reload);
+                require(m.reload == Math.max(0, m.weapon.reload - tick),
+                    "Unexpected timer " + id + " " + i + " at " + tick + ": " + m.reload);
                 if (tick == 0 && m.weapon.shoot.firstShotDelay > 0)
                     require(m.charging && m.heat == 0, "Delayed mount not charging");
-                if (tick == frames) require(m.totalShots == m.weapon.shoot.shots && !m.charging,
+                if (tick == last) require(m.totalShots == (split ? 1 : 3) && !m.charging,
                     "Missing salvo " + id + " " + i);
             }
-            checkLights(u,count);
+            if (split && tick == 0) require(Groups.bullet.size() == 9, "Split barrels did not fire together");
+            checkLights(u,mounts);
             Time.update();
         }
         require(Groups.bullet.size() == 3*count, "Wrong projectile count on " + id);
-        System.out.println("PASS " + id + " lamps for " + count + " mounts, " + frames + " ticks");
+        System.out.println("PASS " + id + " lamps for " + count + " turrets, " + last + " ticks");
     }
 
     // From left to right: just spent, halfway, independent mounts, ready.
@@ -104,7 +133,7 @@ public class TideLights extends TideRender {
                     };
                     if (broadside) m.rotation = -90;
                 }
-                checkLights(u,count);
+                checkLights(u,turrets(u,count));
                 u.draw();
             }
         }
@@ -128,7 +157,7 @@ public class TideLights extends TideRender {
             Time.setDeltaProvider(() -> 1f);
             Time.delta = 1;
             exercise("flux",2,1200);
-            exercise("apex",3,540);
+            exercise("apex",3,hull("apex").range > 100 * tilesize ? 600 : 540);
             sample(false);
             sample(true);
             System.out.println("PASS");

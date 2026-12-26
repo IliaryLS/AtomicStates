@@ -154,6 +154,8 @@ setprop @y ship by
 setprop @rotation ship 0
 sensor max ship @maxHealth
 setprop @health ship max
+status true @status-dp-naval-fire ship 0
+status true @status-dp-flooding ship 0
 status false @status-disarmed ship 0.15
 nextBerth:
 op add i i 1
@@ -214,6 +216,8 @@ setprop @y distant 100
 jump longMeter equal reset 0
 sensor full distant @maxHealth
 setprop @health distant full
+status true @status-dp-naval-fire distant 0
+status true @status-dp-flooding distant 0
 longMeter:
 sensor farHP distant @health
 op ceil farHP farHP 0
@@ -273,6 +277,8 @@ set due1 0
 jump northSlot equal changed 0
 sensor full middle @maxHealth
 setprop @health middle full
+status true @status-dp-naval-fire middle 0
+status true @status-dp-flooding middle 0
 northSlot:
 jump northOK notEqual north null
 jump spawnNorth equal reset 1
@@ -391,6 +397,8 @@ sensor sx bot @x
 sensor sy bot @y
 jump normal equal reset 0
 setprop @health bot cap
+status true @status-dp-naval-fire bot 0
+status true @status-dp-flooding bot 0
 setprop @rotation bot 180
 normal:
 jump anchor notEqual slot 0
