@@ -2,6 +2,8 @@
 
 [地图与玩法](README.md) · [逐波对照](naval-stagger.csv) · [连续进攻对照](naval-stagger-continuous.csv) · [上轮分流基线](naval-routing.md) · [波次世处](../../scripts/everlasting-waves-wp.mlog)
 
+> 本页记录第八轮在各舰按原速行驶时的表现。第九轮的同波巡航和潮痕系增援见[最新实测](naval-dp.md)。
+
 **第 40 波先防东，再向西补位。第 74～76 波按西、东、西应对，西岸要保留清残舰的火力。** 第 90 波的西舰能在抵达岸线前开火，东侧重舰会沿北湾绕行，不宜照旧朝潮口的一点集中火力。
 
 ## 保留残舰时能多争取多久

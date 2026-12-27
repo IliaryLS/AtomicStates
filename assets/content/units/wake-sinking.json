@@ -1,0 +1,354 @@
+{
+  "credit": "DP-原子物态",
+  "type": "missile",
+  "hidden": true,
+  "hideDatabase": true,
+  "lifetime": 450,
+  "speed": 0,
+  "rotateSpeed": 0,
+  "homingDelay": 9999,
+  "flying": true,
+  "wobble": false,
+  "targetGround": false,
+  "autoFindTarget": false,
+  "drawBody": false,
+  "drawCell": false,
+  "outlines": false,
+  "drawSoftShadow": false,
+  "drawMinimap": false,
+  "engineSize": 0,
+  "trailLength": 0,
+  "lightRadius": 0,
+  "lightOpacity": 0,
+  "fogRadius": 0,
+  "hitSize": 1,
+  "playerControllable": false,
+  "logicControllable": false,
+  "useUnitCap": false,
+  "physics": false,
+  "hittable": false,
+  "targetable": false,
+  "hoverable": false,
+  "isEnemy": false,
+  "allowedInPayloads": false,
+  "createWreck": false,
+  "createScorch": false,
+  "deathShake": 0,
+  "deathSound": "none",
+  "loopSound": "none",
+  "deathExplosionEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "followParent": false,
+        "layer": 20.5,
+        "lifetime": 110,
+        "sizeFrom": 3.5,
+        "sizeTo": 22,
+        "strokeFrom": 2.2,
+        "strokeTo": 0,
+        "interp": "pow2Out",
+        "colorFrom": "c8f2ffaa",
+        "colorTo": "4eaee800",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 20.6,
+        "region": "circle",
+        "particles": 8,
+        "length": 15.8,
+        "lifetime": 100,
+        "sizeFrom": 1.6,
+        "sizeTo": 3.8,
+        "interp": "pow2Out",
+        "colorFrom": "dff8ff88",
+        "colorTo": "58b7ed00",
+        "lightOpacity": 0
+      }
+    ]
+  },
+  "parts": [
+    {
+      "type": "RegionPart",
+      "name": "dp-wake",
+      "mirror": false,
+      "outline": false,
+      "layer": 20,
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growProgress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growX": -0.82,
+      "growY": -0.14,
+      "moveX": 1.8,
+      "moveY": -0.8,
+      "color": "ffffffff",
+      "colorTo": "25527800"
+    },
+    {
+      "type": "RegionPart",
+      "name": "dp-wake-weapon",
+      "mirror": false,
+      "outline": false,
+      "layer": 20.1,
+      "x": 0,
+      "y": 0,
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growProgress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growX": -0.82,
+      "growY": -0.14,
+      "moveX": 1.8,
+      "moveY": -0.8,
+      "color": "ffffffff",
+      "colorTo": "25527800"
+    },
+    {
+      "type": "RegionPart",
+      "name": "dp-dc-thrower",
+      "mirror": false,
+      "outline": false,
+      "layer": 20.1,
+      "x": 0,
+      "y": -1,
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growProgress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.14,
+            "end": 1.0
+          },
+          {
+            "op": "curve",
+            "interp": "pow2In"
+          }
+        ]
+      },
+      "growX": -0.82,
+      "growY": -0.14,
+      "moveX": 1.8,
+      "moveY": -0.66,
+      "color": "ffffffff",
+      "colorTo": "25527800"
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "width": 10,
+      "height": 22,
+      "useProgress": true,
+      "effectChance": 0.18,
+      "effect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "followParent": false,
+            "layer": 20.5,
+            "lifetime": 50,
+            "sizeFrom": 2,
+            "sizeTo": 8,
+            "strokeFrom": 1.5,
+            "strokeTo": 0,
+            "interp": "pow2Out",
+            "colorFrom": "d8f6ff99",
+            "colorTo": "5fbef500",
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "followParent": false,
+            "layer": 20.6,
+            "region": "circle",
+            "particles": 2,
+            "length": 6,
+            "lifetime": 56,
+            "sizeFrom": 1.1,
+            "sizeTo": 2.6,
+            "interp": "pow2Out",
+            "colorFrom": "e6fbff88",
+            "colorTo": "6ac7f500",
+            "lightOpacity": 0
+          }
+        ]
+      },
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "compress",
+            "start": 0.08,
+            "end": 0.25
+          }
+        ]
+      }
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "width": 7.0,
+      "height": 15.4,
+      "useProgress": true,
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.25,
+            "end": 1.0
+          }
+        ]
+      },
+      "effectChance": 0.18,
+      "effect": {
+        "type": "ParticleEffect",
+        "followParent": false,
+        "layer": 21,
+        "particles": 1,
+        "length": 8,
+        "lifetime": 80,
+        "sizeFrom": 2.0,
+        "sizeTo": 4.8,
+        "interp": "pow2Out",
+        "colorFrom": "3a46549a",
+        "colorTo": "26324000",
+        "lightOpacity": 0
+      }
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "width": 8.0,
+      "height": 18.0,
+      "useProgress": true,
+      "progress": {
+        "type": "life",
+        "ops": [
+          {
+            "op": "inv"
+          },
+          {
+            "op": "compress",
+            "start": 0.76,
+            "end": 1.0
+          }
+        ]
+      },
+      "effectChance": 0.16,
+      "effect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "followParent": false,
+            "layer": 111.2,
+            "lifetime": 20,
+            "sizeFrom": 1.5,
+            "sizeTo": 9.5,
+            "strokeFrom": 1.8,
+            "strokeTo": 0,
+            "interp": "pow3Out",
+            "colorFrom": "ffe499ff",
+            "colorTo": "ff4e1400",
+            "lightOpacity": 0.85
+          },
+          {
+            "type": "ParticleEffect",
+            "followParent": false,
+            "layer": 111.0,
+            "particles": 4,
+            "length": 7.5,
+            "lifetime": 34,
+            "sizeFrom": 3.0,
+            "sizeTo": 0.3,
+            "interp": "pow3Out",
+            "colorFrom": "ffdf73ff",
+            "colorTo": "c4240a00",
+            "lightOpacity": 0.8
+          },
+          {
+            "type": "ParticleEffect",
+            "followParent": false,
+            "layer": 110.5,
+            "particles": 2,
+            "length": 8.0,
+            "lifetime": 88,
+            "sizeFrom": 2.6,
+            "sizeTo": 6.0,
+            "interp": "pow2Out",
+            "colorFrom": "292e36cc",
+            "colorTo": "181c2200",
+            "lightOpacity": 0
+          }
+        ]
+      }
+    }
+  ]
+}

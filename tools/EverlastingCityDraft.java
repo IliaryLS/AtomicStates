@@ -2257,17 +2257,55 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
     }
 
+    // Logic.update adds the SDL frame duration even with Time.delta fixed at 1.
+    // Account for that addition so a slow screenshot cannot advance @tick by
+    // hundreds of frames and make the next batch of simulated ticks go backwards.
     void stepTicks(int ticks, boolean drawEach) {
         for (int i = 0; i < ticks; i++) {
             Time.delta = 1f;
             Core.assets.update();
-            state.tick = frame++;
+            float elapsed = Core.graphics.getDeltaTime() * 60f;
+            state.tick = frame++ - (Float.isFinite(elapsed) ? (double)elapsed : 0d);
             logic.update();
             if (drawEach) {
                 renderer.draw();
                 Draw.flush();
             }
         }
+    }
+
+    // Only the first reinforcement on the selected side changes. The paired ship and
+    // any second pair must still be vanilla, and the bonus counter counts all slots.
+    void verifyTideShip(int wave, String name, mindustry.type.UnitType original, int pairs, boolean east) {
+        state.wave = wave;
+        state.wavetime = 30f;
+        stepTicks(10, false);
+        Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
+        int before = (int)memGet(verifyCtrl, 18);
+        state.wavetime = 1f;
+        stepTicks(10, false);
+        var ship = content.unit(name);
+        check(state.wave == wave + 1 && memGet(verifyCtrl, 17) == wave &&
+              memGet(verifyCtrl, 18) == before + 2 * pairs, "Wrong naval bonus count on W" + wave);
+        boolean replaced = ship != original;
+        check(ship != null && ship.naval && ship.isEnemy &&
+              (!replaced || Groups.unit.count(u -> u.team == Team.crux && u.type == ship) == 1 &&
+              Groups.unit.count(u -> u.team == Team.crux && u.type == ship && u.tileY() < 140 &&
+                  (east ? u.tileX() > 388 && u.flag() == 17921 : u.tileX() < 60 && u.flag() == 17901)) == 1),
+            "Missing or misrouted " + name + " on W" + wave);
+        check(Groups.unit.count(u -> u.team == Team.crux && u.type == original && u.tileY() < 140 &&
+                  (u.tileX() < 60 || u.tileX() > 388)) == 2 * pairs - (replaced ? 1 : 0),
+            "Unexpected vanilla reinforcements on W" + wave);
+        stepTicks(60, false);
+        var fleet = Groups.unit.copy().select(u -> u.team == Team.crux && u.type.naval && u.type.isEnemy);
+        float cruise = Float.MAX_VALUE;
+        for (var u : fleet) cruise = Math.min(cruise, u.type.speed);
+        for (var u : fleet) {
+            check(Math.abs(u.speed() - cruise) < 0.0001f,
+                "Mismatched deep-water speed on W" + wave + " for " + u.type.name + ": " + u.speed() + " vs " + cruise);
+        }
+        System.out.println("FLEET SPEED PASS W" + wave + ": " + fleet.size + " ships, " + cruise * 7.5f + " tiles/s");
+        Groups.unit.each(u -> { if (u.team == Team.crux) u.remove(); });
     }
 
     static final String[] tideFlags = {"ec_tlow", "ec_trwarn", "ec_trise", "ec_thigh", "ec_tfwar", "ec_tfall"};
@@ -2622,6 +2660,11 @@ public class EverlastingCityDraft extends ClientLauncher {
             // 8. Let the engine spawn each test wave and increment @waveNumber. W89 must not trigger victory.
             check(state.rules.winWave == 91, "The engine must finish after W90, at wave counter 91");
             check(!state.gameOver && state.rules.waves && state.rules.waveTimer, "The wave timer must be live before W20");
+            if (verifyOnly) {
+                // W10 mixes overclocked and ordinary risso.
+                verifyTideShip(10, "risso", UnitTypes.risso, 1, false);
+                verifyTideShip(12, "dp-wake", UnitTypes.risso, 1, false);
+            }
             state.wave = 20;
             // Settle the simulated W19 first. Logic variables update before the engine advances the wave timer.
             state.wavetime = 30f;
@@ -2651,7 +2694,15 @@ public class EverlastingCityDraft extends ClientLauncher {
             // The optional offshore legs start after leaving the spawn areas. Check the live
             // wave processor switches wings without delaying either spawns or wave milestones.
             var fleet = ((LogicBuild)world.build(WP_X + 4, WP_Y)).executor;
+            if (verifyOnly) verifyTideShip(21, "dp-flux", UnitTypes.minke, 1, true);
             for (int wave : new int[]{40, 74, 75, 76}) {
+                if (verifyOnly && wave == 74) {
+                    // W41 has no rule-spawned ships.
+                    verifyTideShip(41, "bryde", UnitTypes.bryde, 2, false);
+                    verifyTideShip(51, "dp-momentum", UnitTypes.bryde, 2, false);
+                    verifyTideShip(71, "dp-apex", UnitTypes.sei, 2, false);
+                    System.out.println("LIVE FOUR DP SHIPS PASS: W12/21/51/71");
+                }
                 state.wave = wave;
                 state.wavetime = 1f;
                 stepTicks(10, false);
@@ -2702,7 +2753,9 @@ public class EverlastingCityDraft extends ClientLauncher {
             stepTicks(100, false);
             check(spawner.isSpawning() && !state.gameOver && memGet(verifyCtrl, 13) == 0 &&
                   !state.rules.objectiveFlags.contains("ec_win"), "Victory during W90 spawn protection");
-            for (String name : List.of("mega", "dp-glint", "dp-skim", "dp-skim-echo")) {
+            for (String name : List.of("mega", "dp-glint", "dp-skim", "dp-skim-echo",
+                    "dp-wake-sinking", "dp-flux-sinking", "dp-momentum-sinking", "dp-apex-sinking")) {
+                if (!verifyOnly && name.endsWith("-sinking")) continue;
                 var type = content.unit(name);
                 check(type != null && !type.isEnemy, "Review the W90 enemy count filter for " + name);
                 var leftover = type.spawn(Team.crux, 220f * 8f, 420f * 8f);
@@ -2716,8 +2769,8 @@ public class EverlastingCityDraft extends ClientLauncher {
                     "The W90 celebration and vanilla victory differed at tick " + state.tick);
             }
             check(state.rules.waves && state.gameOver && state.enemies == 0 && Team.sharded.core() != null &&
-                  Groups.unit.count(u -> u.team == Team.crux && !u.isEnemy()) == 4,
-                "W90 must settle while all four uncounted types remain");
+                  Groups.unit.count(u -> u.team == Team.crux && !u.isEnemy()) == (verifyOnly ? 8 : 4),
+                "W90 must settle while all non-enemy units and sinking effects remain");
             System.out.println("LIVE WAVES+VICTORY PASS: wave20Bonus=" + wave20Bonus + ", W90 bosses=" + bosses + ", gameOver=true");
 
             // Forced deletion bypasses MCV preflight. The host can rebuild a missing core, but that does not

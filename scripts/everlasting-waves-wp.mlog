@@ -5,7 +5,7 @@
 #   cell1[14] ruinsMask      (bit2=NE天穹环台, bit3=E万机旧廊)
 #   cell1[16] dpActive       (0=纯原版运行, 1=已检测到原子物态 DP 并完成注入)
 #   cell1[17] lastWaveProc   (最近一次已出兵的实际波次，0 表示第一波尚未出兵)
-#   cell1[18] tideBonusCount (累计追加的原版海陆单位数，不含 DP 编队)
+#   cell1[18] tideBonusCount (累计潮汐增援槽位，包含四艘等量替换的 DP 舰)
 # 两版共用：若运行环境加载了 DP，开局自动注入多诺矿、
 # 遗迹修复后升级跃迁门/算子站，中后期增援浮光系与 dp-therap。
 jump L_host equal @client 0
@@ -78,9 +78,14 @@ jump L_victory_chk lessThanEq curWave lastWave
 set lastWave curWave
 write curWave cell1 17
 
-# 只改变出港后的首个转向。按刷点、舰速和两岸首击顺序分配外海绕行，
-# 不延迟刷兵，不减速。提前叫波时，仍在出港的船按当前波的航线转入。
+# 同波只统计本次刚出港的舰艇。先标航段并取本波最慢基础航速，出生定身结束后一次性校准。
+# 已在途的船保留自己的航速。转向与错峰仍靠外海绕行，提前叫波时，仍在出港的船按当前波的航线转入。
 # W40、74、76 西翼走远线，W75、90 东翼走远线。
+set page 0
+set nextShip 0
+set speedPass 1
+op add tuneAt @tick 32
+set cruise 0
 set westNext 17902
 set eastNext 17923
 op mod flankPhase curWave 10
@@ -162,8 +167,43 @@ set ni 0
 L_naval_loop:
 jump L_dp_wave greaterThanEq ni nCnt
 # 西南与东南外海的深水航道
-spawn nType 40 120 45 @crux uOut
-spawn nType 408 120 135 @crux uOut
+# 只替换本波第一对中的一艘。旧包没有四舰的沉没单位时仍出原版增援。
+set westX 40
+set nWest nType
+set nEast nType
+jump L_launch notEqual ni 0
+jump L_launch strictEqual @dp-wake-sinking null
+jump L_trialWake equal curWave 12
+jump L_trialFlux equal curWave 21
+jump L_trialMomentum equal curWave 51
+jump L_launch notEqual curWave 71
+jump L_launch strictEqual @dp-apex null
+set nWest @dp-apex
+# 远离向光旧坞 (88,126) 的修理点，不让潮极在出港时就开火。
+set westX 32
+jump L_launch always 0 0
+L_trialWake:
+jump L_launch strictEqual @dp-wake null
+set nWest @dp-wake
+jump L_launch always 0 0
+L_trialFlux:
+jump L_launch strictEqual @dp-flux null
+set nEast @dp-flux
+jump L_launch always 0 0
+L_trialMomentum:
+jump L_launch strictEqual @dp-momentum null
+set nWest @dp-momentum
+L_launch:
+# 新增援在下一帧才进入 fetch 列表。出港前直接纳入定速，也覆盖只有增援的波次。
+sensor westPace nWest @speed
+sensor eastPace nEast @speed
+op min pairPace westPace eastPace
+jump L_pairMin greaterThan cruise 0
+set cruise pairPace
+L_pairMin:
+op min cruise cruise pairPace
+spawn nWest westX 120 45 @crux uOut
+spawn nEast 408 120 135 @crux uOut
 op add bonusTotal bonusTotal 2
 op add ni ni 1
 jump L_naval_loop always 0 0
@@ -230,8 +270,24 @@ jump L_echo strictEqual @dp-skim null
 fetch unitCount ignored @crux 0 @dp-skim
 op sub cruxLeft cruxLeft ignored
 L_echo:
-jump L_counted strictEqual @dp-skim-echo null
+jump L_sinking strictEqual @dp-skim-echo null
 fetch unitCount ignored @crux 0 @dp-skim-echo
+op sub cruxLeft cruxLeft ignored
+# 沉没演出保留到自然结束。四种特效单位均为 isEnemy=false。
+L_sinking:
+jump L_counted strictEqual @dp-wake-sinking null
+fetch unitCount ignored @crux 0 @dp-wake-sinking
+op sub cruxLeft cruxLeft ignored
+jump L_noFlux strictEqual @dp-flux-sinking null
+fetch unitCount ignored @crux 0 @dp-flux-sinking
+op sub cruxLeft cruxLeft ignored
+L_noFlux:
+jump L_noMomentum strictEqual @dp-momentum-sinking null
+fetch unitCount ignored @crux 0 @dp-momentum-sinking
+op sub cruxLeft cruxLeft ignored
+L_noMomentum:
+jump L_counted strictEqual @dp-apex-sinking null
+fetch unitCount ignored @crux 0 @dp-apex-sinking
 op sub cruxLeft cruxLeft ignored
 L_counted:
 jump L_nav notEqual cruxLeft 0
@@ -275,6 +331,18 @@ op strictEqual eastOpen onBar null
 
 # 按型号轮询，陆空军不占用引航预算。索引跨帧保留，换型时重新读取船数。
 L_scan:
+# 读取定身结束后的实速，计入编队自带的超频和超载。后续战斗增减速自然生效。
+jump L_budget equal tuneAt 0
+jump L_budget lessThan @tick tuneAt
+jump L_budget equal speedPass 1
+set tuneAt 0
+jump L_budget lessThanEq cruise 0
+set speedPass 2
+set page 0
+set nextShip 0
+# v160.8 的原生海军在深水乘 1.3，北路和两翼使用相同的动态基础速度。
+op div drive cruise 1.3
+L_budget:
 set navBudget 816
 L_page:
 jump L_yield lessThan navBudget 75
@@ -298,7 +366,17 @@ jump L_readPage equal page 7
 set model @aegires
 jump L_readPage equal page 8
 set model @navanax
+jump L_readPage equal page 9
+# 仍按舰型轮询，前波残舰继续引航，沉没特效不参与。
+set model @dp-wake
+jump L_readPage equal page 10
+set model @dp-flux
+jump L_readPage equal page 11
+set model @dp-momentum
+jump L_readPage equal page 12
+set model @dp-apex
 L_readPage:
+jump L_advance strictEqual model null
 fetch unitCount groupSize @crux 0 model
 L_ship:
 jump L_advance greaterThanEq nextShip groupSize
@@ -308,6 +386,7 @@ fetch unit boat @crux nextShip model
 op add nextShip nextShip 1
 jump L_ship strictEqual boat null
 sensor leg boat @flag
+jump L_calibrate equal speedPass 2
 jump L_claim equal leg 0
 jump L_ship lessThan leg 17901
 jump L_ship greaterThan leg 17935
@@ -320,7 +399,7 @@ jump L_course always 0 0
 L_claim:
 sensor bx boat @x
 jump L_checkPad lessThanEq bx 50
-jump L_ship lessThan bx 398
+jump L_north lessThan bx 398
 L_checkPad:
 sensor by boat @y
 jump L_checkSouth lessThanEq by 130
@@ -328,10 +407,18 @@ jump L_ship lessThan by 214
 jump L_ship greaterThan by 234
 set leg 17901
 jump L_westPad lessThanEq bx 36
-jump L_ship lessThan bx 417.5
+jump L_eastEdge lessThan bx 417.5
+L_eastPad:
 jump L_ship greaterThan bx 432
 set leg 17922
 jump L_flagShip always 0 0
+# 积兵时新舰可能在定身期被挤到北路流场。只在出港校准前认领仍被定身的新舰。
+L_eastEdge:
+jump L_ship greaterThanEq @tick tuneAt
+jump L_ship lessThan bx 410
+sensor frozenPace boat @speed
+jump L_eastPad equal frozenPace 0
+jump L_ship always 0 0
 L_westPad:
 jump L_ship lessThan bx 16
 jump L_flagShip always 0 0
@@ -345,13 +432,66 @@ op sub navBudget navBudget 18
 sensor captain boat @controlled
 jump L_ship notEqual captain 0
 setprop @flag boat leg
+jump L_ship notEqual speedPass 1
+jump L_sample always 0 0
+
+# 北路沿原生流场前进，不写航段旗标。
+L_north:
+jump L_ship notEqual speedPass 1
+jump L_ship lessThan bx 215
+jump L_ship greaterThan bx 233
+sensor by boat @y
+jump L_ship lessThan by 415
+sensor captain boat @controlled
+jump L_ship notEqual captain 0
+L_sample:
+sensor basePace model @speed
+jump L_ship lessThanEq basePace 0
+jump L_minPace greaterThan cruise 0
+set cruise basePace
+L_minPace:
+op min cruise cruise basePace
+jump L_ship always 0 0
+
+# 仅处理还在出港区的本波新舰。初次扫描已登记侧翼，船体挤开后无需重新认港。
+L_calibrate:
+op sub navBudget navBudget 20
+sensor captain boat @controlled
+jump L_ship notEqual captain 0
+sensor by boat @y
+jump L_northSpawn equal leg 0
+jump L_onPad equal leg 17901
+jump L_onPad equal leg 17921
+jump L_ship notEqual leg 17922
+L_onPad:
+jump L_tune lessThanEq by 131
+jump L_ship lessThan by 213
+jump L_ship greaterThan by 235
+jump L_tune always 0 0
+L_northSpawn:
+jump L_ship lessThan by 415
+sensor bx boat @x
+jump L_ship lessThan bx 215
+jump L_ship greaterThan bx 233
+L_tune:
+sensor basePace model @speed
+sensor livePace boat @speed
+# 提前叫波时上一波可能仍在泊位。已校准的船即使临时超频也低于原速（1.15 / 1.3）。
+jump L_ship lessThan livePace basePace
+op div adjust basePace livePace
+op mul drivePace drive adjust
+setprop @speed boat drivePace
 jump L_ship always 0 0
 
 L_advance:
 set nextShip 0
 op add page page 1
 jump L_page lessThan page 10
+jump L_scanDone strictEqual @dp-wake-sinking null
+jump L_page lessThan page 14
+L_scanDone:
 set page 0
+set speedPass 0
 op sub scanTicks @tick lastPass
 set lastPass @tick
 jump L_yield always 0 0
@@ -704,7 +844,7 @@ set radius 4.5
 set nextLeg 17924
 jump L_steer always 0 0
 
-# 航段旗标表示下一个目标。只修正航向，使用单位当前速度，不改坐标和控制器。
+# 航段旗标表示下一个目标。按随状态变化的实时航速引航，不改坐标和控制器。
 L_steer:
 op sub dx tx bx
 op sub dy ty by
@@ -713,6 +853,7 @@ jump L_move greaterThan gap radius
 setprop @flag boat nextLeg
 L_move:
 sensor pace boat @speed
+op mul pace pace 1.3
 op max gap gap 2
 op div scale pace gap
 op mul dx dx scale

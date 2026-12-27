@@ -1,0 +1,31 @@
+# 远海试验版专用。以存档旗标保证开局赠舰只领一次，主机生成，客户端由游戏同步。
+getflag oceanGiven "ec_ocean_fleet"
+jump L_oceanReady equal oceanGiven 1
+jump L_oceanReady strictEqual @dp-apex null
+jump L_oceanReady strictEqual @dp-momentum null
+spawn @dp-apex 224 66 90 @sharded flagship
+spawn @dp-momentum 190 94 90 @sharded portEscort
+spawn @dp-momentum 258 94 90 @sharded starboardEscort
+setflag "ec_ocean_fleet" true
+L_oceanReady:
+
+# 远海试验版只增四艘轻舰。沿用西南、东南深水刷点，计入同波巡航与增援总数。
+jump L_extraW equal curWave 4
+jump L_extraE equal curWave 6
+jump L_extraW equal curWave 8
+jump L_vanillaEarly notEqual curWave 9
+L_extraE:
+set extraX 408
+set extraHeading 135
+jump L_extraLaunch always 0 0
+L_extraW:
+set extraX 40
+set extraHeading 45
+L_extraLaunch:
+select extraType equal curWave 4 @risso @minke
+sensor cruise extraType @speed
+spawn extraType extraX 120 extraHeading @crux uOut
+op add bonusTotal bonusTotal 1
+write bonusTotal cell1 18
+jump L_victory_chk always 0 0
+L_vanillaEarly:

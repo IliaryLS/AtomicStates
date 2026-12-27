@@ -11,7 +11,7 @@ wave,sample_min,tide_target,regular_count,extra_count,total_count,boss_count,gro
 9,20,涨潮预警,21,0,21,0,3,8,10,6460,3860,10320,0,10320,10880,-560,atrax×3 flare×6 horizon×4 minke×2 risso×6,
 10,22,高潮,34,2,36,0,13,13,10,7990,6365,14355,560,14915,16475,-1560,crawler×5 dagger×5 flare×6 horizon×4 mace×3 retusa×2 risso×9,risso×2
 11,24,高潮,25,2,27,0,3,12,12,7750,5900,13650,560,14210,13950,260,atrax×3 flare×7 horizon×5 minke×3 risso×7,risso×2
-12,26,高潮,35,2,37,0,13,12,12,8710,8370,17080,560,17640,17380,260,dagger×5 flare×7 horizon×5 mace×4 nova×4 retusa×3 risso×7,risso×2
+12,26,高潮,35,2,37,0,13,12,12,8710,8370,17080,640,17720,17380,340,dagger×5 flare×7 horizon×5 mace×4 nova×4 retusa×3 risso×7,dp-wake×1 risso×1
 13,28,退潮预警,27,2,29,0,9,15,5,9560,6800,16360,560,16920,16920,0,atrax×3 crawler×6 horizon×5 minke×3 oxynoe×2 risso×8,risso×2
 14,30,低潮,35,2,37,0,20,11,6,10270,9750,20020,300,20320,20580,-260,dagger×6 horizon×6 mace×4 nova×4 pulsar×4 retusa×3 risso×8,crawler×2
 15,32,低潮,24,2,26,0,6,14,6,10200,8300,18500,300,18800,19100,-300,atrax×4 horizon×6 minke×4 oxynoe×2 risso×8,crawler×2
@@ -20,7 +20,7 @@ wave,sample_min,tide_target,regular_count,extra_count,total_count,boss_count,gro
 18,38,低潮,41,4,45,0,20,16,9,16310,16045,32355,600,32955,33555,-600,bryde×2 fortress×2 horizon×7 mace×5 nova×5 pulsar×4 retusa×4 risso×10 zenith×2,crawler×4
 19,40,涨潮预警,26,4,30,0,16,7,7,10510,10240,20750,600,21350,21950,-600,atrax×5 crawler×7 horizon×7 minke×4 oxynoe×3,crawler×4
 20,42,高潮,49,2,51,0,21,16,14,25910,21830,47438,1200,48638,57238,-8600,bryde×2 bryde+×4 fortress×5 horizon×8 mace×5 minke×4 nova×6 pulsar×5 retusa×4 zenith×6,minke×2
-21,44,高潮,21,2,23,0,5,10,8,10400,10920,21320,1200,22520,23720,-1200,atrax×5 horizon×8 minke×5 oxynoe×3,minke×2
+21,44,高潮,21,2,23,0,5,10,8,10400,10920,21320,1400,22720,23720,-1000,atrax×5 horizon×8 minke×5 oxynoe×3,dp-flux×1 minke×1
 22,46,高潮,43,4,47,0,26,11,10,16240,20135,36375,2400,38775,38775,0,bryde×2 crawler×7 fortress×2 horizon×8 mace×6 nova×6 pulsar×5 retusa×5 zenith×2,minke×4
 23,48,退潮预警,25,4,29,0,8,12,9,12660,13750,26410,2400,28810,28810,0,atrax×5 horizon×9 minke×5 oxynoe×3 quasar×3,minke×4
 24,50,低潮,43,4,47,0,28,7,12,19750,24085,43835,2400,46235,46235,0,bryde×2 fortress×2 horizon×9 mace×6 nova×7 pulsar×6 retusa×5 spiroct×3 zenith×3,atrax×4
@@ -50,7 +50,7 @@ wave,sample_min,tide_target,regular_count,extra_count,total_count,boss_count,gro
 48,98,低潮,14,4,18,0,12,5,1,44680,29060,73740,4000,77740,81740,-4000,aegires×1 antumbra×1 arkyid×2 cyerce×4 spiroct×6,spiroct×4
 49,100,涨潮预警,8,4,12,0,10,2,0,25840,17460,43300,4000,47300,51490,-4190,quasar×6 sei×2,spiroct×4
 50,102,高潮,22,6,28,0,10,11,7,69050,47360,116410,3830,120240,124410,-4170,cyerce×5 mega×5 scepter×2 sei×2 spiroct×6 vela×2,bryde×4 dp-glint×2
-51,104,高潮,12,4,16,0,9,5,2,46880,27650,74530,3640,78170,79990,-1820,aegires×1 antumbra×2 arkyid×2 quasar×7,bryde×4
+51,104,高潮,12,4,16,0,9,5,2,46880,27650,74530,4330,78860,79990,-1130,aegires×1 antumbra×2 arkyid×2 quasar×7,bryde×3 dp-momentum×1
 52,106,高潮,18,4,22,0,7,13,2,69750,42130,111880,3640,115520,119880,-4360,antumbra×2 cyerce×5 sei×4 spiroct×7,bryde×4
 53,108,退潮预警,8,4,12,0,3,4,5,29300,20200,49500,3640,53140,57700,-4560,mega×5 scepter×3,bryde×4
 54,110,低潮,17,4,21,0,13,6,2,88410,43610,132020,4000,136020,173975,-37955,aegires×1 antumbra×2 arkyid×2 cyerce×3 sei×2 spiroct×5 vela×2,spiroct×4
@@ -70,7 +70,7 @@ wave,sample_min,tide_target,regular_count,extra_count,total_count,boss_count,gro
 68,138,低潮,12,4,16,0,9,4,3,134600,53360,187960,32000,219960,251960,-32000,antumbra×3 omura×1 scepter×4 sei×3 toxopid×1,arkyid×4
 69,140,涨潮预警,9,4,13,0,8,2,3,93600,44180,137780,32000,169780,202155,-32375,aegires×2 antumbra×3 arkyid×3 reign×1,arkyid×4
 70,142,高潮,11,7,18,0,3,8,7,121200,50500,171700,44375,216075,237700,-21625,antumbra×3 eclipse×1 navanax×1 sei×3 vela×3,dp-glint×2 dp-skim×1 sei×4
-71,144,高潮,5,5,10,0,5,5,0,58000,25960,83960,69000,152960,175160,-22200,omura×1 scepter×4,dp-therap×1 sei×4
+71,144,高潮,5,5,10,0,5,5,0,58000,25960,83960,69000,152960,175160,-22200,omura×1 scepter×4,dp-apex×1 dp-therap×1 sei×3
 72,146,高潮,18,4,22,0,7,9,6,196200,89940,286140,44000,330140,350140,-20000,aegires×2 antumbra×6 arkyid×4 corvus×1 reign×1 sei×3 toxopid×1,sei×4
 73,148,退潮预警,1,4,5,0,0,4,1,22000,5180,27180,44000,71180,91180,-20000,eclipse×1,sei×4
 74,150,低潮,12,0,12,0,5,5,2,132800,63860,196660,0,196660,320175,-123515,antumbra×2 navanax×1 omura×1 scepter×3 sei×3 vela×2,
