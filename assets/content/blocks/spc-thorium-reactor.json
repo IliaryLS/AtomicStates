@@ -1,7 +1,7 @@
 {
   "type": "NuclearReactor",
   "size": "4",
-  "lightColor": "ad19eaff",
+  "lightColor": "fab3beff",
   "explosionPuddleRange": 25.0,
   "explosionPuddleLiquid": "dp-liquid-doralian",
   "outputsLiquid": true,
