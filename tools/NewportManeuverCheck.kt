@@ -31,8 +31,8 @@ private class ManeuverCheck : NewportCheck() {
         torpedo(0f, allied = true)
         torpedo(14f)
         torpedo(0f)
-        incomingSalvo(16f)
-        incomingSalvo(0f)
+        incomingShell(Team.sharded, "wake", 0f)
+        incomingShell(Team.crux, "apex", 90f)
         exitProcess(0)
     }
 }
@@ -219,26 +219,39 @@ private fun torpedo(offset: Float, allied: Boolean = false) = Duel("wake", "flux
         "Torpedo $team offset $offset, lateral $lateral, hp ${d.ship.healthf()}")
 }
 
-private fun incomingSalvo(overshoot: Float) = Duel("wake", "apex", -112, 0f, 310).use { d ->
-    repeat(10) { d.step() }
-    check(!d.vision.spotted(d.enemy))
-    val x = d.ship.x
-    val y = d.ship.y
-    val shell = d.enemy.mounts.first().weapon.bullet.fragBullet
-    val distance = 55 * tile
-    // Both salvos cross the ship. Only the one that expires on top of her needs a dodge.
-    val lifetime = (distance + overshoot * tile) / shell.speed
-    for (lane in -1..1) {
-        shell.create(d.enemy, Team.crux, x + lane * 5f, y + distance, 270f,
+private fun incomingShell(team: Team, hull: String, facing: Float) {
+    // Red keeps navigating toward port while blue holds station. Record each AI's
+    // normal course, then aim one real shell at its expected position at impact.
+    val frames = 80
+    val course = ArrayList<Vec2>()
+    val headings = FloatArray(frames)
+    fun duel() = Duel(hull, "apex", -112, facing, 310, team)
+    duel().use { d ->
+        repeat(10) { d.step() }
+        repeat(frames) { i ->
+            d.step()
+            course.add(Vec2(d.ship.x, d.ship.y))
+            headings[i] = d.ship.rotation
+        }
+    }
+    for (overshoot in listOf(16f, 0f)) duel().use { d ->
+        repeat(10) { d.step() }
+        check(!d.vision.spotted(d.enemy))
+        val shell = d.enemy.mounts.first().weapon.bullet.fragBullet
+        val aim = course.last()
+        val lifetime = frames + overshoot * tile / shell.speed
+        shell.create(d.enemy, d.enemy.team, aim.x, aim.y + frames * shell.speed, 270f,
             -1f, 1f, lifetime / shell.lifetime, null)
+        repeat(frames - 1) { i ->
+            d.step()
+            check(d.ship.within(course[i], .01f) && Angles.angleDist(d.ship.rotation, headings[i]) < .01f) {
+                "$team $hull changed course for a shell before impact at frame $i"
+            }
+        }
+        repeat(lifetime.toInt() - frames + 10) { d.step() }
+        report((d.ship.healthf() < 1f) == (overshoot == 0f),
+            "$team $hull kept course, shell overshoot $overshoot, hp ${d.ship.healthf()}")
     }
-    var motion = 0f
-    repeat(lifetime.toInt() + 10) {
-        d.step()
-        motion = maxOf(motion, d.ship.dst(x, y) / tile)
-    }
-    report(d.ship.healthf() == 1f && (if (overshoot == 0f) motion > 2f else motion < 1f),
-        "Shell overshoot $overshoot, movement $motion, hp ${d.ship.healthf()}")
 }
 
 private fun attacker(hull: String, frames: Int, distance: Int = 52, facing: Float = 270f, y: Int = 350) =

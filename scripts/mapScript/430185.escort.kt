@@ -29,7 +29,7 @@ class NewportEscort(private val vision: StraitVision) {
     private val repair = Vec2(344 * tile, 92 * tile)
     private val pilots = mutableMapOf<Ship, AIController>()
     private val visible = ArrayList<Ship>()
-    private val incoming = ArrayList<Bullet>()
+    private val torpedoes = ArrayList<Bullet>()
     private var nextWatch = 0.0
     private var tick = 0.0
 
@@ -78,14 +78,12 @@ class NewportEscort(private val vision: StraitVision) {
                 install(ship, Strike(original))
             }
         }
-        // Scan once per fleet, not once per hull. Never retain pooled projectiles between scans.
+        // Only torpedoes affect the helm. Leave incoming shells to the ship's CIWS.
         if (now >= nextWatch) {
             nextWatch = now + 6
-            for (b in Groups.bullet) {
-                if (b.type.underwater || b.type is ArtilleryBulletType) incoming.add(b)
-            }
-            if (incoming.isNotEmpty()) for (ai in pilots.values) if (ai is Captain) ai.watch()
-            incoming.clear()
+            for (b in Groups.bullet) if (b.type.underwater) torpedoes.add(b)
+            if (torpedoes.isNotEmpty()) for (ai in pilots.values) if (ai is Captain) ai.watchTorpedoes()
+            torpedoes.clear()
         }
     }
 
@@ -145,7 +143,6 @@ class NewportEscort(private val vision: StraitVision) {
         private var turnAway = 0f
         private var dodgeUntil = 0.0
         private var dodgeHeading = 0f
-        private var dodgingTorpedo = false
 
         private fun preferred(other: Role?) = when (job) {
             Role.FRIGATE, Role.CRUISER -> other == Role.DESTROYER || other == Role.FRIGATE
@@ -211,41 +208,31 @@ class NewportEscort(private val vision: StraitVision) {
             return shots
         }
 
-        // Avoid nearby ordnance without resolving its owner or granting a contact.
-        fun watch() {
-            if (tick < dodgeUntil && dodgingTorpedo) return
-            var priority = Float.MAX_VALUE
+        // Avoid the earliest crossing without revealing the launcher.
+        fun watchTorpedoes() {
+            if (tick < dodgeUntil) return
             var danger: Bullet? = null
-            var eta = 0f
-            for (b in incoming) {
-                if (b.team === ship.team || !b.isAdded) continue
-                val torpedo = b.type.underwater
-                if (!torpedo && tick < dodgeUntil) continue
-                if (!ship.within(b, (if (torpedo) 32f else 96f) * tile)) continue
+            var eta = Float.MAX_VALUE
+            for (b in torpedoes) {
+                if (b.team === ship.team || !b.isAdded || !ship.within(b, 32f * tile)) continue
                 val remaining = b.lifetime - b.time
                 val dx = b.x - ship.x
                 val dy = b.y - ship.y
                 val vx = b.vel.x - ship.vel.x
                 val vy = b.vel.y - ship.vel.y
-                // Crossing a shell's flight path is safe. Only the splash at expiry matters.
-                val time = if (torpedo) -(dx * vx + dy * vy) / maxOf(.001f, vx * vx + vy * vy)
-                    else remaining
-                if (time <= 0f || time > remaining || time > 156f) continue
-                val margin = ship.hitSize * .6f + tile + if (torpedo) b.hitSize * .5f else b.type.splashDamageRadius
+                val time = -(dx * vx + dy * vy) / maxOf(.001f, vx * vx + vy * vy)
+                if (time <= 0f || time > remaining || time > 156f || time >= eta) continue
+                val margin = ship.hitSize * .6f + tile + b.hitSize * .5f
                 val x = dx + vx * time
                 val y = dy + vy * time
                 if (x * x + y * y > margin * margin) continue
-                val rank = if (torpedo) time else time + 160f
-                if (rank >= priority) continue
-                if (torpedo && World.raycast(b.tileX(), b.tileY(), ship.tileX(), ship.tileY()) { tx,ty ->
+                if (World.raycast(b.tileX(), b.tileY(), ship.tileX(), ship.tileY()) { tx,ty ->
                         !ship.canPass(tx,ty)
                     }) continue
-                priority = rank
                 danger = b
                 eta = time
             }
             val shot = danger ?: return
-            val torpedo = shot.type.underwater
             val x = shot.x + shot.vel.x * eta - ship.x
             val y = shot.y + shot.vel.y * eta - ship.y
             // Compare straight ahead, port and starboard using forward thrust only.
@@ -264,14 +251,12 @@ class NewportEscort(private val vision: StraitVision) {
                 thrust.trns(direction, ship.speed() * (eta - coast))
                 val dx = thrust.x + ship.vel.x * coast - x
                 val dy = thrust.y + ship.vel.y * coast - y
-                val separation = if (torpedo) kotlin.math.abs(dx * shot.vel.y - dy * shot.vel.x)
-                    else dx * dx + dy * dy
+                val separation = kotlin.math.abs(dx * shot.vel.y - dy * shot.vel.x)
                 if (separation <= best) continue
                 best = separation
                 dodgeHeading = ship.rotation + turn
             }
             if (best < 0f) return
-            dodgingTorpedo = torpedo
             dodgeUntil = tick + (eta + 10f).coerceIn(30f, 100f)
         }
 
