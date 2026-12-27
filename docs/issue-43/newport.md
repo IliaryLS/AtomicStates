@@ -33,7 +33,16 @@
 | 潮极 · 战列舰 | 巡洋、战列 | 152 | 22 |
 | 潮界 · 航空母舰 | 战列、航母 | 198 | 12 |
 
-潮涌和潮极尝试用侧舷接敌。各炮和鱼雷分开计算提前量，山脊遮挡时不向山后发射鱼雷。红队沿原版水域路径压港，距岸防建筑 120 格内且有视线才会选它为炮击目标。
+各炮和鱼雷分开计算提前量，山脊遮挡时不向山后发射鱼雷。红队沿原版水域路径压港，距岸防建筑 120 格内且有视线才会选它为炮击目标。绕岛途中，红舰优先跟随航道，避免为了炮击岸防反复转舵。
+
+### 摆角与规避
+
+- **潮极**在装填期向瞄准方向收至约 34°，按最早装好的主炮和当前舵速提前回摆到 76°。前后炮塔的共同射界为 60° 至 120°。
+- **潮涌**通常在 30° 和 65° 间摆角。110 格内出现已点亮的敌舰时，尽量以约 137° 的夹角斜向撤退，边拉开距离边射击。
+- **潮汐**在 105 格内实际发射鱼雷后，转向斜后方脱离约 3 秒。单独开主炮不会触发脱离。
+- **潮界**发现敌舰进入 110 格时先倒车拉开距离，再转艉撤退，仍可放飞流云。
+
+五种舰每 6 帧观察一次附近来弹。32 格内的敌雷按相对速度预测交会，96 格内的抛射弹按剩余飞行时间预测落点。遇险时比较直行、左右转舵和倒车的避让距离，优先躲雷。规避不提供发射者的位置，也不改变舰船的转速上限、受击框或伤害。战舰需要实际驶离雷路或爆炸范围，密集交叉火力仍可能命中。
 
 双方沿用[三汐海峡的隐蔽规则](strait.md#隐蔽与点亮)和主炮散布同步。山脊阻断海面观察，流云可越山侦察。蓝方三座雷达按实际供电和预热范围提供额外视野。雷达失守后，舰队仍可自行侦察。透明视野单位不计入破防、修理、战沉及清场判断。
 
@@ -87,12 +96,13 @@
 
 构建服务器图时，在独立目录运行 `python tools/tide_duel.py dist/newport-net --strait`。以 JDK 17 和桌面版 JAR 编译 `PlantagoRender.java`、`NewportTerrain.java` 与 `NewportOperation.java`。从空工作目录运行 `NewportOperation <仓库根目录> <输出地图> <截图目录> <dist/newport-net/assets 的绝对路径> --wows`。构图器检查二十个同步炮口、雷达供电和泊位。省略 `--wows` 时使用普通远海资源构建原版。
 
-无头测试需加入服务端后端和 Kotlin 标准库。先编译 `NewportCheck.java` 与 `NewportWowsCheck.java`，再用 Kotlin 2.3.20 编译六份 `430185.*.kt` 配套文件及 `NewportEscortCheck.kt`、`NewportWatchCheck.kt`。每项以独立 JVM 运行，参数均为 WOWS 行动地图的绝对路径。
+无头测试需加入服务端后端和 Kotlin 标准库。先编译 `NewportCheck.java` 与 `NewportWowsCheck.java`，再用 Kotlin 2.3.20 编译六份 `430185.*.kt` 配套文件及 `NewportEscortCheck.kt`、`NewportManeuverCheck.kt`、`NewportWatchCheck.kt`。每项以独立 JVM 运行，参数均为 WOWS 行动地图的绝对路径。
 
 | 测试入口 | 检查范围 |
 | --- | --- |
 | [NewportWowsCheck](../../tools/NewportWowsCheck.java) | 模拟发舰，验证计时首波，随后逐波触发，验证任务与终局 |
 | [NewportEscortCheckKt](../../tools/NewportEscortCheck.kt) | 视野与丢失目标、压港、实弹射击、航母出击、追击和返港维修 |
+| [NewportManeuverCheckKt](../../tools/NewportManeuverCheck.kt) | 战列两轮齐射、驱逐雷击脱离、巡洋拖刀、航母后撤、逐帧转速与来雷、落弹及无威胁对照 |
 | [NewportWatchCheckKt](../../tools/NewportWatchCheck.kt) | 内存连接模拟选舰、候补和接管冲突，实际存读档验证席位、处罚和补位耗尽 |
 
 以上不含公网延迟、真人视角和整局十波 AI 难度验收。

@@ -1,0 +1,219 @@
+import arc.math.Angles
+import mapScript.NewportEscort
+import mapScript.StraitSalvo
+import mapScript.StraitVision
+import mindustry.Vars
+import mindustry.game.Team
+import mindustry.gen.Groups
+import mindustry.gen.Player
+import kotlin.math.abs
+import kotlin.system.exitProcess
+
+/** Compile with NewportCheck.java and the vision, salvo and escort scripts. Run with one Newport WOWS .msav. */
+fun main(args: Array<String>) = NewportCheck.launch(args, ManeuverCheck())
+
+private class ManeuverCheck : NewportCheck() {
+    override fun checkProfile(map: mindustry.maps.Map) {
+        kotlin.check(Vars.state.rules.tags.get("tide-mode") == "newport-v1")
+    }
+
+    override fun prepareFleet() {
+        battleship()
+        destroyer()
+        cruiser()
+        carrier()
+        torpedo(0f, allied = true)
+        torpedo(14f)
+        torpedo(0f)
+        incomingSalvo(16f)
+        incomingSalvo(0f)
+        exitProcess(0)
+    }
+}
+
+private const val tile = 8f
+
+private fun report(passed: Boolean, message: String) {
+    check(passed) { message }
+    println("PASS " + message)
+}
+
+// Use the long northern channel, well outside repair and shore fire. Keep the red ship
+// under an actual registered Player so its AI cannot chase or shoot back with its main guns.
+private class Duel(hull: String, target: String, distance: Int, facing: Float, y: Int = 384) : AutoCloseable {
+    val vision = StraitVision(emptyMap())
+    private val escort = NewportEscort(vision)
+    private val salvo = StraitSalvo(listOf("wake", "flux", "momentum", "apex", "frontier"))
+    val ship = Vars.content.unit("dp-" + hull).spawn(Team.sharded, 210 * tile, y * tile)
+    val enemy = Vars.content.unit("dp-" + target).spawn(Team.crux, 210 * tile, (y - distance) * tile)
+    private val player = Player.create()
+    var main = 0
+    val angle get() = Angles.angleDist(ship.rotation, ship.angleTo(enemy))
+    val aspect get() = minOf(angle, 180f - angle)
+    val range get() = ship.dst(enemy) / tile
+
+    init {
+        check(ship.floorOn().isLiquid && enemy.floorOn().isLiquid && !StraitVision.blocked(ship, enemy))
+        ship.rotation = facing
+        ship.flag = 430185.0
+        escort.guard(ship)
+        player.team(Team.crux)
+        player.add()
+        player.unit(enemy)
+        salvo.onMainShot = {
+            if (it === ship) main++
+            vision.fired(it, Vars.state.tick)
+        }
+    }
+
+    fun step() {
+        val old = ship.rotation
+        val previous = ship.speedMultiplier
+        vision.update(Vars.state.tick)
+        escort.update(Vars.state.tick)
+        NewportCheck.tick(1)
+        salvo.update()
+        check(enemy.controller() === player && enemy.isValid) { "Lost the stationary target" }
+        check(ship.isValid) { "$ship sank during trial" }
+        val allowed = ship.type.rotateSpeed * maxOf(previous, ship.speedMultiplier)
+        val turn = Angles.angleDist(ship.rotation, old)
+        check(turn <= allowed + .005f) { "Excess turn $turn > $allowed on $ship" }
+    }
+
+    override fun close() {
+        escort.close()
+        vision.close()
+        player.clearUnit()
+        player.remove()
+        // Isolate trials from surviving aircraft and shots, including lingering torpedoes.
+        for (u in Groups.unit.toList()) u.remove()
+        for (b in Groups.bullet.toList()) b.remove()
+        NewportCheck.tick(5)
+    }
+}
+
+private fun battleship() = Duel("apex", "apex", 86, 0f).use { d ->
+    val cycle = d.ship.mounts.first().weapon.reload.toInt()
+    var first = -1
+    var closed = 0f
+    var samples = 0
+    var reopened = 0f
+    var firstRounds = 0
+    var nextRounds = 0
+    repeat(cycle * 7 / 4) { t ->
+        val before = d.main
+        d.step()
+        if (d.main > before && first < 0) first = t
+        if (first >= 0) {
+            val dt = t - first
+            // Average the middle of the reload so a momentary helm correction does not pass.
+            if (dt in cycle / 4..cycle * 2 / 3) {
+                closed += d.aspect
+                samples++
+            }
+            if (dt < cycle / 2) firstRounds = d.main
+            else if (d.main > before) {
+                reopened = maxOf(reopened, d.aspect)
+                nextRounds += d.main - before
+            }
+        }
+    }
+    check(samples > 0) { "No initial salvo" }
+    closed /= samples
+    report(firstRounds == 9 && nextRounds == 9 && closed < 50f && reopened > 60f && reopened - closed > 20f,
+        "BB rounds $firstRounds -> $nextRounds, reload angle $closed, next salvo angle $reopened")
+}
+
+private fun destroyer() = Duel("flux", "frontier", 48, 270f).use { d ->
+    val tubes = d.ship.mounts.filter { it.weapon.bullet.underwater }
+    // Aim with loaded guns and temporarily empty tubes. Withdrawal should follow an actual spread.
+    for (m in tubes) m.reload = 75f
+    val torpedoes = mutableSetOf<Int>()
+    var launch = -1
+    var launchRange = 0f
+    var retreat = 0f
+    var turn = 0f
+    repeat(300) { t ->
+        d.step()
+        for (b in Groups.bullet) if (b.owner === d.ship && b.type.underwater) torpedoes.add(b.id)
+        if (t < 55) check(d.angle < 25f && torpedoes.isEmpty()) { "Withdrew before torpedoes were ready" }
+        if (torpedoes.isNotEmpty() && launch < 0) {
+            launch = t
+            launchRange = d.range
+        }
+        if (launch >= 0 && t - launch in 1..200) {
+            retreat = maxOf(retreat, d.range - launchRange)
+            turn = maxOf(turn, d.angle)
+        }
+    }
+    report(torpedoes.size == 6 && retreat > 8f && turn > 110f,
+        "DD torpedoes ${torpedoes.size}, range gained $retreat, angle $turn")
+}
+
+private fun cruiser() = Duel("momentum", "frontier", 55, 0f).use { d ->
+    var kiting = false
+    var flank = 0f
+    repeat(290) {
+        val before = d.main
+        d.step()
+        if (d.main > before && d.angle in 110f..160f) kiting = true
+        flank = maxOf(flank, abs(d.ship.x / tile - 210))
+    }
+    report(kiting && flank > 4f && d.range > 63f,
+        "CA lateral $flank, range ${d.range}, firing while kiting $kiting, rounds ${d.main}")
+}
+
+private fun carrier() = Duel("frontier", "apex", 52, 270f).use { d ->
+    var turn = 0f
+    var launch = false
+    repeat(920) {
+        d.step()
+        turn = maxOf(turn, d.angle)
+        if (Groups.unit.any { u -> u.team === Team.sharded && u.type.name == "dp-frontier-saiun" }) launch = true
+    }
+    report(turn > 140f && d.range > 57f && launch,
+        "CV angle $turn, range ${d.range}, aircraft launched $launch")
+}
+
+private fun torpedo(offset: Float, allied: Boolean = false) = Duel("wake", "flux", -78, 90f, 334).use { d ->
+    repeat(10) { d.step() }
+    check(!d.vision.spotted(d.enemy))
+    val x = d.ship.x
+    val source = d.enemy.mounts.first().weapon.bullet
+    val team = if (allied) Team.sharded else Team.crux
+    source.create(if (allied) d.ship else d.enemy, team, x + offset * tile, d.ship.y + 40 * tile, 270f)
+    var lateral = 0f
+    // The torpedo is still beyond local detection range after these frames.
+    repeat(25) { d.step() }
+    check(d.ship.within(x, 334 * tile, tile))
+    repeat(150) {
+        d.step()
+        lateral = maxOf(lateral, abs(d.ship.x - x) / tile)
+    }
+    val threat = !allied && offset == 0f
+    check(!d.vision.spotted(d.enemy)) { "The torpedo revealed its launcher" }
+    report(d.ship.healthf() == 1f && (if (threat) lateral > 2f else lateral < 1f),
+        "Torpedo $team offset $offset, lateral $lateral, hp ${d.ship.healthf()}")
+}
+
+private fun incomingSalvo(overshoot: Float) = Duel("wake", "apex", -112, 0f, 310).use { d ->
+    repeat(10) { d.step() }
+    check(!d.vision.spotted(d.enemy))
+    val x = d.ship.x
+    val y = d.ship.y
+    val shell = d.enemy.mounts.first().weapon.bullet.fragBullet
+    val distance = 55 * tile
+    // Both salvos cross the ship. Only the one that expires on top of her needs a dodge.
+    val lifetime = (distance + overshoot * tile) / shell.speed
+    for (lane in -1..1) {
+        shell.create(d.enemy, Team.crux, x + lane * 5f, y + distance, 270f,
+            -1f, 1f, lifetime / shell.lifetime, null)
+    }
+    var motion = 0f
+    repeat(lifetime.toInt() + 10) {
+        d.step()
+        motion = maxOf(motion, d.ship.dst(x, y) / tile)
+    }
+    report(d.ship.healthf() == 1f && (if (overshoot == 0f) motion > 2f else motion < 1f),
+        "Shell overshoot $overshoot, movement $motion, hp ${d.ship.healthf()}")
+}
