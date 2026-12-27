@@ -121,6 +121,7 @@ public class EverlastingCityDraft extends ClientLauncher {
     boolean inHighTideCapture = false;
     int verifyStage = 0;
     MemoryBuild verifyCtrl = null;
+    int[] dockIds;
     float verifyDarkAlpha = 0f;
     int totalTidalTiles = 0;
     int sampleFordX = -1, sampleFordY = -1;
@@ -1874,6 +1875,21 @@ public class EverlastingCityDraft extends ClientLauncher {
                 check(!type.name.equals("dp-plantago"), "Enemy mining drones idle at the reef and prevent victory");
                 if (type.flying) continue;
             }
+            // Variable spawn coordinates have no useful value before their first wave or delivery.
+            int[][] naval = switch (spawn.x.name) {
+                case "dockX" -> new int[][]{{102, 120}, {98, 110}, {106, 110}};
+                case "extraX" -> new int[][]{{40, 120}, {408, 120}};
+                case "westX" -> new int[][]{{40, 120}, {32, 120}};
+                default -> null;
+            };
+            if (naval != null) {
+                for (var pos : naval) {
+                    Tile water = world.tile(pos[0], pos[1]);
+                    check(water != null && !water.solid() && water.floor().isDeep(),
+                        tide + " unsafe naval spawn at " + water);
+                }
+                continue;
+            }
             Tile t = world.tile((int)spawn.x.num(), (int)spawn.y.num());
             check(t != null && !t.solid(), tide + " blocked reinforcement spawn at " + t);
         }
@@ -2274,6 +2290,63 @@ public class EverlastingCityDraft extends ClientLauncher {
         }
     }
 
+    // Instrument only the restore processor, leaving the engine's real instruction scheduler in charge.
+    void verifyTerrainRate() {
+        if (!(world.build(11, 5) instanceof LogicBuild terrain)) return;
+        var program = terrain.executor.instructions;
+        var original = program.clone();
+        int[] writes = {0};
+        for (int i = 0; i < program.length; i++) {
+            if (program[i] instanceof LExecutor.SetBlockI write) {
+                program[i] = exec -> {
+                    writes[0]++;
+                    write.run(exec);
+                };
+            }
+        }
+        int peak = 0, total = 0, ticks = 0;
+        try {
+            while (ticks < 1500 && terrain.executor.counter.num() != program.length - 1) {
+                writes[0] = 0;
+                stepTicks(1, false);
+                peak = Math.max(peak, writes[0]);
+                total += writes[0];
+                ticks++;
+            }
+        } finally {
+            System.arraycopy(original, 0, program, 0, program.length);
+        }
+        check(terrain.ipt == 256 && peak <= 24 && total == 14574 && ticks < 1500,
+            "Unexpected terrain restore: ipt=" + terrain.ipt + " peak=" + peak + " total=" + total + " ticks=" + ticks);
+        System.out.println("TERRAIN RATE PASS: peak=" + peak + " writes=" + total + " ticks=" + ticks);
+    }
+
+    void verifyDock(boolean delivered) {
+        if (dockIds == null) return;
+        check(state.rules.objectiveFlags.contains("ec_ocean_moored") &&
+              state.rules.objectiveFlags.contains("ec_rsw") == delivered &&
+              state.rules.objectiveFlags.contains("ec_ocean_fleet") == delivered, "Incorrect dock activation");
+        var ships = Groups.unit.copy().select(u -> u.type == content.unit("dp-apex") || u.type == content.unit("dp-momentum"));
+        check(ships.size == 3, "Wrong dock fleet size: " + ships.size);
+        for (int i = 0; i < dockIds.length; i++) {
+            int flag = 17941 + i, id = dockIds[i];
+            var ship = ships.find(u -> delivered ? u.id == id : u.flag() == flag);
+            check(ship != null && ship.type == content.unit(i == 0 ? "dp-apex" : "dp-momentum") &&
+                  ship.team == (delivered ? Team.sharded : Team.derelict) &&
+                  ship.hasEffect(StatusEffects.invincible) == !delivered &&
+                  ship.hasEffect(StatusEffects.disarmed) == !delivered &&
+                  ship.hasEffect(StatusEffects.unmoving) == !delivered, "Incorrect state at berth " + i);
+            if (delivered) {
+                check(ship.isCommandable() && ship.flag() == 0, "Ship still locked after power-up: " + id);
+            } else {
+                check(ship.tileX() == (i == 0 ? 102 : i == 1 ? 98 : 106) && ship.tileY() == (i == 0 ? 120 : 110),
+                    "Ship moved before power-up: " + ship.id);
+                dockIds[i] = ship.id;
+            }
+        }
+        System.out.println("DOCK PASS: delivered=" + delivered);
+    }
+
     // Only the first reinforcement on the selected side changes. The paired ship and
     // any second pair must still be vanilla, and the bonus counter counts all slots.
     void verifyTideShip(int wave, String name, mindustry.type.UnitType original, int pairs, boolean east) {
@@ -2351,6 +2424,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             // Reload a 100% pristine map state so we test the REAL tick-0 opening experience
             logic.reset();
             var pristine = MapIO.createMap(mapOut, true);
+            if (pristine.name().equals("恒存城 · 远海试验")) dockIds = new int[3];
             world.loadMap(pristine, pristine.rules());
             state.rules = pristine.rules();
             state.set(GameState.State.playing);
@@ -2379,6 +2453,8 @@ public class EverlastingCityDraft extends ClientLauncher {
             Core.camera.resize(Core.graphics.getWidth() / 1.65f, Core.graphics.getHeight() / 1.65f);
             Core.camera.update();
             stepTicks(12, true);
+            check(Groups.unit.count(u -> u.type == content.unit("dp-apex") || u.type == content.unit("dp-momentum")) == 0,
+                "Dock ships spawned inside the restricted opening");
             check(memGet(verifyCtrl, 10) == 0, "Expected openingPhase=0 at South Pier, got " + memGet(verifyCtrl, 10));
             check(!state.rules.waves, "Expected waves=false before plaza deploy");
             check(state.rules.limitMapArea && state.rules.limitX == 164 && state.rules.limitY == 60 &&
@@ -2551,6 +2627,7 @@ public class EverlastingCityDraft extends ClientLauncher {
             world.tile(95, 324).setBlock(Blocks.pulseConduit, Team.sharded, 0);
             Tile swGap = world.tile(103, 143);
             swGap.setBlock(Blocks.powerNodeLarge, Team.sharded, 0);
+            verifyDock(false);
             Tile swPs = world.tile(103, 145);
             swPs.setBlock(Blocks.powerSource, Team.sharded, 0);
             wirePower(swPs, swGap);
@@ -2599,6 +2676,7 @@ public class EverlastingCityDraft extends ClientLauncher {
 
         if (verifyStage == 5) {
             stepTicks(2, true);
+            verifyDock(true);
             check((int)memGet(verifyCtrl, 14) == 31, "Expected all 5 ruins repaired via exact gaps (mask=31), got " + (int)memGet(verifyCtrl, 14));
             check((int)memGet(verifyCtrl, 15) == 6, "Expected litLevel=6, got " + (int)memGet(verifyCtrl, 15));
             boolean dpLoaded = content.block("dp-warp-gate") != null;
@@ -3050,7 +3128,8 @@ public class EverlastingCityDraft extends ClientLauncher {
                 if (!renderPreview) System.exit(0);
                 startPreview();
                 frame = 1;
-                shotStart = 1;
+                if (verifyOnly) verifyTerrainRate();
+                shotStart = frame;
                 return;
             }
             if (verifyStage > 0) {

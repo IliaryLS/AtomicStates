@@ -15,9 +15,10 @@ BASE = ROOT / "maps/S-恒存城-世处替换版.msav"
 WAVES = ROOT / "scripts/everlasting-waves-wp.mlog"
 OCEAN = ROOT / "scripts/everlasting-ocean.mlog"
 DESCRIPTION = (
-    "远海对决平衡 · 开局舰队\n"
-    "南防波堤两侧各有一艘潮涌，潮极停泊在南侧。第 4、6、8、9 波有额外轻舰。"
-    "敌舰能在外海炮击核心，请尽早接管舰队，在西礁外拦截远程主力。\n\n"
+    "远海对决平衡 · 向光旧坞\n"
+    "西南旧坞的南滑道停着一艘潮极和两艘潮涌。灰队封存期间舰艇无敌，无法出战。"
+    "为旧坞接通电力，三舰即归黄队，断电后仍可指挥。\n"
+    "第 4、6、8、9 波有额外轻舰。敌舰能在外海炮击核心，请尽早复电，在西礁外拦截远程主力。\n\n"
 )
 
 
@@ -70,11 +71,12 @@ def inject(build):
     original = WAVES.read_text(encoding="utf-8").rstrip() + "\n"
     if assemble._int(code, 1) != 1 or chunk(code) != original.encode():
         raise ValueError("map does not contain the current wave script")
-    gift, early = OCEAN.read_text(encoding="utf-8").strip().split("\n\n")
+    dock, early = OCEAN.read_text(encoding="utf-8").strip().split("\n\n")
+    host = "L_host:\nsetrate 1000\n"
     marker = "# 前九波、75 波前后与终局两波只出规则编队。"
-    if original.count(marker) != 1 or original.count("set initDone 1\n") != 1:
+    if original.count(marker) != 1 or original.count(host) != 1:
         raise ValueError("review wave script insertion points")
-    edited = original.replace("set initDone 1\n", "set initDone 1\n" + gift + "\n")
+    edited = original.replace(host, host + dock + "\n")
     edited = edited.replace(marker, early + "\n# 前期其余波次、75 波前后与终局两波只出规则编队。")
     payload = b"\x01" + sized(edited.encode()) + code.read()
     return head + sized(zlib.compress(payload)) + source.read()
