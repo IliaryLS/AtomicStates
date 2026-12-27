@@ -114,6 +114,9 @@ public class HeatSprites {
 
     static void conductor(boolean split) throws IOException {
         String name=split ? "phonon-router" : "phonon-transmitter";
+        // The hand-drawn set uses a separate arrow and single-port overlays.
+        // Keep it intact. An empty output directory still reproduces the old art.
+        if (new File(dir, name+"-arrow.png").isFile()) return;
         var body=new Layer(32);
         var heat=new Layer(32);
         body.casting(0,0,32,32,0,9,shadow,grey,steel);
