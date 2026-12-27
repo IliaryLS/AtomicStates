@@ -8,7 +8,15 @@
   "type": "missile",
   "lifetime": 3595,
   "createScorch": false,
-  "deathExplosionEffect": "none",
+  "deathExplosionEffect": {
+    "type": "ParticleEffect", "region": "dp-plantago-petal",
+    "particles": 2, "lifetime": 27,
+    "baseLength": 1, "length": 9, "interp": "pow2Out",
+    "sizeFrom": 1.25, "sizeInterp": "pow2In",
+    "offset": -38, "spin": 4.1,
+    "colorFrom": "ffc1ca", "colorTo": "ff8e9d00", "colorInterp": "pow2In",
+    "lightOpacity": 0
+  },
   "deathSoundVolume": 0,
   "deathShake": 0,
   "flying": true,
