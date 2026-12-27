@@ -50,6 +50,7 @@ public class PlantagoCanticleCheck extends GlintGameplay {
         loadDefinitions();
         canticleLaser();
         canticleSalvo();
+        canticleAlloys();
     }
 
     // Isolate the actual Einsteinium laser and its Wither from the other submunitions.
@@ -90,18 +91,23 @@ public class PlantagoCanticleCheck extends GlintGameplay {
         var gun = (ItemTurret)content.block("dp-canticle");
         var salvo = (MultiBulletType)gun.ammoTypes.get(content.item("dp-einsteinium"));
         var laser = salvo.bullets[0];
-        var lead = salvo.bullets[1].fragBullet;
-        var heavy = salvo.bullets[2].fragBullet;
+        check(gun.size == 8 && gun.shoot.firstShotDelay == 60 && gun.ammoTypes.size == 3,
+            "expected an 8x8 Canticle with three ammunition types and a 60-tick charge");
+        check(salvo.bullets.length == 3, "unexpected Einsteinium shot count");
+        var flash = salvo.bullets[1];
+        var heavy = salvo.bullets[2];
         var wither = content.statusEffect("dp-wither");
         check(laser instanceof LaserBulletType && laser.status == wither && !laser.absorbable &&
-            lead.damage == 1500 && lead.absorbable && heavy.splashDamage == 1400 && heavy.absorbable,
+            laser.damage == 1500 && flash instanceof LaserBulletType && flash.damage == 0 &&
+            flash.lifetime == 50 && heavy.damage == 1000 && heavy.splashDamage == 1400 &&
+            heavy.splashDamageRadius == 56 && heavy.absorbable,
             "unexpected Canticle stages");
 
         int[] hits = new int[4];
         Events.on(UnitDamageEvent.class, e -> {
             if (e.unit.type != type("lycoris")) return;
             var type = e.bullet.type;
-            hits[type == laser ? 0 : type == lead ? 1 : type == heavy ? 2 : 3]++;
+            hits[type == laser ? 0 : type == flash ? 1 : type == heavy ? 2 : 3]++;
         });
 
         // The two controls and principal trial use the same 50-tile range.
@@ -139,37 +145,31 @@ public class PlantagoCanticleCheck extends GlintGameplay {
 
             Arrays.fill(hits, 0);
             // Fire one entire MultiBulletType from the real muzzle, bypassing
-            // feed and targeting. Let the gun's timed fragments accelerate normally.
+            // feed and targeting. Only the heavy shot can be stopped by the force field.
             salvo.create(turret, red, turret.x + gun.shootY, turret.y, 0f, -1f, 1f, 1f,
                 null, null, unit.x, unit.y);
             check(hits[0] == 1 && unit.getDuration(wither) == 3600 &&
                 (bare ? unit.damaged() : unit.shield < field.max), mode + " laser and wither");
             System.out.printf("%s t0 hp=%.1f shield=%.1f wither=%.0f%n", mode,
                 unit.health, unit.shield, unit.getDuration(wither));
-            Bullet[] tracked = new Bullet[2];
-            int[] retired = new int[2];
+            var shotBody = Groups.bullet.find(b -> b.type == heavy);
+            check(shotBody != null && Groups.bullet.contains(b -> b.type == flash), mode + " missing shot");
+            int retired = 0;
             for (int t = 1; t <= 90; t++) {
                 tick();
-                for (int i = 0; i < 2; i++) {
-                    if (retired[i] != 0) continue;
-                    var type = i == 0 ? lead : heavy;
-                    if (tracked[i] == null) tracked[i] = Groups.bullet.find(b -> b.type == type);
-                    var b = tracked[i];
-                    // Read the removal flag before next tick's pool reset.
-                    if (b == null || b.isAdded()) continue;
-                    retired[i] = t;
-                    float distance = unit.dst(b);
-                    check(b.absorbed == active, mode + " stage " + i + " absorption");
-                    if (active) check(distance > heavy.splashDamageRadius && distance <= boundary,
-                        mode + " missed interception at " + distance / tilesize + " tiles");
-                    System.out.printf("  t=%d %s absorbed=%b distance=%.2f tiles%n",
-                        t, i == 0 ? "lead" : "heavy", b.absorbed, distance / tilesize);
-                }
+                if (retired != 0 || shotBody.isAdded()) continue;
+                // Read the removal flags before the pool resets the bullet.
+                retired = t;
+                float distance = unit.dst(shotBody);
+                check(shotBody.absorbed == active, mode + " heavy shot absorption");
+                if (active) check(distance > heavy.splashDamageRadius && distance <= boundary,
+                    mode + " missed interception at " + distance / tilesize + " tiles");
             }
-            check(retired[0] > 0 && retired[1] > retired[0], mode + " missing or reordered stages");
+            check(retired > 0 && retired < heavy.lifetime, mode + " heavy shot missed");
+            check(!Groups.bullet.contains(b -> b.type == flash), mode + " lingering flash");
             check(unit.getDuration(wither) == 3510 && hits[0] == 1, mode + " lost wither");
-            // A direct heavy round emits two events (impact and splash).
-            check(active ? hits[1] + hits[2] + hits[3] == 0 : hits[1] == 1 && hits[2] == 2 && hits[3] > 0,
+            // Only the damaging beam and an unshielded heavy hit (impact + splash) deal damage.
+            check(Arrays.equals(hits, new int[]{1, 0, active ? 0 : 2, 0}),
                 mode + " hit sequence " + Arrays.toString(hits));
             check(bare ? unit.damaged() && unit.shield == 0 : !unit.damaged() && unit.shield > 0,
                 mode + " damaged the wrong pool");
@@ -187,12 +187,43 @@ public class PlantagoCanticleCheck extends GlintGameplay {
                 }
                 check(unit.isAdded() && !unit.dead && unit.getDuration(wither) == 0 && unit.shield <= 0 && brokenAt > 90,
                     mode + " expected survival with a depleted field after Wither");
-                // Absorbing both following rounds drains the field earlier than the laser alone.
-                check(unit.health > .8f * unit.maxHealth && unit.health < .9f * unit.maxHealth,
+                // Only one shell now drains the field after the laser.
+                check(unit.health > .90f * unit.maxHealth && unit.health < .92f * unit.maxHealth,
                     mode + " unexpected full salvo damage, remaining HP " + unit.health);
                 System.out.printf("PASS full salvo + Wither hp=%.1f usable shield=%.1f broke t%d%n",
                     unit.health, Math.max(0f, unit.shield), brokenAt);
             }
+        }
+    }
+
+    void canticleAlloys() {
+        var gun = (ItemTurret)content.block("dp-canticle");
+        var helper = type("canticle-surge-alloy-ammo");
+        var helix = helper.weapons.first().bullet;
+        check(helper.hidden && !helper.useUnitCap && helix.killShooter && helix.damage == 200,
+            "unexpected Surge carrier");
+        for (String id : new String[]{"surge-alloy", "dp-myriad-alloy"}) {
+            boolean surge = id.equals("surge-alloy");
+            var ammo = gun.ammoTypes.get(content.item(id));
+            arena();
+            state.tick = 0;
+            world.tile(50, 80).setBlock(gun, red);
+            var turret = world.build(50, 80);
+            float x = turret.x + gun.shootY;
+            var target = UnitTypes.reign.spawn(blue, x + 545f, turret.y);
+            target.controller(new NoAI());
+            tick();
+            ammo.create(turret, red, x, turret.y, 0f, -1f, 1f, 1f, null, null, target.x, target.y);
+            check(Groups.unit.count(u -> u.type == helper) == (surge ? 1 : 0), id + " carrier");
+            tick();
+            check(Groups.bullet.count(b -> b.type == helix) == (surge ? 2 : 0), id + " helix count");
+            tick();
+            check(!Groups.unit.contains(u -> u.type == helper), id + " carrier leaked");
+            for (int t = 2; t < 135; t++) tick();
+            check(target.damaged() && !Groups.bullet.contains(b -> b.type == helix),
+                id + " missed target or failed to expire");
+            System.out.printf("PASS %s HP %.1f/%.0f, no carrier or helix left%n",
+                id, target.health, target.maxHealth);
         }
     }
 }
