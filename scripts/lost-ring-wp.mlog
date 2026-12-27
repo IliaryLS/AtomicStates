@@ -1,0 +1,119 @@
+# 《失环》八处守军核心。无链接，主客各自据现存建筑重算进度。
+setrate 100
+# v160.8 中 sensor @team 返回队号，@crux 的队号为 2。
+set cruxId 2
+set cleared 8
+getblock building hub 163 44
+op add back @counter 1
+jump check_core always 0 0
+set bridge alive
+getblock building hub 287 53
+op add back @counter 1
+jump check_core always 0 0
+set arsenal alive
+getblock building hub 414 41
+op add back @counter 1
+jump check_core always 0 0
+set terminal alive
+getblock building hub 544 48
+op add back @counter 1
+jump check_core always 0 0
+set locks alive
+getblock building hub 677 51
+op add back @counter 1
+jump check_core always 0 0
+set loom alive
+getblock building hub 813 45
+op add back @counter 1
+jump check_core always 0 0
+set foundry alive
+getblock building hub 954 65
+op add back @counter 1
+jump check_core always 0 0
+set north alive
+getblock building hub 954 31
+op add back @counter 1
+jump check_core always 0 0
+set south alive
+
+# 仅主机控制敌机场。前区已失守且本区仍在，才允许起飞。
+jump report equal @client 1
+getblock building factory 426 54
+op lessThan ready arsenal terminal
+op add back @counter 1
+jump airfield always 0 0
+getblock building factory 690 38
+op lessThan ready locks loom
+op add back @counter 1
+jump airfield always 0 0
+getblock building factory 826 58
+op lessThan ready loom foundry
+op add back @counter 1
+jump airfield always 0 0
+
+report:
+print "[#8abcd1]失环[] "
+print cleared
+print "/8"
+jump at_bridge equal bridge 1
+jump at_arsenal equal arsenal 1
+jump at_terminal equal terminal 1
+jump at_locks equal locks 1
+jump at_loom equal loom 1
+jump at_foundry equal foundry 1
+jump at_north equal north 1
+jump at_south equal south 1
+print " · 双环终站\n两座环站都静了下来。"
+jump show always 0 0
+at_bridge:
+print " · 北岸断桥\n桥头封锁，北岸旧桥墩上还有电。"
+jump show always 0 0
+at_arsenal:
+print " · 旧军械库\n南岸的旧弹带还在往炮位送料。"
+jump show always 0 0
+at_terminal:
+print " · 航站\n切断北岸电网，机场就会停摆。"
+jump show always 0 0
+at_locks:
+print " · 双渠闸门\n北渠走电缆，南渠运炮弹。"
+jump show always 0 0
+at_loom:
+print " · 织造厅\n织机早已停转，南侧供电，北侧供弹。"
+jump show always 0 0
+at_foundry:
+print " · 铸炮厂\n旧炉旁，北线送电，南线送弹。"
+jump show always 0 0
+at_north:
+print " · 双环终站 · 北环\n北环的供电线绕过外侧残墙。"
+jump show always 0 0
+at_south:
+print " · 双环终站 · 南环\n南环的供电线沿外墙向南延伸。"
+show:
+message mission 0 shown
+wait 0.25
+end
+
+# 重建的友军核心、废墟和其他建筑都不计入守军。
+check_core:
+set alive 0
+jump done strictEqual hub null
+sensor owner hub @team
+jump done notEqual owner cruxId
+sensor kind hub @type
+jump present equal kind @core-shard
+jump present equal kind @core-foundation
+jump done notEqual kind @core-nucleus
+present:
+set alive 1
+op sub cleared cleared 1
+done:
+set @counter back
+
+airfield:
+jump done strictEqual factory null
+sensor owner factory @team
+jump done notEqual owner cruxId
+sensor kind factory @type
+jump done notEqual kind @air-factory
+control enabled factory ready 0 0 0
+set @counter back
