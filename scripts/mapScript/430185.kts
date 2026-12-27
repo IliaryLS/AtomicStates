@@ -3,6 +3,7 @@ package mapScript
 import arc.Events
 import arc.util.Align
 import coreMindustry.lib.listen
+import coreMindustry.lib.listenPacket2Server
 import coreMindustry.lib.registerActionFilter
 import mapScript.lib.modeIntroduce
 import mindustry.Vars
@@ -10,13 +11,15 @@ import mindustry.ai.types.NoAI
 import mindustry.game.EventType
 import mindustry.game.Team
 import mindustry.gen.Call
+import mindustry.gen.ClientSnapshotCallPacket
 import mindustry.gen.Groups
 import mindustry.gen.Player
 import mindustry.gen.Unit as Ship
 import mindustry.net.Administration.ActionType
 
 val modeLabel = "WOWS"
-modeIntroduce(modeLabel, "点地图选舰，每人一艘。双方到齐后准备 30 秒。独占据点 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。")
+val fairPlay = "[scarlet]原地瞬转舰艏或瞬移属于作弊，检测到将强制脱控并转为观战，本局不可再上舰。[]"
+modeIntroduce(modeLabel, "点地图选舰，每人一艘。双方到齐后准备 30 秒。独占据点 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。\n主炮开火会暴露 12 秒。山脊遮挡海面视野，流云可越山侦察。\n" + fairPlay)
 
 val teams = listOf(Team.sharded, Team.crux)
 val observers = Team.get(255)
@@ -24,6 +27,8 @@ val names = listOf("潮痕 · 护卫舰", "潮汐 · 驱逐舰", "潮涌 · 巡�
 val colors = listOf("[#71ceff]", "[#ff8276]")
 var round = StraitRound()
 var salvo: StraitSalvo? = null
+var vision: StraitVision? = null
+val motion = mutableMapOf<String, StraitMotion>()
 val ships = mutableMapOf<String, Ship>()
 val sessions = mutableMapOf<String, Player>()
 val pending = mutableMapOf<String, Int>()
@@ -40,7 +45,7 @@ fun menuFor(p: Player) {
     pending[id] = number
     val side = if (seat.side == 0) "[#71ceff]蓝队 · 西港" else "[#ff8276]红队 · 东港"
     Call.menu(p.con, number, "三汐海峡  $side[]",
-        "每局一舰，战沉观战。点地图可改选。\n[accent]当前  ${names[StraitRound.hulls.indexOf(seat.hull)]}[]",
+        "每局一舰，战沉后保留己方视野。点地图可改选。\n$fairPlay\n[accent]当前  ${names[StraitRound.hulls.indexOf(seat.hull)]}[]",
         arrayOf(arrayOf(names[0],names[1]), arrayOf(names[2],names[3]), arrayOf(names[4])))
 }
 
@@ -60,11 +65,13 @@ fun join(p: Player) {
     sessions[id] = p
     val seat = round.enter(id, teams.indexOf(p.team()))
     if (seat == null || !seat.alive) {
-        assign(p, observers, null)
-        p.sendMessage("[lightgray]本局观战，下一局可重新选舰。")
+        assign(p, if (seat == null) observers else teams[seat.side], null)
+        p.sendMessage(if (seat?.disqualified == true) "[scarlet]本局已因违规强制观战，重连不能解除。" else "[lightgray]本局观战，下一局可重新选舰。")
         return
     }
-    assign(p, teams[seat.side], ships[id]?.takeIf { it.isValid })
+    val ship = ships[id]?.takeIf { it.isValid }
+    assign(p, teams[seat.side], ship)
+    if (ship != null) motion[id] = StraitMotion(ship, Vars.state.tick)
     if (round.phase == StraitRound.Phase.LOBBY) menuFor(p)
 }
 
@@ -80,10 +87,13 @@ fun launchFleet() {
             val ship = hull.spawn(teams[side], x * Vars.tilesize.toFloat(), y * Vars.tilesize)
             ship.rotation = if (side == 0) 0f else 180f
             ships[id] = ship
+            motion[id] = StraitMotion(ship, Vars.state.tick)
+            vision?.track(ship)
             sessions[id]?.let { assign(it,teams[side],ship) }
         }
     }
     Call.announce("[accent]出航！[]  南 A · 中 B · 北 C   |   占点或歼灭敌舰")
+    for (p in sessions.values) p.sendMessage(fairPlay)
 }
 
 fun battle() {
@@ -95,10 +105,11 @@ fun battle() {
     for ((id,seat) in round.seats) {
         if (seat.alive) continue
         val ship = ships.remove(id) ?: continue
+        motion.remove(id)
         if (ship.isValid) ship.kill() // disconnected for the full grace period
         sessions[id]?.let {
-            assign(it,observers,null)
-            it.sendMessage("[salmon]舰船沉没。[] 本局转为观战。")
+            assign(it,teams[seat.side],null)
+            it.sendMessage("[salmon]舰船沉没。[] 本局转为观战，保留己方视野。")
         }
     }
     if (round.phase == StraitRound.Phase.FINISHED) {
@@ -132,9 +143,11 @@ fun hud() {
     for ((id,p) in sessions) {
         val seat = round.seats[id]
         val detail = when {
-            seat == null || !seat.alive -> "\n[lightgray]观战中"
+            seat == null -> "\n[lightgray]观战中 · 仅显示局势"
+            seat.disqualified -> "\n[scarlet]违规脱控 · 本局强制观战[]"
+            !seat.alive -> "\n[lightgray]观战中 · 己方视野"
             lobby -> "\n点地图选舰  ·  " + names[StraitRound.hulls.indexOf(seat.hull)]
-            else -> ""
+            else -> ships[id]?.let { vision?.indicator(it, Vars.state.tick) }.orEmpty()
         }
         Call.infoPopup(p.con,text + detail,1.25f,Align.top,100,0,0,0)
     }
@@ -147,7 +160,11 @@ onEnable {
         round = StraitRound()
         lastSecond = -1L
         require(StraitRound.hulls.all { Vars.content.unit("dp-" + it) != null })
-        salvo = StraitSalvo(StraitRound.hulls)
+        // The earlier, fog-free edition of this map can still run during an upgrade.
+        if (rules.fog) vision = StraitVision(sessions)
+        salvo = StraitSalvo(StraitRound.hulls).also { guns ->
+            guns.onMainShot = { owner -> vision?.fired(owner, Vars.state.tick) }
+        }
         rules.canGameOver = false
         // Server discovery sends this label separately from the PvP enum.
         val previous = rules.modeName
@@ -174,10 +191,39 @@ listen<EventType.PlayerLeave> { e ->
     val id = e.player.uuid()
     if (sessions[id] === e.player) {
         sessions.remove(id)
+        motion.remove(id)
         pending.remove(id)
         round.leave(id)
         ships[id]?.takeIf { it.isValid }?.let { it.controller(NoAI()) }
     }
+}
+
+// Inspect only the registered captain's own hull. The stock handler still processes aim and firing.
+listenPacket2Server<ClientSnapshotCallPacket> { con, packet ->
+    if (!running || round.phase != StraitRound.Phase.BATTLE || con.kicked) return@listenPacket2Server true
+    val player = con.player ?: return@listenPacket2Server true
+    val id = player.uuid()
+    if (sessions[id] !== player || packet.snapshotID < con.lastReceivedClientSnapshot)
+        return@listenPacket2Server true
+    val ship = ships[id] ?: return@listenPacket2Server true
+    if (!ship.isValid || player.unit() !== ship)
+        return@listenPacket2Server true
+    if (packet.dead || packet.unitID != ship.id) {
+        // Snapshots in flight during a handoff are not movement requests for this hull.
+        packet.rotation = ship.rotation
+        packet.x = ship.x
+        packet.y = ship.y
+        return@listenPacket2Server true
+    }
+    val reason = motion[id]?.filter(packet, Vars.state.tick) ?: return@listenPacket2Server true
+    if (round.disqualify(id)) {
+        motion.remove(id)
+        ships.remove(id)
+        assign(player, teams[round.seats.getValue(id).side], null)
+        ship.kill()
+        player.sendMessage("[scarlet]检测到$reason，已强制脱控并转为观战。本局不可再上舰。[]")
+    }
+    false
 }
 
 val locked = setOf(ActionType.control, ActionType.respawn, ActionType.command, ActionType.commandUnits,
@@ -188,7 +234,9 @@ listen(EventType.Trigger.update) {
     val game = Vars.state
     if (!running || !game.isPlaying || game.isPaused || game.gameOver || round.phase == StraitRound.Phase.FINISHED)
         return@listen
+    for (guard in motion.values) guard.update(game.tick)
     salvo?.update()
+    vision?.update(game.tick)
     val sec = game.tick.toLong() / 60
     if (sec == lastSecond) return@listen
     lastSecond = sec
@@ -196,7 +244,7 @@ listen(EventType.Trigger.update) {
         join(p)
         val id = p.uuid()
         val seat = round.seats[id]
-        val team = if (seat != null && seat.alive) teams[seat.side] else observers
+        val team = if (seat != null) teams[seat.side] else observers
         assign(p, team, ships[id]?.takeIf { it.isValid })
     }
     if (round.phase == StraitRound.Phase.LOBBY) {
@@ -210,6 +258,9 @@ onDisable {
     restoreModeName?.invoke()
     restoreModeName = null
     salvo = null
+    vision?.close()
+    vision = null
+    motion.clear()
     sessions.clear()
     pending.clear()
     ships.clear()

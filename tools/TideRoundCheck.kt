@@ -57,6 +57,11 @@ fun main() {
     val both = match()
     both.step(up, up, empty)
     check(both.phase == Phase.FINISHED && both.winner == -1)
+    val penalty = match()
+    check(penalty.disqualify("blue") && !penalty.disqualify("blue"))
+    check(penalty.enter("blue",1)!!.disqualified && !penalty.enter("blue",1)!!.alive)
+    penalty.step(up, setOf("blue"), blueA)
+    check(penalty.winner == 1 && penalty.score.contentEquals(intArrayOf(150,185)))
     val fleet = StraitRound()
     repeat(24) { check(fleet.enter(it.toString(), 0)!!.side == it % 2) }
     check(fleet.enter("excess",0) == null)

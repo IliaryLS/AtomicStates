@@ -3,7 +3,8 @@ package mapScript
 /** One instance per match. Only the seats locked at battle start can affect the result. */
 class StraitRound {
     enum class Phase { LOBBY, BATTLE, FINISHED }
-    data class Seat(val side: Int, var hull: String = "momentum", var alive: Boolean = true, var away: Int = 0)
+    data class Seat(val side: Int, var hull: String = "momentum", var alive: Boolean = true, var away: Int = 0,
+                    var disqualified: Boolean = false)
     class Zone(val y: Int) {
         var owner = -1
         var claimant = -1
@@ -77,6 +78,16 @@ class StraitRound {
     }
 
     fun ready() = seats.values.any { it.side == 0 } && seats.values.any { it.side == 1 }
+
+    /** Lock the seat before relinquishing control. Further packets or a reconnect cannot return it. */
+    fun disqualify(id: String): Boolean {
+        val seat = seats[id] ?: return false
+        if (phase != Phase.BATTLE || !seat.alive) return false
+        seat.disqualified = true
+        seat.alive = false
+        score[1 - seat.side] += 35
+        return true
+    }
 
     /** Called once per 60 simulation ticks. No wall-clock time elapses while paused. */
     fun prepare(): Boolean {

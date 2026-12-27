@@ -227,6 +227,31 @@ def network_guns(ship):
         weapon["bullet"] = proxy
 
 
+def strait_vision(target, cache):
+    # All units reachable on this map must leave spotting to the server. In particular
+    # the carrier's aircraft and wreck would otherwise get the game's default vision.
+    for name in (*FLEET, "cyanonorm", "frontier-saiun", "frontier-equinox", "frontier-wreck"):
+        rewrite_unit(target, cache, name, lambda unit: unit.update(fogRadius=0), exact_cache=False)
+
+    # The spotting player owns this stationary flying unit. The script moves it to a
+    # visible point of the enemy hull, or parks it on its own core when contact is lost.
+    vision = dict(
+        type="flying", flying=True, fogRadius=1, hitSize=1, speed=0, rotateSpeed=0, wobble=False,
+        hidden=True, hideDatabase=True, hoverable=False, playerControllable=False, logicControllable=False,
+        useUnitCap=False, isEnemy=False, allowedInPayloads=False, physics=False,
+        killable=False, hittable=False, targetable=False, targetAir=False, targetGround=False,
+        autoFindTarget=False, canAttack=False, weapons=[], abilities=[],
+        drawBody=False, drawCell=False, drawItems=False, drawShields=False, drawSoftShadow=False,
+        drawMinimap=False, outlines=False, engineSize=0, trailLength=0, lightRadius=0, lightOpacity=0,
+        createWreck=False, createScorch=False, deathShake=0, deathSound="none", loopSound="none",
+        deathExplosionEffect="none", fallEffect="none", fallEngineEffect="none",
+    )
+    (target / "content/units/strait-vision.json").write_text(
+        json.dumps(vision, indent=2) + "\n", encoding="utf-8", newline="\n")
+    # Reuse the transparent 1x1 hull so no shadow or unit icon can reveal the spotter.
+    shutil.copyfile(target / "sprites/apex-sinking.png", target / "sprites/strait-vision.png")
+
+
 def stage(output, strait=False):
     source, target = ROOT / "assets", output.resolve() / "assets"
     if source in target.parents or target.exists():
@@ -240,6 +265,8 @@ def stage(output, strait=False):
     rewrite_unit(target, cache, "cyanonorm", configure_sub, exact_cache=False)
     rewrite_unit(target, cache, "frontier-saiun", configure_saiun, exact_cache=False)
     rewrite_unit(target, cache, "frontier-equinox", configure_equinox, exact_cache=False)
+    if strait:
+        strait_vision(target, cache)
     configure_statuses(target)
     print(target)
 
@@ -247,6 +274,6 @@ def stage(output, strait=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Staging root, e.g. dist/fleet-duel")
-    parser.add_argument("--strait", action="store_true", help="Server-authoritative guns for the scripted PvP map only")
+    parser.add_argument("--strait", action="store_true", help="Server-controlled guns and spotting for Strait PvP")
     args = parser.parse_args()
     stage(args.output, args.strait)

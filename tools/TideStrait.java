@@ -2,6 +2,7 @@ import arc.Core;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
+import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.struct.StringMap;
 import arc.util.ScreenUtils;
@@ -30,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.function.BooleanSupplier;
 
 import static mindustry.Vars.*;
 import static mindustry.content.Blocks.*;
@@ -48,7 +50,9 @@ public class TideStrait extends PlantagoRender {
         "[accent]需服务器加载配套海战脚本。[]请选择 PvP 模式，按服务器提示选舰。\n" +
         "[#71ceff]蓝队从西侧[]、[#ff8276]红队从东侧[]出航。每人每局仅一条命，战沉后观战。\n" +
         "争夺南部 A、中部 B 和北部 C 三片海域，进入圈内占点得分。两座核心只用于分队，禁止建造和拆除。\n" +
-        "中央四座山脊设有中立护盾，可拦下双方炮弹。绕开护盾射击，或集火破盾。";
+        "中央四座山脊设有中立护盾，可拦下双方炮弹。绕开护盾射击，或集火破盾。\n" +
+        "舰队共享点亮，山脊阻挡海面视野，流云可越山侦察。主炮开火暴露 12 秒。\n" +
+        "[scarlet]原地瞬转舰艏或瞬移属于作弊，检测到将强制脱控并转为观战，本局不可再上舰。[]";
 
     record View(String name, float x, float y, float zoom) {}
     final View[] views = {
@@ -89,7 +93,7 @@ public class TideStrait extends PlantagoRender {
         }
         source = new Fi(local.toFile());
         source.child("patches").child(patch).writeString("""
-            {"name":"三汐海峡 · 禁用核心机重生","block":{"core-nucleus":{"allowSpawn":false}}}
+            {"name":"三汐海峡 · 禁用核心机重生","block":{"core-nucleus":{"allowSpawn":false,"fogRadius":1}}}
             """,false,"UTF-8");
         source.child("patches").child(shieldPatch).writeString("""
             {"name":"三汐海峡 · 山脊护盾","block":{
@@ -110,7 +114,10 @@ public class TideStrait extends PlantagoRender {
         Rules r = Gamemode.pvp.apply(new Rules());
         r.pvp = r.possessionAllowed = true;
         r.waves = r.waveTimer = r.waveSending = r.canGameOver = r.pvpAutoPause = false;
-        r.coreCapture = r.fire = r.fog = r.lighting = r.randomWaveAI = false;
+        r.coreCapture = r.fire = r.lighting = r.randomWaveAI = false;
+        r.fog = true;
+        r.staticFog = false;
+        r.dynamicColor = Color.clear.cpy();
         r.derelictRepair = false;
         r.spawns.clear();
         r.loadout.clear();
@@ -237,6 +244,21 @@ public class TideStrait extends PlantagoRender {
         for (var p : state.data.getPatches()) require(!p.error && p.warnings.isEmpty(),p.path+" "+p.warnings);
         for (var a : state.data.getContent()) require(!a.errored && !a.content.hasErrored(),a.path);
         require(!((CoreBlock)coreNucleus).allowSpawn, "Lobby cores still allow spawning");
+        require(coreNucleus.fogRadius==1, "Missing permanent team fog refresh sources");
+        for (var building : Groups.build) {
+            if (building.block != coreNucleus)
+                require(building.fogRadius()<=0, "Unexpected building vision from "+building.block);
+        }
+        for (String id : new String[]{"wake","flux","momentum","apex","frontier","cyanonorm",
+                "wake-sinking","flux-sinking","momentum-sinking","apex-sinking",
+                "frontier-saiun","frontier-equinox","frontier-wreck"})
+            require(content.unit("dp-"+id).fogRadius==0, "Unexpected native scouting by "+id);
+        var vision = content.unit("dp-strait-vision");
+        require(vision!=null && vision.flying && vision.fogRadius==1 && !vision.physics &&
+            !vision.playerControllable && !vision.logicControllable && !vision.useUnitCap &&
+            !vision.killable && !vision.hittable && !vision.targetable && !vision.hoverable &&
+            !vision.drawMinimap && !vision.drawBody && !vision.drawCell && vision.weapons.isEmpty() &&
+            vision.abilities.isEmpty(), "Invalid scripted sight source");
         require(!forceProjector.targetable && !powerSource.targetable, "Ridge installations can be targeted");
         require(content.unit("dp-apex").range == 256*tilesize, "Expected long-range balance");
         require(Groups.unit.isEmpty(), "Unexpected preplaced units");
@@ -286,6 +308,43 @@ public class TideStrait extends PlantagoRender {
 
     static void simulate(int ticks) {
         for (int i=0; i<ticks; i++) logic.update();
+    }
+
+    // FogControl throttles its worker using wall time. Wait for the published team
+    // bitmap, not an arbitrary number of simulation ticks, and keep the ships still.
+    static void awaitFog(BooleanSupplier ready, String reason) throws InterruptedException {
+        long end = Time.millis()+3000;
+        do {
+            state.teams.updateTeamStats();
+            fogControl.update();
+            if (ready.getAsBoolean()) return;
+            Thread.sleep(5);
+        } while (Time.millis()<end);
+        throw new AssertionError("Fog did not update: "+reason);
+    }
+
+    static void checkVision() throws InterruptedException {
+        for (var team : new Team[]{Team.sharded,Team.crux}) {
+            var enemy = team==Team.sharded ? Team.crux : Team.sharded;
+            var core = team.core();
+            awaitFog(() -> fogControl.isVisible(team,core.x,core.y),"home core "+team);
+            var sight = content.unit("dp-strait-vision").spawn(team,core.x,core.y);
+            sight.damage(1000000);
+            require(sight.isValid() && sight.health==sight.maxHealth, "Damageable sight source");
+            for (String id : new String[]{"wake","flux","momentum","apex","frontier"}) {
+                var hull = content.unit("dp-"+id).spawn(enemy,192*tilesize,144*tilesize);
+                require(!hull.inFogTo(enemy) && hull.inFogTo(team) && hull.isSyncHidden(team),
+                    "Wrong initial visibility for "+id);
+                sight.set(hull.x+(hull.hitSize<=16 ? 0 : hull.hitSize/2),hull.y);
+                awaitFog(() -> !hull.inFogTo(team) && !hull.isSyncHidden(team),"spot "+id);
+                require(!fogControl.isVisible(enemy,hull.x,hull.y), "Unwanted native vision from "+id);
+                sight.set(core);
+                awaitFog(() -> hull.inFogTo(team) && hull.isSyncHidden(team),"hide "+id);
+                hull.remove();
+            }
+            sight.remove();
+            System.out.println("FOG PASS "+team+" five hulls hidden -> spotted -> hidden, fixed core sight");
+        }
     }
 
     static void checkRidges() {
@@ -348,6 +407,7 @@ public class TideStrait extends PlantagoRender {
     }
 
     static void verifyRules(Rules r) {
+        require(r.fog && !r.staticFog && r.dynamicColor.a==0, "Expected fog with a clear sea chart");
         require(r.pvp && r.possessionAllowed && !r.waves && !r.waveTimer && !r.waveSending && !r.canGameOver,
             "Invalid PvP or wave rules");
         require(links[0].equals(r.tags.get("@mapScript")) && links[1].equals(r.tags.get("tide-mode")),"Missing server tags");
@@ -422,6 +482,7 @@ public class TideStrait extends PlantagoRender {
                 System.out.println("PLAY PASS three 20-tile rings, zero units, two cores, no automatic result");
                 checkRidges();
                 checkLaunches();
+                checkVision();
                 logic.reset();
                 editor.beginEdit(MapIO.createMap(output,true));
                 verifyMap();

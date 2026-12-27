@@ -8,9 +8,11 @@ import mindustry.entities.bullet.EmptyBulletType
 import mindustry.gen.Bullet
 import mindustry.gen.CreateBulletCallPacket
 import mindustry.gen.Groups
+import mindustry.gen.Unit as Ship
 
 /** Only built for --strait. Other maps retain normal offline artillery. */
 class StraitSalvo(hulls: List<String>) {
+    var onMainShot: ((Ship) -> Unit)? = null
     private val proxies = mutableSetOf<BulletType>()
     private val pending = ArrayList<Bullet>()
 
@@ -36,6 +38,7 @@ class StraitSalvo(hulls: List<String>) {
         pending.clear()
         for (shot in Groups.bullet) if (shot.type in proxies) pending.add(shot)
         for (shot in pending) {
+            (shot.owner as? Ship)?.let { onMainShot?.invoke(it) }
             val packet = release(shot)
             // Call.createBullet would create a second server round and send unreliably.
             if (Vars.net.server()) Vars.net.send(packet, true)
