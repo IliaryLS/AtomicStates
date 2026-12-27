@@ -20,13 +20,41 @@
     "iconOverride": ["-full"],
     "drawers": [
       {
-        "type": "DrawDefault"
+        "type": "DrawRegion",
+        "name": "dp-phonon-router"
       },
       {
         "type": "DrawHeatOutput",
         "heatColor": "ff7838ff",
         "heatPulse": 0.12,
         "drawGlow": false
+      },
+      {
+        "type": "DrawHeatOutput",
+        "rotOffset": 1,
+        "heatColor": "ff7838ff",
+        "heatPulse": 0.12,
+        "drawGlow": false
+      },
+      {
+        "type": "DrawHeatOutput",
+        "rotOffset": 3,
+        "heatColor": "ff7838ff",
+        "heatPulse": 0.12,
+        "drawGlow": false
+      },
+      {
+        "type": "DrawRegion",
+        "suffix": "-arrow",
+        "buildingRotate": true
+      },
+      {
+        "type": "DrawGlowRegion",
+        "suffix": "-arrow-glow",
+        "rotate": true,
+        "color": "ffd37f",
+        "alpha": 0.03333334,
+        "glowIntensity": 0
       }
     ]
   },

@@ -104,7 +104,7 @@ public class HeatVisualCheck extends ClientLauncher {
         for (String id : new String[]{"phonon-transmitter","phonon-router","copper-junction"}) {
             boolean pipe = id.equals("copper-junction");
             var block = pipe ? verify(id, "-bottom", "-water", "-steam", "-top")
-                : verify(id, "", "-top1", "-top2", "-heat", "-full");
+                : verify(id, "", "-top1", "-top2", "-heat", "-arrow", "-arrow-glow", "-full");
             int cy=224-88*row++;
             center(0,0,72,cy);
             Draw.rect(block.uiIcon,0,0,8,8);
@@ -135,6 +135,9 @@ public class HeatVisualCheck extends ClientLauncher {
                 var plan = ScreenUtils.getFrameBufferPixels(196+rot*88-32,y-32,64,64,false);
                 var placed = ScreenUtils.getFrameBufferPixels(592+rot*88-32,y-32,64,64,false);
                 P1Gameplay.check(java.util.Arrays.equals(plan,placed), "Plan differs from cold block at y="+y+" rot="+rot);
+                var warm = ScreenUtils.getFrameBufferPixels(964+rot*88-32,y-32,64,64,false);
+                int green = (32*64+32)*4+1;
+                P1Gameplay.check((warm[green]&255) > (placed[green]&255), "Arrow did not glow at y="+y+" rot="+rot);
             }
         }
     }
@@ -169,6 +172,44 @@ public class HeatVisualCheck extends ClientLauncher {
             var placed = ScreenUtils.getFrameBufferPixels(x,184,128,128,false);
             P1Gameplay.check(java.util.Arrays.equals(plan,placed), "Releaser plan differs at rotation "+rot);
         }
+    }
+
+    static void captureThermalSteam() {
+        var block=verify("thermal-steamgenerator", "", "-bottom", "-top", "-full");
+        var tile=world.tile(24,64);
+        tile.setBlock(block,Team.sharded);
+        var b=tile.build;
+        var plan=new BuildPlan(tile.x,tile.y,0,block);
+        var samples=new byte[5][];
+        Gl.clear(Gl.colorBufferBit);
+        for (int i=0;i<samples.length;i++) {
+            int x=48+i*96;
+            center(b.x,b.y,x,48,4);
+            if (i==3) block.drawPlanRegion(plan,new Seq<>());
+            else if (i==4) Draw.rect(block.uiIcon,b.x,b.y,16,16);
+            else {
+                b.liquids.set(Liquids.water,i*.5f*block.liquidCapacity);
+                b.draw();
+            }
+            Draw.flush();
+            samples[i]=ScreenUtils.getFrameBufferPixels(x-32,16,64,64,false);
+        }
+        ScreenUtils.saveScreenshot(dir.child("thermal-steam.png"),0,0,480,96);
+        P1Gameplay.check(java.util.Arrays.equals(samples[0],samples[3]),"Steam generator plan differs");
+        int wet=0;
+        for (int p=0;p<64*64;p++) {
+            int offset=4*p;
+            // Atlas antialiasing can round the edges of the two layers differently.
+            for (int c=offset;c<offset+3;c++) {
+                P1Gameplay.check(Math.abs((samples[0][c]&255)-(samples[4][c]&255))<=1,"Steam generator icon");
+            }
+            int dry=samples[0][offset+2]&255, mid=samples[1][offset+2]&255, full=samples[2][offset+2]&255;
+            if (full-dry>32) {
+                P1Gameplay.check(dry<mid && mid<full,"Steam generator water level");
+                wet++;
+            }
+        }
+        P1Gameplay.check(wet==386,"Steam generator window pixels "+wet);
     }
 
     static void captureSolar() {
@@ -228,6 +269,7 @@ public class HeatVisualCheck extends ClientLauncher {
             target.begin();
             Gl.clearColor(.125f,.127f,.165f,1);
             captureSolar();
+            captureThermalSteam();
             capture(0);
             capture(7);
             capture(21);
