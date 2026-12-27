@@ -1,15 +1,64 @@
 package mapScript
 
 import arc.util.Align
+import arc.util.serialization.JsonWriter
 import mindustry.Vars
+import mindustry.game.MapObjectives.TextMarker
 import mindustry.game.Team
 import mindustry.gen.Call
 import mindustry.gen.Groups
 import mindustry.gen.Player
 import mindustry.gen.Unit as Ship
+import mindustry.gen.UpdateMarkerTextCallPacket
+import mindustry.logic.LMarkerControl
 import mindustry.ai.types.NoAI
 import java.util.UUID
 import kotlin.math.ceil
+
+/** The host-only world processor changes rules and labels outside the regular wave snapshots. */
+class NewportMission {
+    private var lastText: String? = null
+    private var timer = Vars.state.rules.waveTimer
+    private var sending = Vars.state.rules.waveSending
+    private var waves = Vars.state.rules.waves
+    private var attack = Vars.state.rules.attackMode
+    private val stations = arrayOfNulls<String>(5)
+
+    fun refresh(p: Player) {
+        Call.setRule(p.con, "mission", JsonWriter.OutputType.json.quoteValue(Vars.state.rules.mission.orEmpty()))
+    }
+
+    fun sync() {
+        val rules = Vars.state.rules
+        val text = rules.mission.orEmpty()
+        if (text != lastText) {
+            Call.setRule("mission", JsonWriter.OutputType.json.quoteValue(text))
+            lastText = text
+        }
+        if (timer != rules.waveTimer) Call.setRule("waveTimer", rules.waveTimer.toString())
+        if (sending != rules.waveSending) Call.setRule("waveSending", rules.waveSending.toString())
+        if (waves != rules.waves) Call.setRule("waves", rules.waves.toString())
+        if (attack != rules.attackMode) Call.setRule("attackMode", rules.attackMode.toString())
+        timer = rules.waveTimer
+        sending = rules.waveSending
+        waves = rules.waves
+        attack = rules.attackMode
+
+        // Only the three radar and two supply labels are public. Never broadcast enemy positions.
+        for (i in stations.indices) {
+            val marker = Vars.state.markers.get(611 + i) as? TextMarker ?: continue
+            if (stations[i] == marker.text) continue
+            // Losing a station is a one-off change. The stock marker RPC is unreliable.
+            Vars.net.send(UpdateMarkerTextCallPacket().also {
+                it.id = 611 + i
+                it.type = LMarkerControl.flushText
+                it.text = marker.text
+                it.fetch = false
+            }, true)
+            stations[i] = marker.text
+        }
+    }
+}
 
 /** Cooperative command roster. The world processors own the waves, repairs, objectives and result. */
 class NewportWatch(
@@ -29,6 +78,7 @@ class NewportWatch(
         Berth("flux",322,134), Berth("flux",312,116), Berth("flux",308,96), Berth("flux",306,74)
     )
     private val blue = Team.sharded
+    val mission = NewportMission()
     private val escort = NewportEscort(vision)
     private val choices = linkedMapOf<String, String>()
     private val penalized = mutableSetOf<String>()
@@ -187,6 +237,7 @@ class NewportWatch(
 
     private fun join(id: String, p: Player, now: Double) {
         sessions[id] = p
+        mission.refresh(p)
         away.remove(id)
         if (!launched && choices.size < berths.size) choices.putIfAbsent(id,"momentum")
         if (restored && id !in seats && id !in penalized) restoreSeat(id,p)
@@ -255,7 +306,6 @@ class NewportWatch(
         state.wavetime = state.rules.waveSpacing
         state.rules.waveSending = false
         state.rules.waveTimer = true
-        Call.setRules(state.rules)
         Call.announce("[accent]纽波特舰队出航[]  守住基地，抵御十波进攻！")
         for (p in sessions.values) p.sendMessage(warning)
     }

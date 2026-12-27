@@ -21,7 +21,7 @@ val modeLabel = "WOWS"
 val fairPlay = "[scarlet]原地瞬转舰艏或瞬移属于作弊，检测到将强制脱控并转为观战，本局不可再上舰。[]"
 modeIntroduce(modeLabel, "点地图选舰，准备 30 秒。主炮开火会暴露 12 秒。山脊遮挡海面视野，流云可越山侦察。\n" +
     "三汐海峡 · 每人一舰，独占 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。\n" +
-    "纽波特行动 · AI 补满 10 艘，战沉可接管存活的 AI 补位舰，保护基地抵御十波进攻。\n" + fairPlay)
+    "纽波特行动 · AI 补满 10 艘，中途加入或战沉可接管存活的 AI 补位舰，保护基地抵御十波进攻。\n" + fairPlay)
 
 val teams = listOf(Team.sharded, Team.crux)
 val observers = Team.get(255)
@@ -269,6 +269,9 @@ listen(EventType.Trigger.update) {
     } else battle()
     if (round.phase != StraitRound.Phase.FINISHED) hud()
 }
+
+// Run after world processors, including their last update before victory is evaluated.
+listen(EventType.Trigger.afterGameUpdate) { operation?.mission?.sync() }
 
 onDisable {
     running = false

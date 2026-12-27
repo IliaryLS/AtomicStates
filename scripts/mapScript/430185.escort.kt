@@ -145,7 +145,6 @@ class NewportEscort(private val vision: StraitVision) {
         private var turnAway = 0f
         private var dodgeUntil = 0.0
         private var dodgeHeading = 0f
-        private var dodgeThrottle = 0f
         private var dodgingTorpedo = false
 
         private fun preferred(other: Role?) = when (job) {
@@ -249,21 +248,20 @@ class NewportEscort(private val vision: StraitVision) {
             val torpedo = shot.type.underwater
             val x = shot.x + shot.vel.x * eta - ship.x
             val y = shot.y + shot.vel.y * eta - ship.y
-            // Compare port, starboard, straight ahead and reverse under the actual rudder limit.
+            // Compare straight ahead, port and starboard using forward thrust only.
             // Torpedoes reward distance across, not along, their track.
             val rudder = minOf(78f, ship.type.rotateSpeed * ship.speedMultiplier * eta)
             val coast = minOf(eta, 1f / ship.type.accel.coerceAtLeast(.01f))
             var best = -1f
-            for (option in 0..4) {
+            for (option in 0..2) {
                 val turn = when (option) {
                     0 -> 0f
-                    1, 3 -> side * rudder
+                    1 -> side * rudder
                     else -> -side * rudder
                 }
-                val throttle = if (option < 3) 1f else -.65f
                 val direction = ship.rotation + turn * .5f
-                if (!clear(direction, throttle)) continue
-                thrust.trns(direction, throttle * ship.speed() * (eta - coast))
+                if (!clear(direction)) continue
+                thrust.trns(direction, ship.speed() * (eta - coast))
                 val dx = thrust.x + ship.vel.x * coast - x
                 val dy = thrust.y + ship.vel.y * coast - y
                 val separation = if (torpedo) kotlin.math.abs(dx * shot.vel.y - dy * shot.vel.x)
@@ -271,15 +269,14 @@ class NewportEscort(private val vision: StraitVision) {
                 if (separation <= best) continue
                 best = separation
                 dodgeHeading = ship.rotation + turn
-                dodgeThrottle = throttle
             }
             if (best < 0f) return
             dodgingTorpedo = torpedo
             dodgeUntil = tick + (eta + 10f).coerceIn(30f, 100f)
         }
 
-        private fun clear(heading: Float, throttle: Float, steps: Int = 8): Boolean {
-            thrust.trns(heading, if (throttle < 0) -tile * .5f else tile * .5f)
+        private fun clear(heading: Float, steps: Int = 8): Boolean {
+            thrust.trns(heading, tile * .5f)
             for (i in 1..steps) {
                 if (!ship.canPass(World.toTile(ship.x + i * thrust.x), World.toTile(ship.y + i * thrust.y)))
                     return false
@@ -318,11 +315,13 @@ class NewportEscort(private val vision: StraitVision) {
         }
 
         private fun steer(heading: Float, throttle: Float) {
-            ship.lookAt(heading)
             // A flow-field step can turn around a headland after just one tile.
             val steps = if (!defend && heading == course) 2 else 8
-            if (throttle == 0f || !clear(ship.rotation, throttle, steps)) return
-            ship.moveAt(thrust.trns(ship.rotation, ship.speed() * throttle))
+            // Use the same non-omnidirectional naval controls on both teams. movePref
+            // advances along the bow and turns once, even when the destination is astern.
+            if (throttle > 0f && clear(ship.rotation, steps)) {
+                ship.movePref(thrust.trns(heading, ship.speed() * throttle))
+            } else ship.lookAt(heading)
         }
 
         private fun navigate(enemy: Teamc?) {
@@ -335,15 +334,15 @@ class NewportEscort(private val vision: StraitVision) {
                 }
                 torpedoShots = shots
             }
-            if (tick < dodgeUntil && clear(dodgeHeading, dodgeThrottle)) {
-                steer(dodgeHeading, dodgeThrottle)
+            if (tick < dodgeUntil && clear(dodgeHeading)) {
+                steer(dodgeHeading, 1f)
                 return
             }
 
             var heading = course
             var throttle = if (course.isNaN()) 0f else 1f
             if (!retreat) {
-                // Even a slow carrier can back out while bringing its stern toward the threat.
+                // Swing the bow clear before accelerating away from a threat.
                 val withdraw = when {
                     tick < turnAwayUntil -> turnAway
                     job == Role.CARRIER && contact != null -> ship.angleTo(contact) + 180f
@@ -352,7 +351,7 @@ class NewportEscort(private val vision: StraitVision) {
                 }
                 if (!withdraw.isNaN()) {
                     heading = withdraw
-                    throttle = if (Angles.within(ship.rotation, heading, 90f)) 1f else -.6f
+                    throttle = 1f
                 } else if (enemy != null && ship.within(enemy, ship.range()) &&
                     (enemy is Ship || course.isNaN())) {
                     // A shore target off the route must not pin a whole wave against an island.
@@ -362,7 +361,7 @@ class NewportEscort(private val vision: StraitVision) {
                             heading = attackBearing + side * (if (gunsReady) 76f else 34f)
                             if (throttle != 0f) {
                                 if (!defend && !gunsReady && !Angles.within(heading, course, 60f)) heading = course
-                                else throttle = if (Angles.within(heading, course, 90f)) .85f else -.55f
+                                else throttle = if (Angles.within(heading, course, 90f)) .85f else 0f
                             }
                         }
                         Role.CRUISER -> heading = attackBearing + side * (if (gunsReady) 65f else 30f)
@@ -377,11 +376,11 @@ class NewportEscort(private val vision: StraitVision) {
                 if (!ship.within(berth,(job.patrol + 3) * tile)) {
                     heading = home
                     throttle = 1f
-                } else if (!Angles.within(ship.rotation + (if (throttle < 0f) 180f else 0f), home, 90f)) {
+                } else if (!Angles.within(ship.rotation, home, 90f)) {
                     throttle = 0f
                 }
             }
-            if (throttle != 0f && !clear(heading, throttle) && !course.isNaN()) {
+            if (throttle != 0f && !clear(heading) && !course.isNaN()) {
                 heading = course
                 throttle = 1f
             }
