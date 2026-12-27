@@ -52,6 +52,7 @@ public class PlantagoCanticleCheck extends GlintGameplay {
         canticleLaser();
         canticleSalvo();
         canticleAlloys();
+        canticleRange();
     }
 
     // Isolate the actual Einsteinium laser and its Wither from the other submunitions.
@@ -292,10 +293,11 @@ public class PlantagoCanticleCheck extends GlintGameplay {
             world.tile(50, 80).setBlock(gun, red);
             var turret = world.build(50, 80);
             float x = turret.x + gun.shootY;
-            var target = UnitTypes.reign.spawn(blue, x + 545f, turret.y);
+            var target = UnitTypes.reign.spawn(blue, turret.x + gun.range + ammo.rangeChange - .5f, turret.y);
             target.controller(new NoAI());
             tick();
-            ammo.create(turret, red, x, turret.y, 0f, -1f, 1f, 1f, null, null, target.x, target.y);
+            ammo.create(turret, red, x, turret.y, 0f, -1f, 1f, (target.x - x) / ammo.range,
+                null, null, target.x, target.y);
             check(Groups.unit.count(u -> u.type == helper) == (surge ? 1 : 0), id + " carrier");
             tick();
             check(Groups.bullet.count(b -> b.type == helix) == (surge ? 2 : 0), id + " helix count");
@@ -306,6 +308,57 @@ public class PlantagoCanticleCheck extends GlintGameplay {
                 id + " missed target or failed to expire");
             System.out.printf("PASS %s HP %.1f/%.0f, no carrier or helix left%n",
                 id, target.health, target.maxHealth);
+        }
+    }
+
+    // Use the turret's own targeting and lifetime scaling, including the muzzle offset.
+    void canticleRange() {
+        var gun = (ItemTurret)content.block("dp-canticle");
+        var liquid = content.liquid("dp-liquid-doralian");
+        var helix = type("canticle-surge-alloy-ammo").weapons.first().bullet;
+        record Trial(String item, float range) {}
+        for (var trial : new Trial[]{new Trial("surge-alloy", 640), new Trial("dp-einsteinium", 680),
+            new Trial("dp-myriad-alloy", 700)}) {
+            var item = content.item(trial.item());
+            var ammo = gun.ammoTypes.get(item);
+            BulletType[] expected = switch (trial.item()) {
+                case "surge-alloy" -> new BulletType[]{ammo, helix};
+                case "dp-einsteinium" -> {
+                    var shots = ((MultiBulletType)ammo).bullets;
+                    yield new BulletType[]{shots[0], shots[2], shots[3]};
+                }
+                default -> {
+                    var shots = ((MultiBulletType)ammo).bullets;
+                    yield new BulletType[]{shots[0], shots[0].spawnBullets.first().fragBullet, shots[1].fragBullet};
+                }
+            };
+            arena();
+            state.tick = 0;
+            world.tile(30, 80).setBlock(gun, red);
+            world.tile(35, 80).setBlock(Blocks.powerSource, red);
+            var turret = (ItemTurret.ItemTurretBuild)world.build(30, 80);
+            turret.rotation = 0;
+            for (int n = 0; n < gun.maxAmmo && turret.acceptItem(turret, item); n++) turret.handleItem(turret, item);
+            int stock = turret.totalAmmo;
+            check(stock > 0 && turret.range() == trial.range(), trial.item() + " targeting range");
+            var target = UnitTypes.reign.spawn(blue, turret.x + trial.range() + 45, turret.y);
+            target.controller(new NoAI());
+            target.health = target.maxHealth = 200000;
+            int[] hits = new int[expected.length];
+            Events.on(UnitDamageEvent.class, e -> {
+                if (e.unit != target) return;
+                for (int i = 0; i < expected.length; i++) if (e.bullet.type == expected[i]) hits[i]++;
+            });
+            for (int t = 0; t < 550; t++) {
+                if (t == 40) target.set(turret.x + trial.range() - .5f, turret.y);
+                turret.liquids.set(liquid, gun.liquidCapacity);
+                tick();
+                if (t < 40) check(turret.target != target, "out-of-range lock " + trial.item());
+                if (Arrays.stream(hits).allMatch(n -> n > 0)) break;
+            }
+            check(turret.totalAmmo == stock - gun.ammoPerShot && Arrays.stream(hits).allMatch(n -> n > 0),
+                trial.item() + " missing damage at range " + trial.range() + " " + Arrays.toString(hits));
+            System.out.printf("PASS %s at %.1f tiles, hits %s%n", trial.item(), trial.range() / tilesize, Arrays.toString(hits));
         }
     }
 }

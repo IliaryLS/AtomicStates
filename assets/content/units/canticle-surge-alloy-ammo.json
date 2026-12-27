@@ -52,7 +52,7 @@
         "lightningCone": 67.5,
         "pierce": true,
         "pierceBuilding": true,
-        "lifetime": 40,
+        "lifetime": 45,
         "damage": 200,
         "hitSize": 12,
         "homingRange": 160,
