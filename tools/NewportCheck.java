@@ -266,7 +266,7 @@ public class NewportCheck implements ApplicationListener {
             check(m611 instanceof mindustry.game.MapObjectives.TextMarker && layerField.getFloat(m611) == 156f,
                 "expected crisp text drawLayer=156, got " + layerField.getFloat(m611));
 
-            // Test Harbor Repair Zone: damage + ignite + flood Apex inside repair circle (354, 92)
+            // Test Harbor Repair Zone: damage + ignite + flood Apex inside repair circle (344, 92)
             var apex = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-apex"));
             var fire = content.statusEffect("dp-naval-fire");
             var flood = content.statusEffect("dp-flooding");
@@ -277,6 +277,8 @@ public class NewportCheck implements ApplicationListener {
             float beforeHp = apex.health;
             tick(90);
             check(!apex.hasEffect(fire) && !apex.hasEffect(flood), "repair zone failed to extinguish fire/flooding");
+            // The WOWS harbor needs more than five capped pulses to recover 500 HP.
+            if ("newport-v1".equals(state.rules.tags.get("tide-mode"))) tick(120);
             check(apex.health > beforeHp + 500, "repair zone failed to heal Apex: " + beforeHp + " -> " + apex.health);
             System.out.printf("PASS Harbor Repair Zone extinguished fire/flooding and healed %.0f -> %.0f HP%n", beforeHp, apex.health);
 

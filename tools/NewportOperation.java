@@ -50,10 +50,12 @@ public class NewportOperation extends PlantagoRender {
     static Fi repo, output, shots;
     static boolean wows;
     static final String operationName = "保卫纽波特海军基地 · WOWS 行动";
+    static final int repairCap = 100; // HP per ship per 30 ticks, WOWS operation only.
     static final String operationIntro =
         "[accent]须由服务器加载配套行动脚本，选择生存模式。[]开战前点地图选舰，每人一舰。\n" +
         "玩家从五种舰中任选，友军 AI 补足 10 艘。战沉可接管存活的 AI 补位舰，违规瞬转或瞬移仍强制观战。\n" +
-        "守住纽波特海军基地，抵御北、西、南三路共十波进攻。雷达站提供共享视野，港内绿色修理区可回血、灭火和止水。\n" +
+        "守住纽波特海军基地，抵御北、西、南三路共十波进攻。雷达站提供共享视野。\n" +
+        "绿色修理区可灭火、止水，每半秒回复最大生命的 2.5%，每舰每次最多 " + repairCap + " 点。\n" +
         "五星目标：保住三座雷达站和两座补给栈，第 8 波前守住主防线，击沉「军舰」并护卫「罗密欧」。";
     static final int[][] berths = {
         {356,74},{346,98},{336,78},{334,118},{324,96},
@@ -163,6 +165,9 @@ public class NewportOperation extends PlantagoRender {
             throw new IllegalArgumentException("Unexpected startup fleet or announcement");
         String result = replaceOnce(code.toString(),"sensor et eu @type",
             "sensor et eu @type\njump eNext equal et @dp-strait-vision");
+        // Keep the original operation's percentage, but limit sustained repairs on large hulls.
+        String repair = "op mul heal fmax 0.025";
+        result = replaceOnce(result, repair, repair + "\nop min heal heal " + repairCap);
         return replaceOnce(result,"sensor ft fu @type",
             "sensor ft fu @type\njump fNext equal ft @dp-strait-vision");
     }

@@ -99,9 +99,45 @@ public class NewportWowsCheck extends NewportCheck {
         return eyes;
     }
 
-    @Override void checkBase() {
-        // Isolate harbor repairs from the carrier's independent repair beams.
+    static void checkRepairs() {
+        // Use the disposable fleet without carrier beams. Keep the third hull outside the ring.
         Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-frontier")).remove();
+        var bb = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-apex"));
+        var dd = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-flux"));
+        var outside = Groups.unit.find(u -> u != bb && u.team == blue && u.type.name.equals("dp-apex"));
+        for (var ship : List.of(bb, dd, outside)) {
+            ship.controller(new NoAI());
+            ship.vel.setZero();
+            ship.health = ship.maxHealth / 2;
+        }
+        bb.set(344 * tilesize, 92 * tilesize);
+        dd.set(356 * tilesize, 74 * tilesize);
+        outside.set(322 * tilesize, 134 * tilesize);
+
+        // The processor can finish scanning different ships on adjacent ticks.
+        int bbPulses = 0, ddPulses = 0;
+        for (int i = 0; i < 75; i++) {
+            float bbHp = bb.health, ddHp = dd.health;
+            tick(1);
+            if (bb.health != bbHp) {
+                check(bb.health == Math.min(bbHp + 100, bb.maxHealth),
+                    "incorrect battleship repair: " + bbHp + " -> " + bb.health);
+                if (++bbPulses == 1) bb.health = bb.maxHealth - 10;
+            }
+            if (dd.health != ddHp) {
+                check(dd.health == ddHp + dd.maxHealth * .025f,
+                    "incorrect destroyer repair: " + ddHp + " -> " + dd.health);
+                ddPulses++;
+            }
+            check(outside.health == outside.maxHealth / 2, "battleship healed outside the ring");
+        }
+        check(bbPulses == 2 && bb.health == bb.maxHealth && ddPulses >= 2 && ddPulses <= 3,
+            "unexpected harbor pulses: BB " + bbPulses + ", DD " + ddPulses);
+        System.out.println("PASS harbor pulses: battleship capped at 100 and full HP, destroyer 2.5%, outside 0");
+    }
+
+    @Override void checkBase() {
+        checkRepairs();
         var eyes = spotters();
         var blueEye = eyes.get(1);
         float damaged = blueEye.maxHealth / 2;
