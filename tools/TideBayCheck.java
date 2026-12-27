@@ -132,11 +132,12 @@ public class TideBayCheck implements ApplicationListener {
         check(state.data.getMissingAssets().isEmpty() && state.data.getAllAssets().size > 700, "missing DP pack");
         for (var a : state.data.getContent()) check(!a.errored && a.content != null && !a.content.hasErrored(), a.path);
         for (var p : state.data.getPatches()) check(!p.error && p.warnings.isEmpty(), p.path);
-        check(friendly("flux").type.parts.size == 8 && friendly("apex").type.parts.size == 12, "missing reload lights");
+        check(friendly("flux").type.parts.size == 8 && friendly("apex").type.parts.size == 12,
+            "missing reload lights");
         for (int i = 0; i < 2; i++) {
             var torpedo = (mindustry.entities.bullet.BasicBulletType)friendly("flux").mounts[i].weapon.bullet;
             check(torpedo.sprite.equals("missile") && torpedo.width == 5 && torpedo.height == 18 &&
-                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 2100 : 280) && torpedo.speed == 2
+                torpedo.underwater && torpedo.hitSize == 4 && torpedo.damage == (duel ? 3050 : 280) && torpedo.speed == 2
                 && torpedo.trailLength == 0 && torpedo.trailInterval == (duel ? 48 : 8)
                 && torpedo.trailEffect instanceof mindustry.entities.effect.ParticleEffect bubble
                 && bubble.region.equals("circle") && bubble.colorFrom.a < .4f,
@@ -155,7 +156,7 @@ public class TideBayCheck implements ApplicationListener {
         for (String name : new String[]{"wake", "flux", "momentum", "apex"}) {
             int guns = 0;
             var angles = new java.util.HashSet<Float>();
-            var reloads = new java.util.HashSet<Float>();
+            var turrets = new java.util.HashMap<String, Float>();
             var damages = new java.util.HashSet<Float>();
             for (var mount : friendly(name).mounts) {
                 var w = mount.weapon;
@@ -171,9 +172,12 @@ public class TideBayCheck implements ApplicationListener {
                     && Math.abs(b.velocityScaleRandMax - (1 + depth)) < .00001
                     && (!duel || (w.shoot.firstShotDelay == 0 && w.shoot.shotDelay == 0)),
                     "wrong range dispersion on " + name);
-                if (duel) check(w.shoot.shots == 1 && angles.add(w.inaccuracy)
-                    && reloads.add(w.reload) && damages.add(b.damage),
-                    "expected independent spread, reload and HP per barrel on " + name);
+                if (duel) {
+                    check(w.shoot.shots == 1 && angles.add(w.inaccuracy) && damages.add(b.damage),
+                        "expected independent spread and HP per barrel on " + name);
+                    var previous = turrets.putIfAbsent(w.x + ":" + w.y, w.reload);
+                    check(previous == null || previous == w.reload, "mixed reload times on one turret of " + name);
+                }
                 guns++;
             }
             int expected = switch (name) {
@@ -184,6 +188,9 @@ public class TideBayCheck implements ApplicationListener {
                 default -> throw new AssertionError(name);
             };
             check(guns == expected, "wrong artillery mount count on " + name);
+            if (duel) check(turrets.size() == (name.equals("apex") ? 3 : name.equals("momentum") ? 4 : guns)
+                && new java.util.HashSet<>(turrets.values()).size() == turrets.size(),
+                "expected distinct reload times between turrets on " + name);
         }
         var plane = content.unit("dp-frontier-saiun");
         check(plane != null && !plane.targetGround && plane.weapons.contains(w -> w.shootOnDeath && !w.controllable
@@ -354,7 +361,7 @@ public class TideBayCheck implements ApplicationListener {
         tick(30);
         var bb = target(136);
         salvo(dd, bb);
-        check(!bb.dead && bb.damaged(), "unexpected unescorted salvo result");
+        check(duel ? bb.dead : !bb.dead && bb.damaged(), "unexpected unescorted salvo result");
         float unescorted = Math.max(0, bb.health);
         System.out.println("Unescorted 14 tiles: HP " + unescorted);
         float reload = dd.mounts[0].reload;

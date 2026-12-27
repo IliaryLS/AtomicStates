@@ -1,10 +1,14 @@
 import arc.ApplicationListener;
 import arc.Core;
+import arc.Events;
 import arc.backend.headless.HeadlessApplication;
 import arc.files.Fi;
 import arc.util.Time;
 import mindustry.content.Blocks;
+import mindustry.content.Items;
+import mindustry.content.UnitTypes;
 import mindustry.core.*;
+import mindustry.game.EventType.GameOverEvent;
 import mindustry.game.Gamemode;
 import mindustry.game.Team;
 import mindustry.gen.*;
@@ -13,6 +17,11 @@ import mindustry.io.SaveIO;
 import mindustry.net.Net;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.units.UnitFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import static mindustry.Vars.*;
 
@@ -20,10 +29,10 @@ import static mindustry.Vars.*;
  * Automated headless verification for "Defense of Naval Station Newport" (保卫纽波特海军基地).
  * Verifies:
  * - Gamemode.survival validity & embedded WOWS duel DP pack (zero missing/errored assets)
- * - Starter 4-ship task force, 3 radar stations, 2 supply depots, coastal forts, core stockpile
+ * - Starter 10-ship task force, 3 radar stations, 2 supply depots, coastal forts and powered shipyard
  * - Harbor Repair Zone healing + extinguishing dp-naval-fire and dp-flooding
  * - All 10 staged directional waves (North/West/South), Wave 9 Romeo reinforcement, Wave 10 Boss Gunkan
- * - Secondary 5-star tracking (radar loss, supply loss, perimeter breach, Gunkan kill, Romeo survival) & victory
+ * - Five-star victory despite surviving aircraft, native victory and defeat events
  */
 public class NewportCheck implements ApplicationListener {
     static final Team blue = Team.sharded, red = Team.crux;
@@ -58,7 +67,31 @@ public class NewportCheck implements ApplicationListener {
     }
 
     static boolean isCombat(Unit u, Team team) {
-        return u.team == team && !u.type.name.endsWith("-sinking") && !u.type.name.equals("dp-frontier-wreck");
+        return u.team == team && !u.type.flying && !u.type.name.endsWith("-sinking") && !u.type.name.equals("dp-frontier-wreck");
+    }
+
+    static void checkShipyard() {
+        var yard = (UnitFactory.UnitFactoryBuild)world.build(375, 82);
+        check(yard.block == Blocks.navalFactory && yard.currentPlan == 0, "Missing configured naval factory");
+        var plan = ((UnitFactory)yard.block).plans.get(yard.currentPlan);
+        check(plan.unit == UnitTypes.risso, "Unexpected shipyard plan: " + plan.unit);
+        for (int x = 396; x <= 402; x += 2) {
+            var rtg = world.build(x, 46);
+            check(rtg.block == Blocks.rtgGenerator && rtg.power.graph == yard.power.graph,
+                "Shipyard disconnected from RTG at " + x + ",46");
+            // Force each unloader to replenish the generator independently of its starting fuel.
+            rtg.items.clear();
+        }
+        for (var req : plan.requirements) yard.items.add(req.item, req.amount);
+        tick(90);
+        for (int x = 396; x <= 402; x += 2) {
+            check(world.build(x, 46).items.get(Items.thorium) > 0, "No fuel delivery to RTG at " + x + ",46");
+        }
+        check(yard.power.status >= .95f && yard.progress > 0, "Shipyard has no power or production progress");
+        tick((int)Math.ceil(plan.time) + 180);
+        check(Groups.unit.contains(u -> u.team == blue && u.type == UnitTypes.risso),
+            "Shipyard did not launch a Risso");
+        System.out.println("PASS 4 RTGs refueled and powered the naval factory through a Risso launch");
     }
 
     static int memVal(int idx) {
@@ -69,6 +102,41 @@ public class NewportCheck implements ApplicationListener {
         addr.numval = idx;
         b.read(addr, out);
         return (int)out.numval;
+    }
+
+    static void checkClock(int nextWave) {
+        int seconds = (int)Math.ceil(state.wavetime / 60f);
+        String expected = String.format(Locale.ROOT, "下一波 %d/10  [accent]%02d:%02d[]",
+            nextWave, seconds / 60, seconds % 60);
+        check(state.rules.mission.contains(expected), "Expected " + expected + ", got " + state.rules.mission);
+    }
+
+    static void checkCountdown(Fi save) {
+        checkClock(1);
+        state.wavetime = 65 * 60;
+        tick(15);
+        checkClock(1); // 01:05, including both leading zeros
+        SaveIO.write(save);
+        float remaining = state.wavetime;
+        state.set(GameState.State.paused);
+        tick(90);
+        check(state.wavetime == remaining, "Paused game advanced the wave timer");
+        checkClock(1);
+        state.set(GameState.State.playing);
+        state.rules.waveTimer = false;
+        tick(30);
+        check(state.rules.mission.contains("下一波 1/10  [accent]等待开波[]"),
+            "Stopped timer still shows a countdown: " + state.rules.mission);
+        state.rules.waveTimer = true;
+        state.wavetime = 9 * 60;
+        tick(15);
+        checkClock(1); // 00:09
+        SaveIO.load(save);
+        state.set(GameState.State.playing);
+        tick(20);
+        check(Math.abs(state.wavetime - (remaining - 20)) < 1, "Wrong remaining time after reload");
+        checkClock(1);
+        System.out.println("PASS First-wave clock, zero padding, pause, timer stop/resume and save/load");
     }
 
     @Override public void init() {
@@ -132,9 +200,12 @@ public class NewportCheck implements ApplicationListener {
             check(world.build(370, 122).block == Blocks.vault && world.build(322, 42).block == Blocks.vault,
                 "missing supply depots");
 
+            var winners = new ArrayList<Team>();
+            Events.on(GameOverEvent.class, e -> winners.add(e.winner));
             logic.play();
             Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
             tick(30);
+            checkClock(1);
 
             // Verify WorldProcessor injected all 3 DP station-radars, all 6 DP Wasteland turrets, and 10 starter ships
             var dpRadar = content.block("dp-station-radar");
@@ -160,12 +231,14 @@ public class NewportCheck implements ApplicationListener {
             // Verify save/load does NOT duplicate injected ships
             var initSave = dir.child("init-save.msav");
             SaveIO.write(initSave);
+            checkShipyard();
             SaveIO.load(initSave);
             state.set(GameState.State.playing);
             tick(20);
             check(Groups.unit.count(u -> isCombat(u, blue)) == 10,
                 "Save/load duplicated starter fleet: " + Groups.unit.count(u -> isCombat(u, blue)));
             System.out.println("PASS WP injected 3 powered dp-station-radar, 6 armed dp-wasteland, and 1CV/2BB/3CA/4DD (no save duplication)");
+            checkCountdown(dir.child("countdown.msav"));
 
             var m611 = state.markers.get(611);
             check(m611 != null && state.markers.get(614) != null, "missing world markers");
@@ -197,6 +270,8 @@ public class NewportCheck implements ApplicationListener {
                 }
                 logic.runWave();
                 tick(15);
+                if (stage < 10) checkClock(stage + 1);
+                else check(!state.rules.mission.contains("下一波"), "Unexpected wave 11 countdown");
                 int got = Groups.unit.count(u -> isCombat(u, red));
                 check(memVal(0) == stage, "lastStage mismatch at stage " + stage + ": " + memVal(0));
                 check(got == expectedCounts[stage - 1], "Wave " + stage + " expected " + expectedCounts[stage - 1] + " enemies, got " + got);
@@ -237,7 +312,7 @@ public class NewportCheck implements ApplicationListener {
 
                 // Wave 10: verify waveTimer stopped + Boss Gunkan spawned with Boss status
                 if (stage == 10) {
-                    check(!state.rules.waveTimer, "Wave 10 did not pause waveTimer");
+                    check(!state.rules.waveTimer && !state.rules.waveSending, "Wave 10 still allows another wave");
                     var gunkan = Groups.unit.find(u -> u.team == red && u.flag == 702);
                     check(gunkan != null && gunkan.type.name.equals("dp-apex")
                         && gunkan.hasEffect(mindustry.content.StatusEffects.boss),
@@ -250,15 +325,40 @@ public class NewportCheck implements ApplicationListener {
                     state.set(GameState.State.playing);
                     tick(20);
                     check(memVal(0) == 10 && memVal(2) == 1, "Save/load lost Wave 10 state");
-                    // Clear all Wave 10 enemies -> verify Gunkan star & victory
+                    // Leave both aircraft alive, and keep one ordinary ship after the boss dies.
+                    var fighter = content.unit("dp-frontier-equinox").spawn(red, 40 * tilesize, 388 * tilesize);
+                    var bomber = content.unit("dp-frontier-saiun").spawn(red, 40 * tilesize, 400 * tilesize);
+                    var lastShip = Groups.unit.find(u -> u.team == red && u.type.name.equals("dp-flux"));
+                    check(lastShip != null, "Missing wave 10 destroyer after reload");
+                    for (var u : Groups.unit.copy()) {
+                        if (isCombat(u, red) && u != lastShip) u.kill();
+                    }
+                    tick(60); // Allow a complete 45-tick HUD refresh plus the processor scan.
+                    check(memVal(3) == 1, "Gunkan kill star not recorded");
+                    check(memVal(6) == 0 && winners.isEmpty() && !state.gameOver, "Premature victory with a surviving ship");
+                    check(state.rules.mission.contains("敌舰 1\n"), "Wrong remaining ship count: " + state.rules.mission);
+                    lastShip.kill();
+                    tick(45);
+                    check(fighter.isValid() && bomber.isValid(), "Remaining aircraft did not survive to the verdict");
+                    check(memVal(6) == 1 && !state.rules.waves && state.rules.mission.contains("5 / 5"),
+                        "Missing five-star result after clearing Wave 10: " + state.rules.mission);
+                    check(!state.rules.mission.contains("下一波"), "Victory still shows a countdown");
+                    check(state.gameOver && winners.equals(List.of(blue)), "Expected a single sharded victory, got " + winners);
+                    System.out.println("PASS Wave 10 save/load, boss kill, two surviving aircraft, five stars and native sharded win");
+
+                    // A simultaneous last kill and core loss must still lose the operation.
+                    SaveIO.load(save);
+                    state.set(GameState.State.playing);
+                    winners.clear();
+                    tick(60);
                     for (var u : Groups.unit.copy()) {
                         if (isCombat(u, red)) u.kill();
                     }
+                    world.tile(392, 58).setAir();
                     tick(45);
-                    check(memVal(3) == 1, "Gunkan kill star not recorded");
-                    check(memVal(6) == 1, "Operation victory not triggered after clearing Wave 10");
-                    check(!state.rules.waves, "Waves not stopped on victory");
-                    System.out.println("PASS Wave 10 Boss Gunkan, mid-wave save/load, and 5-star victory trigger");
+                    check(state.gameOver && winners.equals(List.of(red)) && memVal(6) == 0,
+                        "Expected a single crux victory on loss of the core, got " + winners);
+                    System.out.println("PASS Native crux victory when the Newport core falls");
                 }
             }
             System.out.println("PASS all 10 Newport waves verified (" + Version.buildString() + ")");

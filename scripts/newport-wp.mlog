@@ -205,6 +205,9 @@ jump eDone greaterThanEq ei ec
 fetch unit eu @crux ei null
 jump eNext strictEqual eu null
 sensor et eu @type
+# 只有水面舰计入敌舰数和防线判定。航母沉没后，天衡仍能长期留空。
+jump eNext equal et @dp-frontier-equinox
+jump eNext equal et @dp-frontier-saiun
 jump eNext equal et @dp-wake-sinking
 jump eNext equal et @dp-flux-sinking
 jump eNext equal et @dp-momentum-sinking
@@ -346,6 +349,7 @@ jump chkVictory greaterThan curStage 10
 op add nextStage lastStage 1
 set lastStage nextStage
 write lastStage cell1 0
+set hudDue 0
 
 jump w1 equal nextStage 1
 jump w2 equal nextStage 2
@@ -509,6 +513,7 @@ jump chkVictory always 0 0
 w10:
 # 停表等待全歼最终波次，避免提前刷出第 11 波
 setrule waveTimer false
+setrule waveSending false
 spawn @dp-apex 210 432 270 @crux uBoss
 setprop @flag uBoss 702
 status false @status-boss uBoss 99999
@@ -544,6 +549,8 @@ jump drawHud lessThan lastStage 10
 jump drawHud equal gunkanSpawn 0
 jump drawHud lessThan @tick winCheckTick
 jump drawHud greaterThan activeEnemies 0
+fetch coreCount homeCores @sharded 0 0
+jump drawHud lessThan homeCores 1
 
 set victoryDone 1
 write 1 cell1 6
@@ -577,7 +584,18 @@ printflush null
 set hudDue 0
 
 drawHud:
+# @waveTime 是引擎的剩余秒数，包含首波准备时间。用相邻两轮扫描识别规则停表。
+jump hudThrottle greaterThanEq lastStage 10
+op ceil waveSeconds @waveTime 0
+op equal clockStopped @waveTime previousTime
+set previousTime @waveTime
+jump hudRefresh notEqual waveSeconds shownSeconds
+jump hudRefresh notEqual clockStopped shownStopped
+hudThrottle:
 jump done lessThan @tick hudDue
+hudRefresh:
+set shownSeconds waveSeconds
+set shownStopped clockStopped
 op add hudDue @tick 45
 print "[#ffda86]保卫纽波特海军基地[]  "
 jump hudWin equal victoryDone 1
@@ -586,12 +604,38 @@ print "[white]第 "
 print lastStage
 print "/10 波  [salmon]敌舰 "
 print activeEnemies
-jump hudObj always 0 0
+jump hudClock always 0 0
 hudPrep:
-print "[#69faff]备战阶段 (等待第 1 波)"
+print "[#69faff]备战阶段[]"
+hudClock:
+jump hudObj greaterThanEq lastStage 10
+op add upcoming lastStage 1
+print "\n[lightgray]下一波 "
+print upcoming
+print "/10  [accent]"
+jump hudWait equal clockStopped 1
+jump hudWait lessThanEq waveSeconds 0
+op div minutes waveSeconds 60
+op floor minutes minutes 0
+op mod seconds waveSeconds 60
+jump hudMinutes greaterThanEq minutes 10
+print "0"
+hudMinutes:
+print minutes
+print ":"
+jump hudSeconds greaterThanEq seconds 10
+print "0"
+hudSeconds:
+print seconds
+print "[]"
+jump hudObj always 0 0
+hudWait:
+print "等待开波[]"
 jump hudObj always 0 0
 hudWin:
-print "[lime]行动大捷！"
+print "[lime]行动大捷！[]  [accent]"
+print stars
+print " / 5 ★[]"
 hudObj:
 print "\n[lightgray]主目标：保卫核心并击退第 10 波总攻"
 # ★1 雷达站
@@ -645,5 +689,10 @@ message mission 0 msgOk
 printflush null
 
 done:
+jump nextScan equal victoryDone 0
+# 本图只有我方拥有核心。仅在结算时启用原版单核心阵营胜利判定，触发 GameOverEvent。
+setrule attackMode true
+stop
+nextScan:
 wait 0.05
 end

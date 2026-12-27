@@ -4,6 +4,7 @@ import arc.util.Time;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
+import mindustry.entities.bullet.ExplosionBulletType;
 import mindustry.game.EventType.UnitDamageEvent;
 import mindustry.ai.types.MissileAI;
 import mindustry.gen.*;
@@ -75,7 +76,7 @@ public class SaiunCheck extends GlintGameplay {
         var target = world.build(90, 80);
         var jet = launch(target);
         var rocket = jet.mounts[0].weapon.bullet;
-        var bomb = jet.mounts[4].weapon.bullet;
+        var bomb = jet.mounts[3].weapon.bullet;
         boolean fired = false, dropped = false;
         int first = 0, second = 0;
         for (int t = 1; t < 1800; t++) {
@@ -91,11 +92,68 @@ public class SaiunCheck extends GlintGameplay {
         check(fired && dropped && rockets >= 16 && obstacle.damaged(), "missing rockets, bomb or ground hits");
         System.out.printf("PASS Saiun crossed obstacle t%d and aim point t%d, %d rockets, bomb released, HP %.0f%n",
             first, second, rockets, jet.health);
+        int bombs = jet.mounts[3].totalShots + jet.mounts[4].totalShots;
         tick();
         check(jet.dead, "fuel did not expire at 1800 ticks");
         for (int i = 0; i < 12; i++) tick();
         check(!jet.isAdded(), "wreck was not removed");
+        check(jet.mounts[2].totalShots == 1 && jet.mounts[3].totalShots + jet.mounts[4].totalShots == bombs,
+            "fuel expiry must cause just one crash blast and no additional bomb");
         System.out.println("PASS Saiun expired at 1800 ticks and was removed");
+    }
+
+    void crashAfterDrop() {
+        sea();
+        world.tile(90, 80).setBlock(Blocks.thoriumWallLarge, red);
+        var jet = launch(world.build(90, 80));
+        for (int i = 0; i < 78; i++) tick();
+        var hull = type("apex").spawn(red, jet.x + 24, jet.y);
+        hull.controller(new NoAI());
+        int[] blasts = {0};
+        Events.on(UnitDamageEvent.class, e -> {
+            if (e.unit == hull && e.bullet.type instanceof ExplosionBulletType && e.bullet.type.splashDamage == 120)
+                blasts[0]++;
+        });
+        tick();
+        tick();
+        var mounts = jet.mounts;
+        check(!jet.dead && mounts[3].totalShots + mounts[4].totalShots == 1, "expected one bomb before shootdown");
+        jet.kill();
+        for (int i = 0; i < 12; i++) tick();
+        check(!jet.isAdded() && mounts[3].totalShots + mounts[4].totalShots == 1 && blasts[0] == 1,
+            "shootdown must cause one 120 blast and no second bomb");
+        System.out.println("PASS Saiun shot down after one bomb, one 120 crash blast");
+    }
+
+    // Fire through the edge of the hull: direct collision and splash can both apply a
+    // status, and a small splash alone can miss the centre of a large ship entirely.
+    void flooding(String hull, boolean bomb) {
+        sea();
+        var target = type(hull).spawn(red, 70 * tilesize, 80 * tilesize);
+        target.controller(new NoAI());
+        var shot = bomb ? type("frontier-saiun").weapons.get(3).bullet : type("cyanonorm").weapons.first().bullet;
+        var flood = content.statusEffect("dp-flooding");
+        boolean duel = type("apex").health == 18000;
+        float expected = bomb ? .45f : .35f;
+        float power = bomb ? (duel ? 520 : 280) : (duel ? 600 : 100);
+        check((bomb ? shot.splashDamage : shot.damage) == power, "unexpected ordnance damage");
+        for (int i = 0; i < 8; i++) tick();
+        int applied = 0, trials = 800;
+        for (int i = 0; i < trials; i++) {
+            target.unapply(flood);
+            target.health = target.maxHealth;
+            for (var mount : target.mounts) mount.reload = 600;
+            var bullet = shot.create(null, blue, target.x - target.hitSize / 2 - 5, target.y, 0);
+            for (int t = 0; t < 15 && bullet.isAdded(); t++) tick();
+            float damage = target.maxHealth - target.health;
+            check(!bullet.isAdded() && damage >= (bomb ? power * .25f : power - target.armor - .01f),
+                "weak or missed " + hull + " hit: " + damage);
+            tick(); // the bomb's stationary flooding fragment expires after one tick
+            tick();
+            if (target.getDuration(flood) > 0) applied++;
+        }
+        check(Math.abs((float)applied / trials - expected) < .08f, "unexpected flooding count " + applied);
+        System.out.printf("PASS %s vs %s: %d/%d hits flooded%n", bomb ? "Saiun" : "Cyanonorm", hull, applied, trials);
     }
 
     void flak() {
@@ -125,5 +183,9 @@ public class SaiunCheck extends GlintGameplay {
     void runChecks() {
         overflight();
         flak();
+        crashAfterDrop();
+        flooding("wake", false);
+        flooding("apex", false);
+        flooding("apex", true);
     }
 }

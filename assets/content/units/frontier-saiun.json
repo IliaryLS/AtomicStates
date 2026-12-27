@@ -59,6 +59,10 @@
       "type": "Weapon",
       "shootOnDeath": true,
       "controllable": false,
+      "mirror": false,
+      "x": 0.0,
+      "shootY": 0.0,
+      "shootCone": 360.0,
       "bullet": {
         "type": "ExplosionBulletType",
         "splashDamageRadius": 60.0,
@@ -135,8 +139,26 @@
             }
           ]
         },
-        "status": "dp-flooding",
-        "statusDuration": 480.0,
+        "fragBullets": 1,
+        "fragOffsetMin": 0,
+        "fragOffsetMax": 0,
+        "fragOnAbsorb": false,
+        "fragBullet": {
+          "type": "EmptyBulletType",
+          "lifetime": 1,
+          "damage": 0,
+          "splashDamage": 0,
+          "splashDamageRadius": 36.0,
+          "collides": false,
+          "collidesGround": true,
+          "absorbable": false,
+          "despawnHit": true,
+          "hitEffect": "none",
+          "despawnEffect": "none",
+          "status": "dp-flooding",
+          "statusDuration": 480.0,
+          "statusChance": 0.45
+        },
         "collidesAir": false,
         "absorbable": false,
         "keepVelocity": false,
@@ -144,8 +166,7 @@
         "speed": 2.5,
         "inaccuracy": 5.0,
         "trailLength": 3.0,
-        "trailColor": "8abcd1ff",
-        "statusChance": 0.45
+        "trailColor": "8abcd1ff"
       },
       "recoils": 0.0,
       "recoil": 0.0,
@@ -155,16 +176,20 @@
       "x": 0.0,
       "inaccuracy": 0.0,
       "shootCone": 90.0,
-      "shake": 1.0,
-      "shootOnDeath": true
+      "shake": 1.0
     },
     {
       "type": "Weapon",
-      "shootOnDeath": true,
+      "mirror": false,
+      "shootSound": "none",
       "bullet": {
-        "type": "ExplosionBulletType",
-        "splashDamageRadius": 60.0,
-        "splashDamage": 120.0
+        "type": "EmptyBulletType",
+        "killShooter": true,
+        "instantDisappear": true,
+        "collides": false,
+        "shootEffect": "none",
+        "smokeEffect": "none",
+        "despawnEffect": "none"
       },
       "alwaysShooting": true,
       "shoot": {

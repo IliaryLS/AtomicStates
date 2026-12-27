@@ -287,7 +287,8 @@ public class NewportOperation extends PlantagoRender {
         r.waveTimer = true;
         r.waveSending = true;
         r.waitEnemies = false;
-        r.winWave = 0; // Managed cleanly by newport-wp.mlog after Wave 10 Boss Gunkan is destroyed
+        // Waves are injected by logic. A native wave threshold could win before wave 10 spawns.
+        r.winWave = 0;
         r.waveSpacing = 90 * 60f; // 90 seconds between waves
         r.attackMode = false;
         r.pvp = false;
@@ -338,24 +339,28 @@ public class NewportOperation extends PlantagoRender {
         fill(core, Items.surgeAlloy, 450);
         fill(core, Items.phaseFabric, 300);
 
-        // Base Power Station (4 RTG + batteries + core unloader) & Starter Naval Shipyard
+        // The RTGs are 26 tiles south of the core node. Keep both hops within its 15-tile reach.
         var baseNode = place(Blocks.powerNodeLarge, 384, 72, 0);
         var coreNode = place(Blocks.powerNodeLarge, 398, 72, 0);
+        var relay = place(Blocks.powerNodeLarge, 398, 59, 0);
         linkPower(baseNode, coreNode);
-        for (int i = 0; i < 4; i++) {
-            var rtg = place(Blocks.rtgGenerator, 396 + i * 2, 46, 0);
-            fill(rtg, Items.thorium, 20);
-            linkPower(coreNode, rtg);
+        linkPower(coreNode, relay);
+        // Two containers at y=43..44 feed four generators at y=46..47 via adjacent unloaders.
+        for (int x : new int[]{397, 401}) {
+            var fuel = place(Blocks.container, x, 43, 0);
+            fill(fuel, Items.thorium, 150);
+            for (int side = 0; side < 2; side++) {
+                var rtg = place(Blocks.rtgGenerator, x - 1 + side * 2, 46, 0);
+                fill(rtg, Items.thorium, 20);
+                linkPower(relay, rtg);
+                place(Blocks.unloader, x + side, 45, 0).configure(Items.thorium);
+            }
         }
-        var thBox = place(Blocks.container, 399, 42, 0);
-        fill(thBox, Items.thorium, 300);
-        var thU1 = place(Blocks.unloader, 398, 44, 0); thU1.configure(Items.thorium);
-        var thU2 = place(Blocks.unloader, 401, 44, 0); thU2.configure(Items.thorium);
         var baseBat = place(Blocks.batteryLarge, 388, 72, 0);
         linkPower(baseNode, baseBat);
 
-        // Starter Naval Factory facing west into the slipway (377, 82)
-        var yard = (UnitFactoryBuild)place(Blocks.navalFactory, 377, 82, 2);
+        // Its west output at x=373 must touch the slipway or the completed ship stays in the factory.
+        var yard = (UnitFactoryBuild)place(Blocks.navalFactory, 375, 82, 2);
         yard.configure(0); // Risso
         linkPower(baseNode, yard);
         // Inner base Wasteland coastal mortar fort at (384, 98) (injected via WP)

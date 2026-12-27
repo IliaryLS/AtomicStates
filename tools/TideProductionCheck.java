@@ -1,11 +1,13 @@
 import arc.ApplicationListener;
 import arc.Core;
 import arc.backend.headless.HeadlessApplication;
+import arc.func.Boolf;
 import arc.util.Structs;
 import java.util.ArrayList;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
+import mindustry.entities.abilities.UnitSpawnAbility;
 import mindustry.gen.*;
 import mindustry.io.SaveIO;
 import mindustry.type.ItemStack;
@@ -172,10 +174,21 @@ public class TideProductionCheck extends AssemblyDroneCheck {
         ship.controlWeapons(false, false);
         check(ship.mounts[0].totalShots == 1 && Groups.unit.contains(u -> u.team == blue && u.type == type("frontier-saiun")),
             "no catapult launch");
-        ticks(180);
-        check(Groups.unit.count(u -> u.team == blue && u.type == type("frontier-equinox")) == 1,
-            "missing or duplicate carrier interceptor");
-        System.out.println("PASS ship and building repairs, Saiun catapult and carrier Equinox generation");
+        var jet = type("frontier-equinox");
+        var spawn = (UnitSpawnAbility)Structs.find(ship.abilities, a -> a instanceof UnitSpawnAbility s && s.unit == jet);
+        check(spawn != null && spawn.spawnTime == (ship.type.health == 16000 ? 960 : 600), "interceptor profile");
+        int period = (int)Math.ceil(spawn.spawnTime / state.rules.unitBuildSpeed(blue));
+        // The carrier was already active during assembly cleanup, repairs and catapult checks.
+        // Time one complete interval from the first observed spawn.
+        Boolf<Unit> interceptors = u -> u.team == blue && u.type == jet;
+        check(!Groups.unit.contains(interceptors), "premature carrier interceptor");
+        for (int i = 0; i < period && !Groups.unit.contains(interceptors); i++) tick();
+        check(Groups.unit.count(interceptors) == 1, "missing or duplicate first carrier interceptor");
+        ticks(period - 1);
+        check(Groups.unit.count(interceptors) == 1, "premature second carrier interceptor");
+        tick();
+        check(Groups.unit.count(interceptors) == 2, "missing or duplicate second carrier interceptor");
+        System.out.printf("PASS repairs, Saiun catapult and carrier Equinox every %d ticks%n", period);
     }
 
     void detonation() {

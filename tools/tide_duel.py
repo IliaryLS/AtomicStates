@@ -19,32 +19,29 @@ FLEET = {
     "frontier": (16000, 12, .35, .38, 256, None, None, None),
 }
 
-# Per barrel (angle fraction, reload offset in ticks, interception HP).
-# Turrets run bow to stern. The visible mount goes first and reloads last
-# so a green lamp denotes a fully ready turret after a simultaneous salvo.
-# Interception HP is tuned against 250-damage CIWS (Momentum: 1-2 hits, Apex railgun: 7-10 hits).
-BARRELS = {
-    "wake": (((1.0, 0, 80),),),
-    "flux": (((.52, -1, 68),), ((1.0, 1, 82),)),
+# Bow to stern: (turret reload offset in ticks, ((spread factor, shell HP), ...)).
+# All barrels share the turret clock. Their aim dispersion and CIWS durability differ.
+TURRETS = {
+    "wake": ((0, ((1.0, 80),)),),
+    "flux": ((-1, ((.52, 68),)), (1, ((1.0, 82),))),
     "momentum": (
-        ((.40, 4, 265), (1.0, -4, 112)),
-        ((.94, 2, 128), (.46, -2, 118)),
-        ((.52, 1, 106), (.88, -1, 275)),
-        ((.82, 3, 122), (.58, -3, 138)),
+        (4, ((.40, 265), (1.0, 112))),
+        (-2, ((.94, 128), (.46, 118))),
+        (2, ((.52, 106), (.88, 275))),
+        (-4, ((.82, 122), (.58, 138))),
     ),
     "apex": (
-        ((.71, 4, 1680), (.32, -4, 1940), (1.0, 0, 2320)),
-        ((.97, 3, 1860), (.39, -2, 1620), (.65, -1, 2150)),
-        ((.60, 2, 2410), (.44, 1, 1740), (.93, -3, 2060)),
+        (4, ((.71, 1680), (.32, 1940), (1.0, 2320))),
+        (-4, ((.97, 1860), (.39, 1620), (.65, 2150))),
+        (0, ((.60, 2410), (.44, 1740), (.93, 2060))),
     ),
 }
 
 
-def set_barrel(weapon, spread, base_reload, settings):
-    factor, offset, hp = settings
+def set_barrel(weapon, spread, settings):
+    factor, hp = settings
     angle = spread * factor
     weapon["inaccuracy"] = round(angle, 5)
-    weapon["reload"] = base_reload + offset
     # Artillery only deals splash. Interceptors deplete its direct damage.
     # Keep most of the range variation in velocity to limit arrival jitter.
     depth = round(1.6 * math.tan(math.radians(angle)), 5)
@@ -55,9 +52,11 @@ def set_barrel(weapon, spread, base_reload, settings):
         frag["statusDuration"] = 1200
 
 
-def split_turret(weapon, spread, base_reload, barrels, extra):
+def split_turret(weapon, spread, base_reload, turret, extra):
+    offset, barrels = turret
+    weapon["reload"] = base_reload + offset
     if len(barrels) == 1:
-        set_barrel(weapon, spread, base_reload, barrels[0])
+        set_barrel(weapon, spread, barrels[0])
         return
 
     # ShootBarrel has offsets but shares one accuracy value. Keep one drawn
@@ -73,7 +72,7 @@ def split_turret(weapon, spread, base_reload, barrels, extra):
             gun["display"] = False
             extra.append(gun)
         gun["shoot"] = dict(type="ShootBarrel", shots=1, barrels=offsets[3*index:3*index+3])
-        set_barrel(gun, spread, base_reload, settings)
+        set_barrel(gun, spread, settings)
 
 
 def configure(name, ship):
@@ -92,14 +91,16 @@ def configure(name, ship):
                 name == "flux" and mount == "flux-gun"):
             assert bullet["type"] == "ArtilleryBulletType" and not bullet["collides"] and bullet["despawnHit"]
             bullet.update(lifetime=reach * 8 / bullet["speed"], splashDamage=power)
-            split_turret(weapon, spread, base_reload, BARRELS[name][main], extra)
+            split_turret(weapon, spread, base_reload, TURRETS[name][main], extra)
             main += 1
         elif mount == "flux-tubes":
             # Budget at most 12 pulses over the full run, in steps of the standard interval.
             lifetime = 136 * 8 / bullet["speed"]
             step = bullet["trailInterval"]
             interval = step * math.ceil(lifetime / (12 * step))
-            bullet.update(lifetime=lifetime, damage=2100, trailInterval=interval, statusDuration=900)
+            # 18,000 HP / 24 armor: six direct hits sink Apex even without flooding.
+            # Five plus a full 15 s flood leave it afloat.
+            bullet.update(lifetime=lifetime, damage=3050, trailInterval=interval, statusDuration=900)
         elif mount == "momentum-ciws":
             bullet.update(damage=250, lifetime=36 * 8 / bullet["speed"])
         elif mount == "tide-aa":
@@ -140,13 +141,15 @@ def configure_sub(sub):
     sub.update(health=650, armor=2, speed=0.78)
     weapon = sub["weapons"][0]
     weapon.update(reload=210.0, shootStatusDuration=220.0)
-    weapon["bullet"].update(splashDamage=600.0, speed=2.0, lifetime=224.0, homingRange=64.0, statusDuration=900)
+    weapon["bullet"].update(damage=600.0, speed=2.0, lifetime=224.0, homingRange=64.0, statusDuration=900)
 
 
 def configure_saiun(jet):
     jet.update(health=320.0)
     jet["weapons"][0]["bullet"].update(damage=60.0, statusDuration=1200.0)
-    jet["weapons"][2]["bullet"].update(splashDamage=520.0, statusDuration=900.0)
+    bomb = jet["weapons"][2]["bullet"]
+    bomb["splashDamage"] = 520.0
+    bomb["fragBullet"]["statusDuration"] = 900.0
 
 
 def configure_equinox(jet):

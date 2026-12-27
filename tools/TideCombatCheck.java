@@ -102,7 +102,7 @@ public class TideCombatCheck extends GlintGameplay {
 
     void profile() {
         var tube = type("flux").weapons.first().bullet;
-        duel = tube.damage == 2100;
+        duel = tube.damage == 3050;
         check((duel || tube.damage == 280) && tube.underwater && tube.hittable
             && tube.range == (duel ? 136 : 28) * tilesize, "unexpected torpedo profile");
         System.out.println("PROFILE " + (duel ? "fleet duel" : "standard"));
@@ -124,6 +124,7 @@ public class TideCombatCheck extends GlintGameplay {
     void runChecks() {
         profile();
         navalFire();
+        interceptedShell();
         torpedoFlooding();
         carrierAndFlak();
         sinking();
@@ -257,6 +258,47 @@ public class TideCombatCheck extends GlintGameplay {
         check(Math.abs(along / count) < .35 * longitudinal, hull + " systematic range bias");
     }
 
+    // Force one interception without altering the shell's HP or despawn behavior.
+    static void cross(Bullet shell, mindustry.entities.bullet.BulletType ciws) {
+        float before = shell.damage;
+        var shot = ciws.create(null, red, shell.x + 6, shell.y + 6, 225);
+        shot.data = shell;
+        shot.deltaX = shot.vel.x;
+        shot.deltaY = shot.vel.y;
+        ciws.update(shot);
+        check(!shot.isAdded() && (before > ciws.damage ? shell.isAdded() && shell.damage == before - ciws.damage : !shell.isAdded()),
+            "CIWS damage at " + before);
+    }
+
+    // InterceptorBulletType removes the shell at the crossing. The blast and any
+    // incendiary fragment originate there, never at the original aim point.
+    void interceptedShell() {
+        sea();
+        var target = vessel("apex", red, 80);
+        holdSecondaries(target);
+        ticks(2);
+        var shellType = type("momentum").weapons.first().bullet;
+        var ciws = type("momentum").weapons.get(8).bullet;
+        var fire = content.statusEffect("dp-naval-fire");
+        float chance = shellType.fragBullet.createChance;
+        try {
+            // Exercise the worst case deterministically, including a positive control.
+            shellType.fragBullet.createChance = 1;
+            for (int distance : new int[]{64, 4}) {
+                var shell = shellType.create(null, blue, target.x - distance, target.y, 0);
+                for (int i = 0; shell.isAdded() && i < 12; i++) cross(shell, ciws);
+                check(!shell.isAdded(), "CIWS failed to detonate artillery");
+                ticks(3);
+                boolean near = distance == 4;
+                check(target.damaged() == near && target.hasEffect(fire) == near,
+                    "unexpected intercepted blast or fire at distance " + distance);
+            }
+        } finally {
+            shellType.fragBullet.createChance = chance;
+        }
+        System.out.println("PASS CIWS distant airburst harmless, close airburst can ignite");
+    }
+
     // Observe real shells and the second discharge of each mount. Arrange direct CIWS crossings
     // to isolate hit durability from target selection and misses, tested separately in escort().
     void barrels(String hull, int count, int splash, Set<Integer> required) {
@@ -280,14 +322,7 @@ public class TideCombatCheck extends GlintGameplay {
             hp.add(shell.damage);
             int n = 0;
             while (shell.isAdded() && n < 12) {
-                float before = shell.damage;
-                var shot = ciws.create(null, red, shell.x + 6, shell.y + 6, 225);
-                shot.data = shell;
-                shot.deltaX = shot.vel.x;
-                shot.deltaY = shot.vel.y;
-                ciws.update(shot);
-                check(!shot.isAdded() && (before > 250 ? shell.isAdded() && shell.damage == before - 250 : !shell.isAdded()),
-                    hull + " CIWS damage at " + before);
+                cross(shell, ciws);
                 n++;
             }
             check(!shell.isAdded(), hull + " CIWS did not remove shell");
@@ -304,7 +339,14 @@ public class TideCombatCheck extends GlintGameplay {
                 reloads.add(elapsed);
             }
         }
-        check(reloads.size() == count, hull + " missing independent reloads " + reloads);
+        var expected = switch (hull) {
+            case "wake" -> Set.of(80);
+            case "flux" -> Set.of(119, 121);
+            case "momentum" -> Set.of(226, 228, 232, 234);
+            case "apex" -> Set.of(596, 600, 604);
+            default -> throw new AssertionError(hull);
+        };
+        check(reloaded.size() == count && reloads.equals(expected), hull + " missing turret reloads " + reloads);
         System.out.printf("PASS %s reload ticks %s, shell HP %s, splash %d, CIWS hits %s%n",
             hull, reloads, hp, splash, hits);
     }
@@ -456,7 +498,9 @@ public class TideCombatCheck extends GlintGameplay {
         }
         check(cv.weapons.find(w -> w.name.equals("dp-frontier-annealing")).bullet.status == fire,
             "carrier laser should apply dp-naval-fire");
-        check(saiun.weapons.get(0).bullet.status == fire && saiun.weapons.get(4).bullet.status == flood,
+        var bomb = saiun.weapons.get(3);
+        check(saiun.weapons.get(0).bullet.status == fire && !bomb.shootOnDeath && bomb.bullet.status != flood
+            && bomb.bullet.fragBullet != null && bomb.bullet.fragBullet.status == flood,
             "saiun ordnance should apply fire (rockets) and flooding (bomb)");
         for (String hull : new String[]{"wake", "flux", "momentum", "apex"}) {
             for (var w : type(hull).weapons) {
@@ -616,7 +660,13 @@ public class TideCombatCheck extends GlintGameplay {
         check(shots(flux, 0, 1) == 3 && shots(flux, 1, 2) == 3, "expected two triple torpedo salvos");
         check(shots(flux, 2, 4) == (tubesOnly ? 0 : 2), "unexpected deck gun count");
         check(torpedoHits == expected, "torpedo hits at " + distance + " tiles: " + torpedoHits);
-        check(!apex.dead, "unexpected sinking at " + expected + " hits");
+        check(apex.dead == (duel && expected == 6), "unexpected salvo outcome at " + expected + " hits");
+        if (duel && tubesOnly && expected >= 5) {
+            var torpedo = flux.mounts[0].weapon.bullet;
+            float direct = torpedo.damage - apex.armor;
+            check(6 * direct >= apex.maxHealth && 5 * direct + torpedo.status.damage * torpedo.statusDuration < apex.maxHealth,
+                "six hits must sink without flooding, five must survive even a full flood");
+        }
         if (tubesOnly && !apex.dead) {
             float direct = flux.mounts[0].weapon.bullet.damage - apex.armor;
             float base = apex.maxHealth - expected * direct;
@@ -692,7 +742,7 @@ public class TideCombatCheck extends GlintGameplay {
             check(shots(enemy, 8, 10) > 0, "cruiser did not try to intercept the incoming shells");
         }
         check(enemy.dead || enemy.damaged(), hull + " did not engage " + target + " under CommandAI");
-        if (hull.equals("flux")) check(!enemy.dead && enemy.damaged(), "unexpected automatic torpedo result");
+        if (hull.equals("flux")) check(enemy.dead == duel, "unexpected automatic torpedo result");
         else if (!duel) check(enemy.dead, hull + " failed to sink " + target);
         System.out.printf("PASS CommandAI %s hit stationary %s at %d tiles, %s%n", hull, target, distance,
             enemy.dead ? "sunk" : enemy.health + " HP");
