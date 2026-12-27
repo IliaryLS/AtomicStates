@@ -69,7 +69,8 @@
       "amount": 25.0
     }
   ],
-  "ambientSound": "loopDifferential",
+  "ambientSound": "dp-as-stirling",
+  "ambientSoundVolume": 0.06,
   "explodeEffect": "vapor",
   "explodeSound": "blockExplodeElectric",
   "category": "power",

@@ -37,7 +37,7 @@
       "max": 14000,
       "cooldown": 480,
       "sides": 8,
-      "breakSound": "shieldBreak"
+      "breakSound": "dp-as-lycoris-break"
     },
     {
       "type": "SuppressionFieldAbility",

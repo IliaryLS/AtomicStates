@@ -1,5 +1,7 @@
 {
   "type": "AttributeCrafter",
+  "ambientSound": "dp-as-mantle-drill",
+  "ambientSoundVolume": 0.055,
   "credit": "DP-原子物态",
   "category": "production",
   "databaseTag": "production",

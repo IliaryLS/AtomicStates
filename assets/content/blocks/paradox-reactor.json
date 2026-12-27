@@ -30,8 +30,8 @@
       "amount": 2
     }
   },
-  "ambientSound": "loopTech",
-  "ambientSoundVolume": 0.3,
+  "ambientSound": "dp-as-reactor",
+  "ambientSoundVolume": 0.12,
   "lightRadius": 60,
   "fullOverride": "dp-paradox-reactor-full",
   "drawer": {
@@ -208,6 +208,7 @@
   "explosionFireballs": 0,
   "explosionPuddles": 0,
   "explodeEffect": "none",
+  "explodeSound": "none",
   "destroyEffect": {
     "type": "MultiEffect",
     "effects": [
@@ -743,7 +744,7 @@
     "splashDamage": 5000,
     "splashDamageRadius": 152,
     "despawnShake": 4,
-    "despawnSound": "explosionReactor2",
+    "despawnSound": "dp-as-collapse",
     "ignoreSpawnAngle": true,
     "drawSize": 440,
     "lightColor": "ac6aff",
