@@ -33,6 +33,8 @@
 
 ## 服务器文件
 
+三汐海峡开局后，联机服务器列表的模式名和 `/mapinfo` 的玩法标题显示为 `WOWS`。Wayzer 的 `/maps` 仍按 `pvp` 分类，输入 `/maps 三汐海峡` 即可找图。
+
 使用 Mindustry 160.9 与 ScriptAgent4MindustryExt 3.4.0 的 `mapScript` 模块。本图需要地图和三份脚本一起安装。普通客户端读取地图内嵌的远海数据，不需要安装 Kotlin 脚本。
 
 | 仓库文件 | 服务器根目录内的位置 |

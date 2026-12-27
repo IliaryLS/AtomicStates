@@ -15,7 +15,8 @@ import mindustry.gen.Player
 import mindustry.gen.Unit as Ship
 import mindustry.net.Administration.ActionType
 
-modeIntroduce("三汐海峡", "点地图选舰，每人一艘。双方到齐后准备 30 秒。独占据点 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。")
+val modeLabel = "WOWS"
+modeIntroduce(modeLabel, "点地图选舰，每人一艘。双方到齐后准备 30 秒。独占据点 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。")
 
 val teams = listOf(Team.sharded, Team.crux)
 val observers = Team.get(255)
@@ -29,6 +30,7 @@ val pending = mutableMapOf<String, Int>()
 var nextMenu = 43018500
 var lastSecond = -1L
 var running = false
+var restoreModeName: (() -> Unit)? = null
 
 fun menuFor(p: Player) {
     val id = p.uuid()
@@ -139,13 +141,18 @@ fun hud() {
 }
 
 onEnable {
-    running = Vars.state.rules.tags.get("tide-mode") == "strait-v1" && Vars.state.rules.pvp
+    val rules = Vars.state.rules
+    running = rules.tags.get("tide-mode") == "strait-v1" && rules.pvp
     if (running) {
         round = StraitRound()
         lastSecond = -1L
         require(StraitRound.hulls.all { Vars.content.unit("dp-" + it) != null })
         salvo = StraitSalvo(StraitRound.hulls)
-        Vars.state.rules.canGameOver = false
+        rules.canGameOver = false
+        // Server discovery sends this label separately from the PvP enum.
+        val previous = rules.modeName
+        rules.modeName = modeLabel
+        restoreModeName = { if (rules.modeName == modeLabel) rules.modeName = previous }
     }
 }
 
@@ -200,6 +207,8 @@ listen(EventType.Trigger.update) {
 
 onDisable {
     running = false
+    restoreModeName?.invoke()
+    restoreModeName = null
     salvo = null
     sessions.clear()
     pending.clear()
