@@ -23,6 +23,7 @@ import mindustry.mod.data.*;
 import mindustry.type.*;
 import mindustry.world.Build;
 import mindustry.world.blocks.ConstructBlock;
+import mindustry.world.blocks.defense.OverdriveProjector.OverdriveBuild;
 import mindustry.world.blocks.power.ImpactReactor;
 import mindustry.world.blocks.power.ImpactReactor.ImpactReactorBuild;
 import mindustry.world.blocks.power.NuclearReactor.NuclearReactorBuild;
@@ -38,6 +39,7 @@ import static mindustry.Vars.*;
  */
 public class ParadoxCheck extends Logic {
     static final int center = 40;
+    static final float ratedPower = 63_000f / 60f;
     static final Team ally = Team.sharded, enemy = Team.crux;
     ImpactReactor reactor;
     ImpactReactorBuild core;
@@ -124,6 +126,7 @@ public class ParadoxCheck extends Logic {
         checkLights(assets.child("sprites"));
         System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
         generation();
+        overdrive();
         itemBuffer();
         bufferedSupply(1);
         bufferedSupply(4);
@@ -270,11 +273,25 @@ public class ParadoxCheck extends Logic {
         int usedItems = reactor.itemCapacity + delivered - core.items.get(operator);
         float usedSteam = reactor.liquidCapacity - core.liquids.get(steam);
         check(usedItems == 60 && usedSteam == 120, "expected 60 operators and 120 steam/s");
-        check(core.getPowerProduction() == 525 && reactor.consPower.requestedPower(core) == 105
-            && Mathf.equal(core.power.graph.getPowerBalance(), 420, .01f), "expected 25200 net power/s");
+        check(core.getPowerProduction() == ratedPower && reactor.consPower.requestedPower(core) == 105
+            && Mathf.equal(core.power.graph.getPowerBalance(), 945, .01f), "expected 63000 gross and 56700 net power/s");
         System.out.printf("PASS startup: one battery depleted, two net positive at %.2fs, full at %.2fs, "
             + "%d operators + %.0f steam/s, net %.0f/s%n", firstNet / 60f, full / 60f,
             usedItems, usedSteam, core.power.graph.getPowerBalance() * 60);
+    }
+
+    void overdrive() {
+        reset(true);
+        var control = place(-4, 0, Blocks.mechanicalDrill, ally);
+        var projector = (OverdriveBuild)place(0, 4, Blocks.overdriveProjector, ally);
+        projector.heat = projector.efficiency = 1;
+        projector.charge = 1000;
+        projector.updateTile();
+        check(control.timeScale() > 1 && core.timeScale() == 1, "overdrive should affect the drill alone");
+        ticks(60);
+        check(core.getPowerProduction() == ratedPower && core.items.get(operator) == reactor.itemCapacity - 60
+            && core.liquids.get(steam) == reactor.liquidCapacity - 120, "overdrive changed output or fuel use");
+        System.out.println("PASS overdrive affects a nearby drill, reactor remains at 63000 power/s");
     }
 
     void itemBuffer() {
@@ -300,7 +317,7 @@ public class ParadoxCheck extends Logic {
         for (int batch = 0; batch < 50; batch++) {
             for (int t = 0; t < 12; t += delta) {
                 ticks(1);
-                check(core.warmup == 1 && core.getPowerProduction() == 525, "lost output between deliveries");
+                check(core.warmup == 1 && core.getPowerProduction() == ratedPower, "lost output between deliveries");
             }
             check(core.liquids.get(steam) == reactor.liquidCapacity - 24, "unexpected steam use per delivery");
             // Item timers fire at most once per update. Top up only the amount actually used.
@@ -308,7 +325,7 @@ public class ParadoxCheck extends Logic {
             core.liquids.add(steam, 24);
         }
         ticks(108 / delta);
-        check(core.warmup == 1 && core.getPowerProduction() == 525 && core.liquids.get(steam) == 24,
+        check(core.warmup == 1 && core.getPowerProduction() == ratedPower && core.liquids.get(steam) == 24,
             "lost output during the 108-tick supply gap");
         System.out.printf("PASS 50 deliveries 12 ticks apart + 108 ticks without fuel delivery, delta=%d%n", delta);
     }
