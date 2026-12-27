@@ -39,8 +39,9 @@ private class Captain(id: String) : NetConnection("in-memory") {
     override fun isConnected() = true
     override fun close() {}
 
-    fun offer(count: Int): Int {
+    fun offer(count: Int, title: String = ""): Int {
         val shown = checkNotNull(menu) { "No menu for $uuid" }
+        verify(title in shown.title) { "Unexpected menu for $uuid: ${shown.title}" }
         verify(shown.options.sumOf { it.size } == count) { "Expected $count options for $uuid" }
         return shown.menuId
     }
@@ -77,10 +78,14 @@ private class Roster {
         ships.remove(c.uuid)!!.kill()
     }
 
+    fun refresh() {
+        vision.update(Vars.state.tick)
+        watch.update(Vars.state.tick)
+    }
+
     fun step(seconds: Int = 1) {
         repeat(seconds * 60) {
-            vision.update(Vars.state.tick)
-            watch.update(Vars.state.tick)
+            refresh()
             NewportCheck.tick(1)
         }
     }
@@ -100,6 +105,10 @@ private class WatchTest : NewportCheck() {
         it.isValid && it.team === blue && it.type.name.removePrefix("dp-") in StraitRound.hulls && it.flag != 701.0
     }
 
+    private fun seats() = (1..10).mapNotNull { seat ->
+        Vars.state.rules.tags.get("newport-seat-$seat")?.let { seat to it }
+    }.toMap()
+
     override fun prepareFleet() {
         Vars.net = object : Net(null) {
             override fun active() = true
@@ -109,9 +118,8 @@ private class WatchTest : NewportCheck() {
         val roster = Roster()
         val watch = roster.watch
         val a = Captain("captain-a")
-        val b = Captain("captain-b")
         roster.step()
-        val extras = List(8) { Captain("extra-$it") }
+        val extras = List(9) { Captain("extra-$it") }
         roster.step()
         val waiting = Captain("waiting")
         roster.step()
@@ -122,27 +130,37 @@ private class WatchTest : NewportCheck() {
         extras.drop(1).forEach { roster.leave(it) }
         println("PASS waiting captain gets a vacant seat before launch")
         watch.choose(a.player, a.offer(5), StraitRound.hulls.indexOf("wake"))
-        watch.choose(b.player, b.offer(5), StraitRound.hulls.indexOf("apex"))
         roster.step(StraitRound.PREP - 3)
         verify(fleet().isEmpty() && !watch.launched && !Vars.state.rules.waveTimer)
         roster.step()
         verify(watch.launched && Vars.state.rules.waveTimer && !Vars.state.rules.waveSending)
-        verify(fleet().size == 10 && a.player.unit().type.name == "dp-wake" && b.player.unit().type.name == "dp-apex")
-        val late = Captain("late")
+        verify(fleet().size == 10 && a.player.unit().type.name == "dp-wake")
+        val initial = seats()
+        val originalFlag = a.player.unit().flag
+        verify(initial.keys == setOf(1))
+        println("PASS timed lobby, free choice and nine AI reserves")
+
+        val b = Captain("late")
         roster.step()
-        watch.menu(late.player)
-        verify(late.player.dead() && late.menu == null)
-        println("PASS timed lobby, free choices, AI fills ten seats and late arrivals spectate")
+        val closed = b.offer(9, "中途加入")
+        verify(b.player.dead() && seats() == initial)
+        watch.choose(b.player, closed, -1)
+        b.menu = null
+        watch.choose(b.player, closed, 0)
+        roster.step()
+        verify(b.player.dead() && b.menu == null && seats() == initial)
+        watch.menu(b.player)
+        val offerB = b.offer(9, "中途加入")
+        verify(offerB != closed && seats() == initial)
+        println("PASS late join auto-offer, cancel, stale reply and map tap without reserving a seat")
 
         val romeo = Vars.content.unit("dp-momentum").spawn(blue, 398 * 8f, 232 * 8f)
         romeo.flag = 701.0
         a.player.unit().kill()
-        b.player.unit().kill()
         roster.step()
         val first = fleet().single { it.type.name == "dp-frontier" }
-        verify(fleet().size == 8 && !first.isPlayer && romeo.isValid)
-        val offerA = a.offer(8)
-        val offerB = b.offer(8)
+        verify(fleet().size == 9 && !first.isPlayer && romeo.isValid)
+        val offerA = a.offer(9, "战沉接管")
         val fire = Vars.content.statusEffect("dp-naval-fire")
         val flood = Vars.content.statusEffect("dp-flooding")
         first.health = first.maxHealth * .37f
@@ -155,66 +173,106 @@ private class WatchTest : NewportCheck() {
         watch.choose(a.player, offerA, 0)
         verify(a.player.unit() === first && first.x == x && first.y == y && first.health == hp)
         verify(first.mounts[0].reload == 129f && first.getDuration(fire) == 300f && first.getDuration(flood) == 180f)
+        verify(first.flag == originalFlag && seats() == initial)
         watch.choose(b.player, offerB, 0)
-        verify(b.player.dead() && b.offer(7) != offerB)
+        val refreshed = b.offer(8, "中途加入")
+        verify(b.player.dead() && refreshed != offerB && seats() == initial)
         watch.choose(b.player, offerB, 1)
-        verify(b.player.dead())
-        watch.choose(b.player, b.offer(7), 1)
+        verify(b.player.dead() && seats() == initial)
+        watch.choose(b.player, refreshed, 1)
         val second = b.player.unit()
-        verify(second.isValid && second !== first && second !== romeo && fleet().size == 8)
-        println("PASS conflicting claims, stale menu rejection, exact hull, position, HP, reload, fire and flood")
+        val paired = seats()
+        verify(second.isValid && second !== first && second !== romeo && fleet().size == 9)
+        verify(second.flag == originalFlag + 1 && paired.keys == setOf(1, 2) && paired[1] == initial[1])
+        verify(paired[2] != paired[1])
+        println("PASS sunk vs late claim, stale menu rejection, exact hull, position, HP, reload, fire and flood")
 
+        roster.leave(b)
+        roster.step()
+        val back = Captain(b.uuid)
+        roster.step()
+        verify(back.player.unit() === second && back.menu == null && seats() == paired)
+        roster.disqualify(a)
         roster.leave(a)
-        roster.step()
-        val back = Captain(a.uuid)
-        roster.step()
-        verify(back.player.unit() === first && b.player.unit() === second)
-        roster.disqualify(back)
-        roster.leave(back)
         val locked = Captain(a.uuid)
         roster.step()
         watch.menu(locked.player)
-        verify(locked.player.dead() && locked.menu == null && fleet().size == 7)
-        println("PASS reconnect keeps reassigned hull and disqualification survives reconnect")
+        verify(locked.player.dead() && locked.menu == null && fleet().size == 8)
+        val saved = seats()
+        verify(saved == paired + (1 to "!${paired.getValue(1)}"))
+        println("PASS reconnect keeps the late captain's hull and the disqualified captain's lock")
 
         val seat = second.flag
         val hull = second.type.name
         val remaining = Vars.state.wavetime
-        for (captain in listOf(b, late, locked)) roster.leave(captain)
+        for (captain in listOf(back, locked)) roster.leave(captain)
         val save = Core.settings.dataDirectory.child("watch.msav")
         SaveIO.write(save)
         roster.close()
         SaveIO.load(save)
         Vars.state.set(GameState.State.playing)
         val restored = Roster()
+        // Join before any returning players to check that both saved seats are protected.
+        val newcomer = Captain("after-load")
+        restored.step()
+        verify(restored.watch.launched && fleet().size == 8 && Vars.state.wavetime in remaining-61f..remaining-59f)
+        verify(seats() == saved)
+        restored.watch.choose(newcomer.player, newcomer.offer(7, "中途加入"), 0)
+        val joined = seats()
+        verify(newcomer.player.unit().isValid && newcomer.player.unit().flag == originalFlag + 2)
+        verify(joined.keys == setOf(1, 2, 3) && joined - 3 == saved)
         val survivor = Captain(b.uuid)
         val banned = Captain(a.uuid)
-        val spectator = Captain(late.uuid)
         restored.step()
-        verify(restored.watch.launched && fleet().size == 7 && Vars.state.wavetime in remaining-61f..remaining-59f)
-        verify(survivor.player.unit().flag == seat && survivor.player.unit().type.name == hull)
-        for (c in listOf(banned, spectator)) {
-            restored.watch.menu(c.player)
-            verify(c.player.dead() && c.menu == null)
-        }
-        println("PASS clean save/load restores the reassigned seat, clock, penalties and spectator lock")
+        verify(survivor.player.unit().flag == seat && survivor.player.unit().type.name == hull && survivor.menu == null)
+        restored.watch.menu(banned.player)
+        verify(banned.player.dead() && banned.menu == null && seats() == joined)
+        println("PASS save/load preserves the clock, offline hull, late seat and penalties before another join")
 
-        for (available in 6 downTo 0) {
+        // Reload the script in place. No disconnect, SaveIO or simulation tick in between.
+        survivor.player.unit().kill()
+        restored.step()
+        survivor.offer(6, "战沉接管")
+        survivor.menu = null
+        val commanded = newcomer.player.unit()
+        val activeFire = Vars.content.statusEffect("dp-naval-fire")
+        val activeFlood = Vars.content.statusEffect("dp-flooding")
+        commanded.mounts[0].reload = 137f
+        commanded.apply(activeFire, 300f)
+        commanded.apply(activeFlood, 180f)
+        val clock = Vars.state.wavetime
+        restored.close()
+        val resumed = Roster()
+        resumed.refresh()
+        verify(resumed.watch.launched && Vars.state.wavetime == clock && seats() == joined)
+        verify(newcomer.player.unit() === commanded && commanded.controller() === newcomer.player)
+        verify(commanded.mounts[0].reload == 137f)
+        verify(commanded.getDuration(activeFire) == 300f && commanded.getDuration(activeFlood) == 180f)
+        resumed.watch.menu(banned.player)
+        verify(banned.player.dead() && banned.menu == null && survivor.player.dead())
+        survivor.offer(6, "战沉接管")
+        NewportCheck.tick(1) // Complete the frame started by refresh() before stepping whole seconds.
+        println("PASS live script reload retains the online helm, reload, status, clock, sunk menu and penalties")
+
+        for (available in 6 downTo 1) {
+            resumed.watch.choose(survivor.player, survivor.offer(available, "战沉接管"), 0)
+            verify(survivor.player.unit().isValid && survivor.player.unit().flag == seat)
+            verify(fleet().size == available + 1 && seats() == joined)
             survivor.menu = null
             survivor.player.unit().kill()
-            restored.step()
+            resumed.step()
             verify(survivor.player.dead() && fleet().size == available)
-            if (available > 0) {
-                restored.watch.choose(survivor.player, survivor.offer(available), 0)
-                verify(survivor.player.unit().isValid && survivor.player.unit().flag == seat)
-                verify(fleet().size == available)
-            }
         }
-        restored.watch.menu(survivor.player)
-        verify(survivor.menu == null && survivor.player.dead() && fleet().isEmpty())
+        val spectator = Captain("no-reserves")
+        resumed.step()
+        for (c in listOf(survivor, spectator)) {
+            resumed.watch.menu(c.player)
+            verify(c.menu == null && c.player.dead() && seats() == joined)
+        }
+        verify(fleet().single() === newcomer.player.unit())
         verify(Groups.unit.any { it.isValid && it.team === blue && it.flag == 701.0 && !it.isPlayer })
-        println("PASS all six reserves exhausted without extra spawns or taking Romeo")
-        restored.close()
+        println("PASS no reserves left, sunk and new arrivals spectate without taking a player ship or Romeo")
+        resumed.close()
         exitProcess(0)
     }
 }

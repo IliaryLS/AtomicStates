@@ -74,7 +74,22 @@ class NewportWatch(
         return UUID.nameUUIDFromBytes(("$salt/$id").toByteArray()).toString()
     }
 
-    private fun restoreSeat(id: String) {
+    private fun registerSeat(id: String, seat: Int) {
+        seats[id] = seat
+        Vars.state.rules.tags.put("newport-seat-$seat", token(id))
+    }
+
+    // A captain gets a seat only after winning a claim. Saved seats include absent
+    // and disqualified captains who may not yet have joined this server session.
+    private fun claimSeat(id: String): Boolean {
+        if (id in seats) return true
+        val tags = Vars.state.rules.tags
+        val free = (1..berths.size).firstOrNull { tags.get("newport-seat-$it") == null } ?: return false
+        registerSeat(id, free)
+        return true
+    }
+
+    private fun restoreSeat(id: String, p: Player) {
         val key = token(id)
         for (seat in 1..berths.size) {
             val saved = Vars.state.rules.tags.get("newport-seat-$seat") ?: continue
@@ -84,8 +99,12 @@ class NewportWatch(
             }
             if (saved != key) continue
             seats[id] = seat
-            choices[id] = "momentum"
-            returning.remove(seat)?.takeIf { it.isValid }?.let { ships[id] = it }
+            // An in-place script reload can leave the player at the helm. A save load
+            // instead restores the hull in the returning fleet.
+            val current = p.unit()?.takeIf {
+                it.isValid && it.team === blue && it.controller() === p && it.flag == FLEET_FLAG + seat
+            }
+            (current ?: returning.remove(seat))?.takeIf { it.isValid }?.let { ships[id] = it }
             return
         }
     }
@@ -98,14 +117,16 @@ class NewportWatch(
     private fun board(id: String, p: Player, u: Ship) {
         ships[id] = u
         u.flag = FLEET_FLAG + seats.getValue(id)
-        u.controlWeapons(false,false)
-        u.snapInterpolation()
+        if (p.unit() !== u) {
+            u.controlWeapons(false,false)
+            u.snapInterpolation()
+        }
         assign(p,blue,u)
         motion[id] = StraitMotion(u,Vars.state.tick)
     }
 
     private fun label(hull: String) = names[StraitRound.hulls.indexOf(hull)]
-    private fun eligible(id: String) = id in choices && id !in penalized && id !in ships
+    private fun eligible(id: String) = (launched || id in choices) && id !in penalized && id !in ships
 
     fun menu(p: Player) {
         val id = p.uuid()
@@ -120,14 +141,18 @@ class NewportWatch(
             return
         }
         val options = reserve.values.filter { it.isValid && !it.isPlayer && it.team === blue }
-        if (options.isEmpty()) return
+        if (options.isEmpty()) {
+            offers.remove(id)
+            return
+        }
         offers[id] = Offer(number,options.map { it.id })
         val buttons = options.map { u ->
             val health = (u.healthf() * 100).toInt().coerceIn(1,100)
             label(u.type.name.removePrefix("dp-")) + "  " + health + "%  (" + u.tileX() + "," + u.tileY() + ")"
         }
-        Call.menu(p.con,number,"接管友军 · 选择现役舰",
-            "接管后保留舰船的当前位置、血量、装填和异常状态。关闭后点地图可重选。",
+        val title = if (id in seats) "战沉接管" else "中途加入"
+        Call.menu(p.con,number,"$title · 选择 AI 补位舰",
+            "接管后保留舰船的当前位置、血量、装填和异常状态。关闭后点地图可重选。\n" + warning,
             buttons.chunked(2).map { it.toTypedArray() }.toTypedArray())
     }
 
@@ -146,8 +171,12 @@ class NewportWatch(
         val unitId = offer.vessels.getOrNull(option) ?: return
         val u = reserve[unitId]
         if (u == null || !u.isValid || u.isPlayer || u.team !== blue || u.id != unitId) {
-            p.sendMessage("[lightgray]该舰已战沉或被接管，请重新选择。")
+            p.sendMessage("[lightgray]该舰已战沉或被接管，已刷新可选舰船。")
             menu(p)
+            return
+        }
+        if (!claimSeat(id)) {
+            p.sendMessage("[lightgray]本局席位已满，保留友军视野观战。")
             return
         }
         reserve.remove(unitId)
@@ -159,21 +188,20 @@ class NewportWatch(
     private fun join(id: String, p: Player, now: Double) {
         sessions[id] = p
         away.remove(id)
-        if (id !in choices && id !in penalized) {
-            if (!launched && choices.size < berths.size) choices[id] = "momentum"
-            else if (restored) restoreSeat(id)
-        }
+        if (!launched && choices.size < berths.size) choices.putIfAbsent(id,"momentum")
+        if (restored && id !in seats && id !in penalized) restoreSeat(id,p)
         val current = ships[id]?.takeIf { it.isValid }
         if (current != null) board(id,p,current)
         else assign(p,blue,null)
         when {
             id in penalized -> p.sendMessage("[scarlet]违规强制观战，本局不能接管友舰。")
             !launched && id !in choices -> p.sendMessage("[lightgray]编队已满，准备期有空位时会自动递补。")
-            id !in choices -> p.sendMessage("[lightgray]本局编队已锁定，保留友军视野观战。")
             !launched -> {
                 if (deadline.isNaN()) deadline = now + StraitRound.PREP * 60.0
                 menu(p)
             }
+            current == null && reserve.isEmpty() ->
+                p.sendMessage("[lightgray]已无可接管的 AI 补位舰，保留友军视野观战。")
             current == null -> menu(p)
         }
     }
@@ -203,10 +231,7 @@ class NewportWatch(
         launched = true
         val state = Vars.state
         state.rules.tags.put("newport-roster", UUID.randomUUID().toString())
-        for ((i,id) in choices.keys.withIndex()) {
-            seats[id] = i + 1
-            state.rules.tags.put("newport-seat-" + (i + 1),token(id))
-        }
+        for ((i,id) in choices.keys.withIndex()) registerSeat(id,i + 1)
         val available = berths.toMutableList()
         val plan = linkedMapOf<Berth, String>()
         // Match typical roles first, then use spare berths for duplicate or off-roster picks.
@@ -275,12 +300,11 @@ class NewportWatch(
             val text = when {
                 id in penalized -> "[scarlet]违规脱控 · 本局强制观战[]"
                 !launched && id !in choices -> "[lightgray]纽波特 · 等待空位[]"
-                id !in choices -> "[lightgray]纽波特 · 友军视野观战[]"
                 !launched -> "[accent]纽波特[]  " + ceil((deadline-now)/60).toInt() + " 秒后出航  " +
                     choices.size + " 名舰长 · AI 补齐 10 艘\n" + label(choices.getValue(id)) + "  点地图改选"
                 id in ships -> "[accent]纽波特[]  友舰 " + (ships.size+reserve.size+returning.size) + " / 10  ·  AI " +
                     reserve.size + vision.indicator(ships.getValue(id),now)
-                reserve.isNotEmpty() -> "[lightgray]战沉 · 点地图接管 AI 补位舰[]"
+                reserve.isNotEmpty() -> "[accent]点地图接管 AI 补位舰[]  剩余 " + reserve.size + " 艘"
                 else -> "[lightgray]已无补位舰 · 观战中[]"
             }
             Call.infoPopup(p.con,text,1.25f,Align.top,100,0,0,0)
