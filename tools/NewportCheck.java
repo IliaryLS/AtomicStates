@@ -39,18 +39,22 @@ public class NewportCheck implements ApplicationListener {
     static Fi source;
 
     public static void main(String[] args) {
-        check(args.length == 1, "NewportCheck MAP.msav");
+        launch(args, new NewportCheck());
+    }
+
+    static void launch(String[] args, NewportCheck test) {
+        check(args.length == 1, test.getClass().getSimpleName() + " MAP.msav");
         source = new Fi(args[0]);
         check(source.exists() && source.extension().equals("msav"), "missing map " + source);
         headless = true;
         loadLocales = false;
         platform = new Platform() {};
         net = new Net(null);
-        new SteppedApp();
+        new SteppedApp(test);
     }
 
     static class SteppedApp extends HeadlessApplication {
-        SteppedApp() { super(new NewportCheck(), e -> { e.printStackTrace(); System.exit(1); }); }
+        SteppedApp(NewportCheck test) { super(test, e -> { e.printStackTrace(); System.exit(1); }); }
         void posted() { runnables.run(); }
     }
 
@@ -70,7 +74,22 @@ public class NewportCheck implements ApplicationListener {
         return u.team == team && !u.type.flying && !u.type.name.endsWith("-sinking") && !u.type.name.equals("dp-frontier-wreck");
     }
 
-    static void checkShipyard() {
+    void checkProfile(mindustry.maps.Map map) {
+        check(state.rules.waves && state.rules.waveTimer && state.rules.canGameOver, "survival rules broken");
+    }
+
+    void prepareFleet() {
+        checkClock(1);
+    }
+
+    List<Unit> spawnBystanders() {
+        return List.of(
+            content.unit("dp-frontier-equinox").spawn(red, 40 * tilesize, 388 * tilesize),
+            content.unit("dp-frontier-saiun").spawn(red, 40 * tilesize, 400 * tilesize));
+    }
+
+    // Tests in this hook use a disposable branch of the initial save.
+    void checkBase() {
         var yard = (UnitFactory.UnitFactoryBuild)world.build(375, 82);
         check(yard.block == Blocks.navalFactory && yard.currentPlan == 0, "Missing configured naval factory");
         var plan = ((UnitFactory)yard.block).plans.get(yard.currentPlan);
@@ -166,7 +185,7 @@ public class NewportCheck implements ApplicationListener {
             for (var a : state.data.getContent()) check(!a.errored && a.content != null && !a.content.hasErrored(), a.path);
             for (var p : state.data.getPatches()) check(!p.error && p.warnings.isEmpty(), p.path);
             check(content.unit("dp-apex").range == 256 * tilesize, "expected WOWS duel profile");
-            check(state.rules.waves && state.rules.waveTimer && state.rules.canGameOver, "survival rules broken");
+            checkProfile(map);
             var enemyRule = state.rules.teams.get(red);
             check(Math.abs(enemyRule.unitHealthMultiplier - 0.75f) < .001f
                 && Math.abs(enemyRule.unitDamageMultiplier - 0.5f) < .001f,
@@ -205,9 +224,9 @@ public class NewportCheck implements ApplicationListener {
             logic.play();
             Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
             tick(30);
-            checkClock(1);
+            prepareFleet();
 
-            // Verify WorldProcessor injected all 3 DP station-radars, all 6 DP Wasteland turrets, and 10 starter ships
+            // Both maps use processors for outposts and forts. The server map gets its fleet from the script.
             var dpRadar = content.block("dp-station-radar");
             var dpWasteland = content.block("dp-wasteland");
             check(dpRadar != null && dpWasteland != null, "missing DP block definitions");
@@ -231,13 +250,13 @@ public class NewportCheck implements ApplicationListener {
             // Verify save/load does NOT duplicate injected ships
             var initSave = dir.child("init-save.msav");
             SaveIO.write(initSave);
-            checkShipyard();
+            checkBase();
             SaveIO.load(initSave);
             state.set(GameState.State.playing);
             tick(20);
             check(Groups.unit.count(u -> isCombat(u, blue)) == 10,
                 "Save/load duplicated starter fleet: " + Groups.unit.count(u -> isCombat(u, blue)));
-            System.out.println("PASS WP injected 3 powered dp-station-radar, 6 armed dp-wasteland, and 1CV/2BB/3CA/4DD (no save duplication)");
+            System.out.println("PASS WP injected 3 powered dp-station-radar and 6 armed dp-wasteland; 10 ships after reload");
             checkCountdown(dir.child("countdown.msav"));
 
             var m611 = state.markers.get(611);
@@ -325,9 +344,8 @@ public class NewportCheck implements ApplicationListener {
                     state.set(GameState.State.playing);
                     tick(20);
                     check(memVal(0) == 10 && memVal(2) == 1, "Save/load lost Wave 10 state");
-                    // Leave both aircraft alive, and keep one ordinary ship after the boss dies.
-                    var fighter = content.unit("dp-frontier-equinox").spawn(red, 40 * tilesize, 388 * tilesize);
-                    var bomber = content.unit("dp-frontier-saiun").spawn(red, 40 * tilesize, 400 * tilesize);
+                    // Noncombatants must not count toward victory or mask the last destroyer.
+                    var bystanders = spawnBystanders();
                     var lastShip = Groups.unit.find(u -> u.team == red && u.type.name.equals("dp-flux"));
                     check(lastShip != null, "Missing wave 10 destroyer after reload");
                     for (var u : Groups.unit.copy()) {
@@ -339,12 +357,13 @@ public class NewportCheck implements ApplicationListener {
                     check(state.rules.mission.contains("敌舰 1\n"), "Wrong remaining ship count: " + state.rules.mission);
                     lastShip.kill();
                     tick(45);
-                    check(fighter.isValid() && bomber.isValid(), "Remaining aircraft did not survive to the verdict");
+                    for (var unit : bystanders) check(unit.isValid(), "Bystander did not survive to verdict: " + unit);
                     check(memVal(6) == 1 && !state.rules.waves && state.rules.mission.contains("5 / 5"),
                         "Missing five-star result after clearing Wave 10: " + state.rules.mission);
                     check(!state.rules.mission.contains("下一波"), "Victory still shows a countdown");
                     check(state.gameOver && winners.equals(List.of(blue)), "Expected a single sharded victory, got " + winners);
-                    System.out.println("PASS Wave 10 save/load, boss kill, two surviving aircraft, five stars and native sharded win");
+                    System.out.printf("PASS Wave 10 reload, boss kill, %d surviving noncombatants, five stars and native sharded win%n",
+                        bystanders.size());
 
                     // A simultaneous last kill and core loss must still lose the operation.
                     SaveIO.load(save);

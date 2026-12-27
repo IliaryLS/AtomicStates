@@ -60,7 +60,7 @@
 
 三汐海峡开局后，联机服务器列表的模式名和 `/mapinfo` 的玩法标题显示为 `WOWS`。Wayzer 的 `/maps` 仍按 `pvp` 分类，输入 `/maps 三汐海峡` 即可找图。
 
-使用 Mindustry 160.9 与 ScriptAgent4MindustryExt 3.4.0 的 `mapScript` 模块。本图需要地图和五份脚本一起安装。先放四份 `.kt` 配套文件，再加载 `430185.kts`，最后更换地图。旧海峡图未开启战争迷雾，完整体验需要新版地图并新开一局。普通客户端读取地图内嵌的远海数据，不需要安装 Kotlin 脚本。
+使用 Mindustry 160.9 与 ScriptAgent4MindustryExt 3.4.0 的 `mapScript` 模块。三汐海峡和[纽波特 WOWS 行动](newport.md#服务器版-wows-行动)共用七份脚本。两张图可以单独安装。先放齐六份 `.kt` 配套文件，再加载 `430185.kts`，最后更换地图。旧海峡图未开启战争迷雾，完整体验需要新版地图并新开一局。普通客户端读取地图内嵌的远海数据，不需要安装 Kotlin 脚本。
 
 | 仓库文件 | 服务器根目录内的位置 |
 | --- | --- |
@@ -70,6 +70,8 @@
 | [430185.salvo.kt](../../scripts/mapScript/430185.salvo.kt) | `config/scripts/mapScript/430185.salvo.kt` |
 | [430185.vision.kt](../../scripts/mapScript/430185.vision.kt) | `config/scripts/mapScript/430185.vision.kt` |
 | [430185.motion.kt](../../scripts/mapScript/430185.motion.kt) | `config/scripts/mapScript/430185.motion.kt` |
+| [430185.newport.kt](../../scripts/mapScript/430185.newport.kt) | `config/scripts/mapScript/430185.newport.kt` |
+| [430185.escort.kt](../../scripts/mapScript/430185.escort.kt) | `config/scripts/mapScript/430185.escort.kt` |
 
 保留 `P-` 前缀，当前服务器按文件名首字母识别 PvP。开局由 `@mapScript=430185` 选择服务器预装的脚本，脚本另检验 `tide-mode=strait-v1`。仅导入地图时可在编辑器查看地形，但没有选舰、真实主炮和计分。切换到其他地图时该模式停用。应从新对局开始，脚本内的席位和比赛积分不跨服务器重启或读档保留。
 
@@ -98,6 +100,6 @@ java -cp $cp TideSyncCheck shots.bin 12 2
 
 移动中潮极向 200 格外侧舷齐射。两次回放中九发本地随机值均与服务端不同，相同步长下九发真实炮弹落点与步数逐一相同。两组不同步长的最大落点差为 0.330 和 0.733 格。测试截获发送队列后按原版格式写包，在另一个进程读包并调用原版客户端处理函数。未通过公网传输。
 
-另将四份 `430185.*.kt` 编译到同一测试类路径，连同 `GlintGameplay.java` 编译 `tools/TideMotionCheck.kt` 和 `tools/TideVisionCheck.java`。在专用 `assets/` 的父目录运行 `java -cp $cp TideMotionCheckKt`，再从空的工作目录运行 `java -cp $cp TideVisionCheck <海峡地图绝对路径>`。前者测试正常航速、瞬移和瞬转、延迟与纠偏，后者回读地图，检查主炮暴露、共享点亮、山体、流云和旧位标记。
+另将六份 `430185.*.kt` 编译到同一测试类路径，连同 `GlintGameplay.java` 编译 `tools/TideMotionCheck.kt` 和 `tools/TideVisionCheck.java`。在专用 `assets/` 的父目录运行 `java -cp $cp TideMotionCheckKt`，再从空的工作目录运行 `java -cp $cp TideVisionCheck <海峡地图绝对路径>`。前者测试正常航速、瞬移和瞬转、延迟与纠偏，后者回读地图，检查主炮暴露、共享点亮、山体、流云和旧位标记。
 
 两名模拟玩家的无头测试覆盖选舰、出航、占点、重连、违规脱控、判胜和脚本清理。仍需在完整的服务器插件环境检查实际菜单、地图轮换、客户端插值、编队贴近时的视野、真实延迟下的移动校验及多舰齐射时的带宽。

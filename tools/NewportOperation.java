@@ -2,6 +2,7 @@ import arc.Core;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
+import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.struct.StringMap;
 import arc.util.ScreenUtils;
@@ -11,6 +12,8 @@ import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.content.UnitTypes;
 import mindustry.core.GameState;
+import mindustry.entities.bullet.ArtilleryBulletType;
+import mindustry.entities.bullet.EmptyBulletType;
 import mindustry.game.Gamemode;
 import mindustry.game.Rules;
 import mindustry.game.Team;
@@ -22,9 +25,15 @@ import mindustry.logic.LAssembler;
 import mindustry.maps.Map;
 import mindustry.type.Item;
 import mindustry.world.Block;
+import mindustry.world.Build;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
+import mindustry.world.blocks.storage.CoreBlock;
 import mindustry.world.blocks.units.UnitFactory.UnitFactoryBuild;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 import static java.lang.Math.*;
 import static mindustry.Vars.*;
@@ -35,9 +44,21 @@ import static mindustry.Vars.*;
  *
  * Usage:
  *   java -cp "$qa;$client" NewportOperation REPO_ROOT OUT.msav QA_DIR DUEL_ASSETS
+ *   java -cp "$qa;$client" NewportOperation REPO_ROOT OUT.msav QA_DIR STRAIT_ASSETS --wows
  */
 public class NewportOperation extends PlantagoRender {
     static Fi repo, output, shots;
+    static boolean wows;
+    static final String operationName = "保卫纽波特海军基地 · WOWS 行动";
+    static final String operationIntro =
+        "[accent]须由服务器加载配套行动脚本，选择生存模式。[]开战前点地图选舰，每人一舰。\n" +
+        "玩家从五种舰中任选，友军 AI 补足 10 艘。战沉可接管存活的 AI 补位舰，违规瞬转或瞬移仍强制观战。\n" +
+        "守住纽波特海军基地，抵御北、西、南三路共十波进攻。雷达站提供共享视野，港内绿色修理区可回血、灭火和止水。\n" +
+        "五星目标：保住三座雷达站和两座补给栈，第 8 波前守住主防线，击沉「军舰」并护卫「罗密欧」。";
+    static final int[][] berths = {
+        {356,74},{346,98},{336,78},{334,118},{324,96},
+        {318,72},{322,134},{312,116},{308,96},{306,74}
+    };
     int frame, warmup;
 
     record View(String file, float x, float y, float zoom) {}
@@ -48,13 +69,38 @@ public class NewportOperation extends PlantagoRender {
     };
 
     public static void main(String[] args) {
-        if (args.length < 4)
-            throw new IllegalArgumentException("NewportOperation REPO OUT.msav QA_DIR DUEL_ASSETS");
+        wows = args.length == 5 && args[4].equals("--wows");
+        if (args.length != 4 && !wows)
+            throw new IllegalArgumentException("NewportOperation REPO OUT.msav QA_DIR ASSETS [--wows]");
         repo = new Fi(args[0]);
         output = new Fi(args[1]);
         shots = new Fi(args[2]);
         source = new Fi(args[3]);
         shots.mkdirs();
+        if (wows) {
+            Path assets = source.file().toPath().toAbsolutePath().normalize();
+            if (!Files.isRegularFile(assets.resolve("content/units/strait-vision.json")))
+                throw new IllegalArgumentException("--wows requires tide_duel.py --strait assets");
+            Path local = shots.file().toPath().toAbsolutePath().normalize().resolve("operation-assets-"+System.nanoTime());
+            if (local.startsWith(assets)) throw new IllegalArgumentException("QA folder must be outside assets");
+            source.copyTo(new Fi(local.toFile()));
+            source = new Fi(local.resolve(assets.getFileName()).toFile());
+            // Keep the source unit files and their sprite cache keys intact. Only scripted
+            // handovers may assign a ship, including after the player's previous ship sinks.
+            source.child("patches/patch-newport-wows-core.json").writeString("""
+                {
+                  "name":"纽波特行动 · 禁用核心机重生和自动接管",
+                  "block":{"core-nucleus":{"allowSpawn":false,"fogRadius":1}},
+                  "unit":{
+                    "dp-wake":{"playerControllable":false},
+                    "dp-flux":{"playerControllable":false},
+                    "dp-momentum":{"playerControllable":false},
+                    "dp-apex":{"playerControllable":false},
+                    "dp-frontier":{"playerControllable":false}
+                  }
+                }
+                """,false,"UTF-8");
+        }
         System.setProperty("mindustry.data.dir", shots.child("client").absolutePath());
         var cfg = new SdlConfig();
         cfg.initialVisible = false;
@@ -83,6 +129,42 @@ public class NewportOperation extends PlantagoRender {
     static void linkPower(Building a, Building b) {
         if (a == null || b == null || a.power == null || b.power == null) return;
         a.configure(b.pos());
+    }
+
+    // Keep the original wave controller as the sole source of mission logic.
+    // Reject changed anchors rather than silently restoring the starter fleet.
+    static String replaceOnce(String source, String key, String replacement) {
+        int at = source.indexOf(key);
+        if (at < 0 || at != source.lastIndexOf(key))
+            throw new IllegalArgumentException("Newport controller anchor changed: " + key);
+        return source.substring(0,at) + replacement + source.substring(at + key.length());
+    }
+
+    static String operationController(String raw) {
+        var code = new StringBuilder();
+        int ships = 0, prompts = 0;
+        for (var line : raw.lines().toList()) {
+            String command = line.strip();
+            if (command.endsWith(" @sharded uInit")) {
+                if (ships >= berths.length) throw new IllegalArgumentException("Unexpected extra starter");
+                int[] point = berths[ships++];
+                if (!command.matches("spawn @dp-(frontier|apex|momentum|flux) " +
+                        point[0]+" "+point[1]+" 135 @sharded uInit"))
+                    throw new IllegalArgumentException("Unexpected starter: " + command);
+                continue;
+            }
+            if (command.startsWith("print ") && command.contains("Ctrl+左键")) {
+                prompts++;
+                line = "print \"[accent]点地图选舰，AI 补足十艘。[]战沉后可接管存活的 AI 补位舰。\"";
+            }
+            code.append(line).append('\n');
+        }
+        if (ships != 10 || prompts != 1 || code.indexOf("uInit") >= 0 || code.indexOf("Ctrl+") >= 0)
+            throw new IllegalArgumentException("Unexpected startup fleet or announcement");
+        String result = replaceOnce(code.toString(),"sensor et eu @type",
+            "sensor et eu @type\njump eNext equal et @dp-strait-vision");
+        return replaceOnce(result,"sensor ft fu @type",
+            "sensor ft fu @type\njump fNext equal ft @dp-strait-vision");
     }
 
     static void program(int x, int y, String raw, boolean linkCell) {
@@ -136,7 +218,8 @@ public class NewportOperation extends PlantagoRender {
     void buildSignage() {
         // Harbor & Repair Zone labels
         label(392, 68, 1.45f, "[#ffda86]纽波特海军基地");
-        label(392, 46, 0.95f, "[white]Ctrl+左键接管舰船 · 船坞可续建舰队");
+        label(392, 46, 0.95f, wows ? "[white]点地图选舰 · 战沉后可接管 AI 补位舰" :
+            "[white]Ctrl+左键接管舰船 · 船坞可续建舰队");
         label(344, 92, 1.05f, "[#7affb8]港内修理区");
         label(344, 86, 0.85f, "[lightgray]停泊回血 · 立即熄火止水");
 
@@ -304,6 +387,24 @@ public class NewportOperation extends PlantagoRender {
         r.infiniteResources = false;
         r.dropZoneRadius = 24 * tilesize;
         r.fire = false;
+        if (wows) {
+            r.tags.put("@mapScript","430185");
+            r.tags.put("tide-mode","newport-v1");
+            r.waveTimer = r.waveSending = false;
+            r.initialWaveSpacing = r.waveSpacing;
+            r.dynamicColor = Color.clear.cpy();
+            r.possessionAllowed = r.coreBuildAndConfig = r.schematicsAllowed = false;
+            r.logicUnitBuild = r.logicUnitDeconstruct = r.allowEditWorldProcessors = false;
+            r.blockWhitelist = r.hideBannedBlocks = true;
+            r.bannedBlocks.clear();
+            r.allowEnvironmentDeconstruct = false;
+            r.buildSpeedMultiplier = r.deconstructRefundMultiplier = 0;
+            for (var team : List.of(Team.sharded,Team.crux)) {
+                var t = r.teams.get(team);
+                t.aiCoreSpawn = t.buildAi = t.rtsAi = false;
+                t.buildSpeedMultiplier = 0;
+            }
+        }
         // Tune enemy durability (0.75x HP) and firepower (0.5x damage) for Operations pacing
         var enemyRule = r.teams.get(Team.crux);
         enemyRule.unitHealthMultiplier = 0.75f;
@@ -360,9 +461,11 @@ public class NewportOperation extends PlantagoRender {
         linkPower(baseNode, baseBat);
 
         // Its west output at x=373 must touch the slipway or the completed ship stays in the factory.
-        var yard = (UnitFactoryBuild)place(Blocks.navalFactory, 375, 82, 2);
-        yard.configure(0); // Risso
-        linkPower(baseNode, yard);
+        if (!wows) {
+            var yard = (UnitFactoryBuild)place(Blocks.navalFactory, 375, 82, 2);
+            yard.configure(0); // Risso
+            linkPower(baseNode, yard);
+        }
         // Inner base Wasteland coastal mortar fort at (384, 98) (injected via WP)
         buildWastelandFort(384, 98);
         var baseMend = place(Blocks.mendProjector, 386, 58, 0);
@@ -389,16 +492,21 @@ public class NewportOperation extends PlantagoRender {
         // World signage + perimeter lines + repair ring
         buildSignage();
         // Main Operation Controller World Processor (injects all DP blocks & starter fleet on start!)
-        program(430, 18, repo.child("scripts/newport-wp.mlog").readString("UTF-8"), true);
+        var controller = repo.child("scripts/newport-wp.mlog").readString("UTF-8");
+        program(430, 18, wows ? operationController(controller) : controller, true);
         // Dedicated per-tick Enemy Formation Speed Governor (uniform 3.2 tiles/s battleline)
-        program(434, 16, repo.child("scripts/newport-formation-wp.mlog").readString("UTF-8"), false);
+        var formation = repo.child("scripts/newport-formation-wp.mlog").readString("UTF-8");
+        if (wows) formation = replaceOnce(formation,"sensor et eu @type",
+            "sensor et eu @type\njump next equal et @dp-strait-vision");
+        program(434, 16, formation, false);
 
         // Zero static DP blocks or DP units in the saved .msav! (世处替换版)
 
         var tags = new StringMap();
-        tags.put("name", "[#8abcd1]原子物态[] · [#ffda86]保卫纽波特海军基地[] · 远海行动");
+        tags.put("name", wows ? "[#8abcd1]原子物态[] · [#ffda86]"+operationName+"[]" :
+            "[#8abcd1]原子物态[] · [#ffda86]保卫纽波特海军基地[] · 远海行动");
         tags.put("author", "IliaryLS");
-        tags.put("description",
+        tags.put("description", wows ? operationIntro :
             "《战舰世界》经典防守行动还原（世处替换零静态DP版）· 请选择[accent]生存模式[]游玩（内嵌远海对决舰队数值，开启[#69faff]战术战争迷雾[]）。\n" +
             "开局世处自动部署[accent]一航二战三巡四驱逐[]、3 座 120 格[#69faff]放射雷达站[]与 6 座[#a89f96]荒原[]海岸炮台；敌舰 0.75× 生命 / 0.5× 攻击、统一航速列队沿[salmon]北、西、南[]三线分 10 波合围（无潜艇）。\n" +
             "[accent]Ctrl+左键[] 接管或编队指挥舰船，驶入[#7affb8]绿色港内修理区[]自动回血并熄灭起火/进水。\n" +
@@ -426,10 +534,15 @@ public class NewportOperation extends PlantagoRender {
             throw new AssertionError("Invalid map or missing assets: " + state.data.getMissingAssets());
         for (var a : state.data.getContent()) if (a.errored) throw new AssertionError("Content error: " + a.name);
         logic.play();
-        var core = UnitTypes.alpha.spawn(Team.sharded, NewportTerrain.CORE_X * tilesize, NewportTerrain.CORE_Y * tilesize);
         player.team(Team.sharded);
-        player.unit(core);
-        player.set(core);
+        if (!wows) {
+            var core = UnitTypes.alpha.spawn(Team.sharded, NewportTerrain.CORE_X * tilesize, NewportTerrain.CORE_Y * tilesize);
+            player.unit(core);
+            player.set(core);
+        } else {
+            player.clearUnit();
+            player.set(Team.sharded.core());
+        }
         player.add();
         player.locale = "zh_CN";
         state.set(GameState.State.playing);
@@ -441,16 +554,92 @@ public class NewportOperation extends PlantagoRender {
         renderer.enableEffects = true;
     }
 
+    static void checkFleet(String phase) {
+        for (var patch : state.data.getPatches()) {
+            if (patch.error || !patch.warnings.isEmpty())
+                throw new AssertionError(phase+" patch error: "+patch.path+" "+patch.warnings);
+        }
+        int barrels = 0;
+        for (String hull : List.of("wake","flux","momentum","apex","frontier")) {
+            var type = content.unit("dp-"+hull);
+            if (type==null || !type.region.found() || !type.uiIcon.found() || !type.fullIcon.found())
+                throw new AssertionError(phase+" missing ship or sprite: "+hull);
+            if (type.playerControllable) throw new AssertionError(phase+" automatic takeover allowed: "+type);
+            if (type.buildSpeed>0) throw new AssertionError("Unexpected builder: "+type);
+            for (var weapon : type.weapons) {
+                if (weapon.bullet instanceof EmptyBulletType proxy && proxy.fragBullet instanceof ArtilleryBulletType)
+                    barrels++;
+            }
+        }
+        if (barrels!=20 || content.unit("dp-strait-vision")==null)
+            throw new AssertionError("Missing network artillery or sight source");
+        System.out.println(phase+" FLEET PASS 5 scripted hulls, 20 network guns");
+    }
+
+    // Exercise the loaded copy only. The saved map must have no units and an idle wave clock.
+    static void checkOperation() throws InterruptedException {
+        var r = state.rules;
+        if (!r.waves || r.waveTimer || r.waveSending || !r.canGameOver || r.pvp || !r.fog ||
+            r.staticFog || r.dynamicColor.a!=0 || r.possessionAllowed || r.buildSpeed(Team.sharded)!=0 ||
+            !r.isBanned(Blocks.copperWall) || r.logicUnitDeconstruct || r.allowEnvironmentDeconstruct ||
+            Build.validBreak(Team.sharded,NewportTerrain.CORE_X,NewportTerrain.CORE_Y) ||
+            !"430185".equals(r.tags.get("@mapScript")) || !"newport-v1".equals(r.tags.get("tide-mode")) ||
+            ((CoreBlock)Blocks.coreNucleus).allowSpawn || world.build(375,82)!=null)
+            throw new AssertionError("Invalid WOWS lobby or defenses");
+        checkFleet("PLAY");
+        // Allow the original radar discovery cycle to finish at normal simulation speed.
+        for (int t=0; t<6600; t++) logic.update();
+        if (!Groups.unit.isEmpty() || state.wave!=1 || state.gameOver || !r.mission.contains("等待开波"))
+            throw new AssertionError("Scriptless lobby launched a ship or a wave: "+r.mission);
+        for (var pos : NewportTerrain.RADARS) {
+            var radar = world.build(pos[0],pos[1]);
+            if (radar==null || radar.block!=content.block("dp-station-radar") ||
+                radar.power.status<.95f || radar.fogRadius()<119.9f)
+                throw new AssertionError("Radar offline at "+pos[0]+","+pos[1]+": "+radar);
+            // Pick a bearing away from the other two stations. Wait for the fog worker.
+            int x=pos[1]==294 ? pos[0] : pos[0]-120, y=pos[1]==294 ? pos[1]+120 : pos[1];
+            long timeout = Time.millis()+3000;
+            while (!fogControl.isVisibleTile(Team.sharded,x,y)) {
+                if (Time.millis()>timeout) throw new AssertionError("Unlit radar edge "+x+","+y);
+                fogControl.update();
+                Thread.sleep(5);
+            }
+            System.out.printf("RADAR PASS %d,%d power=%.2f range=%.2f visible=%d,%d%n",
+                pos[0],pos[1],radar.power.status,radar.fogRadius(),x,y);
+        }
+        // Players can choose any hull in any slot, including all ten carriers.
+        var largest = content.unit("dp-frontier");
+        int margin = (int)ceil(largest.hitSize/(2*tilesize));
+        for (var point : berths) {
+            int x=point[0], y=point[1];
+            var ship = largest.spawn(Team.sharded,x*tilesize,y*tilesize);
+            for (int dx=-margin; dx<=margin; dx++) for (int dy=-margin; dy<=margin; dy++) {
+                if (!world.tile(x+dx,y+dy).floor().isLiquid || !ship.canPass(x+dx,y+dy))
+                    throw new AssertionError("Blocked carrier berth "+x+","+y+" at "+(x+dx)+","+(y+dy));
+            }
+        }
+        var carrier = Groups.unit.find(u -> u.type==largest);
+        player.unit(carrier);
+        if (player.unit()!=carrier || !carrier.isPlayer()) throw new AssertionError("Scripted boarding failed");
+        player.clearUnit();
+        control.input.controlledType = largest;
+        control.input.checkUnit();
+        if (!player.dead() || Groups.unit.contains(u -> u.isPlayer())) throw new AssertionError("Automatic takeover");
+        System.out.println("WOWS PASS idle lobby, 10 carrier berths, scripted boarding only");
+    }
+
     @Override public void update() {
         if (!clientLoaded) { super.update(); return; }
         try {
             if (warmup == 0) begin();
             if (frame >= views.length * 8) {
+                if (wows) checkOperation();
                 logic.reset();
                 editor.beginEdit(MapIO.createMap(output, true));
                 if (world.width() != NewportTerrain.SIZE || world.tile(NewportTerrain.CORE_X, NewportTerrain.CORE_Y).block() != Blocks.coreNucleus
                     || !state.data.getMissingAssets().isEmpty())
                     throw new AssertionError("Editor reload failed");
+                if (wows) checkFleet("EDITOR");
                 System.out.println("EDITOR PASS units=" + Groups.unit.size() + " content=" + state.data.getContent().size);
                 System.exit(0);
             }

@@ -8,6 +8,7 @@ import mindustry.core.World
 import mindustry.game.MapObjectives.TextMarker
 import mindustry.game.Team
 import mindustry.gen.Call
+import mindustry.gen.Building
 import mindustry.gen.CreateMarkerCallPacket
 import mindustry.gen.Groups
 import mindustry.gen.Player
@@ -30,6 +31,8 @@ class StraitVision(private val sessions: Map<String, Player>) {
     private val fire = requireNotNull(Vars.content.statusEffect("dp-naval-fire"))
     private val aircraft = requireNotNull(Vars.content.unit("dp-frontier-saiun"))
     private val scouts = ArrayList<Ship>()
+    private val operation = Vars.state.rules.tags.get("tide-mode") == "newport-v1"
+    private val stations = ArrayList<Building>(3)
     private val contacts = mutableMapOf<Ship, Contact>()
     private var nextMarker = 4301850
     private var nextScan = 0.0
@@ -70,6 +73,12 @@ class StraitVision(private val sessions: Map<String, Player>) {
 
         fun detect(now: Double): String {
             burning = target.hasEffect(fire) || target.hasEffect(StatusEffects.burning)
+            if (enemy === Team.sharded) {
+                for (station in stations) {
+                    val radius = station.fogRadius() * Vars.tilesize
+                    if (radius > 0f && station.dst2(target) <= radius * radius) return "雷达"
+                }
+            }
             val range = sea(now) * Vars.tilesize.toFloat()
             val close = PROXIMITY * Vars.tilesize.toFloat()
             for (vessel in contacts.keys) {
@@ -151,10 +160,18 @@ class StraitVision(private val sessions: Map<String, Player>) {
     }
 
     fun track(ship: Ship) {
-        contacts[ship] = Contact(ship)
+        if (ship !in contacts) contacts[ship] = Contact(ship)
+    }
+
+    fun spotted(ship: Ship) = ship.isValid && !contacts[ship]?.cause.isNullOrEmpty()
+
+    private fun station(x: Int, y: Int) {
+        val b = Vars.world.build(x,y) ?: return
+        if (b.team === Team.sharded && b.block.name == "dp-station-radar" && b.isValid) stations.add(b)
     }
 
     fun fired(owner: Ship, now: Double) {
+        if (operation && owner.isValid && owner.type.name in profiles) track(owner)
         val c = contacts[owner] ?: return
         if (c.profile.guns > 0) c.bloomUntil = now + FLASH
     }
@@ -164,7 +181,18 @@ class StraitVision(private val sessions: Map<String, Player>) {
         if (scan) {
             nextScan = now + SCAN
             scouts.clear()
-            for (u in Groups.unit) if (u.type === aircraft && u.isValid) scouts.add(u)
+            if (operation) {
+                stations.clear()
+                station(276,294)
+                station(148,214)
+                station(192,92)
+            }
+            for (u in Groups.unit) {
+                if (!u.isValid) continue
+                if (u.type === aircraft) scouts.add(u)
+                else if (operation && u.type.name in profiles &&
+                    (u.team === Team.sharded || u.team === Team.crux)) track(u)
+            }
         }
         val it = contacts.values.iterator()
         while (it.hasNext()) {
@@ -175,7 +203,8 @@ class StraitVision(private val sessions: Map<String, Player>) {
                 continue
             }
             if (scan) c.scan(now)
-            if (c.cause.isNotEmpty()) c.illuminate()
+            // The wave team uses the contact list directly. It has no player or core to park an eye on.
+            if (c.cause.isNotEmpty() && (!operation || c.enemy === Team.sharded)) c.illuminate()
         }
     }
 
@@ -192,5 +221,6 @@ class StraitVision(private val sessions: Map<String, Player>) {
         for (c in contacts.values) c.close()
         contacts.clear()
         scouts.clear()
+        stations.clear()
     }
 }

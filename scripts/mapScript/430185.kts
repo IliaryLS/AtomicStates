@@ -19,7 +19,9 @@ import mindustry.net.Administration.ActionType
 
 val modeLabel = "WOWS"
 val fairPlay = "[scarlet]原地瞬转舰艏或瞬移属于作弊，检测到将强制脱控并转为观战，本局不可再上舰。[]"
-modeIntroduce(modeLabel, "点地图选舰，每人一艘。双方到齐后准备 30 秒。独占据点 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。\n主炮开火会暴露 12 秒。山脊遮挡海面视野，流云可越山侦察。\n" + fairPlay)
+modeIntroduce(modeLabel, "点地图选舰，准备 30 秒。主炮开火会暴露 12 秒。山脊遮挡海面视野，流云可越山侦察。\n" +
+    "三汐海峡 · 每人一舰，独占 20 秒占领，每 5 秒加 3 分。先到 600 分或歼灭对方获胜。\n" +
+    "纽波特行动 · AI 补满 10 艘，战沉可接管存活的 AI 补位舰，保护基地抵御十波进攻。\n" + fairPlay)
 
 val teams = listOf(Team.sharded, Team.crux)
 val observers = Team.get(255)
@@ -28,6 +30,7 @@ val colors = listOf("[#71ceff]", "[#ff8276]")
 var round = StraitRound()
 var salvo: StraitSalvo? = null
 var vision: StraitVision? = null
+var operation: NewportWatch? = null
 val motion = mutableMapOf<String, StraitMotion>()
 val ships = mutableMapOf<String, Ship>()
 val sessions = mutableMapOf<String, Player>()
@@ -155,7 +158,8 @@ fun hud() {
 
 onEnable {
     val rules = Vars.state.rules
-    running = rules.tags.get("tide-mode") == "strait-v1" && rules.pvp
+    val newport = rules.tags.get("tide-mode") == "newport-v1" && !rules.pvp && rules.fog && rules.waves
+    running = newport || (rules.tags.get("tide-mode") == "strait-v1" && rules.pvp)
     if (running) {
         round = StraitRound()
         lastSecond = -1L
@@ -165,15 +169,19 @@ onEnable {
         salvo = StraitSalvo(StraitRound.hulls).also { guns ->
             guns.onMainShot = { owner -> vision?.fired(owner, Vars.state.tick) }
         }
-        rules.canGameOver = false
+        if (newport) {
+            operation = NewportWatch(requireNotNull(vision), sessions, ships, motion, names, fairPlay, ::assign)
+        } else rules.canGameOver = false
         // Server discovery sends this label separately from the PvP enum.
         val previous = rules.modeName
-        rules.modeName = modeLabel
-        restoreModeName = { if (rules.modeName == modeLabel) rules.modeName = previous }
+        val activeLabel = if (newport) "WOWS 行动" else modeLabel
+        rules.modeName = activeLabel
+        restoreModeName = { if (rules.modeName == activeLabel) rules.modeName = previous }
     }
 }
 
 listen<EventType.MenuOptionChooseEvent> { e ->
+    operation?.let { it.choose(e.player,e.menuId,e.option); return@listen }
     val id = e.player.uuid()
     if (running && sessions[id] === e.player && pending[id] == e.menuId) {
         pending.remove(id)
@@ -184,6 +192,7 @@ listen<EventType.MenuOptionChooseEvent> { e ->
 }
 
 listen<EventType.TapEvent> { e ->
+    operation?.let { it.menu(e.player); return@listen }
     if (running && sessions[e.player.uuid()] === e.player) menuFor(e.player)
 }
 
@@ -193,14 +202,15 @@ listen<EventType.PlayerLeave> { e ->
         sessions.remove(id)
         motion.remove(id)
         pending.remove(id)
-        round.leave(id)
+        if (operation != null) operation?.leave(id) else round.leave(id)
         ships[id]?.takeIf { it.isValid }?.let { it.controller(NoAI()) }
     }
 }
 
 // Inspect only the registered captain's own hull. The stock handler still processes aim and firing.
 listenPacket2Server<ClientSnapshotCallPacket> { con, packet ->
-    if (!running || round.phase != StraitRound.Phase.BATTLE || con.kicked) return@listenPacket2Server true
+    if (!running || con.kicked || (operation?.launched != true && round.phase != StraitRound.Phase.BATTLE))
+        return@listenPacket2Server true
     val player = con.player ?: return@listenPacket2Server true
     val id = player.uuid()
     if (sessions[id] !== player || packet.snapshotID < con.lastReceivedClientSnapshot)
@@ -216,10 +226,10 @@ listenPacket2Server<ClientSnapshotCallPacket> { con, packet ->
         return@listenPacket2Server true
     }
     val reason = motion[id]?.filter(packet, Vars.state.tick) ?: return@listenPacket2Server true
-    if (round.disqualify(id)) {
+    if (operation?.disqualify(id) ?: round.disqualify(id)) {
         motion.remove(id)
         ships.remove(id)
-        assign(player, teams[round.seats.getValue(id).side], null)
+        assign(player, ship.team, null)
         ship.kill()
         player.sendMessage("[scarlet]检测到$reason，已强制脱控并转为观战。本局不可再上舰。[]")
     }
@@ -228,7 +238,13 @@ listenPacket2Server<ClientSnapshotCallPacket> { con, packet ->
 
 val locked = setOf(ActionType.control, ActionType.respawn, ActionType.command, ActionType.commandUnits,
     ActionType.commandBuilding, ActionType.placeBlock, ActionType.breakBlock, ActionType.buildSelect)
-registerActionFilter { !running || it.type !in locked }
+registerActionFilter {
+    when {
+        !running -> true
+        operation != null -> it.type == ActionType.pingLocation
+        else -> it.type !in locked
+    }
+}
 
 listen(EventType.Trigger.update) {
     val game = Vars.state
@@ -237,6 +253,7 @@ listen(EventType.Trigger.update) {
     for (guard in motion.values) guard.update(game.tick)
     salvo?.update()
     vision?.update(game.tick)
+    operation?.let { it.update(game.tick); return@listen }
     val sec = game.tick.toLong() / 60
     if (sec == lastSecond) return@listen
     lastSecond = sec
@@ -258,6 +275,8 @@ onDisable {
     restoreModeName?.invoke()
     restoreModeName = null
     salvo = null
+    operation?.close()
+    operation = null
     vision?.close()
     vision = null
     motion.clear()
