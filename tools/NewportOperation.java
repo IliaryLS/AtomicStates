@@ -564,7 +564,7 @@ public class NewportOperation extends PlantagoRender {
             if (patch.error || !patch.warnings.isEmpty())
                 throw new AssertionError(phase+" patch error: "+patch.path+" "+patch.warnings);
         }
-        int barrels = 0;
+        int barrels = 0, tubes = 0;
         for (String hull : List.of("wake","flux","momentum","apex","frontier")) {
             var type = content.unit("dp-"+hull);
             if (type==null || !type.region.found() || !type.uiIcon.found() || !type.fullIcon.found())
@@ -572,6 +572,14 @@ public class NewportOperation extends PlantagoRender {
             if (type.playerControllable) throw new AssertionError(phase+" automatic takeover allowed: "+type);
             if (type.buildSpeed>0) throw new AssertionError("Unexpected builder: "+type);
             for (var weapon : type.weapons) {
+                if (weapon.bullet.underwater) {
+                    var tube = weapon.bullet;
+                    if (!(tube instanceof EmptyBulletType) || tube.collides || !tube.collidesGround ||
+                        tube.fragBullet == null || !tube.fragBullet.underwater || !tube.fragBullet.collides ||
+                        tube.lightningType == null || !tube.lightningType.underwater || tube.lightningType.collides)
+                        throw new AssertionError(phase+" missing network torpedo on "+hull);
+                    tubes++;
+                }
                 if (weapon.bullet instanceof EmptyBulletType proxy && proxy.fragBullet instanceof ArtilleryBulletType) {
                     if (!(proxy.lightningType instanceof ArtilleryBulletType flight) || flight.despawnHit ||
                         !flight.hittable || !(flight.fragBullet instanceof EmptyBulletType) || flight.fragBullets != 0)
@@ -580,9 +588,9 @@ public class NewportOperation extends PlantagoRender {
                 }
             }
         }
-        if (barrels!=20 || content.unit("dp-strait-vision")==null)
-            throw new AssertionError("Missing network artillery or sight source");
-        System.out.println(phase+" FLEET PASS 5 scripted hulls, 20 network guns");
+        if (barrels!=20 || tubes!=2 || content.unit("dp-strait-vision")==null)
+            throw new AssertionError("Missing network weapons or sight source");
+        System.out.println(phase+" FLEET PASS 5 scripted hulls, 20 network guns, 2 triple tubes");
     }
 
     // Exercise the loaded copy only. The saved map must have no units and an idle wave clock.

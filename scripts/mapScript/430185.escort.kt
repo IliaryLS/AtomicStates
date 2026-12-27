@@ -81,7 +81,7 @@ class NewportEscort(private val vision: StraitVision) {
         // Only torpedoes affect the helm. Leave incoming shells to the ship's CIWS.
         if (now >= nextWatch) {
             nextWatch = now + 6
-            for (b in Groups.bullet) if (b.type.underwater) torpedoes.add(b)
+            for (b in Groups.bullet) if (b.type.underwater && b.type.collides) torpedoes.add(b)
             if (torpedoes.isNotEmpty()) for (ai in pilots.values) if (ai is Captain) ai.watchTorpedoes()
             torpedoes.clear()
         }

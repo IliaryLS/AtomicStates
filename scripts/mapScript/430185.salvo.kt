@@ -3,6 +3,7 @@ package mapScript
 import mindustry.Vars
 import mindustry.ctype.ContentType
 import mindustry.entities.bullet.ArtilleryBulletType
+import mindustry.entities.bullet.BasicBulletType
 import mindustry.entities.bullet.BulletType
 import mindustry.entities.bullet.EmptyBulletType
 import mindustry.gen.Bullet
@@ -11,7 +12,7 @@ import mindustry.gen.Groups
 import mindustry.gen.Player
 import mindustry.gen.Unit as Ship
 
-/** Only built for --strait. Other maps retain normal offline artillery. */
+/** Only built for --strait. Other maps retain their stock weapon simulation. */
 class StraitSalvo(hulls: List<String>) {
     var onMainShot: ((Ship) -> Unit)? = null
     private val proxies = mutableSetOf<BulletType>()
@@ -24,7 +25,12 @@ class StraitSalvo(hulls: List<String>) {
             for (weapon in Vars.content.unit("dp-" + id).weapons) {
                 val proxy = weapon.bullet
                 val real = proxy.fragBullet
-                if (proxy !is EmptyBulletType || real !is ArtilleryBulletType) continue
+                if (proxy !is EmptyBulletType || real == null) continue
+                if (proxy.underwater) {
+                    registerTube(proxy, real)
+                    continue
+                }
+                if (real !is ArtilleryBulletType) continue
                 require(!proxy.hittable && !proxy.collides && proxy.fragBullets == 0 &&
                     !proxy.fragOnDespawn && !proxy.fragOnHit && proxy.damage == 0f)
                 require(!real.keepVelocity && real.velocityScaleRandMin == 1f && real.velocityScaleRandMax == 1f &&
@@ -50,7 +56,27 @@ class StraitSalvo(hulls: List<String>) {
                 proxies.add(proxy)
             }
         }
-        require(proxies.size == 20) { "Expected 1 + 2 + 8 + 9 networked guns. Rebuild with --strait." }
+        require(proxies.count { !it.underwater } == 20) { "Expected 1 + 2 + 8 + 9 networked guns." }
+        // Maps made before torpedo replication have ordinary BasicBulletType mounts.
+        require(proxies.size == 20 || proxies.size == 22) { "Incomplete torpedo mounts" }
+    }
+
+    private fun registerTube(proxy: BulletType, real: BulletType) {
+        val flight = proxy.lightningType
+        require(proxy.collidesGround && !proxy.collides && !proxy.hittable && proxy.damage == 0f &&
+            proxy.fragBullets == 0 && !proxy.fragOnHit && !proxy.fragOnDespawn && proxy.lightning == 0)
+        require(real is BasicBulletType && real.underwater && real.collides && real.hittable &&
+            real.speed == proxy.speed && real.lifetime == proxy.lifetime && !real.keepVelocity)
+        require(flight is BasicBulletType && flight.underwater && flight.speed == real.speed &&
+            flight.lifetime == real.lifetime && flight.fragBullets == 0 && flight.lightning == 0 &&
+            !flight.despawnHit && !flight.keepVelocity)
+        require(flight.fragBullet is EmptyBulletType && flight.lightningType is EmptyBulletType)
+        for (kind in listOf(flight, flight.fragBullet, flight.lightningType)) {
+            require(!kind.collides && !kind.hittable && !kind.absorbable && kind.damage == 0f &&
+                kind.splashDamageRadius <= 0f && Vars.content.getByID<BulletType>(ContentType.bullet, kind.id.toInt()) === kind)
+        }
+        proxies.add(proxy)
+        flights[real] = flight
     }
 
     // Broadcasts through Net.send also reach clients still loading the world.
@@ -71,6 +97,11 @@ class StraitSalvo(hulls: List<String>) {
         for (shell in Groups.bullet) {
             val flight = flights[shell.type] ?: continue
             if (!shell.isAdded || shell.absorbed || shell.time >= shell.lifetime) continue
+            if (shell.type.underwater) {
+                // The next regular segment already reaches this connection.
+                if (shell.fdata > shell.time) con.send(segment(shell, flight), true)
+                continue
+            }
             con.send(CreateBulletCallPacket().apply {
                 type = flight
                 team = shell.team
@@ -84,23 +115,51 @@ class StraitSalvo(hulls: List<String>) {
         }
     }
 
+    // The stock protocol cannot retract a bullet. Refresh a short, harmless visual
+    // every 12 ticks so an intercepted torpedo cannot continue down an empty lane.
+    // Only our live BasicBulletTypes use fdata: next segment time, or -1 on a unit hit.
+    private fun segment(b: Bullet, flight: BulletType) = CreateBulletCallPacket().apply {
+        type = flight
+        team = b.team
+        x = b.x
+        y = b.y
+        angle = b.vel.angle()
+        damage = 0f
+        velocityScl = b.vel.len() / flight.speed
+        lifetimeScl = (minOf(b.fdata, b.lifetime) - b.time) / flight.lifetime
+    }
+
+    private fun track(b: Bullet) {
+        tracked.add(b)
+        if (b.type.underwater && b.time >= b.fdata && b.time < b.lifetime) {
+            b.fdata = b.time + 12f
+            send(segment(b, flights.getValue(b.type)))
+        }
+    }
+
+    fun hit(b: Bullet) {
+        // Bullet.hit alone also includes running aground.
+        if (b.type.underwater && b.type in flights) b.fdata = -1f
+    }
+
     fun update() {
         // Do not modify Groups.bullet during iteration. Never forward flak or CIWS.
         pending.clear()
         tracked.clear()
         for (shot in Groups.bullet) {
             if (shot.type in proxies) pending.add(shot)
-            else if (shot.type in flights) tracked.add(shot)
+            else if (shot.type in flights) track(shot)
         }
         for (shot in pending) {
-            (shot.owner as? Ship)?.let { onMainShot?.invoke(it) }
+            if (!shot.type.underwater) (shot.owner as? Ship)?.let { onMainShot?.invoke(it) }
             val packet = sample(shot)
             val shell = with(packet) {
                 type.create(shot.owner, team, x, y, angle, damage, velocityScl, lifetimeScl, null)
             }
             shot.remove()
             if (shell == null) continue
-            tracked.add(shell)
+            track(shell)
+            if (shell.type.underwater) continue
             // Server ownership applies team and status multipliers exactly once.
             packet.damage = shell.damage
             packet.type = flights.getValue(shell.type)
@@ -116,7 +175,7 @@ class StraitSalvo(hulls: List<String>) {
             val flight = flights[shell.type] ?: continue
             if (flight === shell.type) continue
             send(CreateBulletCallPacket().apply {
-                type = flight.fragBullet
+                type = if (shell.type.underwater && shell.fdata >= 0f) flight.lightningType else flight.fragBullet
                 team = shell.team
                 x = shell.x
                 y = shell.y

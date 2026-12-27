@@ -212,12 +212,28 @@ public class TideStrait extends PlantagoRender {
         var found = new LinkedHashMap<String,Integer>();
         String[] classes = {"wake","flux","momentum","apex"};
         int[] expected = {1,2,8,9};
+        int tubes = 0;
         for (int i=0; i<classes.length; i++) {
             var type = content.unit("dp-"+classes[i]);
             int count = 0;
             for (int mount=0; mount<type.weapons.size; mount++) {
                 var proxy = type.weapons.get(mount).bullet;
                 String key = type.name+"["+mount+"]";
+                if (proxy.underwater) {
+                    var flight = proxy.lightningType;
+                    require(proxy instanceof EmptyBulletType && !proxy.collides && proxy.collidesGround &&
+                        proxy.fragBullet != null && proxy.fragBullet.underwater && proxy.fragBullet.collides &&
+                        flight != null && flight.underwater && !flight.collides && flight.damage == 0f,
+                        "Missing network torpedo "+key);
+                    for (var kind : java.util.List.of(flight, flight.fragBullet, flight.lightningType)) {
+                        int id = kind.id;
+                        require(id>=0 && !found.containsValue(id) && content.getByID(ContentType.bullet,id)==kind,
+                            "Invalid torpedo ID "+id+" for "+key+" on "+phase);
+                        found.put(key+(kind==flight ? "/torpedo" : kind==flight.fragBullet ? "/hit" : "/splash"),id);
+                    }
+                    tubes++;
+                    continue;
+                }
                 require(!(proxy instanceof ArtilleryBulletType), "Unwrapped gun "+key+"; stage with --strait");
                 if (!(proxy instanceof EmptyBulletType) || !(proxy.fragBullet instanceof ArtilleryBulletType real)) continue;
                 require(proxy.fragBullets==0 && proxy.damage==0 && proxy.splashDamage==0 && !proxy.collides
@@ -236,9 +252,10 @@ public class TideStrait extends PlantagoRender {
             }
             require(count==expected[i],"Expected "+expected[i]+" proxy barrels on "+type+", got "+count);
         }
+        require(tubes==2, "Expected two network torpedo launchers");
         if (gunIds.isEmpty()) gunIds.putAll(found);
         require(gunIds.equals(found),"Bullet IDs changed between loads: "+found);
-        System.out.println(phase+" PROXY PASS "+found.size()+" unique artillery IDs "+found);
+        System.out.println(phase+" PROXY PASS "+found.size()+" unique weapon IDs "+found);
     }
 
     static void verifyMap() {

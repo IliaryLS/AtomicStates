@@ -200,6 +200,10 @@ listen<EventType.PlayerJoin> { e ->
     salvo?.joined(e.player)
 }
 
+listen<EventType.UnitDamageEvent> { e ->
+    salvo?.hit(e.bullet)
+}
+
 listen<EventType.PlayerConnectionConfirmed> { e ->
     // A new world on the same connection resets client-side markers.
     val p = e.player

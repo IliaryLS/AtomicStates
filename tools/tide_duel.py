@@ -226,6 +226,30 @@ def network_visual(shell):
     return flight
 
 
+def network_tube(torpedo):
+    """Keep steering and launch effects local. Only the server creates the live torpedo."""
+    assert torpedo["type"] == "BasicBulletType" and torpedo["underwater"] and not torpedo["keepVelocity"]
+    inert = dict(damage=0, collides=False, collidesAir=False, collidesGround=False,
+                 collidesTiles=False, absorbable=False, hittable=False, keepVelocity=False,
+                 setDefaults=False, hitEffect="none", hitSound="none", despawnEffect="none",
+                 fragBullets=0, fragOnHit=False, fragOnAbsorb=False, fragOnDespawn=False)
+    impact = dict(inert, type="EmptyBulletType", speed=0, lifetime=1, despawnHit=True,
+                  hitColor=torpedo["hitColor"], hitEffect=torpedo["hitEffect"], hitShake=torpedo["hitShake"])
+    splash = dict(inert, type="EmptyBulletType", speed=0, lifetime=1, despawnEffect=torpedo["despawnEffect"])
+    # Short visual runs never collide or roll flooding. A per-tick chance keeps bubbles
+    # sparse even when a new run starts with a fresh or pooled trail timer.
+    flight = dict(inert, type="BasicBulletType", fragBullet=impact, lightning=0, lightningType=splash,
+                  trailChance=1 / torpedo["trailInterval"], trailInterval=0)
+    for key in ("sprite", "width", "height", "shrinkX", "shrinkY", "frontColor", "backColor",
+                "speed", "lifetime", "underwater", "trailLength", "trailSpread", "trailEffect"):
+        flight[key] = torpedo[key]
+    # collidesGround is also the original weapon's targeting flag. collides stays false.
+    return dict(inert, type="EmptyBulletType", underwater=True, collidesGround=True,
+                speed=torpedo["speed"], lifetime=torpedo["lifetime"], hitColor=torpedo["hitColor"],
+                shootEffect=torpedo["shootEffect"], smokeEffect=torpedo["smokeEffect"],
+                fragBullet=torpedo, lightning=0, lightningType=flight)
+
+
 def network_guns(ship):
     """The scripted PvP map samples one invisible shot per barrel.
 
@@ -235,6 +259,9 @@ def network_guns(ship):
     """
     for weapon in ship["weapons"]:
         shell = weapon.get("bullet", {})
+        if weapon.get("name") == "flux-tubes":
+            weapon["bullet"] = network_tube(shell)
+            continue
         if shell.get("type") != "ArtilleryBulletType":
             continue
         proxy = dict(type="EmptyBulletType", damage=0, splashDamage=0, collides=False,

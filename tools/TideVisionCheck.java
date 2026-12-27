@@ -76,7 +76,12 @@ public class TideVisionCheck {
 
         var salvo = new StraitSalvo(java.util.List.of("wake","flux","momentum","apex"));
         salvo.setOnMainShot(owner -> {v.fired(owner,6); return kotlin.Unit.INSTANCE;});
-        var gun = dd.type.weapons.find(w -> w.bullet instanceof EmptyBulletType && w.bullet.fragBullet != null);
+        var tube = dd.type.weapons.find(w -> w.bullet.underwater);
+        tube.bullet.create(dd, dd.team, dd.x, dd.y, 0f);
+        salvo.update();
+        v.update(0);
+        check(!v.indicator(dd,0).contains("主炮暴露"),"torpedo caused gun bloom");
+        var gun = dd.type.weapons.find(w -> w.bullet instanceof EmptyBulletType && !w.bullet.underwater);
         gun.bullet.create(dd,dd.team,dd.x,dd.y,0f);
         salvo.update();
         v.update(6);
