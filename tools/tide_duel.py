@@ -201,6 +201,31 @@ def rewrite_unit(target, cache, name, updater, exact_cache=True):
     path.write_bytes(data)
 
 
+def network_visual(shell):
+    """A client can fly and intercept the shell, but only a host packet plays the impact."""
+    # EmptyBulletType runs despawn effects at its exact spawn position. The railgun's
+    # lightning already has a non-colliding, zero-damage type. Never copy the fire frag.
+    impact = dict(type="EmptyBulletType", speed=0, lifetime=1, damage=0, collides=False,
+                  absorbable=False, hittable=False, despawnHit=True, setDefaults=False,
+                  hitShake=1, hitSound="explosionArtillery")
+    for key in ("hitColor", "hitEffect", "hitShake", "hitSound", "despawnEffect", "despawnSound",
+                "lightning", "lightningLength", "lightningLengthRand", "lightningDamage",
+                "lightningColor", "lightningType"):
+        if key in shell:
+            impact[key] = shell[key]
+    flight = dict(type="ArtilleryBulletType", collides=False, collidesTiles=False, collidesAir=False,
+                  hittable=True, keepVelocity=False, setDefaults=False, despawnHit=False,
+                  hitEffect="none", despawnEffect="none", hitSound="none", hitShake=0,
+                  fragOnHit=False, fragOnDespawn=False, fragOnAbsorb=False, fragBullets=0,
+                  fragBullet=impact)
+    for key in ("damage", "speed", "lifetime", "scaleLife", "width", "height", "shrinkInterp",
+                "trailInterp", "trailRotation", "trailMult", "trailSize", "trailLength", "trailWidth",
+                "trailColor", "trailEffect", "frontColor", "backColor", "hitColor"):
+        if key in shell:
+            flight[key] = shell[key]
+    return flight
+
+
 def network_guns(ship):
     """The scripted PvP map samples one invisible shot per barrel.
 
@@ -224,6 +249,9 @@ def network_guns(ship):
                 proxy[key] = shell[key]
         shell.update(keepVelocity=False, velocityScaleRandMin=1, velocityScaleRandMax=1,
                      lifeScaleRandMin=1, lifeScaleRandMax=1)
+        # Register a second nested type without creating it from the local muzzle.
+        # Only the script sends this type and its disabled frag to connected clients.
+        proxy.update(lightning=0, lightningType=network_visual(shell))
         weapon["bullet"] = proxy
 
 

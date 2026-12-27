@@ -7,11 +7,13 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import mapScript.StraitSalvo;
+import mindustry.content.Blocks;
 import mindustry.core.*;
 import mindustry.ctype.ContentType;
 import mindustry.entities.bullet.*;
 import mindustry.gen.*;
 import mindustry.net.Net;
+import mindustry.net.NetConnection;
 import static mindustry.Vars.*;
 
 /**
@@ -81,29 +83,40 @@ public class TideSyncCheck extends TideCombatCheck {
         return Groups.bullet.copy().toArray(Bullet.class);
     }
 
-    // Run the actual script update (including release) twice. Intercept only the transport
-    // so duplicated, unreliable, or missing broadcasts fail without opening a server.
-    static Queue<CreateBulletCallPacket> broadcast() {
-        var packets = new ArrayDeque<CreateBulletCallPacket>();
-        var salvo = new StraitSalvo(List.of("wake", "flux", "momentum", "apex"));
-        var original = net;
-        try {
-            net = new Net(platform.getNet()) {
-                @Override public boolean server() { return true; }
-                @Override public void send(Object packet, boolean reliable) {
-                    if (packet instanceof CreateBulletCallPacket shot) {
-                        check(reliable, "Unreliable artillery packet");
-                        packets.add(shot);
-                    }
-                }
-            };
-            salvo.update();
-            salvo.update();
-            check(packets.size() == 9 && Groups.bullet.size() == 9, "Expected nine shots and broadcasts");
-            return packets;
-        } finally {
-            net = original;
+    static class Viewer extends NetConnection {
+        final Queue<CreateBulletCallPacket> shots = new ArrayDeque<>();
+        Viewer(boolean ready) {
+            super("in-memory");
+            hasConnected = ready;
+            player = Player.create();
+            player.con = this;
+            player.team(blue);
+            player.add();
         }
+        @Override public void send(Object packet, boolean reliable) {
+            if (packet instanceof CreateBulletCallPacket shot) {
+                check(hasConnected && reliable, "Unconfirmed recipient or unreliable artillery packet");
+                shots.add(shot);
+            }
+        }
+        @Override public void close() {}
+    }
+
+    static Viewer broadcast(StraitSalvo salvo) {
+        net = new Net(null) {
+            @Override public boolean active() { return true; }
+            @Override public boolean server() { return true; }
+            @Override public void send(Object packet, boolean reliable) {
+                check(!(packet instanceof CreateBulletCallPacket), "Global broadcast to loading players");
+            }
+        };
+        new Viewer(false);
+        var viewer = new Viewer(true);
+        salvo.update();
+        salvo.update();
+        salvo.afterUpdate();
+        check(viewer.shots.size() == 9 && Groups.bullet.size() == 9, "Expected nine shots and packets");
+        return viewer;
     }
 
     static void record(DataOutputStream out, CreateBulletCallPacket packet) throws IOException {
@@ -122,22 +135,55 @@ public class TideSyncCheck extends TideCombatCheck {
     }
 
     // Advance only the projectile. A fractional client step needs more updates.
-    static int fly(Bullet bullet) {
+    static int fly(Bullet bullet, StraitSalvo host) {
         int ticks = 0;
         while (bullet.isAdded() && ticks * Time.delta < 600) {
+            if (host != null) host.update();
             bullet.update();
+            if (host != null) host.afterUpdate();
             ticks++;
         }
         check(!bullet.isAdded(), "Projectile did not expire");
         return ticks;
     }
 
+    static void impact(CreateBulletCallPacket packet, BulletType type, float x, float y) {
+        check(packet.type == type && type instanceof EmptyBulletType && packet.team == blue &&
+            packet.x == x && packet.y == y && packet.damage == 0f, "Wrong server impact packet");
+        check(!type.collides && !type.hittable && type.damage == 0 && type.splashDamageRadius <= 0 &&
+            type.fragBullet == null && type.speed == 0 && type.despawnHit, "Invalid impact effect");
+    }
+
+    // Removing a round with point defence still detonates it. Shield absorption does not.
+    static void intercept(StraitSalvo salvo, Viewer viewer, Bullet proxy, boolean absorb) {
+        proxy.type.create(proxy.owner,blue,proxy.originX,proxy.originY,0f);
+        salvo.update();
+        check(viewer.shots.remove().type == proxy.type.lightningType, "Missing flight packet");
+        var shell = Groups.bullet.find(b -> b.type == proxy.type.fragBullet);
+        shell.update();
+        shell.update();
+        if (absorb) shell.absorb(); else shell.remove();
+        salvo.afterUpdate();
+        salvo.afterUpdate();
+        if (!absorb) impact(viewer.shots.remove(),proxy.type.lightningType.fragBullet,shell.x,shell.y);
+        check(viewer.shots.isEmpty(), "Duplicate or absorbed impact");
+    }
+
     static void run(Path file, int seed, float step) throws IOException {
-        sea();
+        arena();
+        // Keep the 200-tile impact area inside the world so client damage has a live witness.
+        world.beginMapLoad();
+        world.resize(320,160).fill();
+        for (var tile : world.tiles) tile.setFloor(Blocks.deepwater.asFloor());
+        world.endMapLoad();
         boolean client = seed != 0;
         if (client) net.setClientConnected();
         var proxies = salvo(seed);
-        var packets = client ? null : broadcast();
+        var host = client ? null : new StraitSalvo(List.of("wake", "flux", "momentum", "apex"));
+        var viewer = client ? null : broadcast(host);
+        var packets = client ? null : new ArrayDeque<>(viewer.shots);
+        if (!client) viewer.shots.clear();
+        var witness = client ? vessel("apex", red, 220) : null;
         Time.delta = step;
         int divergent = 0;
         float maxError = 0;
@@ -145,30 +191,34 @@ public class TideSyncCheck extends TideCombatCheck {
              var out = client ? null : new DataOutputStream(Files.newOutputStream(file))) {
             for (var b : proxies) {
                 var real = b.type.fragBullet;
+                var visual = b.type.lightningType;
                 check(!b.type.hittable && !b.type.collides && b.type.fragBullets == 0, "Unsafe proxy");
                 check(real instanceof ArtilleryBulletType && real.hittable &&
                     content.getByID(ContentType.bullet, real.id) == real, "Unregistered DP artillery");
+                check(visual instanceof ArtilleryBulletType && visual != real && visual.hittable &&
+                    !visual.collides && !visual.despawnHit && visual.splashDamageRadius <= 0 &&
+                    visual.fragBullets == 0 && !visual.fragOnHit && !visual.fragOnDespawn &&
+                    !visual.fragOnAbsorb, "Unsafe client flight");
                 float vx = b.vel.x, vy = b.vel.y, life = b.lifetime;
                 int before = Groups.bullet.size();
-                if (client) fly(b);
+                if (client) fly(b,null);
                 var packet = client ? replay(in) : packets.remove();
                 check(!b.isAdded() && Groups.bullet.size() == before, "Expected one shell per proxy");
-                check(packet.type == real && packet.team == blue, "Wrong DP packet type or team");
-                var shell = Groups.bullet.find(other -> other.type == real);
-                check(shell != null && shell.damage == real.damage, "Missing shell or wrong interception HP");
-                if (!client) check(shell.owner == b.owner && packet.x == b.originX && packet.y == b.originY,
-                    "Lost server attribution or muzzle origin");
+                check(packet.type == visual && packet.team == blue, "Wrong DP packet type or team");
+                var shell = Groups.bullet.find(other -> other.type == (client ? visual : real));
+                check(shell != null && shell.damage == packet.damage && shell.damage == real.damage,
+                    "Missing shell or wrong interception HP");
                 float delta = Mathf.dst(vx, vy, shell.vel.x, shell.vel.y);
                 if (client) {
                     if (delta > .01f || life != shell.lifetime) divergent++;
-                } else {
-                    check(delta < .005f && Math.abs(life - shell.lifetime) < .001f, "Lost sampled velocity or lifetime");
-                    record(out, packet);
-                }
-                int ticks = fly(shell);
-                if (client) {
                     float x = in.readFloat(), y = in.readFloat();
                     int hostTicks = in.readInt();
+                    check(world.tileWorld(x,y) != null, "Witness outside map");
+                    witness.set(x,y);
+                    state.teams.updateTeamStats();
+                    float hp = witness.health;
+                    int ticks = fly(shell,null);
+                    check(Groups.bullet.size() == before - 1, "Local flight produced a secondary bullet");
                     float error = Mathf.dst(shell.x, shell.y, x, y) / tilesize;
                     maxError = Math.max(maxError, error);
                     // The first update skips motion and the last rounds up to a whole step.
@@ -179,17 +229,44 @@ public class TideSyncCheck extends TideCombatCheck {
                         check(error <= 1f && Math.abs(ticks * step - hostTicks) <= Math.max(1f, step),
                             "Excessive drift for DP bullet " + real.id + ": " + error + " tiles");
                     }
+                    var effect = replay(in);
+                    impact(effect,visual.fragBullet,x,y);
+                    var fx = Groups.bullet.find(other -> other.type == effect.type);
+                    check(fx != null && fx.damage == 0f, "Missing or damaging impact");
+                    fly(fx,null);
+                    check(fx.x == x && fx.y == y && witness.health == hp, "Impact moved or predicted damage");
+                    // Railgun lightning consists of short-lived harmless spark bullets.
+                    for (var child : Groups.bullet.copy()) {
+                        if (child.type != fx.type.lightningType) continue;
+                        check(!child.type.collides && child.damage == 0f, "Unexpected secondary damage");
+                        fly(child,null);
+                    }
+                    check(Groups.bullet.size() == before - 1, "Unexpected client fragments");
                 } else {
+                    check(shell.owner == b.owner && packet.x == b.originX && packet.y == b.originY,
+                        "Lost server attribution or muzzle origin");
+                    check(delta < .005f && Math.abs(life - shell.lifetime) < .001f, "Lost sampled velocity or lifetime");
+                    record(out, packet);
+                    int ticks = fly(shell,host);
+                    host.afterUpdate();
+                    check(viewer.shots.size() == 1, "Expected one authoritative impact");
+                    var effect = viewer.shots.remove();
+                    impact(effect,visual.fragBullet,shell.x,shell.y);
                     out.writeFloat(shell.x);
                     out.writeFloat(shell.y);
                     out.writeInt(ticks);
+                    record(out,effect);
                 }
-                System.out.printf("bullet=%d seed=%d localVel=%.4f/%.4f impact=%.4f/%.4f ticks=%d%n",
-                    real.id, seed, vx, vy, shell.x, shell.y, ticks);
+                System.out.printf("bullet=%d seed=%d localVel=%.4f/%.4f flightEnd=%.4f/%.4f%n",
+                    real.id, seed, vx, vy, shell.x, shell.y);
             }
             if (client) check(divergent > 0 && in.read() == -1, "No RNG difference or incomplete replay");
+            else {
+                intercept(host,viewer,proxies[0],false);
+                intercept(host,viewer,proxies[0],true);
+            }
         }
-        System.out.printf("PASS %s seed=%d step=%.1f shells=%d different local samples=%d max error=%.5f tiles%n",
+        System.out.printf("PASS %s seed=%d step=%.1f shells=%d different local samples=%d max flight error=%.5f tiles, exact impacts%n",
             Version.buildString(), seed, step, proxies.length, divergent, maxError);
     }
 }

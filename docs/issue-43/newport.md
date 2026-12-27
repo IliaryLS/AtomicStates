@@ -18,6 +18,8 @@
 
 左上角的「等待开波」只在准备期或停表时出现。出航后，服务器按世界处理器实际写出的任务文字同步下一波倒计时、敌舰数、五星进度和结算。加入和重连时单独补发当前任务。三座雷达和两座补给栈的失守标记也会同步，敌军位置不随任务广播。
 
+第九波起，蓝方玩家会收到友军「罗密欧」的位置和血量。第十波敌方旗舰「军舰」只在被点亮时显示实时标记。灭点后仅保留 15 秒灰色旧位，不更新血量。服务器从入场世界数据中的两枚公共标记清除坐标和文字，按各连接当前视野单独下发。
+
 - 开局十艘是全队共用的舰艇总数。取消船坞生产、核心重生、建造、拆除、配置和原版接管。第九波的罗密欧及护航舰独立执行任务。
 - **中途加入或战沉后**，只要还有存活的 AI 补位舰，就会弹出菜单，列出舰种、血量和位置。关闭后点地图可重选。中途加入者成功接管时才占用席位，打开或关闭菜单都不占船。
 - 两人选中同一艘时，服务器先收到的有效选择生效，另一人会收到更新后的名单。没有剩余补位舰时，保留友军视野观战。三汐海峡仍然只允许开局选舰，战斗中加入的玩家只能观战。
@@ -99,7 +101,7 @@
 
 构建服务器图时，在独立目录运行 `python tools/tide_duel.py dist/newport-net --strait`。以 JDK 17 和桌面版 JAR 编译 `PlantagoRender.java`、`NewportTerrain.java` 与 `NewportOperation.java`。从空工作目录运行 `NewportOperation <仓库根目录> <输出地图> <截图目录> <dist/newport-net/assets 的绝对路径> --wows`。构图器检查二十个同步炮口、雷达供电和泊位。省略 `--wows` 时使用普通远海资源构建原版。
 
-无头测试需加入服务端后端和 Kotlin 标准库。先编译 `NewportCheck.java` 与 `NewportWowsCheck.java`，再用 Kotlin 2.3.20 编译六份 `430185.*.kt` 配套文件及 `NewportEscortCheck.kt`、`NewportManeuverCheck.kt`、`NewportWatchCheck.kt`、`NewportMissionCheck.kt`。每项以独立 JVM 运行，参数均为 WOWS 行动地图的绝对路径。
+无头测试需加入服务端后端和 Kotlin 标准库。先编译 `NewportCheck.java` 与 `NewportWowsCheck.java`，再用 Kotlin 2.3.20 编译六份 `430185.*.kt` 配套文件及 `NewportEscortCheck.kt`、`NewportManeuverCheck.kt`、`NewportWatchCheck.kt`、`NewportMissionCheck.kt`、`NewportMarkerCheck.kt`。随后用同一类路径编译 `NewportArtilleryCheck.java`。每项以独立 JVM 运行，参数均为 WOWS 行动地图的绝对路径。
 
 | 测试入口 | 检查范围 |
 | --- | --- |
@@ -108,5 +110,7 @@
 | [NewportManeuverCheckKt](../../tools/NewportManeuverCheck.kt) | 战列两轮齐射、驱逐雷击脱离、巡洋拖刀、航母后撤、敌我两队逐帧检查前进方向、转速与来雷、落弹及无威胁对照 |
 | [NewportWatchCheckKt](../../tools/NewportWatchCheck.kt) | 内存连接模拟选舰、候补、中途加入和战沉接管冲突，实际存读档验证席位、处罚和补位耗尽 |
 | [NewportMissionCheckKt](../../tools/NewportMissionCheck.kt) | 用两个独立的客户端规则对象解码原版网络包，核对出航倒计时、重连、十波敌舰数、停表和五星结算。追加 `--loss` 参数可验证雷达和补给栈失守标记及计数 |
+| [NewportMarkerCheckKt](../../tools/NewportMarkerCheck.kt) | 进场世界数据、友军标记、敌舰点亮及灭点、重新连接、离队与战沉清理 |
+| [NewportArtilleryCheck](../../tools/NewportArtilleryCheck.java) | 第十波 35 发实弹的阵营与状态倍率、护盾吸收、中途加入补发及两端爆炸次数 |
 
 以上不含公网延迟、真人视角和整局十波 AI 难度验收。

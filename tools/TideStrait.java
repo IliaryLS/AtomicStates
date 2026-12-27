@@ -223,10 +223,15 @@ public class TideStrait extends PlantagoRender {
                 require(proxy.fragBullets==0 && proxy.damage==0 && proxy.splashDamage==0 && !proxy.collides
                     && !proxy.absorbable && real.absorbable,
                     "Live proxy "+key);
-                int id = real.id;
-                require(id>=0 && !found.containsValue(id) && content.getByID(ContentType.bullet,id)==real,
-                    "Invalid nested artillery ID "+id+" for "+key+" on "+phase);
-                found.put(key,id);
+                var flight = proxy.lightningType;
+                require(flight instanceof ArtilleryBulletType && !flight.despawnHit && flight.hittable &&
+                    flight.fragBullet instanceof EmptyBulletType && flight.fragBullets==0, "Missing flight or impact "+key);
+                for (var kind : java.util.List.of(real,flight,flight.fragBullet)) {
+                    int id = kind.id;
+                    require(id>=0 && !found.containsValue(id) && content.getByID(ContentType.bullet,id)==kind,
+                        "Invalid artillery ID "+id+" for "+key+" on "+phase);
+                    found.put(key + (kind==real ? "/live" : kind==flight ? "/flight" : "/impact"),id);
+                }
                 count++;
             }
             require(count==expected[i],"Expected "+expected[i]+" proxy barrels on "+type+", got "+count);

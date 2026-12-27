@@ -34,6 +34,9 @@ class StraitVision(private val sessions: Map<String, Player>) {
     private val operation = Vars.state.rules.tags.get("tide-mode") == "newport-v1"
     private val stations = ArrayList<Building>(3)
     private val contacts = mutableMapOf<Ship, Contact>()
+    // A team's last eye must survive the snapshot and the asynchronous fog update.
+    // Reuse it on the next contact instead of accumulating one per sunken hull.
+    private val parked = mutableMapOf<Team, ArrayList<Ship>>()
     private var nextMarker = 4301850
     private var nextScan = 0.0
 
@@ -100,19 +103,23 @@ class StraitVision(private val sessions: Map<String, Player>) {
             val offset = if (target.hitSize <= 16f) 0f else target.hitSize * 0.5f
             val sx = if (target.x + offset < Vars.world.unitWidth() - Vars.tilesize) target.x + offset
                 else target.x - offset
-            val eye = beacon
-            if (eye == null || !eye.isValid) {
-                beacon = sight.create(enemy).apply {
-                    controller(NoAI())
-                    set(sx, target.y)
-                    add()
-                }
-            } else eye.set(sx, target.y)
+            val eye = beacon?.takeIf { it.isValid } ?: acquire(enemy)
+            eye.set(sx, target.y)
+            if (!eye.isAdded) eye.add()
+            beacon = eye
         }
 
         fun park() {
-            // Crossing tiles dirties the client's fog mask. Removing its last eye would leave stale fog.
-            beacon?.let { eye -> enemy.core()?.let { base -> eye.set(base.x, base.y) } }
+            val eye = beacon ?: return
+            beacon = null
+            if (!eye.isAdded) return
+            val home = enemy.core()
+            if (home == null || !eye.isValid) {
+                Call.unitDespawn(eye)
+                return
+            }
+            eye.set(home.x, home.y)
+            parked.getOrPut(enemy) { ArrayList() }.add(eye)
         }
 
         fun clearHistory() {
@@ -153,10 +160,16 @@ class StraitVision(private val sessions: Map<String, Player>) {
         fun close() {
             clearHistory()
             park()
-            // A reset may already have discarded all entities from the old world.
-            beacon?.takeIf { it.isAdded }?.let { Call.unitDespawn(it) }
-            beacon = null
         }
+    }
+
+    private fun acquire(team: Team): Ship {
+        val pool = parked[team]
+        while (pool != null && pool.isNotEmpty()) {
+            val eye = pool.removeAt(pool.lastIndex)
+            if (eye.isValid) return eye
+        }
+        return sight.create(team).apply { controller(NoAI()) }
     }
 
     fun track(ship: Ship) {
@@ -203,6 +216,9 @@ class StraitVision(private val sessions: Map<String, Player>) {
                 continue
             }
             if (scan) c.scan(now)
+        }
+        // Release expired contacts before assigning this frame's new ones.
+        for (c in contacts.values) {
             // The wave team uses the contact list directly. It has no player or core to park an eye on.
             if (c.cause.isNotEmpty() && (!operation || c.enemy === Team.sharded)) c.illuminate()
         }
@@ -219,6 +235,9 @@ class StraitVision(private val sessions: Map<String, Player>) {
 
     fun close() {
         for (c in contacts.values) c.close()
+        // A world reset may already have discarded the old units.
+        for (pool in parked.values) for (eye in pool) if (eye.isAdded) Call.unitDespawn(eye)
+        parked.clear()
         contacts.clear()
         scouts.clear()
         stations.clear()

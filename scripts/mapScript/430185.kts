@@ -196,6 +196,16 @@ listen<EventType.TapEvent> { e ->
     if (running && sessions[e.player.uuid()] === e.player) menuFor(e.player)
 }
 
+listen<EventType.PlayerJoin> { e ->
+    salvo?.joined(e.player)
+}
+
+listen<EventType.PlayerConnectionConfirmed> { e ->
+    // A new world on the same connection resets client-side markers.
+    val p = e.player
+    if (p.con.hasConnected && sessions[p.uuid()] === p) operation?.mission?.refresh(p)
+}
+
 listen<EventType.PlayerLeave> { e ->
     val id = e.player.uuid()
     if (sessions[id] === e.player) {
@@ -271,7 +281,10 @@ listen(EventType.Trigger.update) {
 }
 
 // Run after world processors, including their last update before victory is evaluated.
-listen(EventType.Trigger.afterGameUpdate) { operation?.mission?.sync() }
+listen(EventType.Trigger.afterGameUpdate) {
+    salvo?.afterUpdate()
+    operation?.mission?.sync()
+}
 
 onDisable {
     running = false

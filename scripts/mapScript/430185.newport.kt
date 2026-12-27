@@ -6,29 +6,121 @@ import mindustry.Vars
 import mindustry.game.MapObjectives.TextMarker
 import mindustry.game.Team
 import mindustry.gen.Call
+import mindustry.gen.CreateMarkerCallPacket
 import mindustry.gen.Groups
 import mindustry.gen.Player
+import mindustry.gen.RemoveMarkerCallPacket
 import mindustry.gen.Unit as Ship
 import mindustry.gen.UpdateMarkerTextCallPacket
 import mindustry.logic.LMarkerControl
+import mindustry.net.NetConnection
 import mindustry.ai.types.NoAI
 import java.util.UUID
 import kotlin.math.ceil
 
 /** The host-only world processor changes rules and labels outside the regular wave snapshots. */
-class NewportMission {
+class NewportMission(
+    private val vision: StraitVision? = null,
+    private val sessions: Map<String, Player> = emptyMap()
+) {
     private var lastText: String? = null
     private var timer = Vars.state.rules.waveTimer
     private var sending = Vars.state.rules.waveSending
     private var waves = Vars.state.rules.waves
     private var attack = Vars.state.rules.attackMode
     private val stations = arrayOfNulls<String>(5)
+    private val flags = listOf(
+        Flagship(690, 702.0, Team.crux, "dp-apex", 8, "[scarlet]★ 敌旗舰 · 军舰  [white]"),
+        Flagship(691, 701.0, Team.sharded, "dp-momentum", 7, "[#69faff]友军旗舰 · 罗密欧  [white]")
+    )
+
+    private class Delivery(val connection: NetConnection, val label: TextMarker)
+
+    private inner class Flagship(
+        val id: Int, val flag: Double, val team: Team, val hull: String, val height: Int, val title: String
+    ) {
+        private val viewers = mutableMapOf<String, Delivery>()
+        private var ship: Ship? = null
+        private var label: TextMarker? = null
+        private var next = 0.0
+
+        // NetworkIO includes all world markers on join. Keep the processor's writable
+        // placeholders so flushText still consumes its print buffer, but never their data.
+        fun redact() {
+            val marker = Vars.state.markers.get(id) as? TextMarker ?: return
+            if (marker.text.isNotEmpty()) marker.setText("", false)
+            marker.pos.set(-40f * Vars.tilesize, -40f * Vars.tilesize)
+        }
+
+        private fun visible(u: Ship) = u.isValid && u.team === team && u.flag == flag &&
+            u.type.name == hull && (team === Team.sharded || vision?.spotted(u) == true)
+
+        private fun sample(): TextMarker? {
+            val u = ship?.takeIf { it.isValid } ?: Groups.unit.find {
+                it.isValid && it.flag == flag && it.team === team && it.type.name == hull
+            }?.also { ship = it } ?: return null
+            if (!visible(u)) return null
+            val y = u.y + height * Vars.tilesize
+            val text = title + ceil(u.health).toInt()
+            label?.let { if (it.pos.x == u.x && it.pos.y == y && it.text == text) return it }
+            return TextMarker(text, u.x, y).apply {
+                control(LMarkerControl.drawLayer, 156.0, 0.0, 0.0)
+                fontSize = (if (team === Team.crux) 1.15f else 1.05f) * 2.35f
+            }
+        }
+
+        private fun send(key: String, p: Player, refresh: Boolean = false) {
+            val con = p.con
+            val marker = label
+            val last = viewers[key]
+            if (marker == null || p.team() !== Team.sharded) {
+                if (!refresh && last == null) return
+                viewers.remove(key)
+                if (con.isConnected) con.send(RemoveMarkerCallPacket().also { it.id = id }, true)
+            } else if (con.isConnected && (refresh || last?.connection !== con || last.label !== marker)) {
+                con.send(CreateMarkerCallPacket().also { it.id = id; it.marker = marker }, true)
+                viewers[key] = Delivery(con, marker)
+            }
+        }
+
+        fun refresh(p: Player) {
+            label = sample()
+            send(p.uuid(), p, true)
+        }
+
+        fun sync() {
+            redact()
+            val now = Vars.state.tick
+            // Drop a lost contact immediately, even between movement samples.
+            if (now >= next || (label != null && ship?.let { visible(it) } != true)) {
+                next = now + StraitVision.SCAN
+                label = sample()
+            }
+            if (label != null || viewers.isNotEmpty()) for ((key, p) in sessions) send(key, p)
+        }
+
+        fun leave(key: String) {
+            val con = viewers.remove(key)?.connection ?: return
+            if (con.isConnected) con.send(RemoveMarkerCallPacket().also { it.id = id }, true)
+        }
+
+        fun close() {
+            for (key in viewers.keys.toList()) leave(key)
+        }
+    }
+
+    init { for (flag in flags) flag.redact() }
 
     fun refresh(p: Player) {
         Call.setRule(p.con, "mission", JsonWriter.OutputType.json.quoteValue(Vars.state.rules.mission.orEmpty()))
+        for (flag in flags) flag.refresh(p)
     }
 
+    fun leave(id: String) { for (flag in flags) flag.leave(id) }
+    fun close() { for (flag in flags) flag.close() }
+
     fun sync() {
+        for (flag in flags) flag.sync()
         val rules = Vars.state.rules
         val text = rules.mission.orEmpty()
         if (text != lastText) {
@@ -78,7 +170,7 @@ class NewportWatch(
         Berth("flux",322,134), Berth("flux",312,116), Berth("flux",308,96), Berth("flux",306,74)
     )
     private val blue = Team.sharded
-    val mission = NewportMission()
+    val mission = NewportMission(vision, sessions)
     private val escort = NewportEscort(vision)
     private val choices = linkedMapOf<String, String>()
     private val penalized = mutableSetOf<String>()
@@ -237,13 +329,13 @@ class NewportWatch(
 
     private fun join(id: String, p: Player, now: Double) {
         sessions[id] = p
-        mission.refresh(p)
         away.remove(id)
         if (!launched && choices.size < berths.size) choices.putIfAbsent(id,"momentum")
         if (restored && id !in seats && id !in penalized) restoreSeat(id,p)
         val current = ships[id]?.takeIf { it.isValid }
         if (current != null) board(id,p,current)
         else assign(p,blue,null)
+        mission.refresh(p)
         when {
             id in penalized -> p.sendMessage("[scarlet]违规强制观战，本局不能接管友舰。")
             !launched && id !in choices -> p.sendMessage("[lightgray]编队已满，准备期有空位时会自动递补。")
@@ -258,6 +350,7 @@ class NewportWatch(
     }
 
     fun leave(id: String) {
+        mission.leave(id)
         offers.remove(id)
         if (!launched) {
             if (choices.remove(id) == null) return
@@ -362,6 +455,7 @@ class NewportWatch(
     }
 
     fun close() {
+        mission.close()
         escort.close()
         offers.clear()
         reserve.clear()

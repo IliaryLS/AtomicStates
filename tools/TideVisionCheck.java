@@ -120,9 +120,43 @@ public class TideVisionCheck {
         pos(bb,184,144);
         v.update(1890);
         check(v.indicator(dd,1890).contains("近距") && v.indicator(bb,1890).contains("近距"),"8-tile detection");
+        await(() -> !bb.inFogTo(blue), "last contact before sinking");
+        System.out.println("PASS ridge, friend relay, scout loss, air over ridge, flank, proximity");
+
+        // Sinking a red ship dirties red fog, not blue fog. The blue eye must move
+        // home and stay alive long enough for the blue fog worker to see it.
+        var sight = content.unit("dp-strait-vision");
+        var eye = Groups.unit.find(u -> u.team == blue && u.type == sight);
+        check(eye != null && eye.within(bb,bb.hitSize), "missing blue eye on the target");
+        bb.kill();
+        pos(dd,60,144);
+        v.update(1896);
+        // Register the distant ship first so its sighting will be processed before
+        // the current contact expires during the later swap.
+        var other = spawn("apex",red,306,144);
+        v.track(other);
+        var next = spawn("apex",red,184,144);
+        v.track(next);
+        v.update(1902);
+        check(!v.spotted(next), "replacement already revealed");
+        await(() -> next.inFogTo(blue) && next.isSyncHidden(blue), "stale sight at the sinking site");
+        check(eye.isValid() && eye.within(blue.core(),1), "eye not parked at blue core");
+
+        pos(dd,176,144);
+        v.update(1908);
+        await(() -> !next.inFogTo(blue), "reveal after sinking");
+        check(v.spotted(next) && eye.within(next,next.hitSize), "parked eye not reused");
+        pos(dd,298,144);
+        v.update(1968);
+        check(!v.spotted(next) && v.spotted(other), "contact swap");
+        await(() -> next.inFogTo(blue) && !other.inFogTo(blue), "same-scan eye transfer");
+        check(eye.within(other,other.hitSize) &&
+            Groups.unit.count(u -> u.team == blue && u.type == sight) == 1, "extra blue eyes");
+        other.kill();
+        v.update(1974);
         v.close();
-        check(!Groups.unit.contains(u -> u.type==content.unit("dp-strait-vision")), "leaked beacon");
-        System.out.println("PASS ridge, friend relay, scout loss, air over ridge, flank, proximity, teardown");
+        check(!Groups.unit.contains(u -> u.type==sight), "leaked beacon");
+        System.out.println("PASS sinking clears fog, reveal, same-scan eye reuse and teardown");
     }
 
     public static void main(String[] args) {

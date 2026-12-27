@@ -567,8 +567,12 @@ public class NewportOperation extends PlantagoRender {
             if (type.playerControllable) throw new AssertionError(phase+" automatic takeover allowed: "+type);
             if (type.buildSpeed>0) throw new AssertionError("Unexpected builder: "+type);
             for (var weapon : type.weapons) {
-                if (weapon.bullet instanceof EmptyBulletType proxy && proxy.fragBullet instanceof ArtilleryBulletType)
+                if (weapon.bullet instanceof EmptyBulletType proxy && proxy.fragBullet instanceof ArtilleryBulletType) {
+                    if (!(proxy.lightningType instanceof ArtilleryBulletType flight) || flight.despawnHit ||
+                        !flight.hittable || !(flight.fragBullet instanceof EmptyBulletType) || flight.fragBullets != 0)
+                        throw new AssertionError(phase+" missing network flight or impact on "+hull);
                     barrels++;
+                }
             }
         }
         if (barrels!=20 || content.unit("dp-strait-vision")==null)
