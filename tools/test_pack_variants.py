@@ -1,14 +1,19 @@
 """Exercise production variants and the map-site selection boundary."""
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 from io import StringIO
+import json
 from pathlib import Path
 import random
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+import wave
 from zipfile import ZipFile
 
 from compact_pack import assemble, rgba
+import lite_audio
 from lite_sprites import palette, pixels
 import pack_variants as variants
 from test_compact_pack import fixture, sprite
@@ -46,6 +51,25 @@ class PaletteTest(unittest.TestCase):
         table = palette([image])
         self.assertNotEqual(table[a], table[b])
         self.assertEqual(table[center], center)
+
+
+class LoopTest(unittest.TestCase):
+    def test_loop_rates_and_duration_match_masters(self):
+        index = json.loads((lite_audio.LITE / "sha256.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(index), set(lite_audio.LOOPS))
+        for name, source in lite_audio.LOOPS.items():
+            with self.subTest(name=name):
+                master = lite_audio.MASTERS / source
+                self.assertEqual(sha256(master.read_bytes()).hexdigest(), index[name]["master"])
+                with wave.open(str(master)) as wav:
+                    duration = wav.getnframes() / wav.getframerate()
+                blob = (lite_audio.LITE / name).read_bytes()
+                header = blob.index(b"\x01vorbis")
+                channels, rate = struct.unpack_from("<BI", blob, header + 11)
+                self.assertEqual((channels, rate), (1, 24000))
+                # The final Ogg page's granule position is the total decoded sample count.
+                samples, = struct.unpack_from("<Q", blob, blob.rindex(b"OggS") + 6)
+                self.assertLessEqual(abs(samples - duration * rate), 1)
 
 
 class BatchTest(unittest.TestCase):
@@ -108,6 +132,85 @@ class BatchTest(unittest.TestCase):
                          (self.batch / "Compact/Maps" / self.map.name).read_bytes())
         with self.assertRaises(FileExistsError):
             self.build()
+
+    def test_only_approved_loops_change_in_lite(self):
+        sounds = {p.name: p.read_bytes() for p in (lite_audio.ROOT / "assets/sounds").iterdir()
+                  if p.is_file()}
+        with ZipFile(self.full / variants.STANDARD, "a") as z:
+            for name, blob in sounds.items():
+                z.writestr("sounds/" + name, blob)
+                self.entries[4, name] = (None, blob)
+        self.map.write_bytes(fixture(self.entries))
+        self.build()
+        approved = {"as-annealing.ogg", "as-mantle-drill.ogg", "as-quench.ogg",
+                    "as-reactor.ogg", "as-cutstream.ogg", "as-stirling.ogg"}
+        self.assertEqual(set(lite_audio.LOOPS), approved)
+        for mode in ("Full", "Compact", "Lite", "Publish"):
+            directory = self.batch / mode
+            pack = assemble._pack(directory / variants.STANDARD)
+            raw, start, end = assemble._read_map((directory / "Maps" / self.map.name).read_bytes())
+            entries = assemble._entries(raw[start + 4:end])
+            self.assertEqual(list(self.entries), list(entries))
+            for data in (pack, entries):
+                clips = {n: b for (kind, n), (_, b) in data.items() if kind == 4}
+                self.assertEqual(set(clips), set(sounds))
+                changed = {n for n in clips if clips[n] != sounds[n]}
+                self.assertEqual(changed, approved if mode == "Lite" else set())
+                for n in changed:
+                    self.assertEqual(clips[n], (lite_audio.LITE / n).read_bytes())
+                    self.assertLess(len(clips[n]), len(sounds[n]))
+
+    def test_loop_must_match_both_standard_and_embedded_sound(self):
+        sounds = lite_audio.ROOT / "assets/sounds"
+        first, second, third = ("as-annealing.ogg", "as-reactor.ogg", "as-stirling.ogg")
+        other = (sounds / "as-gate-in.ogg").read_bytes()
+        with ZipFile(self.full / variants.STANDARD, "a") as z:
+            z.writestr("sounds/" + first, (sounds / first).read_bytes())
+            z.writestr("sounds/" + second, other)
+        # Local override, custom standard ZIP, absent from the ZIP, same audio in music.
+        self.entries.update({(4, first): (None, other),
+                             (4, second): (None, (sounds / second).read_bytes()),
+                             (4, third): (None, (sounds / third).read_bytes()),
+                             (5, first): (None, (sounds / first).read_bytes())})
+        self.map.write_bytes(fixture(self.entries))
+        self.build()
+        pack = assemble._pack(self.batch / "Lite" / variants.STANDARD)
+        self.assertEqual(pack[4, second][1], other)
+        self.assertEqual(pack[4, first][1], (lite_audio.LITE / first).read_bytes())
+        raw, start, end = assemble._read_map((self.batch / "Lite/Maps" / self.map.name).read_bytes())
+        entries = assemble._entries(raw[start + 4:end])
+        for key, pair in self.entries.items():
+            if key[0] in (4, 5):
+                self.assertEqual(entries[key], pair)
+
+    def test_loop_savings_can_qualify_a_map_without_changing_the_standard_download(self):
+        name = "as-mantle-drill.ogg"
+        original = (lite_audio.ROOT / "assets/sounds" / name).read_bytes()
+        with ZipFile(self.full / variants.STANDARD, "a") as z:
+            z.writestr("sounds/" + name, original)
+        self.entries[4, name] = (None, original)
+        self.entries[4, "local.ogg"] = (None, b"OggS" + random.Random(183).randbytes(771000))
+        self.map.write_bytes(fixture(self.entries))
+        files = self.build()["files"]
+        key = "Maps/" + self.map.name
+        self.assertGreater(files[key]["Compact"]["bytes"], variants.LIMIT)
+        self.assertLessEqual(files[key]["Lite"]["bytes"], variants.LIMIT)
+        self.assertEqual(files[key]["publish"], "Lite")
+        self.assertEqual((self.batch / "Publish" / key).read_bytes(),
+                         (self.batch / "Lite" / key).read_bytes())
+        self.assertEqual(assemble._pack(self.batch / "Publish" / variants.STANDARD)[4, name][1], original)
+
+    def test_corrupt_loop_cannot_leave_publishable_files(self):
+        name = "as-mantle-drill.ogg"
+        with ZipFile(self.full / variants.STANDARD, "a") as z:
+            z.writestr("sounds/" + name, (lite_audio.ROOT / "assets/sounds" / name).read_bytes())
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "sha256.json").write_bytes((lite_audio.LITE / "sha256.json").read_bytes())
+            (folder / name).write_bytes(b"OggS" + bytes(32))
+            with patch.object(lite_audio, "LITE", folder), self.assertRaisesRegex(ValueError, name):
+                self.build()
+        self.assertEqual(list(self.batch.iterdir()), [self.full])
 
     def test_published_map_and_sources_must_still_match(self):
         self.build()

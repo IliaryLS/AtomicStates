@@ -10,9 +10,10 @@ import zipfile
 import zlib
 
 if __package__:
-    from . import compact_pack, lite_sprites
+    from . import compact_pack, lite_audio, lite_sprites
 else:
     import compact_pack
+    import lite_audio
     import lite_sprites
 
 
@@ -103,8 +104,12 @@ def build_batch(batch, strong=None):
             # Compact has exactly the Full pixels. Always start Lite there,
             # never from a previously published, already quantized sprite.
             cache = lite_sprites.replacements(packs, strong) if mode == "Lite" else None
+            audio = lite_audio.replacements(source / STANDARD) if mode == "Lite" else None
+            if audio:
+                saved = sum(len(before) - len(after) for (_, before), after in audio.items())
+                print(f"Lite: {len(audio)} loops matched, {saved} B saved before compression", flush=True)
             for path, old, new, count in compact_pack.build(
-                    packs + maps, dest, strong, map_dir=dest / "Maps", replacements=cache):
+                    packs + maps, dest, strong, map_dir=dest / "Maps", replacements=cache, audio=audio):
                 print(f"{mode} {path.name}: {old} -> {new} B, {count} PNGs changed", flush=True)
             if PROCESSORS in original:
                 shutil.copyfile(full / PROCESSORS, dest / PROCESSORS)

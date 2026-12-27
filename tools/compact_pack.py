@@ -148,7 +148,7 @@ def sprite_key(data):
     return image.size, hashlib.sha256(image.tobytes()).digest()
 
 
-def compact_zip(path, sprites, cache, strong):
+def compact_zip(path, sprites, cache, strong, audio=None):
     # Validate a plain DP ZIP, never extract names onto the filesystem.
     assemble._pack(path)
     output = io.BytesIO()
@@ -169,6 +169,8 @@ def compact_zip(path, sprites, cache, strong):
                 choices[key] = min(choices.get(key, result), result, key=len)
                 changed += result != data
                 data = result
+            elif audio and name.startswith("sounds/"):
+                data = audio.get((name.removeprefix("sounds/"), data), data)
             expected[name] = data
             # ZIP uses raw DEFLATE (without the six-byte zlib wrapper).
             method = zipfile.ZIP_STORED if len(zlib.compress(data, 9)) - 6 >= len(data) else zipfile.ZIP_DEFLATED
@@ -179,12 +181,14 @@ def compact_zip(path, sprites, cache, strong):
     return output.getvalue(), changed
 
 
-def compact_map(data, sprites, strong):
+def compact_map(data, sprites, strong, audio=None):
     raw, start, end = assemble._read_map(data)
     entries = assemble._entries(raw[start + 4:end])
     matched = changed = 0
     for key, (ctype, blob) in entries.items():
         kind, name = key
+        if audio and kind == 4:
+            entries[key] = ctype, audio.get((name, blob), blob)
         if kind != 3:
             continue
         choices = sprites.get(sprite_path(name))
@@ -215,7 +219,7 @@ def compact_map(data, sprites, strong):
     return compressed, changed
 
 
-def build(inputs, directory, strong=None, *, map_dir=None, replacements=None):
+def build(inputs, directory, strong=None, *, map_dir=None, replacements=None, audio=None):
     packs = [p for p in inputs if p.suffix.lower() == ".zip"]
     maps = [p for p in inputs if p.suffix.lower() == ".msav"]
     if not packs or len(packs) + len(maps) != len(inputs):
@@ -232,9 +236,9 @@ def build(inputs, directory, strong=None, *, map_dir=None, replacements=None):
         map_dir.mkdir(parents=True, exist_ok=True)
     for path in packs + maps:
         if path in packs:
-            result, count = compact_zip(path, sprites, cache, strong)
+            result, count = compact_zip(path, sprites, cache, strong, audio)
         else:
-            result, count = compact_map(path.read_bytes(), sprites, strong)
+            result, count = compact_map(path.read_bytes(), sprites, strong, audio)
         original = path.stat().st_size
         if len(result) >= original:
             result, count = path.read_bytes(), 0
