@@ -1,4 +1,4 @@
-"""Stage the long-range WOWS-balanced fleet for TideBay without changing standard assets or content IDs."""
+"""Stage the long-range fleet for Tide Bay, Newport or the scripted Strait PvP map."""
 import argparse
 import base64
 import copy
@@ -201,7 +201,33 @@ def rewrite_unit(target, cache, name, updater, exact_cache=True):
     path.write_bytes(data)
 
 
-def stage(output):
+def network_guns(ship):
+    """The scripted PvP map samples one invisible shot per barrel.
+
+    The server releases its nested artillery type with the already sampled velocity
+    and lifetime. Clients run the local muzzle animation but never spawn that shell
+    themselves. Keep the real shell in map data so its network ID exists on both ends.
+    """
+    for weapon in ship["weapons"]:
+        shell = weapon.get("bullet", {})
+        if shell.get("type") != "ArtilleryBulletType":
+            continue
+        proxy = dict(type="EmptyBulletType", damage=0, splashDamage=0, collides=False,
+                     collidesAir=False, collidesGround=False, collidesTiles=False,
+                     absorbable=False, hittable=False, hitEffect="none", despawnEffect="none",
+                     hitSound="none", fragBullets=0, fragOnHit=False, fragOnDespawn=False,
+                     fragOnAbsorb=False, fragBullet=shell)
+        for key in ("speed", "lifetime", "scaleLife", "keepVelocity", "hitColor", "shootEffect",
+                    "smokeEffect", "velocityScaleRandMin", "velocityScaleRandMax",
+                    "lifeScaleRandMin", "lifeScaleRandMax"):
+            if key in shell:
+                proxy[key] = shell[key]
+        shell.update(keepVelocity=False, velocityScaleRandMin=1, velocityScaleRandMax=1,
+                     lifeScaleRandMin=1, lifeScaleRandMax=1)
+        weapon["bullet"] = proxy
+
+
+def stage(output, strait=False):
     source, target = ROOT / "assets", output.resolve() / "assets"
     if source in target.parents or target.exists():
         raise ValueError("Choose a fresh output directory outside assets")
@@ -209,6 +235,8 @@ def stage(output):
     cache = target / "sprites/generated"
     for name in FLEET:
         rewrite_unit(target, cache, name, lambda unit, n=name: configure(n, unit))
+        if strait and name in TURRETS:
+            rewrite_unit(target, cache, name, network_guns)
     rewrite_unit(target, cache, "cyanonorm", configure_sub, exact_cache=False)
     rewrite_unit(target, cache, "frontier-saiun", configure_saiun, exact_cache=False)
     rewrite_unit(target, cache, "frontier-equinox", configure_equinox, exact_cache=False)
@@ -219,4 +247,6 @@ def stage(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Staging root, e.g. dist/fleet-duel")
-    stage(parser.parse_args().output)
+    parser.add_argument("--strait", action="store_true", help="Server-authoritative guns for the scripted PvP map only")
+    args = parser.parse_args()
+    stage(args.output, args.strait)

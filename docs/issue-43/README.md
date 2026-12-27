@@ -4,7 +4,9 @@
 
 [设计讨论 #43](https://github.com/IliaryLS/AtomicStates/issues/43) · [普通天衡的生产 #42](../issue-42/README.md) · [潜艇与反潜 #46](https://github.com/IliaryLS/AtomicStates/issues/46)
 
-## 单人试航湾
+## 选择海战地图
+
+[三汐海峡 · 双队占点 PvP](strait.md) 需要配套服务器脚本。以下两张试航湾与纽波特可单机游玩。
 
 | 选择地图 | 适合测试 | 潮汐单雷 | 潮极生命 / 护甲 |
 | --- | --- | ---: | ---: |
