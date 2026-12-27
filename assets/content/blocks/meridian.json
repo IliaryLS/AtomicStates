@@ -4,6 +4,10 @@
     "dp-crystal-thorium": {
       "spawnUnit": "dp-meridian-missile-oblivion",
       "ammoMultiplier": 1.0
+    },
+    "dp-einsteinium": {
+      "spawnUnit": "dp-meridian-missile-horizon",
+      "ammoMultiplier": 1.0
     }
   },
   "minWarmup": 0.8,
@@ -236,6 +240,23 @@
           "turretShading": true,
           "under": true,
           "clampProgress": false
+        }
+      ],
+      "dp-einsteinium": [
+        {
+          "type": "RegionPart",
+          "name": "dp-spc-thorium-reactor",
+          "colorTo": "dcbdffff",
+          "heatLight": true,
+          "heatLightOpacity": 0.5,
+          "color": "3a3a3aff",
+          "layerOffset": -2.0,
+          "mixColor": "916affff",
+          "mixColorTo": "00000000",
+          "turretShading": true,
+          "under": true,
+          "clampProgress": false,
+          "outline": false
         }
       ]
     }
