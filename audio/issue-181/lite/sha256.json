@@ -1,0 +1,32 @@
+{
+  "as-annealing.ogg": {
+    "master": "01c6ef5abf5c54febb0e70837ad3d0e8edf0f8c15a75ee1256d955b3c6840612",
+    "original": "090a196dfc0b012925b132b3525aaf148de64422afdae8c968f5dcb2f4a7393d",
+    "lite": "3e10bdf9a481704ffe5038fb445a99d09608f978a379722bc29b63bb40714930"
+  },
+  "as-mantle-drill.ogg": {
+    "master": "1f1866ecbb6b7a720a3832b937e2137c8235787daeb060df3d9f36fc8ad1057f",
+    "original": "20f89b4099e03592ca0ec8d0fca49ae8a2815a29ebc000cf503c7c66ea4a246a",
+    "lite": "62e6628bad3184b535addbcaaffb9f2d92c73c8b4b706d5fc80ea12d64014130"
+  },
+  "as-quench.ogg": {
+    "master": "26facb661c4405adf7dd9b8502700c23a5c446c618f74d2628e1673131084600",
+    "original": "977ce3feda639bedebaceb847cfe1c03742ead9c3fd7ef5b6f4e316422931938",
+    "lite": "e3d3f7201adf54edae6b7d2b9350595acacf7774b630a160f0f71d8e9435a6c2"
+  },
+  "as-reactor.ogg": {
+    "master": "77d209e867d0fe2f82fc9a0e4eb335d8ef3077e666fe961ae0fbb31919155fca",
+    "original": "fd3e12e54ec0ad38fb6097ce6d9bf8f423dc714fa540a33fa0135dfd2475e030",
+    "lite": "b9f6e92a80420eff3c9d56d9acfc0c1fe12f3da3b9228b2e3621086bf53cb9ff"
+  },
+  "as-cutstream.ogg": {
+    "master": "f184ccd1246b5b303aa1952e54d2902150b3d99fbcdd186cc5cf92ad8d8823c5",
+    "original": "351111a6d9f0d705a2bd0ae9db129afd814614eb76a93727d8fb6b0a5e39bbe5",
+    "lite": "db795d51a886fd46c7838c45c63975950b9183fb5b83fa82cac09a7ab9434224"
+  },
+  "as-stirling.ogg": {
+    "master": "3345b8c134f656c276102b404cd0e9f2324bd1325fded84e2bb402ca411e6387",
+    "original": "2ba7a93814232bd946741111e05ea21a2775835af248a42b8894449a3c3340d6",
+    "lite": "0905bb178a866e00c1b0bcf26b90b843ece131031c69089fb8c14d1207ca89d5"
+  }
+}
