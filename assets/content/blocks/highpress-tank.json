@@ -1,8 +1,9 @@
 {
+  "fullOverride": "dp-highpress-tank-full",
   "type": "LiquidRouter",
   "size": 2.0,
   "hideDetails": false,
-  "liquidPadding": 5.0,
+  "liquidPadding": 4.5,
   "shownPlanets": [
     "serpulo"
   ],
