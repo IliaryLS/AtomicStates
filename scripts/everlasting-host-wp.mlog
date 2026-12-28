@@ -1,10 +1,8 @@
 # 《恒存城》主机控制与守望-04 播报世处（与本机副官世处完全解耦，彻底杜绝串框）
-# 多人联机同步：主机通过可靠 TCP `setflag` 广播阶段/波次节点（ec_open1/ec_open2/ec_ftide/ec_w20..90），
+# 多人联机同步：主机通过可靠 TCP `setflag` 广播阶段/波次节点（ec_open1/ec_open2/ec_w20..90），
 # 并通过 `sync deployPos` 同步核心部署坐标；客户端分支镜像同步 `setrule waves`、守望-04 播报与特效音效。
 # 链接：cell1（与潮汐/副官/遗迹/波次共享 (4,4) 控制单元）
-#   cell1[1]  tideState      (由潮汐世处写入)
 #   cell1[10] openingPhase   (0=南堤待命, 1=合闸后平滑展开全图448x448中, 2=全图展开完成->亮灯并开波!)
-#   cell1[11] firstTideCue   (0=未触发首次涨潮副官提示, 1=已触发)
 #   cell1[12] waveMilestone  (已播报波次节点：0 / 20 / 40 / 60 / 75 / 90)
 #   cell1[13] victoryFlag    (0=进行中, 1=第90波全灭通关)
 #   cell1[19] mapRevealPct   (0..100，供测试与外部校验当前 mapArea 展开进度)
@@ -39,13 +37,11 @@ set tgtY1 140
 setrule waves false
 setrule mapArea 0 164 60 120 80
 write 0 cell1 10
-write 0 cell1 11
 write 0 cell1 12
 write 0 cell1 13
 write 0 cell1 19
 setflag "ec_open1" false
 setflag "ec_open2" false
-setflag "ec_ftide" false
 setflag "ec_w20" false
 setflag "ec_w40" false
 setflag "ec_w60" false
@@ -255,36 +251,29 @@ end
 # 阶段 2：正式开波后的守望-04 关键节点播报（全程走 announce）
 # =========================================================================
 L_phase_live:
-jump L_chk_first_tide equal deployFollowDone 1
+jump L_chk_waves equal deployFollowDone 1
 op sub dAge @time deployLitAt
-jump L_chk_first_tide lessThan dAge 3500
+jump L_chk_waves lessThan dAge 3500
 set deployFollowDone 1
 print "[#dca659][守望-04][] 警告：外海封存集群已侦测到电网信号，先遣单位正在抵近。"
 message announce 5 msgOk
 printflush null
 
-L_chk_first_tide:
-read firstCue cell1 11
-jump L_chk_waves equal firstCue 1
-read tState cell1 1
-jump L_chk_waves notEqual tState 1
-write 1 cell1 11
-setflag "ec_ftide" true
-
 L_chk_waves:
+op sub curWave @waveNumber 1
 read lastMs cell1 12
 jump L_w40 greaterThanEq lastMs 20
-jump L_end lessThan @waveNumber 20
+jump L_end lessThan curWave 20
 write 20 cell1 12
 setflag "ec_w20" true
-print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
+print "[#8abcd1][守望-04][] 外海深水区检出水面舰艇特征。"
 message announce 5 msgOk
 printflush null
 end
 
 L_w40:
 jump L_w60 greaterThanEq lastMs 40
-jump L_end lessThan @waveNumber 40
+jump L_end lessThan curWave 40
 write 40 cell1 12
 setflag "ec_w40" true
 print "[#8abcd1][守望-04][] 外海协议已将本城状态由「残余漏电」改判为「异常复苏」。空中编队接入。"
@@ -294,7 +283,7 @@ end
 
 L_w60:
 jump L_w75 greaterThanEq lastMs 60
-jump L_end lessThan @waveNumber 60
+jump L_end lessThan curWave 60
 write 60 cell1 12
 setflag "ec_w60" true
 print "[#8abcd1][守望-04][] 归档核对：距市政议会关闭已过去 4,192 潮周期。维护指令未设终止期限。"
@@ -304,7 +293,7 @@ end
 
 L_w75:
 jump L_w90 greaterThanEq lastMs 75
-jump L_end lessThan @waveNumber 75
+jump L_end lessThan curWave 75
 write 75 cell1 12
 setflag "ec_w75" true
 print "[#dca659][守望-04][] 外海已调用最高层级「彻底熄灯」编队。建议核查反导与跃迁补给线。"
@@ -314,7 +303,7 @@ end
 
 L_w90:
 jump L_end greaterThanEq lastMs 90
-jump L_end lessThan @waveNumber 90
+jump L_end lessThan curWave 90
 write 90 cell1 12
 setflag "ec_w90" true
 playsound false @sfx-wave 1.0 0.8 0 224 224 0
@@ -339,11 +328,9 @@ getflag cW40 "ec_w40"
 getflag cW60 "ec_w60"
 getflag cW75 "ec_w75"
 getflag cW90 "ec_w90"
-getflag cWin "ec_win"
 set cOpenAnn cOpen1
 set cFollowAnn cOpen2
 jump L_c_init_off equal cOpen2 0
-jump L_c_init_off equal cWin 1
 setrule waves true
 jump L_c_ready always 0 0
 L_c_init_off:
@@ -417,7 +404,7 @@ jump L_c_w40 equal cW20 1
 getflag fW "ec_w20"
 jump L_c_w40 equal fW 0
 set cW20 1
-print "[#8abcd1][守望-04][] 第 20 波与高潮重合。外海深水区检出水面舰艇特征。"
+print "[#8abcd1][守望-04][] 外海深水区检出水面舰艇特征。"
 message announce 5 msgOk
 printflush null
 end

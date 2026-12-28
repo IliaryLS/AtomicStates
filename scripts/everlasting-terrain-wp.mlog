@@ -1,9 +1,11 @@
 # everlasting-terrain-wp.mlog — One-shot host-side organic terrain & flora RLE decoder
 # Reads 30-bit RLE runs (kind[0..3] | len[4..11] | x0[12..20] | y[21..29]) from linked world-cells.
 # Safe for multiplayer (host-only setblock) & map sites (0 static dp-* tiles; skips cleanly without DP).
-setrate 1000
+# 降低还原速率。地板和墙饰共用 24 次写入额度，跨连续段、跨内存元累计。
+setrate 256
 jump L_done equal @client 1
 jump L_done strictEqual @dp-hot-spring null
+set batch 0
 set li 0
 L_bank:
 jump L_done greaterThanEq li @links
@@ -49,10 +51,7 @@ L_k4:
 set tgt @dp-weathered-deck
 L_rf:
 setblock floor tgt x y @derelict 0
-op add x x 1
-jump L_rf lessThan x x1
-op add idx idx 1
-jump L_slot always 0 0
+jump L_countSlot always 0 0
 L_k5:
 set tgt @dp-ruined-parapet
 jump L_rb always 0 0
@@ -65,9 +64,29 @@ jump L_rb always 0 0
 L_k8:
 set tgt @dp-ruin-flowers
 L_rb:
+# 连续地板之后是短小的墙饰段。每组最多检查四格，给读块和放置留出同帧执行的余量。
+jump L_probe lessThan batch 4
+wait 0
+set batch 0
+L_probe:
+# 原图只在空地、松树和石墙上还原墙饰。慢速还原期间保留玩家新建的设施。
+getblock block current x y
+jump L_place equal current @air
+jump L_place equal current @pine
+jump L_countSlot notEqual current @stone-wall
+L_place:
 setblock block tgt x y @derelict 0
+L_countSlot:
+op add batch batch 1
+jump L_advance lessThan batch 24
+wait 0
+set batch 0
+L_advance:
 op add x x 1
-jump L_rb lessThan x x1
+jump L_runDone greaterThanEq x x1
+jump L_rf lessThan kind 5
+jump L_rb always 0 0
+L_runDone:
 op add idx idx 1
 jump L_slot always 0 0
 L_next_bank:
