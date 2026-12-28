@@ -1,6 +1,8 @@
 import arc.*;
 import arc.backend.headless.HeadlessApplication;
 import arc.util.Time;
+import arc.util.io.Reads;
+import arc.util.io.Writes;
 import mindustry.ai.types.NoAI;
 import mindustry.content.*;
 import mindustry.core.*;
@@ -8,9 +10,12 @@ import mindustry.entities.abilities.ShieldArcAbility;
 import mindustry.entities.bullet.*;
 import mindustry.game.*;
 import mindustry.gen.*;
+import mindustry.net.Net;
 import mindustry.type.UnitType;
 import mindustry.world.Block;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
+
+import java.io.*;
 
 import static mindustry.Vars.*;
 
@@ -18,7 +23,7 @@ import static mindustry.Vars.*;
 public class OblivionCheck extends GlintGameplay {
     static final int tile = 80, center = tile * 8;
     static final float hp = 5000000f;
-    UnitType missile;
+    UnitType missile, flash;
     BulletType fuse, shock, clock, ray, pulse;
     int frame, coreHit, shockHit, pulses, first, last;
     Unit witness;
@@ -55,6 +60,11 @@ public class OblivionCheck extends GlintGameplay {
         check(missile == type("meridian-missile-oblivion"), "Meridian ammo");
         fuse = missile.weapons.first().bullet;
         shock = fuse.fragBullet;
+        flash = type("meridian-oblivion-flash");
+        check(shock.spawnBullets.size == 1 && shock.spawnBullets.first().spawnUnit == flash, "impact signal");
+        check(!flash.useUnitCap && !flash.targetable && !flash.hittable && !flash.isEnemy &&
+            !flash.allowedInPayloads && flash.fogRadius == 0, "visible or interactive signal");
+        check(fuse.hitEffect == Fx.none && shock.despawnEffect == Fx.none, "duplicate local blast");
         clock = shock.fragBullet;
         ray = clock.spawnBullets.first().fragBullet;
         pulse = clock.fragBullet.intervalBullet;
@@ -77,7 +87,8 @@ public class OblivionCheck extends GlintGameplay {
             }
             for (String mode : new String[]{"intercept", "projectile", "expire", "flyby"}) noBlast(mode, delta);
         }
-        System.out.println("PASS Oblivion contact, interception, expiry, shields, wave and radiation");
+        checkRemoteImpact();
+        System.out.println("PASS Oblivion contact, interception, expiry, shields, wave, radiation and remote impact");
     }
 
     @Override void tick() {
@@ -119,6 +130,7 @@ public class OblivionCheck extends GlintGameplay {
         while (!u.dead && frame * delta < 32) tick();
         check(u.dead && inner.health == hp - 1961000 - 1961 && outer.health == hp - 1961, "blast radii " + label);
         check(coreHit == 1 && shockHit == 1 && Groups.bullet.count(b -> b.type == ray) == 480, "one wave " + label);
+        check(Groups.unit.count(v -> v.type == flash) == 1, "missing or duplicate signal " + label);
         if (!full) return;
         int impact = frame;
         int nearHit = 0, farHit = 0;
@@ -155,8 +167,55 @@ public class OblivionCheck extends GlintGameplay {
         while (frame * delta < 35) {
             tick();
             check(Groups.bullet.count(b -> b.type == clock || b.type == ray || b.type == pulse) == 0, mode);
+            check(!Groups.unit.contains(v -> v.type == flash), "false blast " + mode);
         }
         check(u.dead != mode.equals("flyby") && coreHit == 0 && shockHit == 0 && marker.health == hp, mode + " delta=" + delta);
+    }
+
+    // A remote viewer can receive both destruction packets before its missile reaches the wall.
+    // Replay the server's spawn packet in an empty arena, with no local collision to trigger FX.
+    void checkRemoteImpact() {
+        var previous = net;
+        var previousClient = netClient;
+        var bytes = new ByteArrayOutputStream();
+        try {
+            var u = launch(1);
+            world.tile(tile, tile).setBlock(Blocks.titaniumWall, red, 0);
+            net = new Net(null) {
+                @Override public boolean active() { return true; }
+                @Override public boolean server() { return true; }
+                @Override public void send(Object obj, boolean reliable) {
+                    if (obj instanceof UnitSpawnCallPacket p && p.container.unit.type == flash) {
+                        check(bytes.size() == 0, "duplicate impact notification");
+                        p.write(new Writes(new DataOutputStream(bytes)));
+                    }
+                }
+            };
+            while (!u.dead && frame < 32) tick();
+            check(bytes.size() > 0, "no network impact notification");
+            net = previous;
+            arena();
+            net = new Net(null) {
+                @Override public boolean active() { return true; }
+                @Override public boolean client() { return true; }
+            };
+            netClient = new NetClient();
+            net.setClientLoaded(true);
+            var visual = flash.weapons.first().bullet;
+            check(visual.shootEffect != Fx.none && visual.damage == 0 && !visual.collides, "visual payload");
+            for (int i = 0; i < 2; i++) {
+                var p = new UnitSpawnCallPacket();
+                p.read(new Reads(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))), bytes.size());
+                net.handleClientReceived(p);
+                tick();
+            }
+            check(Groups.bullet.count(b -> b.type == visual) == 1, "remote blast must play once");
+            check(!Groups.bullet.contains(b -> b.type == clock || b.type == ray || b.type == pulse),
+                "remote signal replayed damage");
+        } finally {
+            net = previous;
+            netClient = previousClient;
+        }
     }
 
     void fromLauncher(ItemTurret launcher) {
