@@ -1,4 +1,16 @@
 {
+  "fullOverride": "dp-steam-router-full",
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {"type": "DrawRegion", "suffix": "-bottom"},
+      {"type": "DrawLiquidTile", "drawLiquid": "dp-steam-water", "padding": 0.75},
+      {"type": "DrawLiquidTile", "drawLiquid": "water", "padding": 0.75},
+      {"type": "DrawDefault"},
+      {"type": "DrawGlowRegion", "suffix": "-heat", "color": "ffffffff", "alpha": 0.55, "glowIntensity": 0.08}
+    ]
+  },
   "type": "HeatProducer",
   "rotate": false,
   "quickRotate": false,

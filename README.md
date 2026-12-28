@@ -2,11 +2,21 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V3.2 · 潮痕舰队与退潮以后
+
+[下载整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-compact.zip) · [只下载地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-Maps.zip) · [标准 DP](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-DP.zip) · [配套世处](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-WorldProcessors.zip)
+
+- 第一次接触原子物态，可以在[《退潮以后》](docs/issue-64/README.md)跟随喻晓暮修复海岛实验室。试搭蓝图和调试防线可前往《避风港》。
+- [潮痕舰队](docs/issue-43/README.md)开放试航湾和纽波特防守战。《恒存城》新增潮汐、海上编队与远海试验版。WOWS 行动和[三汐海峡](docs/issue-43/strait.md)需另装[服务器脚本](scripts/mapScript/)。
+- 新增纠缠传送带，重制神曲、寂灭与多组工业贴图，调整悖论反应堆和车前草系。神曲占地由 5×5 扩至 8×8，旧蓝图和存档需留意炮台周围的空间。
+- 本版整合包收录 14 张地图和变体。地图按文件大小选版，两种《避风港》和《退潮以后》超过地图站限制，GitHub 保留无损版。
+- 标准 DP 包使用无损贴图和原始音频。地图作者可按[打包说明](#打包)生成 Compact、AudioLite 和 Lite。
+
 ## V3.12 · 恒存城与双语图鉴
 
 [下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-compact.zip) · [下载四张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-Maps.zip) · [恒存城说明](docs/issue-122/README.md) · [English names and logic constants](docs/logic-names.md)
 
-- 新增 448×448 环海生存地图[《恒存城》](maps/恒存城-地形初稿.msav)：动态潮汐、渐进扩图、1:1 副官 HUD、5 座可修复遗迹岛与 90 波海陆空生存，采用纯原版静态地块兼容地图站解析。
+- 新增 448×448 环海生存地图[《恒存城》](https://github.com/IliaryLS/AtomicStates/blob/v3.12/maps/恒存城-地形初稿.msav)：动态潮汐、渐进扩图、1:1 副官 HUD、5 座可修复遗迹岛与 90 波海陆空生存，采用纯原版静态地块兼容地图站解析。
 - 同步中英文图鉴简介，恢复纠缠算子双奇点旧版背景，勘误多处文案，并为经纬、跃迁门、织星、退火、共振晶塔、量子处理器、掠影与野百合补全或润色冷峻风格的背景文案。
 
 ## V3.11 · 图鉴与逻辑名称
