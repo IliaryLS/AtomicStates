@@ -1,0 +1,382 @@
+# 原子物态 · 教程副官。改编自《蚀月沙洲》副官主接口 (46,497)。
+# 单座世界处理器。首个链接可选，指向旧热力站的声子传输机。
+# 消息、标记、按键都在本机处理。不要把这些变量 sync 到服务器。
+setrate 640
+op mul id @thisy @mapw
+op add id id @thisx
+op mul id id 8
+op add id id 5400000
+op add id.Frame.button id 1
+op add id.Frame id 2
+op add id.Name id 3
+op add id.Textbox id 4
+op add id.TextboxBackground id 5
+op add id.Pinglocation id 6
+op add id.Line.Pinglocation id 7
+set ready 0
+set localMode -1
+
+# 主机加载存档和客户端中途加入都可能从循环中间恢复。
+frame:
+jump sameMode equal localMode @client
+set localMode @client
+set x.UI.set 0.69
+set y.UI.set 0.70
+set ready 0
+set visible 0
+set arrived 0
+set greeted 0
+set destination null
+jump clear always 0 0
+sameMode:
+jump absent equal @clientUnit null
+sensor dead @clientUnit @dead
+jump absent equal dead 1
+sensor w.camera @clientUnit @cameraWidth
+sensor h.camera @clientUnit @cameraHeight
+jump absent lessThanEq w.camera 0
+jump absent lessThanEq h.camera 0
+sensor x.camera @clientUnit @cameraX
+sensor y.camera @clientUnit @cameraY
+sensor pressing @clientUnit @shooting
+op min side w.camera h.camera
+jump input equal ready 1
+
+# 复用头像、双层边框、署名、正文、底板、目的地及指引线。
+makemarker texture id 0 0 true
+setmarker drawLayer id 157 0 0
+makemarker shape id.Frame.button 0 0 true
+setmarker rotation id.Frame.button 45 0 0
+setmarker shape id.Frame.button 4 1 0
+setmarker drawLayer id.Frame.button 156 0 0
+setmarker outline id.Frame.button 0 0 0
+makemarker shape id.Frame 0 0 true
+setmarker rotation id.Frame 45 0 0
+setmarker shape id.Frame 4 0 1
+setmarker drawLayer id.Frame 156.5 0 0
+setmarker color id.Frame %8abcd1 0 0
+setmarker outline id.Frame 0 0 0
+makemarker text id.Name 0 0 true
+setmarker drawLayer id.Name 157 0 0
+setmarker textAlign id.Name @bottom 0 0
+setmarker labelFlags id.Name 1 1 0
+makemarker text id.Textbox 0 0 true
+setmarker drawLayer id.Textbox 157 0 0
+setmarker labelFlags id.Textbox 0 1 0
+makemarker quad id.TextboxBackground 0 0 true
+setmarker drawLayer id.TextboxBackground 156 0 0
+setmarker outline id.TextboxBackground 0 0 0
+makemarker shape id.Pinglocation 0 0 true
+setmarker shape id.Pinglocation 4 0 1
+setmarker color id.Pinglocation %ffd37f 0 0
+setmarker drawLayer id.Pinglocation 154 0 0
+makemarker line id.Line.Pinglocation 0 0 true
+setmarker drawLayer id.Line.Pinglocation 153 0 0
+setmarker color id.Line.Pinglocation %8abcd1ad 0 0
+setmarker outline id.Line.Pinglocation 0 0 0
+set wasDown pressing
+set held 0
+set dragging 0
+set ready 1
+set visible 0
+set nextBlink 0
+op add nextBlink @time 3000
+set blinkUntil 0
+set english 0
+jump language equal @clientLocale "en"
+jump language equal @clientLocale "en_US"
+jump language equal @clientLocale "en_GB"
+jump name always 0 0
+language:
+set english 1
+name:
+jump enName equal english 1
+print "[#8abcd1]喻晓暮[]"
+jump flushName always 0 0
+enName:
+print "[#8abcd1]Yu Xiaomu[]"
+flushName:
+setmarker flushText id.Name 0 0 0
+
+# 相机和鼠标用格坐标。以屏幕短边为尺度，点击区域与绘制共用几何参数。
+input:
+sensor pointerX @clientUnit @shootX
+sensor pointerY @clientUnit @shootY
+op sub pointerX pointerX x.camera
+op sub pointerY pointerY y.camera
+op div pointerX pointerX w.camera
+op div pointerY pointerY h.camera
+op add pointerX pointerX 0.5
+op add pointerY pointerY 0.5
+op sub dx pointerX x.UI.set
+op sub dy pointerY y.UI.set
+op mul dx dx w.camera
+op mul dy dy h.camera
+op div dx dx side
+op div dy dy side
+op abs dx dx 0
+op abs dy dy 0
+op max distance dx dy
+op lessThan overAvatar distance 0.054
+op sub dy dy 0.123
+op abs dy dy 0
+op lessThan overBox dy 0.055
+op lessThan inside dx 0.215
+op land overBox overBox inside
+op lessThan below pointerY y.UI.set
+op land overBox overBox below
+op land overBox overBox visible
+set clicked 0
+jump released equal pressing 0
+jump moving equal wasDown 1
+set held 0
+set dragging 0
+jump checkBox equal overAvatar 0
+set held 1
+op sub offsetX x.UI.set pointerX
+op sub offsetY y.UI.set pointerY
+jump events always 0 0
+checkBox:
+jump events equal overBox 0
+set held 2
+jump events always 0 0
+moving:
+jump events notEqual held 1
+jump drag equal dragging 1
+op add moveX pointerX offsetX
+op add moveY pointerY offsetY
+op sub moveX moveX x.UI.set
+op sub moveY moveY y.UI.set
+op mul moveX moveX w.camera
+op mul moveY moveY h.camera
+op len moved moveX moveY
+op mul threshold side 0.009
+jump events lessThan moved threshold
+drag:
+set dragging 1
+op add x.UI.set pointerX offsetX
+op add y.UI.set pointerY offsetY
+op max x.UI.set x.UI.set 0.24
+op min x.UI.set x.UI.set 0.76
+op max y.UI.set y.UI.set 0.25
+op min y.UI.set y.UI.set 0.87
+jump events always 0 0
+released:
+jump events equal wasDown 0
+jump resetPress equal dragging 1
+jump releaseBox notEqual held 1
+set clicked overAvatar
+jump resetPress always 0 0
+releaseBox:
+jump resetPress notEqual held 2
+jump resetPress equal overBox 0
+jump dismiss equal finished 1
+set skip 1
+jump resetPress always 0 0
+dismiss:
+set visible 0
+resetPress:
+set held 0
+set dragging 0
+
+# 只读目的地。第一次进入教学区域时触发本机讲解，离开不会重复打断。
+events:
+set wasDown pressing
+getlink target 0
+jump targetReady equal target null
+sensor linkedType target @type
+jump targetReady strictEqual linkedType @dp-phonon-transmitter
+set target null
+targetReady:
+jump checkTarget strictEqual target destination
+set destination target
+set arrived 0
+set greeted 0
+checkTarget:
+jump open equal target null
+sensor x.Ping target @x
+sensor y.Ping target @y
+sensor rotation target @rotation
+sensor px @clientUnit @x
+sensor py @clientUnit @y
+op sub px px x.Ping
+op sub py py y.Ping
+op len range px py
+jump open greaterThan range 8
+jump checkTurn equal arrived 1
+set arrived 1
+set greeted 0
+jump open always 0 0
+checkTurn:
+# 别人转动设备时，只更新仍在现场阅读的人的说明，不重开已关闭的对白。
+jump open equal visible 0
+jump open equal rotation shownRotation
+set greeted 0
+open:
+jump dialogue equal greeted 0
+jump refresh equal clicked 0
+dialogue:
+set greeted 1
+set visible 1
+set skip 0
+set finished 0
+set letters 0
+set nextLetter @time
+op add expires @time 16000
+set face @dp-Yumu-gracias
+jump free equal target null
+jump lesson equal arrived 1
+set face @dp-Yumu-working
+set line "旧热力站还在、指挥官。\n位置给你标了。"
+jump refresh equal english 0
+set line "The old station's still there.\nI've marked it for you."
+jump refresh always 0 0
+lesson:
+set shownRotation rotation
+jump englishLesson equal english 1
+set line "看白箭头、指挥官。\n这台往右送热，接右边。"
+jump refresh equal rotation 0
+set line "看白箭头、指挥官。\n这台往上送热，接上边。"
+jump refresh equal rotation 1
+set line "看白箭头、指挥官。\n这台往左送热，接左边。"
+jump refresh equal rotation 2
+set line "看白箭头、指挥官。\n这台往下送热，接下边。"
+jump refresh always 0 0
+englishLesson:
+set line "Follow the white arrow.\nHeat goes to the right."
+jump refresh equal rotation 0
+set line "Follow the white arrow.\nHeat goes up."
+jump refresh equal rotation 1
+set line "Follow the white arrow.\nHeat goes to the left."
+jump refresh equal rotation 2
+set line "Follow the white arrow.\nHeat goes down."
+jump refresh always 0 0
+free:
+set line "挡着了？把我挪一挪。\n没看清、点头像再看一遍。"
+jump refresh equal english 0
+set line "In the way? Drag my portrait.\nTap it to read this again."
+
+# 打字机只重绘有变化的帧。使用纯文本和手工换行，不解析颜色标签。
+refresh:
+jump draw equal visible 0
+jump close greaterThanEq @time expires
+jump draw equal finished 1
+jump type equal skip 1
+jump draw lessThan @time nextLetter
+op add nextLetter @time 68
+op add letters letters 1
+jump prefix always 0 0
+type:
+set letters 80
+prefix:
+set i 0
+copy:
+read glyph line i
+jump complete strictEqual glyph null
+printchar glyph
+op add i i 1
+jump copy lessThan i letters
+jump complete greaterThanEq i 80
+jump flush always 0 0
+complete:
+set finished 1
+flush:
+setmarker flushText id.Textbox 0 0 0
+jump draw always 0 0
+close:
+set visible 0
+
+# 投影到本机镜头，方框的 radius 和 stroke 用像素，其余位置用格。
+draw:
+op sub x x.UI.set 0.5
+op sub y y.UI.set 0.5
+op mul x x w.camera
+op mul y y h.camera
+op add x x x.camera
+op add y y y.camera
+setmarker pos id x y 0
+setmarker pos id.Frame.button x y 0
+setmarker pos id.Frame x y 0
+op mul size side 0.098
+op mul radius side 0.563
+op mul thickness side 0.015
+setmarker textureSize id size size 0
+setmarker radius id.Frame.button radius 0 0
+setmarker radius id.Frame radius 0 0
+setmarker stroke id.Frame thickness 0 0
+select bg equal overAvatar 1 %415963ff %1a2636ed
+setmarker color id.Frame.button bg 0 0
+select portrait equal visible 1 face @dp-Yumu
+jump blink equal overAvatar 0
+jump blink equal visible 1
+set portrait @dp-Yumu-confused
+blink:
+jump eyes lessThan @time nextBlink
+op rand delay 2500 0
+op add delay delay 2600
+op add nextBlink @time delay
+op add blinkUntil @time 110
+eyes:
+jump show greaterThanEq @time blinkUntil
+set portrait @dp-Yumu-blinking
+show:
+setmarker texture id 0 portrait 0
+op or showName visible overAvatar
+setmarker world id.Name showName 0 0
+op mul titleY side 0.058
+op add titleY y titleY
+op mul font side 0.043
+setmarker fontSize id.Name font 0 0
+setmarker pos id.Name x titleY 0
+setmarker world id.Textbox visible 0 0
+setmarker world id.TextboxBackground visible 0 0
+op notEqual guide target null
+op land guide guide visible
+op equal walking arrived 0
+op land guide guide walking
+setmarker world id.Pinglocation guide 0 0
+setmarker minimap id.Pinglocation guide 0 0
+setmarker world id.Line.Pinglocation guide 0 0
+jump next equal visible 0
+op mul width side 0.215
+op sub x0 x width
+op add x1 x width
+op mul height side 0.068
+op sub y1 y height
+op mul height side 0.178
+op sub y0 y height
+op add textY y0 y1
+op mul textY textY 0.5
+setmarker posi id.TextboxBackground 0 x0 y0
+setmarker posi id.TextboxBackground 1 x0 y1
+setmarker posi id.TextboxBackground 2 x1 y1
+setmarker posi id.TextboxBackground 3 x1 y0
+select panel equal overBox 1 %253c4afa %131b28ed
+setmarker color id.TextboxBackground panel 0 0
+setmarker pos id.Textbox x textY 0
+jump textSize equal english 0
+op mul font side 0.032
+textSize:
+setmarker fontSize id.Textbox font 0 0
+jump next equal guide 0
+setmarker pos id.Pinglocation x.Ping y.Ping 0
+setmarker radius id.Pinglocation 14 0 0
+setmarker stroke id.Pinglocation 1.2 0 0
+setmarker pos id.Line.Pinglocation x y 0
+setmarker posi id.Line.Pinglocation 1 x.Ping y.Ping
+setmarker stroke id.Line.Pinglocation thickness 0 0
+next:
+wait 0
+jump frame always 0 0
+
+absent:
+jump next equal ready 0
+clear:
+set ready 0
+set visible 0
+set i id
+cleanup:
+setmarker remove i 0 0 0
+op add i i 1
+jump cleanup lessThanEq i id.Line.Pinglocation
+jump next always 0 0
