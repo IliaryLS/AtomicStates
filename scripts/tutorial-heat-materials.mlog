@@ -1,0 +1,173 @@
+# A / C. Only A3 is controlled. The gauges follow the local player.
+setrate 128
+set localMode -1
+poll:
+jump display equal @client 1
+getblock building valve 141 185
+getblock building release 141 188
+sensor expected release @type
+jump display notEqual expected @dp-infinite-heat-releaser
+sensor switched valve @enabled
+sensor type valve @type
+op equal isSwitch type @switch
+op land open switched isSwitch
+control enabled release open 0 0 0
+display:
+jump reset notEqual localMode @client
+jump away equal @clientUnit null
+sensor dead @clientUnit @dead
+jump away equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+jump east greaterThan x 260
+jump away lessThan x 105
+jump away greaterThan x 146
+jump away lessThan y 171
+jump away greaterThan y 197
+jump heat equal room 1
+set room 1
+makemarker text 12200000 115 193.5 true
+makemarker text 12200001 116 184 true
+makemarker text 12200002 136 193.5 true
+makemarker text 12200003 135 182 true
+jump style always 0 0
+east:
+jump away lessThan x 338
+jump away greaterThan x 373
+jump away lessThan y 191
+jump away greaterThan y 215
+jump materials equal room 2
+set room 2
+makemarker text 12200000 346 211.5 true
+makemarker text 12200001 346 201 true
+makemarker text 12200002 364 211.5 true
+makemarker text 12200003 364 201 true
+style:
+set id 12200000
+styleNext:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 120 0 0
+setmarker fontSize id 1 0 0
+setmarker labelFlags id 1 1 0
+op add id id 1
+jump styleNext lessThanEq id 12200003
+jump materials equal room 2
+heat:
+getblock building direct 116 189
+sensor heatIn direct @heat
+op add heatIn heatIn 0.5
+op floor heatIn heatIn 0
+jump feedTop lessThanEq heatIn 0
+print "[#ffb578]直送[]  "
+print heatIn
+print " 热"
+jump topReady always 0 0
+feedTop:
+print "上排源  [#ffb6c1]钍[]"
+topReady:
+setmarker flushText 12200000 0 0 0
+getblock building split 119 179
+sensor incoming split @heat
+jump feedBottom lessThanEq incoming 0
+getblock building north 118 181
+getblock building eastBranch 121 179
+getblock building south 118 176
+sensor n north @heat
+sensor e eastBranch @heat
+sensor s south @heat
+op add n n 0.5
+op add e e 0.5
+op add s s 0.5
+op floor n n 0
+op floor e e 0
+op floor s s 0
+print "[#ffb578]北[] "
+print n
+print "   [#ffb578]东[] "
+print e
+print "   [#ffb578]南[] "
+print s
+jump bottomReady always 0 0
+feedBottom:
+print "下排源  [#ffb6c1]钍[]"
+bottomReady:
+setmarker flushText 12200001 0 0 0
+getblock building tank 137 188
+sensor stored tank @dp-steam-water
+op floor stored stored 0
+print "[#8abcd1]存汽[]  "
+print stored
+print " / 3500"
+setmarker flushText 12200002 0 0 0
+getblock building outlet 142 188
+sensor reading outlet @heat
+op add reading reading 0.5
+op floor reading reading 0
+getblock building button 141 185
+sensor opened button @enabled
+jump charge equal opened 0
+print "[#ffb578]释热[]  "
+print reading
+print "    关回蓄汽"
+jump done always 0 0
+charge:
+print "打开 [#eac34f]黄墙间的开关[]  释热"
+jump done always 0 0
+materials:
+getblock building waterTank 350 205
+sensor amount waterTank @water
+op floor amount amount 0
+jump dry lessThanEq amount 0
+print "[#8abcd1]产水箱[]  "
+print amount
+print " / 700"
+jump showWater always 0 0
+dry:
+print "上口 [#eac34f]沙[]    下口 [#eac34f]多诺晶[]"
+showWater:
+setmarker flushText 12200000 0 0 0
+getblock building tower 346 197
+sensor gas tower @dp-steam-water
+jump steam lessThanEq gas 0
+sensor consuming tower @efficiency
+jump growing greaterThan consuming 0
+print "晶塔已充汽  查看共振晶体"
+jump showTower always 0 0
+growing:
+print "[#8abcd1]共振晶体[]  生成中"
+jump showTower always 0 0
+steam:
+print "晶塔供汽  [#8abcd1]临界蒸汽[]"
+showTower:
+setmarker flushText 12200001 0 0 0
+getblock building radar 363 207
+sensor scanning radar @efficiency
+jump waiting lessThanEq scanning 0
+print "[#ffb6c1]雷达[]  扫描中"
+jump showRadar always 0 0
+waiting:
+print "雷达站西侧  [#ffb6c1]钍[]"
+showRadar:
+setmarker flushText 12200002 0 0 0
+getblock building wall 364 197
+sensor fuel wall @dp-einsteinium
+jump empty lessThan fuel 5
+print "[#8abcd1]晶体复合墙[]  已装料"
+jump done always 0 0
+empty:
+print "中排复合墙  [#8abcd1]銰（锿）[]"
+done:
+setmarker flushText 12200003 0 0 0
+jump next always 0 0
+away:
+jump next equal room 0
+reset:
+set localMode @client
+set room 0
+setmarker remove 12200000 0 0 0
+setmarker remove 12200001 0 0 0
+setmarker remove 12200002 0 0 0
+setmarker remove 12200003 0 0 0
+next:
+wait 0.2
+jump poll always 0 0

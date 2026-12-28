@@ -1,0 +1,36 @@
+# 仅在《退潮以后》的 MCV 主循环末尾插入。车沉没后留 6 秒等待索引稳定。
+# 只补一座空核心。库存由西核保管，不挪用移动核心的共享缓存。
+jump rescue_reset notEqual c.core 1
+fetch unitCount trucks @sharded 0 @dp-aleph
+jump rescue_reset greaterThan trucks 0
+jump rescue_check greaterThan rescueAt 0
+op add rescueAt @tick 360
+rescue_check:
+jump rescue_end lessThan @tick rescueAt
+setrate 1000
+wait 0
+fetch coreCount activeCores @sharded 0 0
+jump rescue_stop notEqual activeCores 1
+getblock building home 238 94
+fetch core onlyCore @sharded 0 0
+jump rescue_stop strictEqual onlyCore null
+jump rescue_stop notEqual onlyCore home
+fetch unitCount trucks @sharded 0 @dp-aleph
+jump rescue_stop greaterThan trucks 0
+set row 91
+rescue_row:
+set column 247
+rescue_column:
+getblock block tile column row
+jump rescue_stop notEqual tile @air
+op add column column 1
+jump rescue_column lessThanEq column 249
+op add row row 1
+jump rescue_row lessThanEq row 93
+setblock block @core-shard 248 92 @sharded 0
+rescue_stop:
+setrate normal.ipt
+wait 0
+rescue_reset:
+set rescueAt 0
+rescue_end:
