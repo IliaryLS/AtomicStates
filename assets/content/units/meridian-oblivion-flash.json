@@ -636,6 +636,27 @@
             {
               "type": "ShapePart",
               "circle": true,
+              "radius": 595.0,
+              "radiusTo": 0.0,
+              "color": "ffb6bf58",
+              "colorTo": "ffffff00",
+              "layer": 97.0
+            },
+            {
+              "type": "ShapePart",
+              "circle": true,
+              "hollow": true,
+              "radius": 595.0,
+              "radiusTo": 0.0,
+              "stroke": 1.8,
+              "strokeTo": 1.5,
+              "color": "ffcbd498",
+              "colorTo": "fab3beae",
+              "layer": 97.5
+            },
+            {
+              "type": "ShapePart",
+              "circle": true,
               "hollow": true,
               "radius": 595.0,
               "progress": {

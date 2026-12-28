@@ -8,6 +8,7 @@ import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.abilities.ShieldArcAbility;
 import mindustry.entities.bullet.*;
+import mindustry.entities.part.ShapePart;
 import mindustry.game.*;
 import mindustry.gen.*;
 import mindustry.net.Net;
@@ -69,6 +70,15 @@ public class OblivionCheck extends GlintGameplay {
         ray = clock.spawnBullets.first().fragBullet;
         pulse = clock.fragBullet.intervalBullet;
         check(pulse instanceof EmpBulletType emp && emp.chainEffect == Fx.none && emp.radius == 595f, "radiation");
+        var visual = flash.weapons.first().bullet;
+        var timer = visual.fragBullet;
+        check(visual.lifetime == clock.lifetime && timer.lifetime == clock.fragBullet.lifetime,
+            "radiation display must follow the damage window");
+        float radius = ((EmpBulletType)pulse).radius;
+        check(timer.parts.contains(p -> p instanceof ShapePart s && s.circle && s.hollow &&
+            s.radius == radius && s.radiusTo < 0), "fixed radiation boundary");
+        check(timer.parts.contains(p -> p instanceof ShapePart s && s.circle &&
+            s.radius == radius && s.radiusTo == 0), "shrinking radiation timer");
         Events.on(EventType.UnitDamageEvent.class, e -> {
             if (e.unit != witness) return;
             if (e.bullet.type == fuse) coreHit++;
