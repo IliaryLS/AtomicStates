@@ -15,9 +15,7 @@ public final class EntangleConveyorSprites {
         int a=abs(x), b=abs(y), h=a+b;
         if(mode==0){
             int d=x+b;
-            if(b>=8 || x<-5 || x>=6 || d<-1 || d>=8) return CLEAR;
-            if(b>=7 || x<-4 || x>=5 || d<1 || d>=6) return shadow;
-            return y<0 ? lilac : violet;
+            return b<7 && x>=-4 && x<5 && d>=1 && d<6 ? violet : CLEAR;
         }
         if(h>=(mode==1 ? 8 : 10) || mode==2 && h<3) return CLEAR;
         if(h>=(mode==1 ? 6 : 8) || mode==2 && h<5) return shadow;
