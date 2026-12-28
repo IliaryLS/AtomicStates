@@ -1,0 +1,185 @@
+# F 双舱。仅服务器生成和处置本舱的两枚晶种，不搜索、绑定或遍历任何单位。
+setrate 180
+op sub cx @thisx 9
+op sub lx cx 5
+op add rx cx 5
+op lessThan west cx 400
+select title equal west 1 12400000 12400020
+op add meterL title 1
+op add meterR title 2
+op add caption title 3
+op add iconL title 4
+op add iconR title 5
+set mode -1
+loop:
+jump reset notEqual mode @client
+getblock building button cx 115
+sensor kind button @type
+sensor on button @enabled
+jump render equal @client 1
+jump idle notEqual kind @switch
+jump idle equal on 0
+jump start equal phase 0
+jump stop greaterThanEq @tick deadline
+jump share equal phase 2
+jump measure always 0 0
+start:
+# 先清空返回槽，生成失败时不能复用上轮引用。使用晶种本身 90 帧的寿命兜底。
+set blank null
+set probe null
+spawn @dp-doralia-seed lx 108 0 @sharded blank false
+spawn @dp-doralia-seed rx 108 0 @sharded probe false
+setprop @flag blank iconL
+setprop @flag probe iconR
+op add capture @tick 60
+op add deadline @tick 600
+set publish 0
+measure:
+sensor a blank @type
+sensor b probe @type
+jump stop notEqual a @dp-doralia-seed
+jump stop notEqual b @dp-doralia-seed
+sensor a blank @flag
+sensor b probe @flag
+jump stop notEqual a iconL
+jump stop notEqual b iconR
+sensor a blank @dead
+sensor b probe @dead
+jump stop equal a 1
+jump stop equal b 1
+jump readout equal phase 1
+set phase 1
+jump east equal west 0
+status false @status-dp-assimtherizing probe 1
+jump readout always 0 0
+east:
+status false @status-dp-wither probe 0.125
+readout:
+sensor baseHp blank @health
+sensor testHp probe @health
+jump share lessThan @tick capture
+set phase 2
+set publish 0
+jump release always 0 0
+stop:
+control enabled button 0 0 0 0
+idle:
+jump clearReadings notEqual phase 0
+jump clearReadings notEqual blank null
+jump render equal probe null
+clearReadings:
+set phase 0
+set baseHp 0
+set testHp 0
+set publish 0
+release:
+sensor a blank @type
+jump nextSample notEqual a @dp-doralia-seed
+sensor a blank @flag
+jump nextSample notEqual a iconL
+setprop @health blank 0
+nextSample:
+sensor b probe @type
+jump clear notEqual b @dp-doralia-seed
+sensor b probe @flag
+jump clear notEqual b iconR
+setprop @health probe 0
+clear:
+set blank null
+set probe null
+share:
+# 保留首秒读数并定时重发，供中途加入的客户端显示。
+jump render lessThan @tick publish
+sync baseHp
+sync testHp
+sync phase
+select interval equal phase 1 8 60
+op add publish @tick interval
+render:
+jump delay lessThan @tick redraw
+op add redraw @tick 6
+jump away equal @clientUnit null
+sensor dead @clientUnit @dead
+jump away equal dead 1
+sensor px @clientUnit @x
+sensor py @clientUnit @y
+op sub dx px cx
+op abs dx dx 0
+jump away greaterThan dx 14
+jump away lessThan py 95
+jump away greaterThan py 123
+jump refresh equal visible 1
+set visible 1
+makemarker text title cx 118 true
+makemarker text meterL lx 112 true
+makemarker text meterR rx 112 true
+makemarker text caption cx 103 true
+makemarker texture iconL lx 108 true
+makemarker texture iconR rx 108 true
+set id title
+style:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 118 0 0
+jump texture greaterThan id caption
+setmarker labelFlags id 1 1 0
+setmarker fontSize id 1 0 0
+jump nextId always 0 0
+texture:
+setmarker texture id 0 @dp-doralia 0
+setmarker textureSize id 2 2 0
+nextId:
+op add id id 1
+jump style lessThanEq id iconR
+setmarker fontSize title 1.25 0 0
+refresh:
+select heading equal west 1 "[#83d981]F1[]  同化" "[#ffb6c1]F2[]  凋零"
+print heading
+setmarker flushText title 0 0 0
+op land active on phase
+setmarker world iconL active 0 0
+setmarker world iconR active 0 0
+print "[#8abcd1]对照[]"
+jump leftReady equal active 0
+print "   "
+print baseHp
+leftReady:
+setmarker flushText meterL 0 0 0
+select label equal west 1 "[#83d981]同化[]" "[#ffb6c1]凋零[]"
+print label
+jump rightReady equal active 0
+op mul hp testHp 10
+op add hp hp 0.5
+op floor hp hp 0
+op div hp hp 10
+print "   "
+print hp
+rightReady:
+setmarker flushText meterR 0 0 0
+jump standby equal active 0
+jump result equal phase 2
+print "记录生命值中   ·   再按中止"
+jump flush always 0 0
+result:
+print "首秒读数   ·   再按复位"
+jump flush always 0 0
+standby:
+print "按北侧开关   ·   对比生命值"
+flush:
+setmarker flushText caption 0 0 0
+delay:
+select pause equal phase 1 0 0.05
+wait pause
+jump loop always 0 0
+reset:
+set mode @client
+set visible 1
+set redraw 0
+away:
+jump delay equal visible 0
+set id title
+remove:
+setmarker remove id 0 0 0
+op add id id 1
+jump remove lessThanEq id iconR
+set visible 0
+jump delay always 0 0

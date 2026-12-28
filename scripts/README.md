@@ -1,5 +1,30 @@
 # 原子物态 · 世界处理器
 
+## 《退潮以后》多人实验室
+
+[地图与检修步骤](../docs/issue-64/README.md)介绍 40 座世处，其中 14 座负责教学与补给，12 座维护台各有一对世处，另有 2 座负责生态与采掘。主机处理核心、桥面移速、运输和设备操作，客户端按各自位置显示对白与仪表。编辑地图后可用 [TutorialStationCheck](../tools/TutorialStationCheck.java) 比较教学脚本与源码，用 [TutorialStoryCheck](../tools/TutorialStoryCheck.java) 复验本地对白交互，用 [DistrictCheck](../tools/tutorial/DistrictCheck.java) 复验六个选修区、维护与复位。
+
+| 位置 | 程序 | 读取对象 |
+| --- | --- | --- |
+| (261–262,90) | [多诺莉安生态与采掘](../docs/issue-64/README.md#全量联调版) | 无链接。生态世处跳过 F1、F2 的四个样本位。彼岸花自行释放珠芽，(263,90) 留空 |
+| (263,89) | [长桥移速、署名与标题](tutorial-title-wp.mlog) | 第一条链接指向 (253,95) 的原子物态徽标。主机设置和恢复桥上移速，客户端各自播放。海路可跳过 |
+| (261,89) | [物资补给](tutorial-supply-wp.mlog) | 两座北岸仓库、首批 24 钍的装卸条件、[选修区补给箱](../tools/tutorial/ElectiveSupply.java)。由 StoryExport 写入选修区供料段 |
+| (254,160) | [旧热力站读数](tutorial-station-wp.mlog) | 取钍、投钍、自动续料及热量，西罐、东罐和北罐 |
+| (205,194) | [双翼实验室读数](tutorial-labs-wp.mlog) | 辐照靶位、增值仪、多诺晶箱、銰箱和钛箱 |
+| (260,238) | [地幔井与淬相车间读数](tutorial-north-wp.mlog) | 送汽缺口、矿渣缓冲、炉料、万象合金与副产物箱 |
+| (262,89) | [喻晓暮 · 礁石](tutorial-story-wp.mlog) | 南堤通讯、收核、五处施工虚影、分区对话和海图尾声。无需链接。改词请编辑[中英对白表](../tools/tutorial/dialogue.json)后运行 `python tools/tutorial_dialogue.py`，再[写回地图](../docs/issue-64/README.md#更新礁石对白) |
+| (262,87) | [移动核心](mcv-core-wp.mlog) 和 [教程救援](tutorial-mcv-recovery.mlog) | cell1 连 (263,87)，(264,87) 留空。[组装规则](../tools/TutorialStationCheck.java) 限 1 队，保留西核和最后一核，长按须瞄准近处才能展开。用 [双人测试](../tools/TutorialMcvCheck.java) 检查收放、耗料与救援 |
+| (219,171) | [岔路方向牌](tutorial-signs-wp.mlog) | 主机根据北岸核心和浓缩机热量开放两翼、全岛。本机显示五处路标和解锁扫光，使用 12500000…03 |
+| (143,185) | [A 热能工程与 C 材料防御](tutorial-heat-materials.mlog) | 读取热量、存汽、回水、晶塔、雷达与屏障。(141,185) 控制释热。使用 12200000…03 |
+| (303,118) | [B 纠缠物流](entangle-logistics-wp.mlog) | 复用通用物流程序。只连 (304,118) 独立世界内存元。冷机时全局保留发送节点、接收仓两枚标记 |
+| (344,272) | [D 试射岬](tutorial-range-wp.mlog) | (344,273) 开关控制 (350,276) 神曲单轮试射。以扣弹量确认发射。使用 12100000…04 |
+| (128,119) | [B 库存与 E 试航](tutorial-harbor-wp.mlog) | 读取铜、铅、算子库存，试航船在装配区以南生成。使用 12300000…02 |
+| (387,100)、(423,100) | [F 隔离岛双舱](tutorial-isolation-wp.mlog) | 同一程序按所在位置选择同化或凋零。保留本次生成对象的引用和专属标识。使用 12400000…05 和 12400020…25 |
+| [12 处维护台](../tools/tutorial/Maintenance.java)中心 | [复位与提示](tutorial-reset-wp.mlog) | 左右各两格为开关，左一格为专用世界内存元。主机确认请求，客户端显示倒计时和修复虚影 |
+| 各维护台中心向东一格 | [设施巡检模板](tutorial-maintenance.mlog) | 与左侧世处共用 cell1。生成器以出图前的预置建筑填充各区清单，直接导入空模板无法恢复设备 |
+
+维护台的 cell1 使用 0、1 保存请求编号和结果，2、3、4、6 保存修复次数、坐标和边长，7 保存已执行编号，11 起保存每个预置位置的缺失记录。主机负责改图，客户端只同步显示。要求玩家操作前拦截时，另装[服务器设施保护](../tools/tutorial/server/README.md)。
+
 ## 《辐射病》四队 PvP
 
 [地图文件](../maps/辐射病-原子物态4队PvP.msav) 内嵌七种脚本，共十三座世界处理器，全部默认开启。移动核心、反导、辐射病事件、多诺莉安生态和多诺晶采掘各一座，均归 1 队。每个玩家队各有一座纠缠物流世处和一座算子世处。创建新对局即可使用。旧存档保留自身的建筑、程序和开关，更换地图文件不会改写正在进行的对局。

@@ -1,0 +1,131 @@
+# 北区 05 / 06，共用四个本地标记。设备和库存只读。
+setrate 128
+op mul base @thisy @mapw
+op add base base @thisx
+op mul base base 4
+op add base base 11000000
+op add left base 1
+op add right base 2
+op add hint base 3
+set localMode -1
+poll:
+jump reset notEqual localMode @client
+jump away equal @clientUnit null
+sensor dead @clientUnit @dead
+jump away equal dead 1
+sensor x @clientUnit @x
+sensor y @clientUnit @y
+op sub dy y 244
+op abs dy dy 0
+jump away greaterThan dy 12
+select room lessThan x 218 190 248
+op sub dx x room
+op abs dx dx 0
+jump away greaterThan dx 18
+jump sample equal room visible
+set visible room
+jump east equal room 248
+makemarker text base 193 252 true
+makemarker text left 184 238.5 true
+makemarker text right 202.5 246.8 true
+makemarker text hint 196.5 241 true
+print "[#ffb578]05[]   地幔井"
+setmarker flushText base 0 0 0
+jump style always 0 0
+east:
+makemarker text base 248.5 253 true
+makemarker text left 240.5 254.6 true
+makemarker text right 257.5 252 true
+makemarker text hint 248 241 true
+print "[#8abcd1]06[]   淬相车间"
+setmarker flushText base 0 0 0
+style:
+set id base
+loop:
+setmarker minimap id 0 0 0
+setmarker drawLayer id 120 0 0
+setmarker fontSize id 1 0 0
+setmarker labelFlags id 1 1 0
+op add id id 1
+jump loop lessThanEq id hint
+setmarker fontSize base 1.35 0 0
+sample:
+jump quench equal room 248
+getblock building inlet 189 238
+sensor steam inlet @dp-steam-water
+op floor steam steam 0
+print "临界蒸汽  "
+print steam
+setmarker flushText left 0 0 0
+getblock building tank 202 244
+sensor slag tank @slag
+op mul slag slag 10
+op add slag slag 0.5
+op floor slag slag 0
+op div slag slag 10
+print "[#ffb578]矿渣[]  "
+print slag
+setmarker flushText right 0 0 0
+getblock building pipe 190 241
+sensor dir pipe @rotation
+jump gap equal pipe null
+jump rotate notEqual dir 1
+getblock building drill 190 244
+sensor pumping drill @efficiency
+jump blocked lessThanEq pumping 0
+print "[#ffb578]采掘中[]    向东送渣"
+jump show always 0 0
+blocked:
+print "检查汽路和出口"
+jump show always 0 0
+gap:
+print "补一格向北的 [#eac34f]脉冲导管[]"
+jump show always 0 0
+rotate:
+print "把导管转向北"
+jump show always 0 0
+quench:
+getblock building main 240 252
+getblock building side 257 249
+sensor alloy main @dp-myriad-alloy
+sensor other side @totalItems
+print "[#8abcd1]万象合金[]  "
+print alloy
+setmarker flushText left 0 0 0
+print "副产物  "
+print other
+setmarker flushText right 0 0 0
+getblock building furnace 240 244
+sensor running furnace @efficiency
+jump working greaterThan running 0
+sensor melt furnace @dp-liquid-doralian
+sensor metal furnace @surge-alloy
+sensor supply furnace @slag
+jump ingredients lessThanEq melt 0
+jump ingredients lessThanEq metal 0
+jump dry lessThanEq supply 0
+print "检查电源和出料口"
+jump show always 0 0
+ingredients:
+print "东侧 [#83d981]多诺莉安[]    南侧 [#eac34f]巨浪合金[]"
+jump show always 0 0
+dry:
+print "等待西侧 [#ffb578]矿渣[]"
+jump show always 0 0
+working:
+print "[#8abcd1]淬相中[]    向北查看分料"
+show:
+setmarker flushText hint 0 0 0
+jump next always 0 0
+away:
+jump next equal visible 0
+reset:
+set localMode @client
+set visible 0
+setmarker remove base 0 0 0
+setmarker remove left 0 0 0
+setmarker remove right 0 0 0
+setmarker remove hint 0 0 0
+next:
+wait 0.25
+jump poll always 0 0

@@ -1,0 +1,9 @@
+{
+  "name": "as-tutorial-guard",
+  "displayName": "退潮以后 · 设施保护",
+  "author": "IliaryLS",
+  "version": "1.0",
+  "minGameVersion": "160",
+  "hidden": true,
+  "description": "服务器端保护《退潮以后》维护版的固定设施。"
+}
