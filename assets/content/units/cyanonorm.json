@@ -31,11 +31,9 @@
         "mixColorFrom": "ffffff94",
         "hitColor": "8593ffff",
         "collidesAir": false,
-        "damage": 100.0,
-        "absorbable": false,
-        "status": "dp-flooding",
-        "statusChance": 0.35,
-        "statusDuration": 480
+        "splashDamage": 140.0,
+        "splashDamageRadius": 10.0,
+        "absorbable": false
       },
       "reload": 60.0,
       "x": 3.0,

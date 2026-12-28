@@ -1,0 +1,13 @@
+map,variant,revision,scene,seed,wave,unit,windowTicks,cruise,maxDeepSpeed,repairTick,completeTick,intactAfter160,finalMask,finalLit,finalSeq,firstLostTick,swNodeHP,swRepairTurretHP,finalLostSites,dpFirstShotTick,dpShots
+standard,direct,r95,late-repair,1790703,12,dp-wake,10000,6.75,6.75,2800,2803,17,31,6,2,,160,205,,,0
+standard,direct,r95,late-repair,1790703,21,dp-flux,10000,6.225,7.15875,2800,2803,17,31,6,2,,160,205,,,0
+standard,direct,r95,late-repair,1790703,51,dp-momentum,10000,5.25,5.25,2800,2803,17,31,6,2,,160,205,,,0
+standard,direct,r95,late-repair,1790703,71,dp-apex,10000,4.65,4.65,2800,2803,17,31,6,2,4432,160,205,E|SE|anchor|e-source|ripple|e-lamp1|e-lamp2|e-node2,,0
+standard,direct,r96,repaired,1790703,71,dp-apex,7200,4.65,4.65,-120,-117,17,31,6,2,1385,160,205,NE|E|SE|warp|anchor|e-source|ripple|e-lamp1|e-lamp2|e-node2|ne-source,,0
+standard,wp,r95,late-repair,1790703,12,dp-wake,10000,6.75,6.75,2800,2803,17,31,6,2,,160,205,,,0
+standard,wp,r95,late-repair,1790703,21,dp-flux,10000,6.225,7.15875,2800,2803,17,31,6,2,,160,205,,,0
+standard,wp,r95,late-repair,1790703,51,dp-momentum,10000,5.25,5.25,2800,2803,17,31,6,2,,160,205,,,0
+standard,wp,r95,late-repair,1790703,71,dp-apex,10000,4.65,4.65,2800,2803,17,31,6,2,4432,160,205,E|SE|anchor|e-source|ripple|e-lamp1|e-lamp2|e-node2,,0
+standard,wp,r96,repaired,1790703,71,dp-apex,7200,4.65,4.65,-120,-117,17,31,6,2,1385,160,205,NE|E|SE|warp|anchor|e-source|ripple|e-lamp1|e-lamp2|e-node2|ne-source,,0
+offshore,direct,r96,repaired,1790703,71,dp-apex,7200,3.225,3.225,-120,-117,17,31,6,2,618,0,0,SW|NE|warp|dock|sw-source|ne-source,7,191
+offshore-gifts,wp,r96,repaired,1790703,71,dp-apex,7200,3.225,3.225,-120,-117,17,31,6,2,783,0,0,SW|NE|warp|dock|sw-source|ne-source,7,177

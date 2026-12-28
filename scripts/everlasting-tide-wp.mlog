@@ -1,193 +1,74 @@
-# Everlasting City (《恒存城》) Dynamic Tide Controller (Scheme B)
-# Pure vanilla Mindustry v160.8 world-processor script (zero DP dependencies).
-# Links:
-#   cell1: control & shared state
-#     [0] runCount      (number of RLE tidal runs across cell2..cell5, max 2048)
-#     [1] tideState     (0=LOW, 1=RISING_WARN, 2=RISING, 3=HIGH, 4=FALLING_WARN, 5=FALLING)
-#     [2] forceState    (-1=auto, 0=force FALLING->LOW, 3=force RISING->HIGH)
-#     [3] phaseSec      (remaining seconds in current phase)
-#     [4] tilesUpdated  (tiles flipped in last transition)
-#     [5] hazardHits    (submersion damage ticks applied to flooded buildings)
-#     [6] ebbDestroyed  (current-generators destroyed when exposed by falling tide)
-#   cell2..cell5: RLE runs [0..511], [512..1023], [1024..1535], [1536..2047]
-#   Packed run format: kind(1b) | len(9b)<<1 | xStart(9b)<<10 | y(9b)<<19
-#     kind 0 = tidal channel/ford (sand-water <-> deep-water, or shallow-water if occupied)
-#     kind 1 = low-tide mineral sandbar (sand-floor <-> shallow-water + submersion hazard)
-
+# 恒存城 · 按实际出兵波次推进潮汐。物理潮面由主机分批更新，客户端仅绘制潮线与地图标记。
+# cell1[0] 是潮间带游程数，[1] 是状态 0 低 / 1 涨警 / 2 涨 / 3 高 / 4 落警 / 5 落。
+# [2] 保留，不再读取强制命令。[3] 是下一次涨退的实际波号。[4..6] 记录换潮格数、浸水与发电机损失。
+# cell2..5 每条游程打包为 y<<19 | x<<10 | length<<1 | kind，kind 1 为矿洲，0 为潮沟。
+jump L_client equal @client 1
 setrate 40
-jump L_client_tide equal @client 1
 jump L_init equal initialized 1
 set initialized 1
 set state 0
-set remSec 180
-set tideSync 1440
-set lastTideSync -1
-set lastSyncMs 0
-set phaseStart @time
+set lastState -1
 set runIdx 0
 set subOffset 0
 set hazIdx 0
 set hazOffset 0
-set lastHazMs @time
-set lastStaffMs @time
-set lastHudMs @time
-write 0 cell1 1
-write -1 cell1 2
 write 0 cell1 4
 write 0 cell1 5
 write 0 cell1 6
-setflag "ec_tlow" true
-setflag "ec_trwarn" false
-setflag "ec_thigh" false
 
 L_init:
 read runCount cell1 0
 jump L_end lessThanEq runCount 0
+# 引擎开局 @waveNumber=1，每次出兵后加一。W0..8 为首轮低潮。
+op sub completed @waveNumber 1
+op max completed completed 0
+op mod phase completed 10
+op sub cycle completed phase
+op add changeWave cycle 10
+jump L_low lessThan completed 10
+jump L_low greaterThanEq phase 4
 
-# External force override (cell1[2]: 0 = force LOW, 3 = force HIGH)
-read forceCmd cell1 2
-jump L_no_force equal forceCmd -1
-write -1 cell1 2
-jump L_force_high equal forceCmd 3
-jump L_force_low equal forceCmd 0
-jump L_no_force always 0 0
-
-L_force_high:
-set state 2
-set remSec 0
-set runIdx 0
-set subOffset 0
-set tilesDone 0
-write 2 cell1 1
-jump L_host_sync always 0 0
-
-L_force_low:
-set state 5
-set remSec 0
-set runIdx 0
-set subOffset 0
-set tilesDone 0
-write 5 cell1 1
-jump L_host_sync always 0 0
-
-L_no_force:
-# Periodic Tide-Staff beacon pulse on South Breakwater (x=213,235 y=88..96)
-op sub staffDt @time lastStaffMs
-jump L_skip_staff lessThan staffDt 1200
-set lastStaffMs @time
-set staffBars 1
-jump L_staff_draw equal state 0
-set staffBars 3
-jump L_staff_draw equal state 1
-jump L_staff_draw equal state 2
-jump L_staff_draw equal state 4
-jump L_staff_draw equal state 5
-set staffBars 5
-L_staff_draw:
-set sb 0
-L_staff_loop:
-jump L_skip_staff greaterThanEq sb staffBars
-op mul sy sb 2
-op add sy sy 88
-effect lightBlock 213 sy 0.85 %8abcd1
-jump L_staff_skip_e equal sb 3
-effect lightBlock 235 sy 0.85 %8abcd1
-L_staff_skip_e:
-op add sb sb 1
-jump L_staff_loop always 0 0
-L_skip_staff:
-
-# Dispatch by state
-jump L_state_low equal state 0
-jump L_state_rwarn equal state 1
+# W10..13、20..23 等处于湿潮面。若连叫波次反转了未完成的换潮，从头按新目标重刷。
+op add changeWave cycle 4
+jump L_start_rise equal state 5
 jump L_state_rising equal state 2
-jump L_state_high equal state 3
-jump L_state_fwarn equal state 4
-jump L_state_falling equal state 5
-set state 0
-jump L_host_sync always 0 0
-
-# --- STATE 0: LOW TIDE (180s) ---
-L_state_low:
-op sub elapsed @time phaseStart
-op sub remMs 180000 elapsed
-op idiv remSec remMs 1000
-write remSec cell1 3
-jump L_low_hud greaterThan elapsed 180000
-op sub hudDt @time lastHudMs
-jump L_host_sync lessThan hudDt 1000
-set lastHudMs @time
-print "[#8abcd1]潮位：低潮[] · 浅滩与矿洲裸露 ("
-print remSec
-print "s)"
-message mission 0 msgOk
-jump L_host_sync always 0 0
-
-L_low_hud:
-set state 1
-set remSec 45
-set phaseStart @time
-write 1 cell1 1
-print "[#8abcd1][守望潮汐][] 潮位上升 · 45 秒后进入高潮，外围浅滩将转为深水航道，低潮矿洲将淹没。"
-message announce 5 msgOk
-jump L_host_sync always 0 0
-
-# --- STATE 1: RISING WARNING (45s) ---
-L_state_rwarn:
-op sub elapsed @time phaseStart
-op sub remMs 45000 elapsed
-op idiv remSec remMs 1000
-write remSec cell1 3
-jump L_start_rising greaterThanEq elapsed 45000
-op sub hudDt @time lastHudMs
-jump L_host_sync lessThan hudDt 1000
-set lastHudMs @time
-print "[#dca659]涨潮预警[] · "
-print remSec
-print " 秒后淹没潮间带"
-message mission 0 msgOk
-jump L_host_sync always 0 0
-
-L_start_rising:
+jump L_high equal state 3
+jump L_high equal state 4
+L_start_rise:
 set state 2
-set remSec 0
+jump L_reset_runs always 0 0
+
+L_high:
+set state 3
+jump L_high_haz notEqual phase 3
+set state 4
+jump L_host_sync always 0 0
+
+L_low:
+jump L_state_falling equal state 5
+jump L_start_fall equal state 2
+jump L_start_fall equal state 3
+jump L_start_fall equal state 4
+op equal state phase 9
+jump L_host_sync always 0 0
+
+L_start_fall:
+set state 5
+L_reset_runs:
 set runIdx 0
 set subOffset 0
 set tilesDone 0
-write 2 cell1 1
 jump L_host_sync always 0 0
 
-# --- STATE 2: RISING WAVEFRONT (hoisted RLE unpack per run) ---
 L_state_rising:
+setrate 96
 set budget 64
 L_rise_run:
 jump L_rise_done greaterThanEq runIdx runCount
 jump L_host_sync lessThanEq budget 0
-jump L_rise_c5 greaterThanEq runIdx 1536
-jump L_rise_c4 greaterThanEq runIdx 1024
-jump L_rise_c3 greaterThanEq runIdx 512
-read packed cell2 runIdx
-jump L_rise_unpack always 0 0
-L_rise_c3:
-op sub ci runIdx 512
-read packed cell3 ci
-jump L_rise_unpack always 0 0
-L_rise_c4:
-op sub ci runIdx 1024
-read packed cell4 ci
-jump L_rise_unpack always 0 0
-L_rise_c5:
-op sub ci runIdx 1536
-read packed cell5 ci
-L_rise_unpack:
-op and kind packed 1
-op shr tmp packed 1
-op and rlen tmp 511
-op shr tmp packed 10
-op and x0 tmp 511
-op shr ty packed 19
-op add tx x0 subOffset
-effect wave tx ty 1.6 %8abcd1
+set ri runIdx
+op add front ri 1
+jump L_read_run always 0 0
 
 L_rise_tile:
 jump L_rise_next_run greaterThanEq subOffset rlen
@@ -217,33 +98,12 @@ jump L_rise_run always 0 0
 L_rise_done:
 write tilesDone cell1 4
 set state 3
-set remSec 150
-set phaseStart @time
 set hazIdx 0
 set hazOffset 0
 set lastHazMs @time
-write 3 cell1 1
-print "[#8abcd1][守望潮汐][] 高潮已至 · 内海航道贯通，低潮矿洲已淹没。"
-message announce 4 msgOk
 jump L_host_sync always 0 0
 
-# --- STATE 3: HIGH TIDE (150s) + SUBMERSION HAZARD ---
-L_state_high:
-op sub elapsed @time phaseStart
-op sub remMs 150000 elapsed
-op idiv remSec remMs 1000
-write remSec cell1 3
-jump L_start_fwarn greaterThanEq elapsed 150000
-
-op sub hudDt @time lastHudMs
-jump L_high_haz lessThan hudDt 1000
-set lastHudMs @time
-print "[#8abcd1]潮位：高潮[] · 海军航道开放 · 淹没区建筑持续受损 ("
-print remSec
-print "s)"
-message mission 0 msgOk
-
-# Submersion hazard: scan runs with hoisted unpack; damage each flooded sharded building once
+# 仅浸水伤害按原频率巡检，时间不驱动潮位。
 L_high_haz:
 op sub hazDt @time lastHazMs
 jump L_host_sync lessThan hazDt 150
@@ -321,71 +181,96 @@ set hazIdx 0
 set hazOffset 0
 jump L_host_sync always 0 0
 
-L_start_fwarn:
-set state 4
-set remSec 30
-set phaseStart @time
-write 4 cell1 1
-print "[#8abcd1][守望潮汐][] 潮位回落 · 30 秒后退潮，浅滩与低潮矿洲将重新裸露。"
-message announce 4 msgOk
-jump L_host_sync always 0 0
-
-# --- STATE 4: FALLING WARNING (30s) ---
-L_state_fwarn:
-op sub elapsed @time phaseStart
-op sub remMs 30000 elapsed
-op idiv remSec remMs 1000
-write remSec cell1 3
-jump L_start_falling greaterThanEq elapsed 30000
-op sub hudDt @time lastHudMs
-jump L_host_sync lessThan hudDt 1000
-set lastHudMs @time
-print "[#c9d9df]退潮预警[] · "
-print remSec
-print " 秒后露滩"
-message mission 0 msgOk
-jump L_host_sync always 0 0
-
-L_start_falling:
-set state 5
-set remSec 0
-set runIdx 0
-set subOffset 0
-set tilesDone 0
-write 5 cell1 1
-jump L_host_sync always 0 0
-
-# --- STATE 5: FALLING WAVEFRONT (hoisted RLE unpack per run) ---
 L_state_falling:
+setrate 96
 set budget 64
 L_fall_run:
 jump L_fall_done greaterThanEq runIdx runCount
 jump L_host_sync lessThanEq budget 0
-jump L_fall_c5 greaterThanEq runIdx 1536
-jump L_fall_c4 greaterThanEq runIdx 1024
-jump L_fall_c3 greaterThanEq runIdx 512
-read packed cell2 runIdx
-jump L_fall_unpack always 0 0
-L_fall_c3:
-op sub ci runIdx 512
+# 退潮逆序读同一份表，潮线沿原路折返。
+op sub ri runCount runIdx
+op sub ri ri 1
+op sub front ri runCount
+
+# 仅同步带方向的进度。标志决定潮位，丢失进度包只会让客户端漏掉少量水花。
+L_read_run:
+jump L_read_bank equal @client 1
+jump L_read_bank notEqual subOffset 0
+sync front
+L_read_bank:
+jump L_run_c5 greaterThanEq ri 1536
+jump L_run_c4 greaterThanEq ri 1024
+jump L_run_c3 greaterThanEq ri 512
+read packed cell2 ri
+jump L_decode always 0 0
+L_run_c3:
+op sub ci ri 512
 read packed cell3 ci
-jump L_fall_unpack always 0 0
-L_fall_c4:
-op sub ci runIdx 1024
+jump L_decode always 0 0
+L_run_c4:
+op sub ci ri 1024
 read packed cell4 ci
-jump L_fall_unpack always 0 0
-L_fall_c5:
-op sub ci runIdx 1536
+jump L_decode always 0 0
+L_run_c5:
+op sub ci ri 1536
 read packed cell5 ci
-L_fall_unpack:
+L_decode:
 op and kind packed 1
 op shr tmp packed 1
 op and rlen tmp 511
 op shr tmp packed 10
 op and x0 tmp 511
 op shr ty packed 19
-op add tx x0 subOffset
-effect wave tx ty 1.4 %c9d9df
+jump L_foam equal @client 1
+jump L_foam equal subOffset 0
+jump L_rise_tile equal rising 1
+jump L_fall_floor always 0 0
+
+# 每个游程只在首次进入时绘制。64 格的批次中途断开不重播。
+# 短波叠加细密白沫，沿换潮方向留下一层青色尾迹。退潮时白沫稀疏，让出矿纹。
+L_foam:
+op add stopX x0 rlen
+set fx x0
+op mul seed ty 67
+op mul slope x0 41
+op add seed seed slope
+L_foam_step:
+op sin sway seed 0
+op mul phase2 seed 3.7
+op sin fleck phase2 0
+op mul jitter fleck 0.11
+op mul dy sway 0.22
+op add dy dy jitter
+op add fy ty dy
+op mul amp fleck 0.74
+op add rad amp 1.8
+op add edgeX fx 0.36
+op sub nearX fx 0.34
+jump L_backwash equal rising 0
+op sub backY fy 0.32
+effect trail fx backY 3.15 %52bfeda9
+effect trail nearX fy rad %bfeeffcf
+effect trail fx fy 1.75 %effffeef
+effect trail edgeX fy 1.65 %9be0ffb5
+jump L_foam_next lessThan fleck 0.962
+effect wave edgeX fy 1.65 %c4f1ff63
+jump L_foam_next always 0 0
+L_backwash:
+op add backY fy 0.37
+effect trail nearX backY 2.3 %76b9d4a0
+effect trail edgeX backY rad %bee4e4ad
+effect trail fx fy 1.25 %fcfff5da
+jump L_foam_next greaterThan fleck -0.953
+effect wave fx fy 1.25 %cfeae85a
+L_foam_next:
+op add seed seed 41
+op add fx fx 1
+jump L_foam_step lessThan fx stopX
+jump L_end equal @client 1
+jump L_rise_tile equal rising 1
+jump L_fall_floor always 0 0
+
+L_fall_floor:
 set targetFloor @sand-water
 jump L_fall_tile equal kind 0
 set targetFloor @sand-floor
@@ -424,135 +309,173 @@ jump L_fall_run always 0 0
 L_fall_done:
 write tilesDone cell1 4
 set state 0
-set remSec 180
-set phaseStart @time
-write 0 cell1 1
-print "[#c9d9df][守望潮汐][] 退潮完成 · 浅滩涉水通道与低潮矿洲已重新开放。"
-message announce 4 msgOk
 
-# =========================================================================
-# 主机潮汐状态同步出口：TCP 可靠标志（ec_tlow/ec_trwarn/ec_thigh）+ 每秒心跳 sync tideSync
-# =========================================================================
+# 仅状态改变时提交状态。可靠标志也供海雾和中途加入客户端使用。
 L_host_sync:
+write changeWave cell1 3
+jump L_display equal lastState state
+set lastState state
+write state cell1 1
 op equal fLow state 0
-setflag "ec_tlow" fLow
 op equal fRWarn state 1
-setflag "ec_trwarn" fRWarn
+op equal fRise state 2
 op equal fHigh state 3
+op equal fFWarn state 4
+op equal fFall state 5
+setflag "ec_tlow" fLow
+setflag "ec_trwarn" fRWarn
+setflag "ec_trise" fRise
 setflag "ec_thigh" fHigh
-op max sRem remSec 0
-op min sRem sRem 255
-jump L_hs_pack notEqual state 2
-set sRem 0
-L_hs_pack:
-jump L_hs_pack2 notEqual state 5
-set sRem 0
-L_hs_pack2:
-op shl tideSync sRem 3
-op or tideSync tideSync state
-jump L_hs_send notEqual tideSync lastTideSync
-op sub syncDt @time lastSyncMs
-jump L_end lessThan syncDt 1000
-L_hs_send:
-set lastTideSync tideSync
-set lastSyncMs @time
-sync tideSync
+setflag "ec_tfwar" fFWarn
+setflag "ec_tfall" fFall
+set visual state
+jump L_display always 0 0
+
+L_client:
+setrate 40
+getflag fRWarn "ec_trwarn"
+getflag fRise "ec_trise"
+getflag fFWarn "ec_tfwar"
+getflag fFall "ec_tfall"
+set visual 0
+select visual equal fRWarn 1 1 visual
+select visual equal fRise 1 2 visual
+select visual equal fFWarn 1 4 visual
+select visual equal fFall 1 5 visual
+
+# 标记只在预警波和换潮期间显示。四座矿洲与十一处主要涉水通道均取潮汐表内的坐标。
+# 不写 mission，不发送公告。客户端独立读取可靠标志，避免中途加入重播已过的预警。
+L_display:
+jump L_render notEqual markerReady 1
+jump L_render notEqual shown visual
+jump L_pulse equal visual 1
+jump L_pulse equal visual 4
+jump L_end notEqual @client 1
+jump L_cfront equal visual 2
+jump L_end notEqual visual 5
+L_cfront:
+# 客户端按同一张潮间带表补齐相邻游程。加入或断线后只追最近 6 段。
+jump L_end equal front 0
+op greaterThan forward front 0
+jump L_end notEqual forward rising
+op abs latest front 0
+jump L_end lessThanEq latest seen
+read runCount cell1 0
+jump L_end greaterThan latest runCount
+op sub first latest 6
+op max seen seen first
+set ri seen
+jump L_cdraw equal forward 1
+op sub ri runCount seen
+op sub ri ri 1
+L_cdraw:
+op add seen seen 1
+setrate 135
+jump L_read_bank always 0 0
+# 预警时潮标外圈缓慢起伏，只改变绘制半径。换潮时收拢成固定边框。
+L_pulse:
+op mul beat @tick 2.4
+op sin pulse beat 0
+op mul ring pulse 0.9
+op add ring ring 6.65
+set rimId 5700060
+L_rim:
+setmarker radius rimId ring 0 0
+op add rimId rimId 1
+jump L_rim lessThan rimId 5700075
 end
 
-# =========================================================================
-# 多人联机客户端镜像分支（@client == 1）：仅跟随主机 tideSync 渲染潮尺灯柱、任务栏倒计时与潮汐公告
-# =========================================================================
-L_client_tide:
-op and cState tideSync 7
-op shr cRem tideSync 3
-jump L_ct_ready equal cInit 1
-set cInit 1
-set lastCState cState
-set lastCHud -1
-set cStaffMs @time
-
-L_ct_ready:
-# 南防波堤潮尺灯柱脉冲（本机渲染）
-op sub cStaffDt @time cStaffMs
-jump L_ct_chk_state lessThan cStaffDt 1200
-set cStaffMs @time
-set cBars 1
-jump L_ct_staff_draw equal cState 0
-set cBars 3
-jump L_ct_staff_draw equal cState 1
-jump L_ct_staff_draw equal cState 2
-jump L_ct_staff_draw equal cState 4
-jump L_ct_staff_draw equal cState 5
-set cBars 5
-L_ct_staff_draw:
-set csb 0
-L_ct_staff_loop:
-jump L_ct_chk_state greaterThanEq csb cBars
-op mul csy csb 2
-op add csy csy 88
-effect lightBlock 213 csy 0.85 %8abcd1
-jump L_ct_staff_skip_e equal csb 3
-effect lightBlock 235 csy 0.85 %8abcd1
-L_ct_staff_skip_e:
-op add csb csb 1
-jump L_ct_staff_loop always 0 0
-
-L_ct_chk_state:
-jump L_ct_hud equal cState lastCState
-set lastCState cState
-set lastCHud -1
-jump L_ct_ann1 equal cState 1
-jump L_ct_ann3 equal cState 3
-jump L_ct_ann4 equal cState 4
-jump L_ct_ann0 equal cState 0
-jump L_ct_hud always 0 0
-L_ct_ann1:
-print "[#8abcd1][守望潮汐][] 潮位上升 · 45 秒后进入高潮，外围浅滩将转为深水航道，低潮矿洲将淹没。"
-message announce 5 msgOk
-jump L_ct_hud always 0 0
-L_ct_ann3:
-print "[#8abcd1][守望潮汐][] 高潮已至 · 内海航道贯通，低潮矿洲已淹没。"
-message announce 4 msgOk
-jump L_ct_hud always 0 0
-L_ct_ann4:
-print "[#8abcd1][守望潮汐][] 潮位回落 · 30 秒后退潮，浅滩与低潮矿洲将重新裸露。"
-message announce 4 msgOk
-jump L_ct_hud always 0 0
-L_ct_ann0:
-print "[#c9d9df][守望潮汐][] 退潮完成 · 浅滩涉水通道与低潮矿洲已重新开放。"
-message announce 4 msgOk
-
-L_ct_hud:
-jump L_end equal cRem lastCHud
-set lastCHud cRem
-jump L_ct_hud0 equal cState 0
-jump L_ct_hud1 equal cState 1
-jump L_ct_hud3 equal cState 3
-jump L_ct_hud4 equal cState 4
-jump L_end always 0 0
-L_ct_hud0:
-print "[#8abcd1]潮位：低潮[] · 浅滩与矿洲裸露 ("
-print cRem
-print "s)"
-message mission 0 msgOk
-jump L_end always 0 0
-L_ct_hud1:
-print "[#dca659]涨潮预警[] · "
-print cRem
-print " 秒后淹没潮间带"
-message mission 0 msgOk
-jump L_end always 0 0
-L_ct_hud3:
-print "[#8abcd1]潮位：高潮[] · 海军航道开放 · 淹没区建筑持续受损 ("
-print cRem
-print "s)"
-message mission 0 msgOk
-jump L_end always 0 0
-L_ct_hud4:
-print "[#c9d9df]退潮预警[] · "
-print cRem
-print " 秒后露滩"
-message mission 0 msgOk
-
+L_render:
+setrate 70
+set markerReady 1
+set shown visual
+set seen 0
+set site 0
+jump L_clear equal visual 0
+jump L_clear equal visual 3
+op lessThan rising visual 3
+select ink equal rising 1 %ffcc7d %88e3f1
+select angle equal rising 1 90 270
+set english 0
+jump L_en equal @clientLocale "en"
+jump L_en equal @clientLocale "en_US"
+jump L_en equal @clientLocale "en_GB"
+jump L_sites always 0 0
+L_en:
+set english 1
+L_sites:
+# 每个点打包为 x * 1000 + y
+set point 150212
+select point equal site 1 170304 point
+select point equal site 2 306250 point
+select point equal site 3 286152 point
+select point equal site 4 167170 point
+select point equal site 5 283283 point
+select point equal site 6 165283 point
+select point equal site 7 228314 point
+select point equal site 8 79178 point
+select point equal site 9 70265 point
+select point equal site 10 385178 point
+select point equal site 11 69356 point
+select point equal site 12 375133 point
+select point equal site 13 366365 point
+select point equal site 14 226362 point
+op idiv px point 1000
+op mod py point 1000
+op add labelId site 5700000
+op add arrowId site 5700020
+op add discId site 5700040
+op add rimId site 5700060
+makemarker shape discId px py true
+setmarker drawLayer discId 111 0 0
+setmarker minimap discId 0 0 0
+setmarker shape discId 20 1 0
+setmarker radius discId 5.4 0 0
+setmarker color discId %152639df 0 0
+makemarker shape rimId px py true
+setmarker drawLayer rimId 111.5 0 0
+setmarker minimap rimId 0 0 0
+setmarker shape rimId 20 0 1
+setmarker outline rimId 0 0 0
+setmarker radius rimId 5.6 0 0
+setmarker stroke rimId 0.65 0 0
+setmarker color rimId ink 0 0
+makemarker shape arrowId px py true
+setmarker drawLayer arrowId 112 0 0
+setmarker shape arrowId 3 1 0
+setmarker rotation arrowId angle 0 0
+setmarker color arrowId ink 0 0
+setmarker radius arrowId 3.6 0 0
+setmarker minimap arrowId 1 0 0
+op add labelY py 1.52
+makemarker text labelId px labelY true
+setmarker drawLayer labelId 113 0 0
+setmarker minimap labelId 0 0 0
+setmarker labelFlags labelId 1 1 0
+setmarker fontSize labelId 0.86 0 0
+select line equal english 1 "[#ffda93]Flood next wave[]" "[#ffda93]下波涨潮[]"
+jump L_flush equal visual 1
+select line equal english 1 "[#ffda93]Rising[]" "[#ffda93]正在涨潮[]"
+jump L_flush equal visual 2
+select line equal english 1 "[#a1ebf8]Ebb next wave[]" "[#a1ebf8]下波退潮[]"
+jump L_flush equal visual 4
+select line equal english 1 "[#a1ebf8]Falling[]" "[#a1ebf8]正在退潮[]"
+L_flush:
+print line
+setmarker flushText labelId 0 0 0
+op add site site 1
+jump L_sites lessThan site 15
+end
+L_clear:
+op add labelId site 5700000
+op add arrowId site 5700020
+setmarker remove labelId 0 0 0
+setmarker remove arrowId 0 0 0
+op add discId site 5700040
+op add rimId site 5700060
+setmarker remove discId 0 0 0
+setmarker remove rimId 0 0 0
+op add site site 1
+jump L_clear lessThan site 15
 L_end:
 end
