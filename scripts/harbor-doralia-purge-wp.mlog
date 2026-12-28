@@ -44,10 +44,18 @@ jump L_clr_ore equal o @dp-ore-doralia-trace
 jump L_chk_blk always 0 0
 L_clr_ore:
 setblock ore @air x y @derelict 0
+op add writes writes 1
+jump L_chk_blk lessThan writes 10
+set writes 0
+wait 0
 L_chk_blk:
 getblock block b x y
 jump L_nx notEqual b @dp-activated-doralia
 setblock block @air x y @derelict 0
+op add writes writes 1
+jump L_nx lessThan writes 10
+set writes 0
+wait 0
 L_nx:
 op add x x 1
 jump L_col always 0 0
@@ -62,14 +70,18 @@ set ti 1
 L_ks_t:
 jump L_finish greaterThan ti 13
 fetch unitCount uc ti 0 @dp-doralia-seed
-set ui 0
+op sub ui uc 1
 L_ks_u:
-jump L_ks_tn greaterThanEq ui uc
+jump L_ks_tn lessThan ui 0
 fetch unit cu ti ui @dp-doralia-seed
 jump L_ks_un strictEqual cu null
 setprop @health cu 0
+op add writes writes 1
+jump L_ks_un lessThan writes 10
+set writes 0
+wait 0
 L_ks_un:
-op add ui ui 1
+op sub ui ui 1
 jump L_ks_u always 0 0
 L_ks_tn:
 op add ti ti 1

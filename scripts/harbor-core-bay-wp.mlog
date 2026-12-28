@@ -187,7 +187,7 @@ set lastOwnerName ""
 set lastTint -1
 set sweepY y0
 set unitSweepTick 0
-set syncTick 0
+set first 1
 
 L_poll:
 jump L_client_render equal @client 1
@@ -242,6 +242,7 @@ jump L_sweep_blk strictEqual illuminator1 null
 sensor fc illuminator1 @color
 jump L_sweep_blk strictEqual fc lastTint
 set lastTint fc
+set syncTick 0
 
 jump L_sweep_blk always 0 0
 
@@ -261,19 +262,13 @@ op abs cdx cdx 0
 op sub cdy y cy
 op abs cdy cdy 0
 jump L_cl_wipe greaterThan cdx 2
-jump L_cl_next lessThanEq cdy 2
+jump L_advance lessThanEq cdy 2
 L_cl_wipe:
+getblock block occupant x y
+jump L_floor_grid equal occupant @air
 setblock block @air x y @derelict 0
-setblock ore @air x y @derelict 0
-op mod mx x 8
-jump L_cl_dark notEqual mx 0
-op mod my y 8
-jump L_cl_dark notEqual my 0
-setblock floor @dark-panel-2 x y @derelict 0
-jump L_cl_next always 0 0
-L_cl_dark:
-setblock floor @dark-panel-3 x y @derelict 0
-L_cl_next:
+op add changes changes 1
+__CLEAR_FLOOR__
 op add x x 1
 jump L_cl_x always 0 0
 L_cl_ny:
@@ -294,6 +289,10 @@ sensor ft fb @team
 jump L_sb_nx equal ft bayTeamObj
 jump L_sb_nx equal ft 0
 setblock block @air sx sweepY @derelict 0
+op add filtered filtered 1
+jump L_sb_nx lessThan filtered 12
+set filtered 0
+wait 0
 L_sb_nx:
 op add sx sx 1
 jump L_sb_col always 0 0
@@ -570,12 +569,21 @@ jump L_done always 0 0
 
 L_done:
 read keepFull cell1 12
-op add syncTick syncTick 1
-jump L_now notEqual keepFull prevKeepFull
-jump L_now notEqual curName lastOwnerName
-jump L_client_render lessThan syncTick 30
+jump L_first equal first 1
+jump L_edit notEqual keepFull prevKeepFull
+jump L_edit notEqual curName lastOwnerName
+op sub syncTick syncTick 1
+jump L_client_render greaterThan syncTick 0
+set syncTick 60
+jump L_now always 0 0
+L_first:
+set first 0
+op mul syncTick bayIdx 13
+op add syncTick syncTick 8
+jump L_client_render always 0 0
+L_edit:
+set syncTick 6
 L_now:
-set syncTick 0
 sync curName
 sync keepFull
 sync lastTint

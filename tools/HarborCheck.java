@@ -25,6 +25,7 @@ import mindustry.world.Block;
 import mindustry.world.blocks.environment.Floor;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
+import mindustry.world.blocks.power.LightBlock.LightBuild;
 import mindustry.world.blocks.storage.CoreBlock;
 
 import java.nio.file.*;
@@ -140,6 +141,12 @@ public final class HarborCheck implements ApplicationListener {
         if (mode.equals("direct")) exhibits();
         logic.play();
         Core.graphics = new arc.mock.MockGraphics() { public float getDeltaTime() { return 1f / 60f; } };
+        String probe = System.getProperty("harbor.probe");
+        if (probe != null) {
+            if (probe.equals("join")) joinSnapshot();
+            else measure(probe);
+            return;
+        }
         tick(240);
         health("startup");
         checkMinimap();
@@ -150,6 +157,8 @@ public final class HarborCheck implements ApplicationListener {
         scenery();
         Player pilot = pilot("A");
         tick(30);
+        checkLamps();
+        localRangeRecovery(pilot);
         gallery(pilot);
         checkHubCore();
         var second = pilot("B");
@@ -168,6 +177,206 @@ public final class HarborCheck implements ApplicationListener {
         checkMinimap();
         check(!state.gameOver && errors == 0, "Game over or errors logged: " + errors);
         System.out.printf("PASS %s ticks=%d markers=%d%n", mode, (long) state.tick, state.markers.size());
+    }
+
+    // Use the real Call -> Net.send path, without a socket or client snapshot stream.
+    // The engine throttles sync by wall time, so pace comparisons at 60 Hz.
+    private static final class PacketProbe extends Net {
+        private long next;
+        private String phase;
+        private int tick, count, bytes, peak, peakBytes, frame, size;
+        private final java.io.ByteArrayOutputStream payload = new java.io.ByteArrayOutputStream();
+        private final arc.util.io.Writes output = new arc.util.io.Writes(new java.io.DataOutputStream(payload));
+
+        PacketProbe() { super(null); }
+        @Override public boolean active() { return true; }
+        @Override public boolean server() { return true; }
+        @Override public boolean client() { return false; }
+
+        @Override public void send(Object message, boolean reliable) {
+            payload.reset();
+            ((mindustry.net.Packet)message).write(output);
+            count++;
+            bytes += payload.size();
+            peak = Math.max(peak, ++frame);
+            size += payload.size();
+            peakBytes = Math.max(peakBytes, size);
+        }
+
+        void start(String name) {
+            if (phase != null) {
+                System.out.printf("%-12s ticks=%d calls=%d bytes=%d peak=%d peakBytes=%d%n",
+                    phase, tick, count, bytes, peak, peakBytes);
+            }
+            phase = name;
+            count = bytes = peak = peakBytes = tick = 0;
+        }
+
+        void beforeTick() {
+            long now = System.nanoTime();
+            if (next == 0 || now - next > 34_000_000L) next = now;
+            if (now < next) java.util.concurrent.locks.LockSupport.parkNanos(next - now);
+            next += 16_666_667L;
+            tick++;
+            size = frame = 0;
+        }
+    }
+
+    private static void measure(String scenario) {
+        var meter = new PacketProbe();
+        net = meter;
+        var a = pilot("A");
+        var b = pilot("B");
+        meter.start("boot");
+        if (scenario.equals("sync")) {
+            tick(mode.equals("wp") ? 300 : 60);
+            meter.start("idle");
+            tick(460);
+            meter.start("hub");
+            var hub = new Panel(227, 258, 1);
+            hub.press(a, -6.25f, 9);
+            hub.field(a, 0);
+            hub.keys(a, "7.5=");
+            rates(Team.sharded, 7.5f, 1, 5, 1, 1, 1, 1, 1);
+            meter.start("bay");
+            move(b, 295, 387);
+            var bay = new Panel(311.5f, 409, 6);
+            bay.press(b, 23.5f, 20.5f);
+            bay.page(1);
+            meter.start("keypads");
+            together(a, 211, 263, b, 295.5f, 414);
+            tick(50);
+            meter.start("leave");
+            move(b, 224, 213);
+            tick(170);
+        } else if (scenario.equals("bulk")) {
+            tick(210);
+            meter.start("kilns");
+            concurrentKilns(a, b);
+            meter.start("gallery");
+            gallery(a);
+            meter.start("setup");
+            tick(30);
+            var ore = (Floor)content.block("dp-ore-doralia-normal");
+            for (int y0 : new int[]{16, 120, 224, 328}) {
+                for (int y = y0; y < y0 + 2; y++) {
+                    for (int x = 16; x < 432; x++) world.tile(x, y).setOverlay(ore);
+                }
+            }
+            meter.start("purge");
+            click(a, 217.5f, 249);
+            tick(540);
+            check(cell(1, 11, 23) == 0, "Purge incomplete");
+            meter.start("setup");
+            tick(30);
+            for (int i = 0; i < 8; i++) {
+                int x0 = 182 + i / 4 * 46, y0 = 24 + i % 4 * 38;
+                for (int x = 0; x < 38; x++) for (int y = 0; y < 32; y++) {
+                    if (x == 0 || x == 37 || y == 0 || y == 31) world.tile(x0 + x, y0 + y).setFloor(Blocks.sand.asFloor());
+                }
+            }
+            meter.start("paving");
+            click(a, 236, 249);
+            tick(290);
+            meter.start("setup");
+            move(a, 295, 387);
+            move(b, 375, 387);
+            for (int x0 : new int[]{276, 356}) {
+                for (int x = x0; x < x0 + 72; x++) for (int y = 356; y < 365; y++) {
+                    var t = world.tile(x, y);
+                    t.setFloor(Blocks.basalt.asFloor());
+                    t.setOverlay(Blocks.oreCopper);
+                    t.setBlock(Blocks.copperWall, Team.get(x0 == 276 ? 10 : 11), 0);
+                }
+            }
+            meter.start("two-bays");
+            together(a, 284.5f, 354f, b, 364.5f, 354f);
+            tick(260);
+            for (int x0 : new int[]{276, 356}) {
+                for (int x = x0; x < x0 + 72; x++) for (int y = 356; y < 365; y++) {
+                    var t = world.tile(x, y);
+                    var floor = (x | y) % 8 == 0 ? Blocks.darkPanel2 : Blocks.darkPanel3;
+                    check(t.block() == Blocks.air && t.overlay() == Blocks.air && t.floor() == floor, "Bay restore " + t);
+                }
+            }
+        } else if (scenario.equals("erase")) {
+            tick(260);
+            meter.start("local-ui");
+            localRangeRecovery(a);
+            check(meter.count == 0, "Client painting caused traffic");
+            meter.start("64x64");
+            checkSweep(a, b);
+        } else {
+            throw new IllegalArgumentException("Choose -Dharbor.probe=sync, bulk, erase or join");
+        }
+        meter.start(null);
+        check(errors == 0 && !state.gameOver, "Packet check reported errors or game over");
+    }
+
+    // Recreate the late-join world stream. No socket or desktop profile is used.
+    private static void joinSnapshot() throws Exception {
+        net = new PacketProbe();
+        var p = pilot("A");
+        var other = pilot("B");
+        tick(267);
+        click(p, 312, 114.6f);
+        click(p, 289, 111.4f);
+        click(p, 245, 249);
+        var light = (LightBuild)world.build(198, 258);
+        light.color = 0x2488ea98;
+        tick(21);
+        int rgba = state.rules.ambientLight.rgba();
+        int unitId = p.unit().id;
+        int markerCount = state.markers.size();
+        check(pulse(5) == 1 && other.unit() != p.unit(), "Snapshot setup failed");
+        var snapshot = new java.io.ByteArrayOutputStream();
+        mindustry.net.NetworkIO.writeWorld(p, snapshot);
+        net = new Net(null) {
+            @Override public boolean active() { return true; }
+            @Override public boolean server() { return false; }
+            @Override public boolean client() { return true; }
+            @Override public void send(Object message, boolean reliable) {
+                throw new IllegalStateException("Unexpected client send " + message);
+            }
+        };
+        netClient = new NetClient();
+        player = Player.create();
+        logic.reset();
+        mindustry.net.NetworkIO.loadWorld(new java.io.ByteArrayInputStream(snapshot.toByteArray()));
+        check(state.data.getMissingAssets().isEmpty() && state.markers.size() == markerCount, "Snapshot import");
+        state.set(GameState.State.playing);
+        ((SteppedApp)Core.app).posted();
+        var owned = Groups.unit.getByID(unitId);
+        check(owned != null, "Lost local unit");
+        player.unit(owned);
+        var client = logicVars.get("@client", true);
+        client.isobj = false;
+        client.numval = 1;
+        // GlobalVars owns this read-only value. Set the constant as the render thread would.
+        logicVars.get("@clientUnit", true).setconst(owned);
+        check(logicAt(10, 2).executor.optionalVar("eu0").obj() == owned, "Lost armed unit in transit");
+        var boards = List.of(logicAt(5, 2), logicAt(7, 2), logicAt(12, 3), logicAt(10, 2), logicAt(4, 2));
+        for (int i = 0; i < 40; i++) for (var board : boards) board.updateTile();
+        seText(5106, "2/4");
+        seText(5108, ">crawler<");
+        point(player, 325, 123, true);
+        for (int i = 0; i < 6; i++) for (var board : boards) board.updateTile();
+        seText(7006, "1×1");
+        for (int i = 5000; i <= 5147; i++) state.markers.remove(i);
+        for (int i = 7001; i <= 7006; i++) state.markers.remove(i);
+        var lamp = world.tile(198, 258);
+        lamp.setBlock(Blocks.air);
+        lamp.setBlock(Blocks.illuminator, Team.sharded, 0);
+        point(player, 408, 208, true);
+        for (int i = 0; i < 120; i++) for (var board : boards) board.updateTile();
+        seText(7006, "64×64");
+        seText(5108, ">crawler<");
+        seText(5106, "2/4");
+        checkMinimap();
+        check(state.rules.ambientLight.rgba() == rgba && ((LightBuild)lamp.build).color == 0x2488ea98,
+            "Remote lamp copy changed the tint");
+        check(errors == 0, "Snapshot test errors " + errors);
+        System.out.println("PASS network world reload, armed eraser, range page and remote lamp rebuild");
     }
 
     private static Player pilot(String name) {
@@ -190,6 +399,7 @@ public final class HarborCheck implements ApplicationListener {
 
     private static void tick(int count) {
         for (int i = 0; i < count; i++) {
+            if (net instanceof PacketProbe probe) probe.beforeTick();
             ((SteppedApp)Core.app).posted();
             Time.delta = 1;
             logic.update();
@@ -616,6 +826,46 @@ public final class HarborCheck implements ApplicationListener {
         System.out.println("PASS centered 5x5 Citadel, clear north approach, rebuild and Incite respawn");
     }
 
+    private static void checkLampRebuild(boolean light, int expected) {
+        var tile = world.tile(198, 258);
+        int ambient = state.rules.ambientLight.rgba();
+        tile.setBlock(Blocks.air);
+        for (int i = 0; i < 20; i++) {
+            tick(1);
+            check(state.rules.lighting == light && state.rules.ambientLight.rgba() == ambient,
+                "Ambient light changed after lamp removal, frame " + i + ": " + state.rules.ambientLight);
+        }
+        check(tile.build instanceof LightBuild lamp && lamp.color == expected, "Wrong replacement lamp color");
+    }
+
+    private static void checkLamps() {
+        checkLampRebuild(false, 0xffffffff);
+        var tile = world.tile(198, 258);
+        ((LightBuild)tile.build).color = 0x2488ea98;
+        tick(4);
+        check(state.rules.lighting, "Custom ambient did not apply");
+        checkLampRebuild(true, 0x2488ea98);
+        int tint = state.rules.ambientLight.rgba();
+        tile.setBlock(Blocks.air);
+        tile.setBlock(Blocks.illuminator, Team.sharded, 0);
+        tick(2);
+        check(((LightBuild)tile.build).color == 0x2488ea98 && state.rules.ambientLight.rgba() == tint,
+            "Same-tick lamp replacement took the default color");
+        ((LightBuild)tile.build).color = 0xffffffff;
+        tick(4);
+        check(!state.rules.lighting, "No daylight after rebuilding the ambient lamp");
+        var scene = world.tile(198, 266);
+        ((LightBuild)scene.build).color = 0x64aeee80;
+        tick(12);
+        scene.setBlock(Blocks.air);
+        tick(16);
+        check(scene.build instanceof LightBuild lamp
+            && lamp.color == 0x64aeee80 && !state.rules.lighting, "Scene lamp bled into global lighting");
+        ((LightBuild)scene.build).color = 0xffe0b280;
+        tick(12);
+        System.out.println("PASS daylight, custom ambient tint and independent scene lamp after removal");
+    }
+
     private static void checkHub(Player p, Player other) {
         var hub = new Panel(227, 258, 1);
         var core = Team.sharded.core();
@@ -675,6 +925,7 @@ public final class HarborCheck implements ApplicationListener {
         hub.set(p, 11, "60");
         check(state.rules.solarMultiplier == 2 && state.rules.dragMultiplier == 1.5f && state.rules.unitCap == 135
             && state.rules.lighting && Math.abs(state.rules.ambientLight.a - 0.6f) < 0.01f, "Global controls failed");
+        checkLampRebuild(true, 0xffffffff);
         click(p, 227, 249);
         defaults();
         check(state.rules.solarMultiplier == 1 && state.rules.dragMultiplier == 1 && state.rules.unitCap == 64
@@ -1024,6 +1275,10 @@ public final class HarborCheck implements ApplicationListener {
             var batch = new ArrayList<Unit>();
             for (int i = 0; i < 35; i++) batch.add(cleanupTarget(team, x + 14 + i % 7 * 5, y + 9 + i / 7 * 4));
             aim(p, x + 55, bar, true, 6);
+            // Unanimated cleanup spans several ticks, even if the player releases the button.
+            check(batch.stream().anyMatch(Unit::dead) && batch.stream().noneMatch(u -> u.dead() && !inKiln(u)),
+                "Batch did not start inside the kilns");
+            aim(p, x + 55, bar, false, 5);
             check(batch.stream().filter(Unit::dead).count() == 33 && batch.stream().allMatch(HarborCheck::inKiln),
                 "Batch must move before killing all but two, dead=" + batch.stream().filter(Unit::dead).count());
             aim(p, x + 55, bar, false, 70);
@@ -1541,6 +1796,189 @@ public final class HarborCheck implements ApplicationListener {
     private static void seText(int id, String text) {
         var m = (TextMarker)state.markers.get(id);
         check(m != null && m.text.contains(text), "SE " + id + " expected " + text + " found " + (m == null ? "-" : m.text));
+    }
+
+    private static void drag(Player p, int ax, int ay, int bx, int by) {
+        aim(p, ax, ay, false, 3);
+        aim(p, ax, ay, true, 4);
+        aim(p, bx, by, true, 5);
+        aim(p, bx, by, false, 4);
+    }
+
+    private static void drainEraser() {
+        var wp = logicAt(10, 2).executor;
+        for (int i = 0; i < 1600; i++) {
+            tick(1);
+            if (wp.optionalVar("pending").numi() == 0 && wp.optionalVar("resume").numi() == 0) {
+                for (int j = 8; j < 14; j++) check(pulse(j) == pulse(0), "Outstanding terrain band " + j);
+                return;
+            }
+        }
+        throw new IllegalStateException("Eraser stuck " + wp.optionalVar("pending").numi() + "/"
+            + wp.optionalVar("resume").numi() + " seq=" + pulse(0) + " acks="
+            + java.util.stream.IntStream.range(8, 14).mapToObj(j -> Integer.toString(pulse(j))).toList());
+    }
+
+    private static void checkSweep(Player a, Player b) {
+        click(a, 245, 249);
+        click(b, 245, 249);
+        check(pulse(5) == 2, "Eraser not armed for both pilots");
+        var keep = world.tile(23, 23);
+        var floors = new ArrayList<Floor>();
+        keep.setBlock(Blocks.copperWall, Team.sharded, 0);
+        for (int y = 24; y <= 87; y++) for (int x = 24; x <= 87; x++) {
+            var tile = world.tile(x, y);
+            floors.add(tile.floor());
+            check(tile.block() == Blocks.air, "Fixture needs empty workshop " + x + "," + y + " " + tile.block());
+            tile.setBlock(Blocks.copperWall, Team.sharded, 0);
+            tile.setFloor(Blocks.basalt.asFloor());
+            tile.setOverlay(Blocks.oreCopper);
+        }
+        var unit = cleanupTarget(Team.sharded, 41, 41);
+        int before = pulse(0);
+        drag(a, 87, 87, 4, 4);
+        check(world.tile(87, 87).block() == Blocks.air && world.tile(24, 24).block() == Blocks.copperWall
+            && world.tile(72, 72).block() == Blocks.copperWall, "Reverse sweep did not start at press corner");
+        var parallel = world.tile(113, 137);
+        var otherFloor = parallel.floor();
+        parallel.setBlock(Blocks.copperWall, Team.sharded, 0);
+        parallel.setFloor(Blocks.sand.asFloor());
+        drag(b, 113, 137, 116, 140);
+        drainEraser();
+        check(pulse(0) > before && parallel.block() == Blocks.air && parallel.floor() == otherFloor,
+            "Dropped second pilot or its floor restoration");
+        check(keep.block() == Blocks.copperWall, "64-tile clamp overflow");
+        keep.setBlock(Blocks.air);
+        int i = 0;
+        for (int y = 24; y <= 87; y++) for (int x = 24; x <= 87; x++) {
+            var tile = world.tile(x, y);
+            check(tile.block() == Blocks.air && tile.overlay() == Blocks.air && tile.floor() == floors.get(i++),
+                "Failed 64x64 restore at " + x + "," + y + " got " + tile.block() + "/" + tile.overlay() + "/" + tile.floor());
+        }
+        tick(30);
+        check(unit.dead() && !a.dead() && !b.dead(), "Wrong unit removal during erasure");
+        for (int[] xy : new int[][]{{24,30,87,32},{87,34,24,32},{36,87,32,24},{34,24,39,87}}) {
+            var start = world.tile(xy[0], xy[1]);
+            var end = world.tile(xy[2], xy[3]);
+            for (int y = Math.min(xy[1], xy[3]); y <= Math.max(xy[1], xy[3]); y++) {
+                for (int x = Math.min(xy[0], xy[2]); x <= Math.max(xy[0], xy[2]); x++) {
+                    world.tile(x,y).setBlock(Blocks.copperWall, Team.sharded, 0);
+                }
+            }
+            drag(a, xy[0], xy[1], xy[2], xy[3]);
+            check(start.block() == Blocks.air && end.block() == Blocks.copperWall, "Wrong sweep " + Arrays.toString(xy));
+            drainEraser();
+            check(end.block() == Blocks.air, "Missed last tile " + Arrays.toString(xy));
+        }
+        // A matching floor still needs an overlay clear. A protected core stays.
+        var bare = world.tile(30, 33);
+        bare.setBlock(Blocks.copperWall, Team.sharded, 0);
+        bare.setOverlay(Blocks.oreCopper);
+        drag(a, 30, 33, 30, 33);
+        drainEraser();
+        check(bare.block() == Blocks.air && bare.overlay() == Blocks.air, "Ore under a wall survived");
+        var core = Team.sharded.core();
+        drag(a, 218, 222, 235, 240);
+        drainEraser();
+        check(Team.sharded.core() == core, "Core erased");
+        for (Block type : new Block[]{ Blocks.coreBastion, content.block("dp-core-detector") }) {
+            var testCore = world.tile(35, 40);
+            testCore.setBlock(type, Team.sharded, 0);
+            var held = testCore.build;
+            drag(a, 39, 44, 31, 36);
+            drainEraser();
+            check(held != null && testCore.build == held, "Erased " + type.name);
+            testCore.remove();
+        }
+        var edge = world.tile(0, 120);
+        var edgeFloor = edge.floor();
+        edge.setBlock(Blocks.copperWall, Team.sharded, 0);
+        edge.setFloor(Blocks.sand.asFloor());
+        drag(a, 3, 119, -20, 121);
+        drainEraser();
+        check(edge.block() == Blocks.air && edge.floor() == edgeFloor, "Map edge clamp");
+        int seq = pulse(0);
+        drag(a, 237, 236, 281, 293);
+        drag(a, 155, 251, 111, 289);
+        drag(a, 209, 159, 218, 217);
+        tick(20);
+        check(pulse(0) == seq, "Partial erase across a protected area");
+        click(a, 245, 249);
+        click(b, 245, 249);
+        check(pulse(5) == 0, "Eraser not released");
+        System.out.println("PASS 4096 restored cells, 64x64 reverse drag, both axes, cross-band FIFO and exclusions");
+    }
+
+    // Join an already running lobby. A late client can lose any subset of its local UI
+    // after the server has finished the initial marker passes. No input should be needed.
+    private static void localRangeRecovery(Player p) {
+        var frames = logicAt(5, 2);
+        var range = logicAt(7, 2);
+        var status = logicAt(12, 3);
+        var erase = logicAt(10, 2);
+        var client = logicVars.get("@client", true);
+        var local = logicVars.get("@clientUnit", true);
+        boolean obj = client.isobj;
+        double flag = client.numval;
+        Object original = local.objval;
+        var slot = erase.executor.optionalVar("eu0");
+        Object priorSlot = slot.obj();
+        var screens = List.of(frames, range, status, erase);
+        try {
+            client.isobj = false;
+            client.numval = 1;
+            local.objval = p.unit();
+            slot.setobj(p.unit());
+            point(p, 326, 142, true);
+            for (int i = 0; i < 4; i++) for (var screen : screens) screen.updateTile();
+            seText(7006, "1×1");
+            var labels = new HashMap<Integer, String>();
+            int count = state.markers.size();
+            for (int i = 5000; i <= 5147; i++) {
+                if (state.markers.get(i) instanceof TextMarker t) labels.put(i, t.text);
+                if (i != 5002) state.markers.remove(i);
+            }
+            check(labels.size() >= 30, "Incomplete SE panel before test");
+            var kept = state.markers.get(5002);
+            for (int i = 7001; i <= 7006; i++) state.markers.remove(i);
+            point(p, 335, 149, true);
+            for (int i = 1; i <= 94; i++) {
+                for (var screen : screens) screen.updateTile();
+                if (i == 13) seText(7006, "10×8");
+            }
+            for (int id : new int[]{5000, 5050, 5100, 5120, 5055, 5056, 5057, 5147, 7001, 7002, 7003, 7004, 7005}) {
+                var marker = state.markers.get(id);
+                check(marker != null && marker.world >= 0 && state.markers.worldMarkers.get(marker.world) == marker,
+                    "Missing world layer " + id);
+            }
+            check(kept == state.markers.get(5002), "Replaced a healthy label");
+            for (var label : labels.entrySet()) {
+                var m = (TextMarker)state.markers.get(label.getKey());
+                check(m != null && label.getValue().equals(m.text), "Stale SE label " + label.getKey()
+                    + ": " + (m == null ? "-" : m.text) + " vs " + label.getValue());
+            }
+            check(state.markers.size() == count, "Marker count changed after repair");
+            check(((TextureMarker)state.markers.get(5028)).texture.value == range.executor.optionalVar("selUnit").obj(),
+                "Selection icon after repair");
+            checkMinimap();
+            seText(7006, "10×8");
+            point(p, 410, 220, true);
+            erase.updateTile();
+            seText(7006, "64×64");
+            point(p, 290, 305, false);
+            erase.updateTile();
+            seText(7006, "禁止擦除");
+            slot.setobj(null);
+            erase.updateTile();
+            check(erase.executor.optionalVar("lDrag").numi() == 0, "Drag latch after disarm");
+            System.out.println("PASS local range redraw, exact labels, minimap, in-flight eraser drag and forbidden preview");
+        } finally {
+            client.isobj = obj;
+            client.numval = flag;
+            local.objval = original;
+            slot.setobj(priorSlot);
+            point(p, 224, 218, false);
+        }
     }
 
     private static void checkUnitPicker(Player p) {
