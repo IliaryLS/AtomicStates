@@ -16,7 +16,9 @@
 
 ## 全量联调版
 
-地图内嵌 776 项资源，整合了 [B1 徽标](https://github.com/IliaryLS/AtomicStates/pull/68)、[MCV 修复](https://github.com/IliaryLS/AtomicStates/pull/75)、[车前草系和采掘](https://github.com/IliaryLS/AtomicStates/pull/77)与[热量调整](https://github.com/IliaryLS/AtomicStates/pull/80)。换热器在 10 热时每帧产出 0.5 临界蒸汽，400 热时达到上限。释热器的造价为 75 钢化玻璃、60 钛、35 相织布和 13 万象合金。教程仍从收核、过桥和手投 24 钍开始。
+V3.2 内嵌 1,012 项资源。试射岬为 8×8 的神曲留出完整占地，维护台能够在空位恢复炮台和相邻电源。B 区保留[单内存元物流 v0.12](https://github.com/IliaryLS/AtomicStates/blob/9516973/scripts/entangle-logistics-wp.mlog)，配套的通用物流 v0.15 另需第二个内存元和独立算子世处。
+
+早期版本整合了 [B1 徽标](https://github.com/IliaryLS/AtomicStates/pull/68)、[MCV 修复](https://github.com/IliaryLS/AtomicStates/pull/75)、[车前草系和采掘](https://github.com/IliaryLS/AtomicStates/pull/77)与[热量调整](https://github.com/IliaryLS/AtomicStates/pull/80)。换热器在 10 热时每帧产出 0.5 临界蒸汽，400 热时达到上限。释热器的造价为 75 钢化玻璃、60 钛、35 相织布和 13 万象合金。教程仍从收核、过桥和手投 24 钍开始。
 
 本版还包含[地幔钻机调整](https://github.com/IliaryLS/AtomicStates/pull/83)和[多诺晶、浓缩钍新贴图](https://github.com/IliaryLS/AtomicStates/pull/85)。旧站井口仍产 18 矿渣/秒。将钻机完全铺在热岩或岩浆岩上，产量分别为 42 和 54 矿渣/秒。
 

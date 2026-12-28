@@ -117,7 +117,7 @@ class MaintenanceCheck extends District {
         remove(pilot,344,273);
         remove(pilot,256+2,178);
         remove(pilot,350,276);
-        put(352,278,"copper-wall"); // off-center obstruction in a 5x5 footprint
+        put(354,280,"copper-wall"); // off-center obstruction at the far corner of the 8x8 footprint
         remove(pilot,190,242);
         remove(pilot,131,188);
         ticks(355);
@@ -129,10 +129,10 @@ class MaintenanceCheck extends District {
         check(world.build(319,131).config()==Items.copper,"unloader");
         check(((MessageBuild)world.build(195,237)).message.toString().equals(text),"message text");
         check(!world.build(344,273).enabled && !world.build(258,178).enabled,"switch default");
-        check(world.build(350,276)==null && world.tile(352,278).block()==Blocks.copperWall,"overwrote foreign tile");
+        check(world.build(350,276)==null && world.tile(354,280).block()==Blocks.copperWall,"overwrote foreign tile");
         check(world.build(190,242)==null,"manual pipe auto-repaired");
         System.out.println("PASS zero refund, repair, switches, message, feeds, power, occupied corner");
-        world.tile(352,278).remove();
+        world.tile(354,280).remove();
         put(195,201,"surge-wall");
         put(190,241,"pulse-conduit",1);
         put(245,173,"dp-heat-exchanger");

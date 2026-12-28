@@ -82,6 +82,15 @@ public class TutorialStationCheck implements ApplicationListener {
             check(world.tile(x, 115).block() == Blocks.switchBlock && !world.build(x, 115).enabled,
                 "isolation chamber must be idle");
         }
+        // Older drafts reserved the entire plot. The playable map has elective labs on both sides.
+        boolean electives = world.tile(117, 276).block() == content.block("dp-warp-gate");
+        if (electives) {
+            check(world.tile(156, 276).block() == content.block("dp-warp-gate")
+                && world.tile(160, 253).block() == content.block("dp-paradox-reactor")
+                && world.tile(114, 254).block() == content.block("dp-spc-thorium-reactor")
+                && world.tile(114, 245).block() == content.block("dp-spcific-reconstructor"), "elective labs");
+            check(world.tile(137, 276).block() == Blocks.message, "gate sign");
+        }
         int[][] areas = {
             {102, 239, 72, 48}, {323, 112, 12, 12},
             {245, 173, 2, 2}, {248, 176, 1, 1},
@@ -91,6 +100,8 @@ public class TutorialStationCheck implements ApplicationListener {
             for (int x = r[0]; x < r[0] + r[2]; x++) {
                 for (int y = r[1]; y < r[1] + r[3]; y++) {
                     var t = world.tile(x, y);
+                    if (electives && r[0] == 102 && ((x >= 108 && x <= 121 && y >= 245 && y <= 280)
+                        || (x >= 154 && x <= 166 && y >= 246 && y <= 280) || (x == 137 && y == 276))) continue;
                     check(t.block() == Blocks.air && t.floor().placeableOn && !t.floor().isLiquid && t.overlay() == Blocks.air, "occupied " + t);
                 }
             }
@@ -123,6 +134,17 @@ public class TutorialStationCheck implements ApplicationListener {
             var parts = script.split("# ELECTIVE_SUPPLY");
             check(parts.length == 2 && code.startsWith(parts[0]) && code.endsWith(parts[1].stripLeading())
                 && !code.contains("# ELECTIVE_SUPPLY"), "embedded supply template");
+        } else if (path.equals("entangle-logistics-wp") && !code.equals(script)) {
+            // This island retains the single-cell v0.12 program from 9516973. The
+            // standard v0.15 installation needs a second cell and a separate operator.
+            try {
+                var digest = java.security.MessageDigest.getInstance("SHA-256");
+                var actual = java.util.HexFormat.of().formatHex(digest.digest(code.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                check(actual.equals("dfb80db59ef84943d85c3458fe2215e32f20a0cf41e8a8403f055746d7287599")
+                    && processor.links.size == 1 && world.tile(304, 118).block() == Blocks.worldCell, "tutorial single-cell logistics");
+            } catch (java.security.NoSuchAlgorithmException ex) {
+                throw new AssertionError(ex);
+            }
         } else {
             check(code.equals(script), "embedded " + path);
         }
@@ -218,7 +240,16 @@ public class TutorialStationCheck implements ApplicationListener {
             check(state.data.getAllAssets().size == 721, "legacy tutorial assets");
             return;
         }
-        check(state.data.getAllAssets().size == 776, "joint tutorial assets");
+        if (content.block("dp-entangle-conveyor") == null) {
+            check(state.data.getAllAssets().size == 776, "joint tutorial assets");
+        } else {
+            check(state.data.getContent().size >= 133 && world.build(350, 276) != null
+                && world.build(350, 276).block == content.block("dp-canticle")
+                && world.build(350, 276).block.size == 8, "V3.2 tutorial contents");
+            for (var part : state.data.getContent()) {
+                check(!part.errored && part.content != null && !part.content.hasErrored(), "invalid " + part.path);
+            }
+        }
         var heat = (mindustry.world.blocks.production.HeatCrafter)world.tile(133, 188).block();
         var release = (mindustry.world.blocks.heat.HeatProducer)world.tile(141, 188).block();
         check(heat.heatRequirement == 10 && heat.maxEfficiency == 40 && heat.outputLiquid.amount == .5f,

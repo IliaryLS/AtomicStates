@@ -41,11 +41,10 @@
   "liquidOutputDirections": [0, 1, 2, 3],
   "drawer": {
     "type": "DrawMulti",
+    "iconOverride": ["-full"],
     "drawers": [
-      {"type": "DrawRegion", "suffix": "-bottom"},
-      {"type": "DrawLiquidRegion", "drawLiquid": "dp-steam-water", "suffix": "-steam"},
-      {"type": "DrawLiquidRegion", "drawLiquid": "water", "suffix": "-water"},
-      {"type": "DrawRegion", "suffix": "-top", "buildingRotate": true}
+      {"type": "DrawDefault"},
+      {"type": "DrawLiquidOutputs"}
     ]
   }
 }
