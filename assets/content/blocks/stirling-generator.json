@@ -27,12 +27,11 @@
         "type": "DrawRegion"
       },
       {
-        "type": "DrawGlowRegion",
+        "type": "DrawHeatInput",
         "suffix": "-heat",
-        "color": "ff8264ff",
-        "alpha": 0.82,
-        "glowScale": 8.0,
-        "glowIntensity": 0.12
+        "heatColor": "ff8264cd",
+        "heatPulse": 0.1,
+        "heatPulseScl": 8.0
       }
     ]
   },
