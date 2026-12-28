@@ -19,8 +19,8 @@
   "warmupSpeed": 0.015,
   "baseEfficiency": 1,
   "attribute": "heat",
-  "boostScale": 0.11111111,
-  "maxBoost": 1,
+  "boostScale": 0.2962963,
+  "maxBoost": 2.0,
   "outputLiquid": {
     "liquid": "slag",
     "amount": 0.3
