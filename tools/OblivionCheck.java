@@ -8,6 +8,10 @@ import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.abilities.ShieldArcAbility;
 import mindustry.entities.bullet.*;
+import mindustry.entities.effect.MultiEffect;
+import mindustry.entities.effect.ParticleEffect;
+import mindustry.entities.part.DrawPart;
+import mindustry.entities.part.EffectSpawnerPart;
 import mindustry.entities.part.ShapePart;
 import mindustry.game.*;
 import mindustry.gen.*;
@@ -17,6 +21,7 @@ import mindustry.world.Block;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
 
 import java.io.*;
+import java.util.Arrays;
 
 import static mindustry.Vars.*;
 
@@ -79,6 +84,7 @@ public class OblivionCheck extends GlintGameplay {
             s.radius == radius && s.radiusTo < 0), "fixed radiation boundary");
         check(timer.parts.contains(p -> p instanceof ShapePart s && s.circle &&
             s.radius == radius && s.radiusTo == 0), "shrinking radiation timer");
+        checkSmoke(visual, timer);
         Events.on(EventType.UnitDamageEvent.class, e -> {
             if (e.unit != witness) return;
             if (e.bullet.type == fuse) coreHit++;
@@ -99,6 +105,27 @@ public class OblivionCheck extends GlintGameplay {
         }
         checkRemoteImpact();
         System.out.println("PASS Oblivion contact, interception, expiry, shields, wave, radiation and remote impact");
+    }
+
+    void checkSmoke(BulletType visual, BulletType timer) {
+        check(visual.shootEffect instanceof MultiEffect fire && Arrays.stream(fire.effects).anyMatch(e ->
+            e instanceof ParticleEffect p && "circle-shadow".equals(p.region) && p.layer > 50 &&
+            p.startDelay < visual.lifetime && p.startDelay + p.lifetime >= 600 && p.colorTo.a == 0),
+            "blast smoke must overlap the start of fallout and fade");
+        check(visual.despawnEffect instanceof MultiEffect cloud && Arrays.stream(cloud.effects).anyMatch(e ->
+            e instanceof ParticleEffect p && p.startDelay == 0 && p.lifetime == timer.lifetime &&
+            p.sizeFrom == 0 && p.colorTo.a == 0), "cloud must span the radiation window");
+        var mist = (EffectSpawnerPart)timer.parts.find(p -> p instanceof EffectSpawnerPart);
+        check(mist != null && mist.useProgress && mist.effectChance > 0 && mist.effectInterval <= 0 &&
+            mist.effect instanceof MultiEffect, "missing drifting mist");
+        // BulletType.drawParts passes Bullet.fin() as both warmup and life.
+        var params = new DrawPart.PartParams();
+        params.warmup = params.life = 0.5f;
+        check(mist.progress.getClamp(params) > 0, "no mid-window mist");
+        for (var e : ((MultiEffect)mist.effect).effects) {
+            params.warmup = params.life = 1f - (e.startDelay + e.lifetime) / timer.lifetime;
+            check(mist.progress.getClamp(params) == 0, "mist may outlive radiation");
+        }
     }
 
     @Override void tick() {
