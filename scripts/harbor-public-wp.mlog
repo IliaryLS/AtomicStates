@@ -5,7 +5,8 @@
 #               ecology enabled, purge busy, ambient percentage, armed erasers.
 # Backup switches toggle ecology and restore public floors, respectively.
 setrate 1000
-set lastColor -1
+set lastColor %ffffffff
+set replica null
 set ambientOn 0
 set ambientPct 0
 set red 0
@@ -13,7 +14,7 @@ set green 0
 set blue 0
 set alpha 0
 set lastOn -1
-set heartbeat 0
+set heartbeat 37
 jump L_switch2_init strictEqual switch1 null
 control enabled switch1 0 0 0 0
 L_switch2_init:
@@ -32,6 +33,18 @@ write 0 cell1 5
 L_poll:
 # Switch.enabled is local. Bounce the visual state on remote clients too.
 jump L_guard notEqual @client 1
+# LightBlock's control color is local. A replacement arrives with the stock
+# tint on remote clients, so repaint only the new copy or a changed snapshot.
+getblock building lamp 198 258
+sensor lampType lamp @type
+jump L_switches notEqual lampType @illuminator
+jump L_repaint notEqual replica lamp
+jump L_switches strictEqual shownColor lastColor
+L_repaint:
+set replica lamp
+set shownColor lastColor
+control color lamp lastColor 0 0 0
+L_switches:
 jump L_client_restore_switch strictEqual switch1 null
 sensor toggled switch1 @enabled
 jump L_client_restore_switch equal toggled 0
@@ -56,10 +69,28 @@ setblock block @core-citadel 224 224 @sharded 0
 # A white/transparent lamp means daylight. Half-alpha maps brightness
 # to darkness. Other alpha values use the selected RGBA directly.
 L_lamp:
-jump L_commands strictEqual illuminator1 null
-sensor color illuminator1 @color
+# Rebuild and recolor in the same pass, before treating the tint as input.
+# A numeric console override does not change the lamp, so keep it as well.
+getblock building lamp 198 258
+sensor lampType lamp @type
+jump L_present equal lampType @illuminator
+setblock block @illuminator 198 258 @sharded 0
+getblock building lamp 198 258
+jump L_restore_lamp always 0 0
+L_present:
+# Two edits can replace the lamp between polls without an empty tile.
+jump L_read_lamp strictEqual lampRef null
+jump L_read_lamp strictEqual lampRef lamp
+L_restore_lamp:
+set lampRef lamp
+control color lamp lastColor 0 0 0
+jump L_commands always 0 0
+L_read_lamp:
+set lampRef lamp
+sensor color lamp @color
 jump L_commands strictEqual color lastColor
 set lastColor color
+set heartbeat 90
 unpackcolor r g b a color
 jump L_off lessThanEq a 0.02
 jump L_color lessThan r 0.96
@@ -155,6 +186,7 @@ set red 0.08
 set green 0.10
 set blue 0.16
 op div alpha ambientPct 100
+set heartbeat 90
 
 L_report:
 set armedCount 0
@@ -190,14 +222,42 @@ op add gy0 gy0 24
 op add gy1 gy0 31
 set x gx0
 L_row:
+getblock floor oldFloor x gy0
+jump L_border0 equal oldFloor @dp-weathered-paving
 setblock floor @dp-weathered-paving x gy0 @derelict 0
+op add paving paving 1
+jump L_border0 lessThan paving 16
+set paving 0
+wait 0
+L_border0:
+getblock floor oldFloor x gy1
+jump L_border1 equal oldFloor @dp-weathered-paving
 setblock floor @dp-weathered-paving x gy1 @derelict 0
+op add paving paving 1
+jump L_border1 lessThan paving 16
+set paving 0
+wait 0
+L_border1:
 op add x x 1
 jump L_row lessThanEq x gx1
 op add y gy0 1
 L_col:
+getblock floor oldFloor gx0 y
+jump L_border2 equal oldFloor @dp-weathered-paving
 setblock floor @dp-weathered-paving gx0 y @derelict 0
+op add paving paving 1
+jump L_border2 lessThan paving 16
+set paving 0
+wait 0
+L_border2:
+getblock floor oldFloor gx1 y
+jump L_border3 equal oldFloor @dp-weathered-paving
 setblock floor @dp-weathered-paving gx1 y @derelict 0
+op add paving paving 1
+jump L_border3 lessThan paving 16
+set paving 0
+wait 0
+L_border3:
 op add y y 1
 jump L_col lessThan y gy1
 op add gi gi 1
@@ -206,8 +266,9 @@ jump L_lot lessThan gi 8
 # Refresh the color channels periodically for late-joining clients.
 L_sync:
 op add heartbeat heartbeat 1
-jump L_apply lessThan heartbeat 15
-set heartbeat 0
+jump L_apply lessThan heartbeat 90
+select heartbeat greaterThan heartbeat 90 84 0
+sync lastColor
 sync red
 sync green
 sync blue

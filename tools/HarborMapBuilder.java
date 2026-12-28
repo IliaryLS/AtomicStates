@@ -191,7 +191,11 @@ public class HarborMapBuilder extends ClientLauncher {
     }
 
     static String withCleanup(String name, String cell) {
-        return readScript(name).replace("__QUEUE__", readScript("harbor-queue.mlog").replace("__CELL__", cell));
+        String source = readScript(name);
+        if (source.contains("__CLEAR_FLOOR__")) {
+            source = source.replace("__CLEAR_FLOOR__", readScript("harbor-clear-floor.mlog"));
+        }
+        return source.replace("__QUEUE__", readScript("harbor-queue.mlog").replace("__CELL__", cell));
     }
 
     static String patchTeamRange(String code, int minT, int maxT, boolean patchMcvOffset) {
@@ -381,11 +385,29 @@ public class HarborMapBuilder extends ClientLauncher {
           .append("op and k pair 63\nop shr ln pair 6\n");
     }
 
+    // Bound actual tile mutations, not RLE runs (one run can span 63 tiles).
+    // All three layers share a counter. Do not yield in the middle of a write.
+    static void terrainWrite(StringBuilder sb, String label, String layer, String value, int budget) {
+        if (!layer.equals("block")) {
+            sb.append("getblock ").append(layer).append(" oldTile x y\n")
+              .append("jump ").append(label).append(" equal oldTile ").append(value).append("\n");
+        }
+        sb.append("setblock ").append(layer).append(" ").append(value)
+          .append(layer.equals("block") ? " x y tm 0\n" : " x y @derelict 0\n");
+        terrainBudget(sb, label, budget);
+    }
+
+    static void terrainBudget(StringBuilder sb, String label, int budget) {
+        sb.append("op add mutations mutations 1\n")
+          .append("jump ").append(label).append(" lessThan mutations ").append(budget).append("\n")
+          .append("set mutations 0\nwait 0\n").append(label).append(":\n");
+    }
+
     /**
      * Generates a band WP that:
      *   1. (If bootDp == true) runs a 1-time DP boot decode pass over its DP-only runs.
      *   2. Loops forever waiting on cell1 slot 0 (reqSeq), binary-searching its sorted full-terrain
-     *      runs by y in O(log N) to restore any erased rectangle <= 16x16!
+     *      runs by y in O(log N) to restore the current part of a 64x64 drag.
      * Note: dark-panel-2 grid dots inside bays are emitted procedurally on restore to save ~4 KB.
      */
     static String buildRestoreBandWp(List<Run> allRunsSorted, int bandId, int minY, int maxY, boolean bootDp) {
@@ -430,9 +452,14 @@ public class HarborMapBuilder extends ClientLauncher {
             sb.append("jump L_bt_l greaterThan k ").append(DP_BLOCK_MAX).append("\n");
             sb.append("L_bt_dp:\nop add x1 x0 ln\nset x x0\nset tm @derelict\n");
             emitKindDispatch(sb, "LB");
-            sb.append("LB_wf:\nsetblock floor tgt x y @derelict 0\nop add x x 1\njump LB_wf lessThan x x1\njump L_bt_l always 0 0\n");
-            sb.append("LB_wo:\nsetblock ore tgt x y @derelict 0\nop add x x 1\njump LB_wo lessThan x x1\njump L_bt_l always 0 0\n");
-            sb.append("LB_wb:\nsetblock block tgt x y tm 0\nop add x x 1\njump LB_wb lessThan x x1\njump L_bt_l always 0 0\n");
+            // Only the compatibility map has a one-time DP terrain replay.
+            sb.append("LB_wf:\n");
+            terrainWrite(sb, "LB_next_floor", "floor", "tgt", 32);
+            sb.append("op add x x 1\njump LB_wf lessThan x x1\njump L_bt_l always 0 0\nLB_wo:\n");
+            terrainWrite(sb, "LB_next_ore", "ore", "tgt", 32);
+            sb.append("op add x x 1\njump LB_wo lessThan x x1\njump L_bt_l always 0 0\nLB_wb:\n");
+            terrainWrite(sb, "LB_next_block", "block", "tgt", 32);
+            sb.append("op add x x 1\njump LB_wb lessThan x x1\njump L_bt_l always 0 0\n");
             sb.append("LB_nxt:\njump L_bt_l always 0 0\n");
             sb.append("L_bt_cn:\nop add ci ci 1\njump L_bt_c always 0 0\n");
         } else {
@@ -446,8 +473,7 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("L_wait_init:\n");
         sb.append("set lastSeq 0\nset lastRestore 0\n");
         if (minY <= 445 && maxY >= 423) sb.append("set lastNorth 0\n");
-        sb.append("L_wait:\n");
-        sb.append("jump L_wait_slp strictEqual cell1 null\n");
+        sb.append("L_wait:\nset erasing 0\njump L_wait_slp strictEqual cell1 null\n");
         // The public restore pulse is independent of simultaneous eraser requests.
         if (minY <= 270 && maxY >= 174) {
             sb.append("read serial cell1 6\njump L_erase equal serial lastRestore\nset lastRestore serial\n");
@@ -461,7 +487,7 @@ public class HarborMapBuilder extends ClientLauncher {
         }
         sb.append("read seq cell1 0\n");
         sb.append("jump L_wait_slp equal seq lastSeq\n");
-        sb.append("set lastSeq seq\n");
+        sb.append("set lastSeq seq\nset erasing 1\n");
         sb.append("read rx0 cell1 1\nread ry0 cell1 2\nread rx1 cell1 3\nread ry1 cell1 4\n");
         sb.append("jump L_wait_slp greaterThan ry0 ").append(maxY).append("\n");
         sb.append("jump L_wait_slp lessThan ry1 ").append(minY).append("\n");
@@ -484,7 +510,11 @@ public class HarborMapBuilder extends ClientLauncher {
             sb.append("jump L_bs_go always 0 0\n");
             sb.append(pfx).append("_skip:\n");
         }
-        sb.append("L_wait_slp:\nwait 0.05\njump L_wait always 0 0\n");
+        // Publish completion after the entire scan, including non-overlapping bands.
+        // Slots 0..6 remain compatible with the public, gallery and eraser controllers.
+        sb.append("L_wait_slp:\njump L_nap equal acknowledged lastSeq\n")
+          .append("jump L_nap strictEqual cell1 null\nwrite lastSeq cell1 ").append(8 + bandId)
+          .append("\nset acknowledged lastSeq\nL_nap:\nwait 0.05\njump L_wait always 0 0\n");
 
         // Shared binary-search + bounded row-scan restore routine
         sb.append("L_bs_go:\n");
@@ -504,7 +534,9 @@ public class HarborMapBuilder extends ClientLauncher {
         sb.append("op add ex1 x0 ln\nop sub ex1 ex1 1\n");
         sb.append("jump L_er_nxt lessThan ex1 rx0\n");
         sb.append("jump L_er_nxt greaterThan x0 rx1\n");
-        sb.append("op max sx x0 rx0\nop min ex ex1 rx1\nop add ex ex 1\nset x sx\nset tm @derelict\n");
+        sb.append("op max sx x0 rx0\nop min ex ex1 rx1\nop add ex ex 1\n")
+          .append("jump L_bounds_ok greaterThan y 15\nop max sx sx 16\nop min ex ex 432\n")
+          .append("jump L_er_nxt greaterThanEq sx ex\nL_bounds_ok:\nset x sx\nset tm @derelict\n");
         emitKindDispatch(sb, "LR");
         sb.append("LR_wf:\n")
           .append("set wfT tgt\n")
@@ -522,13 +554,24 @@ public class HarborMapBuilder extends ClientLauncher {
           .append("LR_wf_dot:\n")
           .append("jump LR_wf_set lessThan x 20\n")
           .append("set wfT @dark-panel-2\n")
-          .append("LR_wf_set:\n")
-          .append("setblock floor wfT x y @derelict 0\n")
-          .append("op add x x 1\n")
+          // A changed floor clears its overlay in the same packet. When the
+          // floor already matches, remove ore only for a user erase, never a public refresh.
+          .append("LR_wf_set:\ngetblock floor oldTile x y\n")
+          .append("jump LR_keep_floor equal oldTile wfT\n")
+          .append("setblock floor wfT x y @derelict 0\njump LR_edited always 0 0\n")
+          .append("LR_keep_floor:\njump LR_next_floor equal erasing 0\n")
+          .append("getblock ore cover x y\njump LR_next_floor equal cover @air\n")
+          .append("setblock ore @air x y @derelict 0\nLR_edited:\n");
+        terrainBudget(sb, "LR_next_floor", 12);
+        sb.append("op add x x 1\n")
           .append("jump LR_wf lessThan x ex\n")
           .append("jump L_er_nxt always 0 0\n");
-        sb.append("LR_wo:\nsetblock ore tgt x y @derelict 0\nop add x x 1\njump LR_wo lessThan x ex\njump L_er_nxt always 0 0\n");
-        sb.append("LR_wb:\ngetblock block curBlk x y\njump LR_wbn notEqual curBlk @air\nsetblock block tgt x y tm 0\nLR_wbn:\nop add x x 1\njump LR_wb lessThan x ex\njump L_er_nxt always 0 0\n");
+        sb.append("LR_wo:\n");
+        terrainWrite(sb, "LR_next_ore", "ore", "tgt", 12);
+        sb.append("op add x x 1\njump LR_wo lessThan x ex\njump L_er_nxt always 0 0\n");
+        sb.append("LR_wb:\ngetblock block curBlk x y\njump LR_wbn notEqual curBlk @air\n");
+        terrainWrite(sb, "LR_wbn", "block", "tgt", 12);
+        sb.append("op add x x 1\njump LR_wb lessThan x ex\njump L_er_nxt always 0 0\n");
         sb.append("LR_nxt:\n");
         sb.append("L_er_nxt:\nop add idx idx 1\njump L_er_l always 0 0\n");
         sb.append("L_bs_ret:\n");
@@ -1659,6 +1702,7 @@ public class HarborMapBuilder extends ClientLauncher {
             pos += take;
             wpIdx++;
         }
+        if (wpIdx != 6) throw new IllegalStateException("Update the six eraser acknowledgements for " + wpIdx + " terrain bands");
     }
 
     void stripStaticDpForWpVariant() {

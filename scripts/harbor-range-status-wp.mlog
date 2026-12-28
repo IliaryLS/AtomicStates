@@ -17,7 +17,7 @@ set lastCfmSeq 0
 set lastRstSeq 0
 set lastUiTick 0
 set appTick 0
-set syncTick 0
+set syncTick 38
 set numSeq 0
 set heldBy null
 set prevOn -1
@@ -353,9 +353,18 @@ jump L_au_l always 0 0
 
 # --- SERVER: 4. Sync state to clients ---
 L_sync_srv:
+jump L_edit notEqual statusOn prevOn
+jump L_edit notEqual stPage prevPage
+jump L_edit notEqual stMask prevMask
+jump L_edit notEqual dpMask prevDpMask
+jump L_edit notEqual lastCustEff prevCustEff
 op add syncTick syncTick 1
-jump L_client_render lessThan syncTick 12
+jump L_client_render lessThan syncTick 90
 set syncTick 0
+jump L_publish always 0 0
+L_edit:
+set syncTick 84
+L_publish:
 sync statusOn
 sync stPage
 sync stMask
@@ -365,6 +374,10 @@ sync lastCustName
 
 # ================= CLIENT + SERVER RENDER =================
 L_client_render:
+jump L_render_changed notEqual @client 1
+op sub paintIn paintIn 1
+jump L_cr_chk2 lessThanEq paintIn 0
+L_render_changed:
 jump L_cr_chk2 notEqual statusOn prevOn
 jump L_cr_chk2 notEqual stPage prevPage
 jump L_cr_chk2 notEqual stMask prevMask
@@ -372,6 +385,8 @@ jump L_cr_chk2 notEqual dpMask prevDpMask
 jump L_cr_chk2 notEqual lastCustEff prevCustEff
 jump L_sleep always 0 0
 L_cr_chk2:
+printflush null
+set paintIn 24
 set prevOn statusOn
 set prevPage stPage
 set prevMask stMask
@@ -411,6 +426,12 @@ print ")"
 setmarker flushText 5125 0 0 0
 
 # Badge for the last added extra status. Tap to clear the entire extra group.
+makemarker texture 5139 298.5 166.9 false
+setmarker world 5139 1 0 0
+setmarker minimap 5139 1 0 0
+setmarker textureSize 5139 1.7 1.7 0
+setmarker drawLayer 5139 87 0 0
+
 jump L_dp_empty equal dpCnt 0
 jump L_dp_empty strictEqual lastCustEff null
 setmarker texture 5139 0 lastCustEff 0

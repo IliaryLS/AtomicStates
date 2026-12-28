@@ -8,7 +8,12 @@ op add button base 140
 set stamp -1
 set sent -1
 set epoch 0
-set heartbeat 0
+op mul heartbeat station 16
+op add heartbeat @tick heartbeat
+op mul retryDelay station 2
+op add retryDelay retryDelay 4
+set step 0
+set retryAt -1
 set lastPage -1
 set redrawn -1
 set page 0
@@ -48,53 +53,166 @@ jump L_read notEqual eco on
 jump L_read notEqual dark lamp
 jump L_read notEqual armed count
 jump L_read notEqual busy purge
-jump L_broadcast greaterThanEq @tick heartbeat
-jump L_local always 0 0
-L_read:
-set sent revision
-read bh cell1 40
-read bd cell1 41
-read bs cell1 42
-read uh cell1 43
-read ud cell1 44
-read us cell1 45
-read ucost cell1 46
-read um cell1 47
-read solar cell1 48
-read drag cell1 49
-read cap cell1 50
-read dark cell1 24
-read eco cell1 22
-read busy cell1 23
-read armed cell1 25
-read keep cell1 12
-read page cell1 30
+# Spread reconciliation independently of the edit stream. A changed field always
+# has a fast path, followed by a full retry after the per-variable rate limit.
+jump L_due greaterThanEq @tick heartbeat
+jump L_active lessThan retryAt 0
+jump L_active lessThan @tick retryAt
+set retryAt -1
+jump L_begin always 0 0
+L_due:
+op add heartbeat heartbeat 150
+L_begin:
+set step 1
+L_active:
+jump L_local equal step 0
+op add step step 1
+jump L_stats equal step 2
+jump L_rates equal step 3
+jump L_commit equal home 0
+jump L_sky equal step 4
+jump L_hall equal step 5
+L_commit:
+set step 0
+sync keep
+sync page
+# Use a fresh stamp even if the previous stamp arrived before its data.
 op add epoch epoch 1
-op add heartbeat @tick 6
-jump L_publish always 0 0
-L_broadcast:
-op add heartbeat @tick 150
-L_publish:
+set stamp epoch
+sync epoch
+jump L_local always 0 0
+L_stats:
 sync bh
 sync bd
 sync bs
 sync uh
+jump L_local always 0 0
+L_rates:
 sync ud
 sync us
 sync ucost
 sync um
-jump L_team_sync equal home 0
+jump L_local always 0 0
+L_sky:
 sync solar
 sync drag
 sync cap
 sync dark
+jump L_local always 0 0
+L_hall:
 sync eco
 sync busy
 sync armed
-L_team_sync:
+jump L_local always 0 0
+L_read:
+op lessThan cold sent 0
+set sent revision
+read value cell1 40
+jump L_after_bh strictEqual bh value
+set bh value
+jump L_after_bh equal cold 1
+sync bh
+L_after_bh:
+read value cell1 41
+jump L_after_bd strictEqual bd value
+set bd value
+jump L_after_bd equal cold 1
+sync bd
+L_after_bd:
+read value cell1 42
+jump L_after_bs strictEqual bs value
+set bs value
+jump L_after_bs equal cold 1
+sync bs
+L_after_bs:
+read value cell1 43
+jump L_after_uh strictEqual uh value
+set uh value
+jump L_after_uh equal cold 1
+sync uh
+L_after_uh:
+read value cell1 44
+jump L_after_ud strictEqual ud value
+set ud value
+jump L_after_ud equal cold 1
+sync ud
+L_after_ud:
+read value cell1 45
+jump L_after_us strictEqual us value
+set us value
+jump L_after_us equal cold 1
+sync us
+L_after_us:
+read value cell1 46
+jump L_after_ucost strictEqual ucost value
+set ucost value
+jump L_after_ucost equal cold 1
+sync ucost
+L_after_ucost:
+read value cell1 47
+jump L_after_um strictEqual um value
+set um value
+jump L_after_um equal cold 1
+sync um
+L_after_um:
+read value cell1 48
+jump L_after_solar strictEqual solar value
+set solar value
+jump L_after_solar equal cold 1
+sync solar
+L_after_solar:
+read value cell1 49
+jump L_after_drag strictEqual drag value
+set drag value
+jump L_after_drag equal cold 1
+sync drag
+L_after_drag:
+read value cell1 50
+jump L_after_cap strictEqual cap value
+set cap value
+jump L_after_cap equal cold 1
+sync cap
+L_after_cap:
+read value cell1 24
+jump L_after_dark strictEqual dark value
+set dark value
+jump L_after_dark equal cold 1
+sync dark
+L_after_dark:
+read value cell1 22
+jump L_after_eco strictEqual eco value
+set eco value
+jump L_after_eco equal cold 1
+sync eco
+L_after_eco:
+read value cell1 23
+jump L_after_busy strictEqual busy value
+set busy value
+jump L_after_busy equal cold 1
+sync busy
+L_after_busy:
+read value cell1 25
+jump L_after_armed strictEqual armed value
+set armed value
+jump L_after_armed equal cold 1
+sync armed
+L_after_armed:
+read value cell1 12
+jump L_after_keep strictEqual keep value
+set keep value
+jump L_after_keep equal cold 1
 sync keep
+L_after_keep:
+read value cell1 30
+jump L_after_page strictEqual page value
+set page value
+jump L_after_page equal cold 1
 sync page
+L_after_page:
+op add epoch epoch 1
+jump L_local equal cold 1
 sync epoch
+op add retryAt @tick retryDelay
 L_local:
 jump L_stock_check equal stamp epoch
 set stamp epoch

@@ -49,5 +49,9 @@ jump L_q_return greaterThanEq qSlot 0
 sensor qCtrl cu @controlled
 jump L_q_return equal qCtrl @ctrlPlayer
 setprop @health cu 0
+# Keep the first two animation slots. Batch immediate deaths independently.
+op mod qBatch qCount 8
+jump L_q_return notEqual qBatch 0
+wait 0
 L_q_return:
 set @counter qRet

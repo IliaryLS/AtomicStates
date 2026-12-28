@@ -9,7 +9,11 @@ set active 0
 set shown 0
 set rev 0
 set painted -1
-set repeatAt 0
+op mul repeatAt station 8
+op add repeatAt @tick repeatAt
+set full 0
+set stage 0
+set retryAt -1
 L_loop:
 jump L_render equal @client 1
 read request cell1 0
@@ -25,6 +29,8 @@ read fallback cell1 6
 sensor team pilot @team
 sensor held pilot @shooting
 set active 1
+set full 1
+set stage 1
 set n 0
 set dec 0
 set fresh 1
@@ -128,28 +134,51 @@ L_inactive:
 jump L_tick equal active 0
 set active 0
 set pilot null
+set stage 0
+set full 0
 L_dirty:
 op add rev rev 1
-# Repeat after the engine's per-variable sync interval for fast successive inputs.
-op add repeatAt @tick 6
-jump L_publish always 0 0
+# Edits need only the display digits. Resend the complete opening once in
+# case the request replaced a recently closed one inside the sync cooldown.
+op add retryAt @tick 6
+jump L_fields equal stage 1
+jump L_progress greaterThan stage 1
+jump L_number always 0 0
 L_tick:
-jump L_render lessThan @tick repeatAt
-op add repeatAt @tick 90
-L_publish:
-sync active
-jump L_stamp equal active 0
-# A shared keyboard only reacts under its owner's cursor.
+jump L_progress greaterThan stage 1
+jump L_periodic greaterThanEq @tick repeatAt
+jump L_render lessThan retryAt 0
+jump L_render lessThan @tick retryAt
+set retryAt -1
+op add rev rev 1
+jump L_number equal full 0
+set full 0
+jump L_fields always 0 0
+L_periodic:
+op add repeatAt repeatAt 90
+op add rev rev 1
+L_fields:
+jump L_number equal active 0
+set stage 2
 sync pilot
 sync title
-sync initial
-sync maximum
 sync x
 sync y
+jump L_render always 0 0
+L_progress:
+jump L_number equal stage 3
+set stage 3
+sync initial
+sync maximum
+jump L_render always 0 0
+L_number:
+set stage 0
+jump L_stamp equal active 0
 sync fresh
 sync n
 sync dec
 L_stamp:
+sync active
 sync rev
 
 L_render:
