@@ -14,7 +14,7 @@
   "liquidCapacity": 240,
   "itemDuration": 6,
   "warmupSpeed": 0.0012,
-  "powerProduction": 525,
+  "powerProduction": 1050,
   "consumes": {
     "power": 105,
     "items": {
