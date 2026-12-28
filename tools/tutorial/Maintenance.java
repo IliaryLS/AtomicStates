@@ -24,7 +24,7 @@ class Maintenance extends District {
     // rebuilding either end of a link. Keep existing connections and MCV clearances.
     static final int[][] feeds = {
         {115,120},{141,122},{110,180},{129,189},{110,190},{348,197},{292,201},
-        {365,207},{347,208},{239,242},{188,244},{347,278},{250,175}
+        {365,207},{347,208},{239,242},{188,244},{346,278},{250,175}
     };
     static final Map<String,String> samples = Map.of(
         "191,204","dp-doralia", "306,204","dp-einsteinium", "306,196","titanium",

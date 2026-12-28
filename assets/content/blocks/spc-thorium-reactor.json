@@ -1,4 +1,16 @@
 {
+  "fullOverride": "dp-spc-thorium-reactor-full",
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {"type": "DrawRegion", "suffix": "-bottom"},
+      {"type": "DrawLiquidTile", "drawLiquid": "water", "padding": 2},
+      {"type": "DrawRegion", "suffix": "-bottom2"},
+      {"type": "DrawDefault"},
+      {"type": "DrawGlowRegion", "suffix": "-light", "color": "ffffffff", "alpha": 0.85, "glowIntensity": 0.12}
+    ]
+  },
   "type": "NuclearReactor",
   "size": "4",
   "lightColor": "fab3beff",

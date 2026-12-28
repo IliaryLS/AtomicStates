@@ -68,6 +68,7 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | English name | Logic constant |
 | --- | --- |
 | Aleph | `@dp-aleph` |
+| Apex | `@dp-apex` |
 | Bet | `@dp-bet` |
 | Bulbil | `@dp-bulbil` |
 | Centaurea | `@dp-centaurea` |
@@ -75,6 +76,7 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Cyanonorm | `@dp-cyanonorm` |
 | Doralia Seed | `@dp-doralia-seed` |
 | Equinox | `@dp-equinox` |
+| Flux | `@dp-flux` |
 | Frontier | `@dp-frontier` |
 | Frontier Equinox | `@dp-frontier-equinox` |
 | Frontier Saiun | `@dp-frontier-saiun` |
@@ -85,6 +87,7 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Lycoris | `@dp-lycoris` |
 | Matter Flow Carrier | `@dp-matter-flow-carrier` |
 | Meridian Missile Oblivion | `@dp-meridian-missile-oblivion` |
+| Momentum | `@dp-momentum` |
 | Mygalix | `@dp-mygalix` |
 | Nelumbo | `@dp-nelumbo` |
 | Plantago | `@dp-plantago` |
@@ -122,11 +125,13 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Assimtherizing | `@status-dp-assimtherizing` |
 | Diving | `@status-dp-diving` |
 | Echoing | `@status-dp-echoing` |
+| Flooding | `@status-dp-flooding` |
 | Hysteron | `@status-dp-hysteron` |
 | Lilium Dwell | `@status-dp-lilium-dwell` |
 | Nelumbo Overdrive | `@status-dp-nelumbo-overdrive` |
 | Release | `@status-dp-release` |
 | Resonancing | `@status-dp-resonancing` |
+| Ship Fire | `@status-dp-naval-fire` |
 | Skim Approach | `@status-dp-skim-approach` |
 | Wither | `@status-dp-wither` |
 
