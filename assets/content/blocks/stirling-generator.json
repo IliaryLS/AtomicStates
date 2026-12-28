@@ -19,6 +19,7 @@
       {
         "type": "DrawRegion",
         "name": "dp-stirling-generator-rotator",
+        "spinSprite": true,
         "rotateSpeed": 12.0,
         "drawPlan": false
       },
