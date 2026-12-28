@@ -213,6 +213,7 @@ setblock ore oreT x y @derelict 0
 op add x x 1
 jump L_gp_x always 0 0
 L_gp_ny:
+wait 0
 op add y y 1
 jump L_gp_y always 0 0
 L_gp_seed:
@@ -299,6 +300,7 @@ op div cdAbortX cdAbortX 2
 op add cdAbortY cdY0 cdY1
 op div cdAbortY cdAbortY 2
 set cdAbortTick @tick
+set syncTick 66
 set cdZone -1
 effect placeBlock csx csy 2.0 %60dc8c
 sync cdZone
@@ -322,6 +324,7 @@ set mode 0
 jump L_cd_m_go notEqual cdZone 4
 set mode 1
 L_cd_m_go:
+set syncTick 66
 set cdZone -1
 set retClear 0
 sync cdZone
@@ -376,10 +379,14 @@ jump L_after_clear greaterThan y y1
 set x x0
 L_col:
 jump L_next_row greaterThan x x1
+getblock block occupant x y
+jump L_choose_floor equal occupant @air
 setblock block @air x y @derelict 0
-setblock ore @air x y @derelict 0
-jump L_floor_water equal mode 1
-jump L_floor_grid always 0 0
+op add changes changes 1
+L_choose_floor:
+set wanted @dark-panel-3
+jump L_floor_write equal mode 2
+jump L_floor_grid notEqual mode 1
 L_floor_water:
 jump L_floor_grid lessThan x 23
 jump L_floor_grid greaterThan x 64
@@ -389,22 +396,12 @@ jump L_floor_dw lessThan x 24
 jump L_floor_dw greaterThan x 63
 jump L_floor_dw lessThan y 204
 jump L_floor_dw greaterThan y 243
-setblock floor @deep-water x y @derelict 0
-jump L_col_end always 0 0
+set wanted @deep-water
+jump L_floor_write always 0 0
 L_floor_dw:
-setblock floor @dp-weathered-deck x y @derelict 0
-jump L_col_end always 0 0
-L_floor_grid:
-jump L_floor_dark equal mode 2
-op mod mx x 8
-jump L_floor_dark notEqual mx 0
-op mod my y 8
-jump L_floor_dark notEqual my 0
-setblock floor @dark-panel-2 x y @derelict 0
-jump L_col_end always 0 0
-L_floor_dark:
-setblock floor @dark-panel-3 x y @derelict 0
-L_col_end:
+set wanted @dp-weathered-deck
+jump L_floor_write always 0 0
+__CLEAR_FLOOR__
 op add x x 1
 jump L_col always 0 0
 L_next_row:
@@ -434,6 +431,18 @@ jump L_sw_next equal retClear 1
 # --- SERVER: 3. Periodic Sync ---
 L_sync_srv:
 op add syncTick syncTick 1
+jump L_cd_hot greaterThanEq cdZone 0
+jump L_client_render lessThan syncTick 72
+set syncTick 0
+sync cdZone
+jump L_client_render equal cdAbortTick 0
+op sub age @tick cdAbortTick
+jump L_client_render greaterThan age 150
+sync cdAbortTick
+sync cdAbortX
+sync cdAbortY
+jump L_client_render always 0 0
+L_cd_hot:
 jump L_client_render lessThan syncTick 15
 set syncTick 0
 sync cdZone
@@ -443,8 +452,6 @@ sync cdX1
 sync cdY1
 sync cdRem
 sync cdAbortTick
-sync cdAbortX
-sync cdAbortY
 
 # ================= CLIENT + SERVER RENDER =================
 L_client_render:

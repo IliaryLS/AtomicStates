@@ -15,19 +15,21 @@ setmarker fontSize 2096 0.78 0 0
 setmarker drawLayer 2096 87 0 0
 
 L_poll:
-# Server-only guardian: keep both HUB config lamps intact
-jump L_sync equal @client 1
-getblock block cb1 198 266
-jump L_g2 equal cb1 @illuminator
+# The ambient lamp at (198,258) belongs to harbor-public. Keep this
+# separate scene master at the last selected color even after a rebuild.
+getblock block kind 198 266
+jump L_read equal kind @illuminator
+jump L_sleep equal @client 1
 setblock block @illuminator 198 266 @sharded 0
-L_g2:
-getblock block cb2 198 258
-jump L_sync equal cb2 @illuminator
-setblock block @illuminator 198 258 @sharded 0
-
-L_sync:
-jump L_sleep strictEqual illuminator1 null
-sensor cfgCol illuminator1 @color
+L_read:
+getblock building master 198 266
+jump L_sleep strictEqual master null
+jump L_sense strictEqual prior null
+jump L_sense strictEqual prior master
+control color master lastCol 0 0 0
+L_sense:
+set prior master
+sensor cfgCol master @color
 jump L_sleep strictEqual cfgCol lastCol
 set lastCol cfgCol
 unpackcolor cr cg cb ca cfgCol

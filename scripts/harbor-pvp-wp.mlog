@@ -307,20 +307,13 @@ jump L_qb_n greaterThan y qy1
 set x qx0
 L_q_x:
 jump L_q_ny greaterThan x qx1
+getblock block occupant x y
+jump L_floor_grid equal occupant @air
 getblock building existing x y
-jump L_clear_floor strictEqual existing anchor
+jump L_floor_grid strictEqual existing anchor
 setblock block @air x y @derelict 0
-L_clear_floor:
-setblock ore @air x y @derelict 0
-op mod mx x 8
-jump L_q_dk notEqual mx 0
-op mod my y 8
-jump L_q_dk notEqual my 0
-setblock floor @dark-panel-2 x y @derelict 0
-jump L_q_nx always 0 0
-L_q_dk:
-setblock floor @dark-panel-3 x y @derelict 0
-L_q_nx:
+op add changes changes 1
+__CLEAR_FLOOR__
 op add x x 1
 jump L_q_x always 0 0
 L_q_ny:

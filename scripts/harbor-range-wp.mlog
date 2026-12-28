@@ -335,16 +335,8 @@ jump L_hud_sc greaterThan sx 293.5
 jump L_pad_win greaterThanEq sx 287.5
 op add winIdx winIdx 1
 op mod winIdx winIdx 5
-set winSlots 4
-jump L_hw_ok equal winIdx 2
-set winSlots 1
-jump L_hw_ok equal winIdx 0
-set winSlots 2
-jump L_hw_ok equal winIdx 1
-set winSlots 8
-jump L_hw_ok equal winIdx 3
-set winSlots 20
-L_hw_ok:
+op pow winSlots 2 winIdx
+select winSlots equal winIdx 4 20 winSlots
 op mul winSec winSlots 0.25
 effect placeBlock 288.0 135.0 1.2 %8abcd1
 jump L_p_next always 0 0
@@ -353,18 +345,11 @@ jump L_hud_cp greaterThan sx 305.0
 jump L_pad_scale greaterThanEq sx 298.5
 op add scaleIdx scaleIdx 1
 op mod scaleIdx scaleIdx 6
-set scaleMax 5000
-jump L_hs_ok equal scaleIdx 2
-set scaleMax 500
-jump L_hs_ok equal scaleIdx 0
-set scaleMax 2000
-jump L_hs_ok equal scaleIdx 1
-set scaleMax 20000
-jump L_hs_ok equal scaleIdx 3
-set scaleMax 50000
-jump L_hs_ok equal scaleIdx 4
-set scaleMax 200000
-L_hs_ok:
+select scaleMax equal scaleIdx 0 500 200000
+select scaleMax equal scaleIdx 1 2000 scaleMax
+select scaleMax equal scaleIdx 2 5000 scaleMax
+select scaleMax equal scaleIdx 3 20000 scaleMax
+select scaleMax equal scaleIdx 4 50000 scaleMax
 effect placeBlock 299.5 135.0 1.2 %ffd37f
 jump L_p_next always 0 0
 L_hud_cp:
@@ -500,23 +485,13 @@ jump L_sub_clr_dps always 0 0
 
 L_chk_cp:
 jump L_chk_ts equal reqCycleMode 0
-jump L_cm_f3 equal rangeMode 3
 op add rangeMode rangeMode 1
 op mod rangeMode rangeMode 3
-jump L_cm_go always 0 0
-L_cm_f3:
-set rangeMode 1
-L_cm_go:
 set dirty 1
 
 L_chk_ts:
 jump L_chk_cfm equal reqToggleSwarm 0
-jump L_ts_off equal rangeMode 3
-set rangeMode 3
-set dirty 1
-jump L_chk_cfm always 0 0
-L_ts_off:
-set rangeMode 0
+select rangeMode equal rangeMode 3 0 3
 set dirty 1
 
 L_chk_cfm:
@@ -595,6 +570,7 @@ setblock floor @tar fx fy @derelict 0
 op add fx fx 1
 jump L_f_c always 0 0
 L_f_nr:
+wait 0
 op add fy fy 1
 jump L_f_r always 0 0
 L_f_ig:
@@ -676,6 +652,10 @@ L_cr_check:
 getblock building rb cx cy
 jump L_cr_nx strictEqual rb null
 setblock block @air cx cy @derelict 0
+op add cleared cleared 1
+jump L_cr_nx lessThan cleared 16
+set cleared 0
+wait 0
 L_cr_nx:
 op add cx cx 1
 jump L_cr_x always 0 0
@@ -727,6 +707,7 @@ setblock block @surge-wall-large 378 wy 14 0
 op add wy wy 2
 jump L_rw1 always 0 0
 L_rw2:
+wait 0
 jump L_rw3 strictEqual @dp-crystal-thorium-wall null
 set wy 58
 L_rw2_l:
@@ -735,6 +716,7 @@ setblock block @dp-crystal-thorium-wall 384 wy 14 0
 op add wy wy 1
 jump L_rw2_l always 0 0
 L_rw3:
+wait 0
 setblock block @thorium-reactor 388 69 14 0
 set fy 34
 L_rt_y:
@@ -746,6 +728,7 @@ setblock floor @tar fx fy @derelict 0
 op add fx fx 1
 jump L_rt_x always 0 0
 L_rt_ny:
+wait 0
 op add fy fy 1
 jump L_rt_y always 0 0
 L_rc_ret:
@@ -819,10 +802,7 @@ jump L_mv_do always 0 0
 L_fl_up:
 set movDir 1
 L_mv_do:
-set aimY 160
-jump L_mv_go equal movDir 1
-set aimY 104
-L_mv_go:
+select aimY equal movDir 1 160 104
 ubind movU
 ucontrol move 368 aimY 0 0 0
 jump L_dps always 0 0
@@ -891,24 +871,55 @@ L_pk_chk:
 jump L_sync_srv lessThanEq curDps peakDps
 set peakDps curDps
 
-# --- SERVER: 7. Sync state to clients (every 12 ticks) ---
+# Keep the DPS cadence while running. Split a snapshot over four polls.
+# An edit or stop gets two opportunities, then refresh quiet panels once per 72 polls.
 L_sync_srv:
 op add syncTick syncTick 1
-jump L_client_render lessThan syncTick 12
-set syncTick 0
+op mod syncTick syncTick 72
+jump L_changed notEqual rangeMode prevMode
+jump L_changed notEqual dirty prevDirty
+jump L_changed notEqual selUnit prevUnit
+jump L_changed notEqual lastUiTick sentUi
+jump L_changed notEqual actMode sentMode
+jump L_phase always 0 0
+L_changed:
+set prevUnit selUnit
+set sentUi lastUiTick
+set sentMode actMode
+set warm 27
+L_phase:
+op sub warm warm 1
+op mod phase syncTick 12
+jump L_client_render greaterThan phase 3
+jump L_rx greaterThan phase 1
+jump L_config greaterThan warm 0
+jump L_client_render greaterThan syncTick 1
+L_config:
+jump L_picker equal phase 1
 sync rangeMode
 sync swarmN
 sync swarmGap
 sync dirty
 sync winSec
+jump L_client_render always 0 0
+L_picker:
 sync scaleMax
 sync pickerPage
 sync selIdx
 sync selUnit
 sync selName
+jump L_client_render always 0 0
+L_rx:
+jump L_stats notEqual actMode 0
+jump L_stats greaterThan warm 0
+jump L_client_render greaterThan syncTick 3
+L_stats:
+jump L_n equal phase 3
 sync curDps
 sync avgDps
 sync peakDps
+jump L_client_render always 0 0
+L_n:
 sync totalDmg
 sync oneShotCnt
 sync aliveCnt
