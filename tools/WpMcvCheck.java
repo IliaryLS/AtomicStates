@@ -8,6 +8,8 @@ import mindustry.gen.*;
 import mindustry.io.SaveIO;
 import mindustry.logic.*;
 import mindustry.world.Tile;
+import mindustry.world.blocks.storage.StorageBlock;
+import mindustry.world.blocks.storage.StorageBlock.StorageBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
 import static mindustry.Vars.*;
@@ -18,10 +20,12 @@ import static mindustry.content.Items.copper;
  * Offline v160.7 / v160.8 MCV regression, launched from a scratch directory.
  * javac -cp server-release.jar -d . ../tools/WpMcvCheck.java
  * java -cp ".;server-release.jar" WpMcvCheck <blueprint-lab.msav> <mcv-core-wp.mlog>
+ * java -cp ".;server-release.jar" WpMcvCheck <pvp-or-lab.msav> <mcv-core-wp.mlog> --entangle
  * Loads a copy in memory, never saves a map. The only file output is test settings.
  */
 public class WpMcvCheck implements ApplicationListener {
     static String map, script;
+    static boolean entangleOnly;
     final Map<String, Integer> labels = new HashMap<>();
     LExecutor ex;
     LogicBuild proc;
@@ -36,6 +40,8 @@ public class WpMcvCheck implements ApplicationListener {
     public static void main(String[] args) {
         map = args[0];
         script = args[1];
+        entangleOnly = args.length==3 && args[2].equals("--entangle");
+        if(args.length>2 && !entangleOnly) throw new IllegalArgumentException("MAP SCRIPT [--entangle]");
         platform = new Platform(){};
         net = new mindustry.net.Net(platform.getNet());
         new HeadlessApplication(new WpMcvCheck(), e -> { e.printStackTrace(); System.exit(1); });
@@ -60,7 +66,19 @@ public class WpMcvCheck implements ApplicationListener {
         for (Building b : Groups.build) {
             if (b instanceof LogicBuild l && l.code.contains("@dp-aleph") && l.code.contains("cell1")) proc = l;
         }
-        if (proc == null || !ti.cores().isEmpty()) throw new AssertionError("Expected Blueprint Lab fixture and free team 3");
+        if (entangleOnly) {
+            if (!(content.block("dp-entangle-anchor") instanceof StorageBlock anchor && anchor.coreMerge &&
+                  content.block("dp-entangle-vault") instanceof StorageBlock receiver && receiver.coreMerge)) {
+                System.out.println("SKIP merged ports unavailable on this map");
+                System.exit(0);
+            }
+            // P already uses team 3. Do not delete any of the original player cores.
+            for (int i=6; i>0; i--) if (i!=4 && Team.get(i).cores().isEmpty()) {
+                ti = Team.get(i);
+                break;
+            }
+        }
+        if (proc == null || !ti.cores().isEmpty()) throw new AssertionError("Expected MCV and free team " + ti.id);
         var lines = new ArrayList<String>();
         for (String raw : new Fi(script).readString().split("\\R")) {
             var line = raw.trim();
@@ -84,7 +102,10 @@ public class WpMcvCheck implements ApplicationListener {
         frame();
         check(v("ready.cell").obj() == cell && cell.sense(LAccess.memoryCapacity) >= 301, "valid linked storage");
         check(!state.rules.canGameOver, "scenario game-over rule unchanged");
-        regression();
+        var stage=world.tile(proc.tileX()+2,proc.tileY());
+        check(stage!=null && stage.block()==air, "empty MCV staging tile " + stage);
+        if (entangleOnly) entangleRegression();
+        else regression();
         System.out.println("PASS " + tests);
         System.exit(0);
     }
@@ -155,10 +176,10 @@ public class WpMcvCheck implements ApplicationListener {
     int pack(Tile from) {
         float x=from.build.x/8, y=from.build.y/8;
         aim(pilot,x,y);
-        v("i.team").setnum(3);
-        v("stock").setnum(50);
-        v("pack.slot").setnum(170);
-        v("deploy.slot").setnum(174);
+        v("i.team").setnum(ti.id);
+        v("stock").setnum(25*(ti.id-1));
+        v("pack.slot").setnum(150+10*(ti.id-1));
+        v("deploy.slot").setnum(154+10*(ti.id-1));
         v("player").setobj(pilot);
         v("x").setnum(x);
         v("y").setnum(y);
@@ -172,18 +193,20 @@ public class WpMcvCheck implements ApplicationListener {
 
     void preview(Unit car, mindustry.world.Block type, int x, int y) {
         float shift = type.size == 4 ? 0.5f : 0;
-        car.set((x+shift)*8,(y+shift)*8);
-        aim(car,x+shift,y+shift);
+        preview(car,type,x+shift,y+shift,x+shift,y+shift);
+    }
+
+    void preview(Unit car, mindustry.world.Block type, float x, float y, float aimX, float aimY) {
+        car.set(x*8,y*8);
+        car.aim(aimX*8,aimY*8,true);
+        car.isShooting = true;
         v("MCV").setobj(car);
         v("MCV.typ").setobj(car.type);
         v("deploy.typ").setobj(type);
-        v("x").setnum(x+shift);
-        v("y").setnum(y+shift);
-        v("displaymod").setnum(0);
         v("ctrl").setnum(car.sense(LAccess.controlled));
         v("owner").setobj(car.senseObject(LAccess.controller));
         v("frame").setnum(v("frame").num()+3);
-        go("deploy_use_self");
+        go("deploy_aim");
         runTo("next_mcv_unit");
     }
 
@@ -208,7 +231,7 @@ public class WpMcvCheck implements ApplicationListener {
         for(var t:tiles) if(t.build!=null) pools.add(t.build.items);
         for(int i=0; i<25; i++) {
             var item = registered(i);
-            double total = read(50+i);
+            double total = read(25*(ti.id-1)+i);
             for(var pool:pools) total += pool.get(item);
             if(total!=expected) throw new AssertionError(item+" total="+total+" expected="+expected);
         }
@@ -228,6 +251,93 @@ public class WpMcvCheck implements ApplicationListener {
         for(int i=0; i<ex.instructions.length; i++) {
             if(ex.instructions[i] instanceof LExecutor.SetPropI prop)
                 ex.instructions[i] = e -> { if(prop.type.obj()!=op) prop.run(e); };
+        }
+    }
+
+    // Directly attached sender and receiver must share exactly one ItemModule
+    // with every surviving core. Their reported capacity also controls routing.
+    void checkPort(Tile port, Building core) {
+        var b = (StorageBuild)port.build;
+        int capacity = core==null ? b.block.itemCapacity : (int)core.sense(LAccess.itemCapacity);
+        check(b.linkedCore==core && b.sense(LAccess.itemCapacity)==capacity &&
+            (core==null ? b.items.total()==0 : b.items==core.items), "port " + port + " capacity=" + capacity);
+    }
+
+    Tile emptyPortSite(int x, int y) {
+        for(int i=x-3; i<=x+3; i++) for(int j=y-3; j<=y+3; j++) {
+            var t=world.tile(i,j);
+            if(t==null || t.build!=null) throw new AssertionError("occupied port test site at "+i+","+j);
+            t.setBlock(air);
+            t.setFloor(stone.asFloor());
+        }
+        return world.tile(x,y);
+    }
+
+    void entangleRegression() {
+        var sender = content.block("dp-entangle-anchor");
+        var receiver = content.block("dp-entangle-vault");
+        Tile home=emptyPortSite(40,40), away=emptyPortSite(70,70);
+        pilot=mindustry.content.UnitTypes.alpha.spawn(ti,40*8,44*8);
+        state.rules.canGameOver=true;
+        fixedRule=true;
+        home.setBlock(coreShard,ti);
+        away.setBlock(coreShard,ti);
+        for (Tile host : List.of(home,away)) {
+            world.tile(host.x-2,host.y).setBlock(sender,ti);
+            world.tile(host.x+2,host.y).setBlock(receiver,ti);
+        }
+        Tile a=world.tile(38,40), b=world.tile(42,40);
+        Tile c=world.tile(68,70), d=world.tile(72,70);
+        int perCore=coreShard.itemCapacity+sender.itemCapacity+receiver.itemCapacity;
+        int base=25*(ti.id-1);
+        for (boolean last : new boolean[]{false,true}) {
+            if (last) {
+                // The mechanical map allows the last core to move.
+                home.build.items.clear();
+                away.setBlock(air);
+                fixedRule=null;
+                v("keep.last").setnum(0);
+                v("manage.gameover").setnum(1);
+            }
+            int total=last?perCore:2*perCore;
+            int live=last?0:perCore;
+            check(home.build.sense(LAccess.itemCapacity)==total &&
+                (last || away.build.items==home.build.items), "shared inventory capacity=" + total);
+            for(int i=0;i<25;i++) home.build.items.set(registered(i),total);
+            checkPort(a,home.build);
+            checkPort(b,home.build);
+            checkPort(c,away.build);
+            checkPort(d,away.build);
+            conserved(total,home,a,b,away,c,d);
+            Building senderRef=a.build, receiverRef=b.build;
+            pack(home);
+            var car=carrier();
+            check(home.block()==air && car!=null && !car.dead && a.build==senderRef && b.build==receiverRef,
+                "ports survive packing last=" + last);
+            checkPort(a,null);
+            checkPort(b,null);
+            checkPort(c,away.build);
+            checkPort(d,away.build);
+            for(int i=0;i<25;i++) {
+                if(read(base+i)!=total-live || (!last && away.build.items.get(registered(i))!=live))
+                    throw new AssertionError("wrong split for " + registered(i));
+            }
+            conserved(total,home,a,b,away,c,d);
+            preview(car,coreShard,home.x,home.y);
+            deploy();
+            check(home.block()==coreShard && car.dead && a.build==senderRef && b.build==receiverRef &&
+                home.build.sense(LAccess.itemCapacity)==total && (last || away.build.items==home.build.items),
+                "redeployed core relinked to original ports");
+            checkPort(a,home.build);
+            checkPort(b,home.build);
+            checkPort(c,away.build);
+            checkPort(d,away.build);
+            conserved(total,home,a,b,away,c,d);
+            nextPoll();
+            conserved(total,home,a,b,away,c,d);
+            for(int i=0;i<25;i++) if(read(base+i)!=0 || home.build.items.get(registered(i))!=total)
+                throw new AssertionError("unexpected balance after recovery for " + registered(i));
+            check(state.rules.canGameOver, "25 items conserved and guard released last=" + last);
         }
     }
 
@@ -498,7 +608,10 @@ public class WpMcvCheck implements ApplicationListener {
             Tile edge=world.tile(goal.x+right,goal.y+right);
             edge.setBlock(conveyor,Team.get(2));
             preview(car,type,goal.x,goal.y);
-            check(v("available").num()==0 && !car.dead && edge.block()==conveyor,"enemy conveyor blocked "+type);
+            check(v("available").num()==1 && !car.dead && edge.block()==conveyor,"non-solid conveyor allowed "+type);
+            edge.setBlock(copperWall,ti);
+            preview(car,type,goal.x,goal.y);
+            check(v("available").num()==0 && !car.dead && edge.block()==copperWall,"solid wall blocked "+type);
             edge.setBlock(air);
             edge.setFloor(deepwater.asFloor());
             preview(car,type,goal.x,goal.y);
@@ -509,9 +622,31 @@ public class WpMcvCheck implements ApplicationListener {
             deploy();
             check(edge.block()==copperWall && !car.dead && read(50)==11, "late obstruction "+type);
             edge.setBlock(air);
-            preview(car,type,goal.x,goal.y);
+            float cx=goal.x+type.offset/8, cy=goal.y+type.offset/8;
+            preview(car,type,cx-2,cy,cx,cy);
+            car.isShooting=false;
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "late release "+type);
+            preview(car,type,cx-2,cy,cx,cy);
+            car.aim((cx-2)*8,(cy+2)*8,true);
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "late aim change "+type);
+            preview(car,type,cx-2,cy,cx,cy);
+            car.set((cx-4)*8,cy*8);
+            deploy();
+            check(!car.dead && goal.block()==air && read(50)==11, "left deployment range "+type);
+            preview(car,type,cx,cy,cx+4,cy);
+            check(v("displaymod").num()==1 && v("tile.x").num()==goal.x && v("tile.y").num()==goal.y,
+                "far aim previews under carrier "+type);
+            goal.setBlock(titaniumConveyor,ti);
+            // At the three-tile limit the rounded center can be farther away.
+            preview(car,type,cx-3.25f,cy,cx-0.25f,cy);
+            check(v("tile.x").num()==goal.x && car.x==(cx-3.25f)*8 && car.y==cy*8,
+                "near aim stays put at range limit "+type);
+            edge.setBlock(conveyor,Team.get(2));
             int steps=deploy();
-            check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0, "valid "+type+" steps="+steps);
+            check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0,
+                "replace own and late enemy conveyors "+type+" steps="+steps);
             check(world.tile(goal.x-left,goal.y-left).build==goal.build && edge.build==goal.build && world.tile(goal.x+right+1,goal.y).block()==air, "footprint "+type);
             goal.setBlock(air);
         }

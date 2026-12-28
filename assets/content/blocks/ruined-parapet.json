@@ -1,0 +1,10 @@
+{
+  "type": "StaticWall",
+  "credit": "DP-原子物态",
+  "variants": 3,
+  "mapColor": "747e84",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false
+}

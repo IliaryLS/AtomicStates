@@ -1,10 +1,41 @@
 # 原子物态 · Atomic States
 
-以赛普罗为主的 Mindustry DataPatcher 内容包。初始基线来自 V1.1 的 `AtomicStatesAssets.zip`，本地参考版本为 Mindustry v160.8 和 PatchEditor v1.19。
+以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
+
+## V3.12 · 恒存城与双语图鉴
+
+[下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-compact.zip) · [下载四张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.12/AtomicStates-v3.12-Maps.zip) · [恒存城说明](docs/issue-122/README.md) · [English names and logic constants](docs/logic-names.md)
+
+- 新增 448×448 环海生存地图[《恒存城》](maps/恒存城-地形初稿.msav)：动态潮汐、渐进扩图、1:1 副官 HUD、5 座可修复遗迹岛与 90 波海陆空生存，采用纯原版静态地块兼容地图站解析。
+- 同步中英文图鉴简介，恢复纠缠算子双奇点旧版背景，勘误多处文案，并为经纬、跃迁门、织星、退火、共振晶塔、量子处理器、掠影与野百合补全或润色冷峻风格的背景文案。
+
+## V3.11 · 图鉴与逻辑名称
+
+[下载压缩整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-compact.zip) · [下载三张地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.11/AtomicStates-v3.11-Maps.zip) · [English names and logic constants](docs/logic-names.md)
+
+- 英文显示名沿用内部标识符的分词，省略前缀，用空格分词。例如 `Spc Thorium Reactor` 对应 `@dp-spc-thorium-reactor`。旧蓝图和逻辑使用的内部名称不变。
+- 图鉴简介精简为用途，背景恢复原有的故事、原理和彩蛋。
+- 超临界钍反应堆满料发电 6340/s，堆温稳定在 85% 时每面输出 160 热量，单格 40。详见[供热与控温](docs/myriad-heat.md#超临界钍反应堆的供热)。
+- 车前草系调整了芙蓉超速和彼岸花的机动与支援能力，珠芽可以维修友军和建筑。详见[车前草系](docs/issue-41/README.md)。
+
+## V3.1 · 悖论反应堆与图鉴
+
+- 悖论反应堆消耗纠缠算子和临界蒸汽发电。它能大量储存算子，蒸汽满仓可供满功率运行两秒。多座反应堆共用供料线时，建议均分算子。反应堆被摧毁后形成的黑洞会吸引附近单位，随后爆炸。
+- 中英文图鉴精简了用途和背景。巡弋的反导条件列在钛弹下，日晷的种矿条件列在多诺晶弹下。两项功能都需要地图放置并启用对应的世界处理器。
+
+## V3.0 · 跃迁门与单位改装
+
+[下载 V3.0](https://github.com/IliaryLS/AtomicStates/releases/tag/v3.0) · [世处部署](scripts/README.md) · [热量系统](docs/myriad-heat.md)
+
+直接游玩请下载地图合集，解压后导入其中一张 `.msav` 并新开一局。三张地图均已内置内容包和世处。制图时按单位建造倍率选用标准或双倍 DP。发行包采用无损压缩，完整素材保留在 `assets/`。
+
+- 跃迁门可以在同队两座门之间转运单位和建筑载荷。全队仅剩一辆移动核心时，请勿将它送入跃迁门，运输期间可能判负。
+- 车前草系支持采矿、治疗和压制。浮光系包含对空拦截机、隐形轰炸机和天衡。
+- 万象合金热量系统支持临界蒸汽储热与释热。纠缠物流按队独立调度，移动核心收起时可将溢出的物资留在全队共享缓存中。
+
+准备教程图时可按[七站教学路线](docs/issue-57/README.md)安排物资和分工，或在[科技依赖速查](docs/issue-57/dependencies.md)里查建造成本、运行条件、单位改装与世处要求。
 
 ## V2.0 · 万象合金与纠缠物流
-
-[集成草稿 #6](https://github.com/IliaryLS/AtomicStates/pull/6) 汇集本轮内容。[验收清单 #10](https://github.com/IliaryLS/AtomicStates/issues/10) 跟踪客户端、编辑器和联机结果。当前版本仍在验收。
 
 | 模块 | 本轮内容 | 跟踪 |
 | --- | --- | --- |
@@ -37,12 +68,43 @@
 
 ## 打包
 
-在仓库根目录使用 PowerShell 执行以下命令。ZIP 顶层应直接包含 bundles、content、patches、sprites 和 sounds。
+每批使用一个新目录。以下 PowerShell 命令从仓库根目录生成标准资源包，ZIP 顶层直接包含 bundles、content、patches、sprites 和 sounds。已通过 PatchEditor 校验的同批标准包也可以直接放到 `Full/`。
 
 ```powershell
-New-Item -ItemType Directory -Force -Path dist | Out-Null
-Compress-Archive -Path .\assets\* -DestinationPath .\dist\AtomicStatesAssets.zip -Force
+$batch = "dist/build-001"
+New-Item -ItemType Directory -Path "$batch/Full/Maps" | Out-Null
+Compress-Archive -Path .\assets\* -DestinationPath "$batch/Full/AtomicStatesAssets.zip"
 ```
+
+内容 JSON 变动后，先用 PatchEditor 回导检查生成缓存。将本批已更新的地图副本放入 `Full/Maps/`，有世处合集时将 `AtomicStates-WorldProcessors.zip` 放入 `Full/`。只打资源包时可以留空地图目录。每个版本只提供标准资源包，《辐射病》等地图单独保留自己的[放机参数](docs/issue-41/README.md#放机读档与旧图迁移)。
+
+### 生成与校验
+
+```powershell
+python -m pip install Pillow zopfli
+python tools/pack_variants.py $batch
+python tools/pack_variants.py $batch --check
+python tools/pack_variants.py $batch --server-maps
+```
+
+| 目录 | 用途 |
+| --- | --- |
+| `Full/` | 原始资源与地图。作为下一次编辑的底本。 |
+| `Compact/` | 无损版。逐像素保留 RGBA 和原音频。独立下载包和服务器地图都用这一版。 |
+| `AudioLite/` | 保留 Compact 的全部贴图，只精简六条循环音效。 |
+| `Lite/` | 与 AudioLite 共用轻量音效，另合并部分近色。保留贴图尺寸、透明度、队色、遮罩和低色数图案。可见像素每个 RGB 通道最多改变 4 级。 |
+| `Publish/` | 地图站待发布副本。每张图按 Compact → AudioLite → Lite 选第一个不超过 800,000 字节的成品。独立 ZIP 始终取 Compact。 |
+
+`variants.json` 记录每个文件的字节数、SHA-256 和选版。若某张图三档均超限，打包和 `--check` 返回 1，列出体积并从 `Publish/Maps/` 排除该图。其余合格地图仍可单独验收。发布前用 `--check` 复查选版与哈希。编辑器另存可能重新压缩整张图，修改后应从原件重新生成、验收。日常试包可用 `--fast` 跳过 Zopfli。
+
+服务器同步前用 `--server-maps` 获取经过复核的 Compact 路径、字节数和 SHA-256。地图站超限不影响这份清单。工具只写本地文件，实际同步仍按[服务器地图同步约定](AGENTS.md#服务器地图同步)核对目标、备份和校验。机械推进混合图须另做专用检查。
+
+### 压缩范围
+
+- Compact 对比原 PNG、滤波和调色板编码，连透明像素的 RGB 也保留。按路径、尺寸和完整像素匹配，允许编辑器对同类同名资源使用不同的摘要目录。
+- 地图按 PNG 色彩类型和尺寸归类，将相同的图片数据排到一起，保留同名图片的相对次序和其他条目的位置。将世处中重复的代码与不同的参数、链接分段压缩，逐个核对解压结果和还原后的地图区块。两项优化仅在对应区块变小时采用。资源路径、JSON、其他补丁、地形、规则、世处代码和链接保持原样。
+- AudioLite 和 Lite 分别从同批 Compact 生成，共用[六条 24 kHz 单声道循环音效](audio/issue-181/README.md#lite-循环音效)。只替换文件名和内容都匹配的原音频，保留地图自定义版本。日常打包无需 FFmpeg。
+- 请从 Full 编辑和更新内容。勿将 AudioLite 或 Lite 回灌为下次打包的素材或底图。单独做无损对照可调用 `tools/compact_pack.py`。
 
 ## 开发流程
 

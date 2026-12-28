@@ -1,0 +1,434 @@
+# 《恒存城》守望-04 遗留灰队日蚀巡航与危险物种检疫清除世处
+# 位置：(12, 5)  链接：cell1（(4, 4)，读取 cell1[10] openingPhase）
+# 功能：
+#   1. 维持灰队（@derelict）无敌 @eclipse 巡航编队（开场南堤 1 架；展图后 3 架分片巡逻）
+#   2. 持续刷新 @status-invincible 并清除同化/腐蚀，空闲时严格停火巡航（shoot=0，不伤害正常建筑）
+#   3. 实时 O(1) 检测全阵营危险物种：
+#        - 活化多诺晶（@dp-activated-doralia，含全阵营及灰队残余）
+#        - 孢子培养机（@cultivator）
+#        - 孢子压缩机（@spore-press）
+#        - 多诺晶种（@dp-doralia-seed）
+#   4. 检测到目标后立刻调度最近的日蚀（多目标时多机并行分派）飞抵射程内定点摧毁，
+#      清除完毕即刻停火恢复巡航；多人联机通过 sync alertSeq / alertKind 同步守望-04 检疫播报。
+setrate 400
+
+jump L_host equal @client 0
+jump L_client always 0 0
+
+# =========================================================================
+# 主机端逻辑
+# =========================================================================
+L_host:
+jump L_tick equal initDone 1
+set initDone 1
+set alertSeq 0
+set alertKind 0
+set lastAlertTick -99999
+set lastSpawnTick -99999
+set seenHostAlert 0
+set hasDp 1
+jump L_dp_set strictEqual @dp-activated-doralia null
+jump L_dp_done always 0 0
+L_dp_set:
+set hasDp 0
+L_dp_done:
+set hasSeed 1
+jump L_seed_set strictEqual @dp-doralia-seed null
+jump L_tick always 0 0
+L_seed_set:
+set hasSeed 0
+
+L_tick:
+# 1. 根据开场阶段决定目标巡航编队规模（阶段 0 保留 1 架南桥巡逻；展图后维持 3 架）
+read openPhase cell1 10
+set wantCnt 3
+jump L_cnt_ok greaterThanEq openPhase 1
+set wantCnt 1
+L_cnt_ok:
+
+# 2. 维持灰队日蚀编队（含 30 ticks = 0.5s 生成冷却，等待引擎 updateTeamStats 同步缓存，杜绝同帧重复生成）
+fetch unitCount gCnt @derelict 0 @eclipse
+jump L_scan greaterThanEq gCnt wantCnt
+op sub spAge @tick lastSpawnTick
+jump L_scan lessThan spAge 30
+set lastSpawnTick @tick
+# 按已有数量选择出生坐标
+set sx 224
+set sy 132
+jump L_do_spawn equal openPhase 0
+jump L_sp0 equal gCnt 0
+jump L_sp1 equal gCnt 1
+set sx 336
+set sy 240
+jump L_do_spawn always 0 0
+L_sp0:
+set sx 224
+set sy 252
+jump L_do_spawn always 0 0
+L_sp1:
+set sx 122
+set sy 232
+L_do_spawn:
+set newU null
+spawn @eclipse sx sy 90 @derelict newU
+jump L_try_crux strictEqual newU null
+jump L_spawn_ok always 0 0
+L_try_crux:
+spawn @eclipse sx sy 90 @crux newU
+jump L_scan strictEqual newU null
+setprop @team newU @derelict
+L_spawn_ok:
+status false @status-invincible newU 60
+ubind newU
+ucontrol flag 404 0 0 0 0
+ucontrol target sx sy 0 0 0
+fetch unitCount gCnt @derelict 0 @eclipse
+
+# 3. 扫描危险物种（最多收集 3 个活跃目标槽位 t0/t1/t2，支持多机同时清除）
+L_scan:
+set hCnt 0
+set foundKind 0
+set t0 null
+set t1 null
+set t2 null
+set t0x 0
+set t0y 0
+set t1x 0
+set t1y 0
+set t2x 0
+set t2y 0
+set t0der 0
+set t1der 0
+set t2der 0
+
+# --- 3A. 活化多诺晶（@dp-activated-doralia，优先级最高，扫描阵营 1..5 与 0） ---
+jump L_scan_cult equal hasDp 0
+set tm 1
+L_dor_team:
+jump L_dor_t0 greaterThan tm 5
+set bType @dp-activated-doralia
+set bKind 2
+set isDer 0
+op add ret @counter 1
+jump L_collect_builds always 0 0
+jump L_dispatch greaterThanEq hCnt 3
+op add tm tm 1
+jump L_dor_team always 0 0
+
+L_dor_t0:
+set tm 0
+set bType @dp-activated-doralia
+set bKind 2
+set isDer 1
+op add ret @counter 1
+jump L_collect_builds always 0 0
+jump L_dispatch greaterThanEq hCnt 3
+
+# --- 3B. 孢子培养机（@cultivator，扫描阵营 1..5） ---
+L_scan_cult:
+set tm 1
+L_cult_team:
+jump L_scan_press greaterThan tm 5
+set bType @cultivator
+set bKind 1
+set isDer 0
+op add ret @counter 1
+jump L_collect_builds always 0 0
+jump L_dispatch greaterThanEq hCnt 3
+op add tm tm 1
+jump L_cult_team always 0 0
+
+# --- 3C. 孢子压缩机（@spore-press，扫描阵营 1..5） ---
+L_scan_press:
+set tm 1
+L_press_team:
+jump L_scan_seed greaterThan tm 5
+set bType @spore-press
+set bKind 1
+set isDer 0
+op add ret @counter 1
+jump L_collect_builds always 0 0
+jump L_dispatch greaterThanEq hCnt 3
+op add tm tm 1
+jump L_press_team always 0 0
+
+# --- 3D. 多诺晶种活体单位（@dp-doralia-seed，扫描阵营 1..5） ---
+L_scan_seed:
+jump L_dispatch equal hasSeed 0
+set tm 1
+L_seed_team:
+jump L_dispatch greaterThan tm 5
+fetch unitCount sc tm 0 @dp-doralia-seed
+jump L_seed_next equal sc 0
+set si 0
+L_seed_loop:
+jump L_seed_next greaterThanEq si sc
+jump L_dispatch greaterThanEq hCnt 3
+fetch unit cand tm si @dp-doralia-seed
+jump L_seed_inc strictEqual cand null
+sensor cx cand @x
+sensor cy cand @y
+set cKind 2
+set cDer 0
+op add ret @counter 1
+jump L_push_target always 0 0
+L_seed_inc:
+op add si si 1
+jump L_seed_loop always 0 0
+L_seed_next:
+op add tm tm 1
+jump L_seed_team always 0 0
+
+# =========================================================================
+# 4. 守望-04 检疫警报播报（25 秒冷却，sync 同步全客户端） + 调度日蚀执行清除或巡航
+# =========================================================================
+L_dispatch:
+jump L_pick_closest equal hCnt 0
+op sub alertAge @tick lastAlertTick
+jump L_pick_closest lessThan alertAge 1500
+set lastAlertTick @tick
+op add alertSeq alertSeq 1
+set alertKind foundKind
+sync alertKind
+sync alertSeq
+op add ret @counter 1
+jump L_show_alert always 0 0
+
+# 若仅存在 1 个目标，找出距离该目标最近的一架日蚀出击，其余继续巡航
+L_pick_closest:
+set bestG -1
+jump L_ctrl_loop notEqual hCnt 1
+set bestD 999999
+set gi 0
+L_near_loop:
+jump L_ctrl_loop greaterThanEq gi gCnt
+fetch unit gu @derelict gi @eclipse
+jump L_near_next strictEqual gu null
+sensor ux gu @x
+sensor uy gu @y
+op sub dx t0x ux
+op sub dy t0y uy
+op len d dx dy
+jump L_near_next greaterThanEq d bestD
+set bestD d
+set bestG gi
+L_near_next:
+op add gi gi 1
+jump L_near_loop always 0 0
+
+# 遍历全部灰队日蚀：刷无敌、清同化/腐蚀、执行清除或和平巡逻
+L_ctrl_loop:
+set gi 0
+L_g_iter:
+jump L_frame_end greaterThanEq gi gCnt
+fetch unit gu @derelict gi @eclipse
+jump L_g_next strictEqual gu null
+status false @status-invincible gu 30
+jump L_no_clean equal hasDp 0
+status true @status-dp-assimtherizing gu 0
+status true @status-corroded gu 0
+L_no_clean:
+ubind gu
+sensor ux gu @x
+sensor uy gu @y
+
+# 判断本机是否需要出击清除目标
+jump L_patrol equal hCnt 0
+jump L_assign_multi greaterThan hCnt 1
+jump L_patrol notEqual gi bestG
+set myTgt t0
+set myX t0x
+set myY t0y
+set myDer t0der
+jump L_engage always 0 0
+
+L_assign_multi:
+op mod slot gi hCnt
+jump L_use_t1 equal slot 1
+jump L_use_t2 equal slot 2
+set myTgt t0
+set myX t0x
+set myY t0y
+set myDer t0der
+jump L_engage always 0 0
+L_use_t1:
+set myTgt t1
+set myX t1x
+set myY t1y
+set myDer t1der
+jump L_engage always 0 0
+L_use_t2:
+set myTgt t2
+set myX t2x
+set myY t2y
+set myDer t2der
+
+L_engage:
+# 紧急检疫拦截加速：开启疾速 + 超频（离开战斗即清除）
+status false @status-fast gu 3
+status false @status-overclock gu 3
+# 抵近目标（8 格最佳激光射程），仅进入 16 格内才开火，避免途中误伤正常建筑
+ucontrol approach myX myY 8 0 0
+op sub dx myX ux
+op sub dy myY uy
+op len dist dx dy
+jump L_hold_fire greaterThan dist 16
+jump L_fire_der equal myDer 1
+ucontrol targetp myTgt 1 0 0 0
+jump L_g_next always 0 0
+
+L_fire_der:
+# 若灰队本身残留活化多诺晶（同队子弹不伤友军），日蚀临近开火示意后直接解离清除
+ucontrol target myX myY 1 0 0
+jump L_g_next greaterThan dist 11
+effect explosion myX myY 2 %8abcd1
+setblock block @air myX myY @derelict 0
+jump L_g_next always 0 0
+
+L_hold_fire:
+ucontrol target myX myY 0 0 0
+jump L_g_next always 0 0
+
+# 和平巡航模式：严格停火（shoot = 0），解除拦截加速，按机位绕固定扇区缓缓巡逻
+L_patrol:
+status true @status-fast gu 0
+status true @status-overclock gu 0
+jump L_pat_open equal openPhase 0
+op mod sec gi 3
+jump L_sec1 equal sec 1
+jump L_sec2 equal sec 2
+# 0 号机：主岛中枢高空环绕
+set hx 224
+set hy 224
+set hr 48
+set phaseOff 0
+jump L_pat_move always 0 0
+L_sec1:
+# 1 号机：西翼（西北热能站 <-> 西南船坞）
+set hx 122
+set hy 232
+set hr 56
+set phaseOff 120
+jump L_pat_move always 0 0
+L_sec2:
+# 2 号机：东翼（东北环台 <-> 东港）
+set hx 336
+set hy 240
+set hr 54
+set phaseOff 240
+jump L_pat_move always 0 0
+
+L_pat_open:
+# 开场南堤阶段：在南桥北缘缓缓横向巡航
+op mul ang @tick 0.14
+op sin sxOff ang 0
+op mul sxOff sxOff 28
+op add px 224 sxOff
+set py 131
+ucontrol move px py 0 0 0
+ucontrol target px py 0 0 0
+jump L_g_next always 0 0
+
+L_pat_move:
+op mul ang @tick 0.08
+op add ang ang phaseOff
+op cos cxOff ang 0
+op sin cyOff ang 0
+op mul cxOff cxOff hr
+op mul cyOff cyOff hr
+op add px hx cxOff
+op add py hy cyOff
+ucontrol move px py 0 0 0
+ucontrol target px py 0 0 0
+
+L_g_next:
+op add gi gi 1
+jump L_g_iter always 0 0
+
+L_frame_end:
+wait 0.05
+jump L_tick always 0 0
+
+# =========================================================================
+# 子程序：收集指定阵营与建筑类型的目标（最多 3 个）
+# 输入：tm, bType, bKind, isDer, ret
+# =========================================================================
+L_collect_builds:
+fetch buildCount bc tm 0 bType
+jump L_cb_ret equal bc 0
+set bi 0
+L_cb_loop:
+jump L_cb_ret greaterThanEq bi bc
+jump L_cb_ret greaterThanEq hCnt 3
+fetch build cand tm bi bType
+jump L_cb_inc strictEqual cand null
+sensor cx cand @x
+sensor cy cand @y
+set cKind bKind
+set cDer isDer
+op add ret2 @counter 1
+jump L_push_target2 always 0 0
+L_cb_inc:
+op add bi bi 1
+jump L_cb_loop always 0 0
+L_cb_ret:
+set @counter ret
+
+L_push_target:
+set ret2 ret
+L_push_target2:
+jump L_pt_kok notEqual foundKind 0
+set foundKind cKind
+L_pt_kok:
+jump L_pt1 equal hCnt 1
+jump L_pt2 equal hCnt 2
+set t0 cand
+set t0x cx
+set t0y cy
+set t0der cDer
+set hCnt 1
+set @counter ret2
+L_pt1:
+set t1 cand
+set t1x cx
+set t1y cy
+set t1der cDer
+set hCnt 2
+set @counter ret2
+L_pt2:
+set t2 cand
+set t2x cx
+set t2y cy
+set t2der cDer
+set hCnt 3
+set @counter ret2
+
+# =========================================================================
+# 子程序：显示守望-04 检疫播报
+# =========================================================================
+L_show_alert:
+playsound false @sfx-uiChat 0.85 0.92 0 224 224 0
+jump L_msg_dor equal alertKind 2
+print "[#ff8a47][守望-04][] 生态检疫警报：检测到违禁孢子培养设施，已调度遗留日蚀单元执行定点清除。"
+jump L_msg_emit always 0 0
+L_msg_dor:
+print "[#ff8a47][守望-04][] 晶格检疫警报：检测到活化多诺晶异常增殖，已调度遗留日蚀单元执行定点清除。"
+L_msg_emit:
+message announce 6 msgOk
+printflush null
+set @counter ret
+
+# =========================================================================
+# 客户端镜像分支：接收主机 sync 同步的 alertSeq/alertKind 并显示检疫警报
+# =========================================================================
+L_client:
+set seenCliAlert 0
+L_cli_loop:
+jump L_cli_wait equal alertSeq seenCliAlert
+jump L_cli_wait lessThanEq alertSeq 0
+set seenCliAlert alertSeq
+op add ret @counter 1
+jump L_show_alert always 0 0
+L_cli_wait:
+wait 0.25
+jump L_cli_loop always 0 0

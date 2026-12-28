@@ -20,13 +20,22 @@
     "iconOverride": ["-full"],
     "drawers": [
       {
-        "type": "DrawDefault"
+        "type": "DrawRegion",
+        "name": "dp-phonon-transmitter"
       },
       {
         "type": "DrawHeatOutput",
         "heatColor": "ff7838ff",
         "heatPulse": 0.12,
         "drawGlow": false
+      },
+      {
+        "type": "DrawGlowRegion",
+        "suffix": "-arrow-glow",
+        "rotate": true,
+        "color": "ffd37f",
+        "alpha": 0.1,
+        "glowIntensity": 0
       }
     ]
   },

@@ -1,4 +1,5 @@
 {
+  "fullOverride": "dp-copper-junction-full",
   "type": "GenericCrafter",
   "category": "liquid",
   "buildVisibility": "shown",

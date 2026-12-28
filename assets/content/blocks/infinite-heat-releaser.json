@@ -62,10 +62,10 @@
   },
   "fullOverride": "dp-infinite-heat-releaser-full",
   "requirements": [
-    {"item": "metaglass", "amount": 85},
-    {"item": "titanium", "amount": 65},
-    {"item": "phase-fabric", "amount": 40},
-    {"item": "dp-myriad-alloy", "amount": 15}
+    {"item": "metaglass", "amount": 75},
+    {"item": "titanium", "amount": 60},
+    {"item": "phase-fabric", "amount": 35},
+    {"item": "dp-myriad-alloy", "amount": 13}
   ],
   "hideDetails": false
 }

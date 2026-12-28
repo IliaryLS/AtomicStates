@@ -1,0 +1,115 @@
+# Slots x=12..15 stripe each team's roster across the four existing processors.
+# One pass per update at most. Larger passes resume on the next instruction slice.
+jump L_setup notEqual @client 1
+stop
+L_setup:
+setrate 1000
+op floor lane @thisx 0
+op sub lane lane 12
+set began @tick
+L_pass:
+# Estimate likely travel before this lane revisits a unit, plus a small margin.
+op sub gap @tick began
+set began @tick
+op max gap gap 1
+op min gap gap 24
+op add lookahead gap 5
+op div lookahead lookahead 60
+op mul kick gap 0.65
+op add kick kick 4
+op div scale gap 5
+op max scale scale 1
+set side 2
+L_team:
+fetch unitCount count side 0 null
+set cursor lane
+L_next:
+jump L_next_team greaterThanEq cursor count
+fetch unit u side cursor null
+op add cursor cursor 4
+jump L_next strictEqual u null
+
+# Discard units outside the arena's catchment before considering either axis.
+# In particular team 2 also supplies the SE range. Kilns are at x=211 and x=237.
+# The neighboring test area ends at y=267.5 (|dy|=84). Leave its edge alone.
+# A slice may end mid-read. Re-sample before writing stale data on the next tick.
+L_sample:
+set stamp @tick
+sensor ux u @x
+op sub dx ux 95.5
+op abs ax dx 0
+jump L_next greaterThanEq ax 84
+sensor uy u @y
+op sub dy uy 351.5
+op abs ay dy 0
+jump L_next greaterThanEq ay 84
+op max dist ax ay
+jump L_next lessThanEq dist 48
+
+# Pink marker frame x=18.5..172.5, y=274.5..428.5. Allow for the hit radius.
+sensor diameter u @size
+op mul radius diameter 0.5
+op sub limit 77 radius
+# Speed and velocity are in tiles/s. Use a wider braking zone on slower sweeps.
+sensor speed u @speed
+op mul reach speed lookahead
+op max reach reach 4
+op min reach reach 18
+op sub start limit reach
+jump L_next lessThanEq dist start
+# Keep small rosters gentle and allow extra impulse when revisits are sparse.
+op max ceiling speed 8
+op mul ceiling ceiling scale
+sensor ctrl u @controlled
+jump L_next equal ctrl @ctrlPlayer
+sensor type u @type
+jump L_next equal type @dp-matter-flow-carrier
+jump L_y lessThanEq ax start
+sensor v u @velocityX
+set offset dx
+set dist ax
+op add back @counter 1
+jump L_normal always 0 0
+jump L_sample notEqual stamp @tick
+setprop @velocityX u result
+jump L_y lessThanEq ax limit
+op sub x 95.5 safe
+jump L_sample notEqual stamp @tick
+setprop @x u x
+L_y:
+jump L_next lessThanEq ay start
+sensor v u @velocityY
+set offset dy
+set dist ay
+op add back @counter 1
+jump L_normal always 0 0
+jump L_sample notEqual stamp @tick
+setprop @velocityY u result
+jump L_next lessThanEq ay limit
+op sub y 351.5 safe
+jump L_sample notEqual stamp @tick
+setprop @y u y
+jump L_next always 0 0
+
+# Only change the normal component. Return an overshoot to the nearest legal
+# center on that axis. Preserve any stronger inward motion already in progress.
+L_normal:
+select normal lessThan offset 0 1 -1
+op mul inward v normal
+op sub depth dist start
+op min depth depth 6
+op mul candidate depth kick
+op min candidate candidate ceiling
+op max candidate candidate inward
+op mul result candidate normal
+op mul safe limit normal
+set @counter back
+
+L_next_team:
+op add side side 1
+jump L_check notEqual side 4
+set side 5
+L_check:
+jump L_team lessThanEq side 6
+wait 0
+jump L_pass always 0 0

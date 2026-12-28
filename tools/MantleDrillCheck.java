@@ -11,13 +11,16 @@ import arc.util.ScreenUtils;
 import arc.util.Time;
 import mindustry.ClientLauncher;
 import mindustry.content.Blocks;
+import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.entities.units.BuildPlan;
 import mindustry.game.Team;
+import mindustry.gen.Building;
 import mindustry.mod.data.ContentAsset;
 import mindustry.mod.data.DataAsset;
 import mindustry.mod.data.DataAssetType;
 import mindustry.world.Block;
+import mindustry.world.blocks.production.AttributeCrafter;
 import mindustry.world.blocks.production.AttributeCrafter.AttributeCrafterBuild;
 
 import static mindustry.Vars.*;
@@ -141,25 +144,36 @@ public class MantleDrillCheck extends ClientLauncher {
         b.update();
     }
 
-    static void production(Block block, int x, Block floor) {
-        var tile = world.tile(x, 20);
-        for (int i = x - 1; i <= x + 1; i++) {
-            for (int j = 19; j <= 21; j++) world.tile(i, j).setFloor(floor.asFloor());
-        }
+    static AttributeCrafterBuild drill(Block block, int x, int y, Block floor, int count) {
+        for (int i = 0; i < count; i++)
+            world.tile(x - 1 + i % 3, y - 1 + i / 3).setFloor(floor.asFloor());
+        var tile = world.tile(x, y);
         tile.setBlock(block, Team.sharded);
-        var b = (AttributeCrafterBuild)tile.build;
+        return (AttributeCrafterBuild)tile.build;
+    }
+
+    static void production(Block block, int x, Block floor, int count, float perSecond) {
+        var b = drill(block, x, 20, floor, count);
         var steam = content.liquid("dp-steam-water");
-        float factor = b.efficiencyMultiplier();
-        check(floor == Blocks.stone ? factor == 1 : factor > 1 && factor <= 2, "heat bonus");
+        near(b.efficiencyMultiplier(), perSecond / 18f, "heat multiplier");
         b.liquids.set(steam, 40);
-        for (int i = 0; i < 120; i++) step(b);
+        // At 54/s, two seconds exceed the 80-unit tank. Meter the outflow each tick.
+        float slag = 0;
+        for (int i = 0; i < 120; i++) {
+            step(b);
+            slag += b.liquids.get(Liquids.slag);
+            b.liquids.set(Liquids.slag, 0);
+        }
         float used = 40 - b.liquids.get(steam);
-        float slag = b.liquids.get(Liquids.slag);
         near(used, 12, "steam");
-        near(slag, 36 * factor, "slag");
+        near(slag, 2 * perSecond, "slag");
+        b.power.status = 0;
+        b.update();
+        near(b.liquids.get(steam), 40 - used, "no power: steam");
+        near(b.liquids.get(Liquids.slag), 0, "no power: slag");
         b.liquids.set(steam, 0);
         for (int i = 0; i < 120; i++) step(b);
-        near(b.liquids.get(Liquids.slag), slag, "no steam");
+        near(b.liquids.get(Liquids.slag), 0, "no steam");
         near(b.warmup, 0, "stopped");
         b.liquids.set(steam, 1);
         b.liquids.set(Liquids.slag, block.liquidCapacity);
@@ -167,9 +181,47 @@ public class MantleDrillCheck extends ClientLauncher {
         near(b.liquids.get(steam), 1, "full tank");
         b.liquids.set(Liquids.slag, 0);
         step(b);
-        near(b.liquids.get(Liquids.slag), .3f * factor, "restart");
-        System.out.printf("PRODUCTION floor=%s multiplier=%.3f ticks=120 steam=%.4f slag=%.4f, cutoff/full/restart OK%n",
-            floor.name, factor, used, slag);
+        near(b.liquids.get(Liquids.slag), perSecond / 60f, "restart");
+        System.out.printf("PRODUCTION %s x%d steam/s=%.3f slag/s=%.3f cutoff/full/restart OK%n",
+            floor.name, count, used / 2, slag / 2);
+    }
+
+    // Supply all inputs except slag. Three adjacent smelters draw only from this drill.
+    static void threeSmelters(Block block) {
+        var b = drill(block, 24, 35, Blocks.magmarock, 9);
+        var steam = content.liquid("dp-steam-water");
+        var melt = content.liquid("dp-liquid-doralian");
+        var smelter = content.block("dp-phase-quench-smelter");
+        int[][] anchors = {{20, 34}, {27, 34}, {23, 38}};
+        var furnaces = new Building[anchors.length];
+        for (int i = 0; i < furnaces.length; i++) {
+            var tile = world.tile(anchors[i][0], anchors[i][1]);
+            tile.setBlock(smelter, Team.sharded);
+            furnaces[i] = tile.build;
+            check(b.proximity.contains(tile.build), "smelter adjacency");
+        }
+        int[] items = new int[furnaces.length];
+        // Allow 10 seconds for slag distribution, then count all outputs for 30 seconds.
+        for (int tick = 0; tick < 2400; tick++) {
+            b.liquids.set(steam, 1);
+            step(b);
+            for (int i = 0; i < furnaces.length; i++) {
+                var f = furnaces[i];
+                f.power.status = 1;
+                f.liquids.set(melt, 1);
+                f.items.clear();
+                f.items.add(Items.surgeAlloy, 1);
+                f.update();
+                if (tick >= 600) {
+                    items[i] += f.items.total() - f.items.get(Items.surgeAlloy);
+                }
+            }
+        }
+        for (int i = 0; i < furnaces.length; i++) {
+            System.out.printf("SMELTER %d outputs/30s=%d remaining slag=%.4f%n",
+                i, items[i], furnaces[i].liquids.get(Liquids.slag));
+            check(items[i] == 75, "sustained full throughput");
+        }
     }
 
     @Override public void update() {
@@ -178,8 +230,16 @@ public class MantleDrillCheck extends ClientLauncher {
             logic.reset();
             Block block = load();
             preview(block);
-            production(block, 20, Blocks.stone);
-            production(block, 30, Blocks.magmarock);
+            near(block.consPower.usage, 7.5f, "power");
+            near(((AttributeCrafter)block).maxBoost, 2f, "terrain bonus cap");
+            production(block, 6, Blocks.stone, 0, 18);
+            production(block, 12, Blocks.hotrock, 9, 42);
+            production(block, 18, Blocks.magmarock, 1, 22);
+            production(block, 24, Blocks.magmarock, 3, 30);
+            production(block, 30, Blocks.magmarock, 6, 42);
+            production(block, 36, Blocks.magmarock, 9, 54);
+            production(block, 42, Blocks.hotrock, 3, 26);
+            threeSmelters(block);
             System.out.println("PASS Mantle Drill");
             System.exit(0);
         } catch (Throwable t) {

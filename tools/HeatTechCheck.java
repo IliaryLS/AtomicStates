@@ -198,13 +198,17 @@ public class HeatTechCheck implements ApplicationListener {
         System.out.println("7+4 and 8+3 unaffordable, 8+4 built and deducted");
         var site = world.tile(19, 10);
         core.items.clear();
-        core.items.add(Items.metaglass, 85);
-        core.items.add(Items.titanium, 65);
-        core.items.add(Items.phaseFabric, 40);
-        core.items.add(myriad, 15);
+        core.items.add(Items.metaglass, 75);
+        core.items.add(Items.titanium, 60);
+        core.items.add(Items.phaseFabric, 35);
+        core.items.add(myriad, 12);
+        check(!core.items.has(releaser.requirements), "one alloy short");
+        core.items.add(myriad, 1);
+        check(core.items.has(releaser.requirements), "new releaser budget");
+        check(!core.items.has(exchanger.requirements), "exchanger is still more expensive");
         tryConstruct(releaser, site);
         check(site.block() == releaser && core.items.empty(), "releaser cost");
-        System.out.println("Infinite Heat Releaser built with 85 glass, 65 titanium, 40 phase fabric and 15 alloy");
+        System.out.println("Infinite Heat Releaser built with 75 glass, 60 titanium, 35 phase fabric and 13 alloy");
     }
 
     private void tryConstruct(Block block, Tile tile) {

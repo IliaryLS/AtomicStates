@@ -1,0 +1,149 @@
+# SE custom-target bay. Team 14 owns only the right half; leave the upper
+# red units and NW PvP roster alone. Mirror completed buildings on clients.
+setrate 1000
+set sy 20
+set nextRefill 0
+L_loop:
+jump L_bld_sweep equal @client 1
+
+# Keep a real spawn point here without changing the durability of test targets.
+getblock block kind 423 24
+jump L_restore notEqual kind @core-nucleus
+getblock building home 423 24
+jump L_restore strictEqual home null
+sensor homeTeam home @team
+jump L_heal equal homeTeam 14
+L_restore:
+setblock block @core-nucleus 423 24 14 0
+getblock building home 423 24
+jump L_players strictEqual home null
+set nextRefill 0
+L_heal:
+sensor hp home @health
+sensor maxHp home @maxHealth
+jump L_stock equal hp maxHp
+setprop @health home maxHp
+L_stock:
+jump L_players lessThan @tick nextRefill
+op add nextRefill @tick 30
+# v160.7/8: lookup exposes only the 20 vanilla items.
+set ii 0
+L_stock_loop:
+lookup item it ii
+jump L_stock_dp strictEqual it null
+setprop it home 999999
+op add ii ii 1
+jump L_stock_loop lessThan ii 20
+L_stock_dp:
+setprop @dp-crystal-thorium home 999999
+setprop @dp-doralia home 999999
+setprop @dp-einsteinium home 999999
+setprop @dp-myriad-alloy home 999999
+setprop @dp-entangle-operator home 999999
+
+# Iterate backwards: changing a player's team mutates the active roster.
+L_players:
+fetch playerCount pi @sharded 0 0
+L_p1_l:
+op sub pi pi 1
+jump L_p2_start lessThan pi 0
+fetch player pu @sharded pi 0
+jump L_p1_l strictEqual pu null
+sensor aliveCheck pu @dead
+jump L_p1_l equal aliveCheck 1
+sensor px pu @x
+sensor py pu @y
+jump L_p1_l lessThan px 354
+jump L_p1_l greaterThan px 426
+jump L_p1_l lessThan py 21
+jump L_p1_l greaterThan py 92
+setprop @team pu 14
+jump L_p1_l always 0 0
+
+# Do not transfer dead pilots awaiting their team's normal core spawn.
+L_p2_start:
+fetch playerCount pi 14 0 0
+L_p2_l:
+op sub pi pi 1
+jump L_bld_sweep lessThan pi 0
+fetch player pu 14 pi 0
+jump L_p2_l strictEqual pu null
+sensor aliveCheck pu @dead
+jump L_p2_l equal aliveCheck 1
+sensor px pu @x
+sensor py pu @y
+jump L_p2_ret lessThan px 350
+jump L_p2_ret greaterThan px 430
+jump L_p2_ret lessThan py 17
+jump L_p2_ret greaterThan py 96
+jump L_p2_l always 0 0
+L_p2_ret:
+setprop @team pu @sharded
+jump L_p2_l always 0 0
+
+# --- 2. Building flip sweep (BOTH Server & Client!) ---
+L_bld_sweep:
+set rowCnt 0
+L_row:
+jump L_sleep greaterThanEq rowCnt 2
+set sx 353
+L_col:
+jump L_next_row greaterThan sx 427
+getblock building b sx sy
+jump L_nx strictEqual b null
+sensor bt b @team
+# Taking over a foreign placement here would hide it from its team's patrol.
+jump L_nx notEqual bt 1
+getblock block blk sx sy
+jump L_nx strictEqual blk null
+jump L_nx equal blk @world-processor
+jump L_nx equal blk @world-switch
+jump L_nx equal blk @world-cell
+jump L_nx equal blk @world-message
+# ConstructBlock guard: skip if name starts with "build" + ASCII digit '0'..'9' (48..57)
+sensor bname blk @name
+read c0 bname 0
+jump L_flip notEqual c0 98
+read c1 bname 1
+jump L_flip notEqual c1 117
+read c2 bname 2
+jump L_flip notEqual c2 105
+read c3 bname 3
+jump L_flip notEqual c3 108
+read c4 bname 4
+jump L_flip notEqual c4 100
+read c5 bname 5
+jump L_flip lessThan c5 48
+jump L_flip greaterThan c5 57
+jump L_nx always 0 0
+L_flip:
+# A yellow building straddling the divider must never become a new
+# "illegal placement" attributed to an unrelated team-14 pilot.
+sensor bx b @x
+sensor by b @y
+sensor size b @size
+op sub half size 1
+op mul half half 0.5
+op sub edge bx half
+jump L_nx lessThan edge 353
+op add edge bx half
+jump L_nx greaterThan edge 427
+op sub edge by half
+jump L_nx lessThan edge 20
+op add edge by half
+jump L_nx greaterThan edge 93
+setprop @team b 14
+L_nx:
+op add sx sx 1
+jump L_col always 0 0
+L_next_row:
+op add sy sy 1
+jump L_wrap lessThanEq sy 93
+set sy 20
+L_wrap:
+op add rowCnt rowCnt 1
+jump L_row always 0 0
+
+L_sleep:
+wait 0
+jump L_loop always 0 0
