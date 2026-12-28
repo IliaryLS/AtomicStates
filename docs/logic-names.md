@@ -23,6 +23,7 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Emagnetic Concentrator | `@dp-emagnetic-concentrator` |
 | Entangle Anchor | `@dp-entangle-anchor` |
 | Entangle Controller | `@dp-entangle-controller` |
+| Entangle Conveyor | `@dp-entangle-conveyor` |
 | Entangle Vault | `@dp-entangle-vault` |
 | Heat Exchanger | `@dp-heat-exchanger` |
 | Highpress Tank | `@dp-highpress-tank` |
