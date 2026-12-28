@@ -1,9 +1,0 @@
-map,variant,revision,seed,wave,team,unit,x0,y0,hp0,firstShotTick,firstUnitHitTick,coreLostTick,unitHitsToCoreLoss,receivedToCoreLoss,hpAtCoreLoss,unitHitsBy120s,receivedBy120s,deathTick,hpAt120s
-offshore-gifts,wp,r96,1790703,71,sharded,dp-apex,224.001,66,18000,74,378,2145,10,0,18000,18,0,,18000
-offshore-gifts,wp,r96,1790703,71,sharded,dp-momentum,190.001,94,5600,27,450,2145,28,1,5107.28,68,9,6806,0
-offshore-gifts,wp,r96,1790703,71,sharded,dp-momentum,257.999,93.999,5600,20,449,2145,19,0,5600,42,0,,5600
-offshore-gifts,wp,r96,1790703,71,crux,omura,225.988,424.216,22000,1644,,2145,0,0,22000,0,0,,22000
-offshore-gifts,wp,r96,1790703,71,crux,dp-apex,32.001,119.999,18000,7,932,2145,1,18,15108.45,9,41,,12465.9
-offshore-gifts,wp,r96,1790703,71,crux,sei,408.001,119.999,11000,,,2145,0,11,9671.68,0,18,,8603.07
-offshore-gifts,wp,r96,1790703,71,crux,sei,40,120,11000,,,2145,0,17,7440.18,0,47,,3330.1
-offshore-gifts,wp,r96,1790703,71,crux,sei,408,120,11000,,,2145,0,11,8690.27,0,22,,6235.99

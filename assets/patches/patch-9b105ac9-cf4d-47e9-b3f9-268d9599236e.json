@@ -1,0 +1,14 @@
+{
+  "name": "原子物态潮痕系重构",
+  "block": {
+    "additive-reconstructor": {
+      "upgrades.+": [["dp-wake", "dp-flux"]]
+    },
+    "multiplicative-reconstructor": {
+      "upgrades.+": [["dp-flux", "dp-momentum"]]
+    },
+    "exponential-reconstructor": {
+      "upgrades.+": [["dp-momentum", "dp-apex"]]
+    }
+  }
+}

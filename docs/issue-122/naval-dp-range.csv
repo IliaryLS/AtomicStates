@@ -1,5 +1,0 @@
-map,variant,revision,seed,wave,mainRange,secondaryRange,hp,armor,cruise,firstShotTick,firstBuildingHitTick,repairTurretLostTick,vaultLostTick,coreFirstHitTick,coreHits,coreLostTick,coreEndHP,queueTick,passTick,wingTick,deathTick,endHP
-standard,direct,r96,1790703,71,44,24,11000,12,4.65,,,,,,0,,1100,2464,2953,3791,,11000
-standard,wp,r96,1790703,71,44,24,11000,12,4.65,,,,,,0,,1100,2464,2953,3791,,11000
-offshore,direct,r96,1790703,71,256,80,18000,24,3.225,7,64,965,1162,1525,3,4496,0,3546,4189,5397,,18000
-offshore-gifts,wp,r96,1790703,71,256,80,18000,24,3.225,7,64,783,5914,1552,4,2145,0,3546,4189,5397,,12465.9
