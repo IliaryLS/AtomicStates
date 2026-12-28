@@ -23,6 +23,8 @@ import mindustry.world.blocks.heat.HeatProducer;
 import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicLink;
+import mindustry.world.blocks.power.NuclearReactor;
+import mindustry.world.blocks.power.NuclearReactor.NuclearReactorBuild;
 import mindustry.world.blocks.production.HeatCrafter;
 import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
 
@@ -86,6 +88,7 @@ public class HeatFlowCheck implements ApplicationListener {
             "only condensate leaves the releaser");
         near(releaser.liquidCapacity, 600, "releaser buffer");
         near(releaser.heatOutput, 400, "releaser maximum");
+        supercritical();
         distribution();
         heatLoop();
         production();
@@ -161,6 +164,107 @@ public class HeatFlowCheck implements ApplicationListener {
         Time.time += Time.delta;
         state.updateId++; // HeatConductor.updateHeat() caches per updateId.
         for (var b : builds) if (b != null) b.update();
+    }
+
+    static int runReactor(NuclearReactorBuild reactor, int ticks, float waterPerTick) {
+        var block = (NuclearReactor)reactor.block;
+        int fuelUsed = 0;
+        for (int i = 0; i < ticks; i++) {
+            reactor.items.set(block.fuelItem, block.itemCapacity);
+            reactor.liquids.add(Liquids.water, waterPerTick);
+            tick(reactor);
+            fuelUsed += block.itemCapacity - reactor.items.get(block.fuelItem);
+        }
+        return fuelUsed;
+    }
+
+    static void supercritical() {
+        int x = 140, y = 20;
+        var block = (NuclearReactor)content.block("dp-spc-thorium-reactor");
+        var reactor = (NuclearReactorBuild)place(block, x, y, 0);
+        check(block.size == 4 && block.itemCapacity == 120, "supercritical footprint and capacity");
+        check(block.fuelItem == content.item("dp-crystal-thorium"), "supercritical fuel");
+        // Even-sized footprints occupy -1..+2 from the placement tile.
+        var taps = new HeatConductorBuild[16];
+        for (int side = 0; side < 4; side++) {
+            int edge = side < 2 ? 3 : -2;
+            for (int i = 0; i < 4; i++) {
+                int dx = side % 2 == 0 ? edge : i - 1;
+                int dy = side % 2 == 0 ? i - 1 : edge;
+                taps[4 * side + i] = (HeatConductorBuild)place(transmitter, x + dx, y + dy, side);
+            }
+        }
+        check(reactor.acceptLiquid(reactor, Liquids.water), "reactor accepts water");
+        reactor.items.set(block.fuelItem, block.itemCapacity / 2);
+        reactor.liquids.add(Liquids.water, 100);
+        tick(reactor);
+        var graph = reactor.power.graph;
+        near(graph.getPowerProduced() - graph.getPowerNeeded(), 3170d / 60, "half fuel power");
+        reactor.items.set(block.fuelItem, block.itemCapacity);
+        float water = reactor.liquids.get(Liquids.water);
+        tick(reactor);
+        near(water - reactor.liquids.get(Liquids.water), 1.22, "full fuel water per tick");
+        near(reactor.heat(), 0, "fully cooled reactor");
+        near(graph.getPowerProduced() - graph.getPowerNeeded(), 6340d / 60, "full fuel power");
+        // Raise core temperature naturally, then supply 1.2 for the liquid consumer
+        // and .02 for direct reactor cooling. Heat output takes longer to catch up.
+        reactor.liquids.clear();
+        runReactor(reactor, 85, 0);
+        near(reactor.heat, .85, "reactor temperature");
+        check(reactor.heat() < 160, "reactor output ramps up");
+        int fuelUsed = runReactor(reactor, 5 * 23, 1.22f);
+        tick(taps);
+        System.out.printf("REACTOR temperature=%.8f net/s=%.3f fuel/115t=%d tap=%.8f face=%.8f%n",
+            reactor.heat, (graph.getPowerProduced() - graph.getPowerNeeded()) * 60,
+            fuelUsed, taps[0].heat, reactor.heat());
+        check(fuelUsed == 5, "fuel consumption while hot");
+        near(reactor.sense(mindustry.logic.LAccess.heat), .85, "sustained reactor temperature");
+        near(reactor.heat(), 160, "sustained heat per face at 85% temperature");
+        near(graph.getPowerProduced() - graph.getPowerNeeded(), 6340d / 60, "net power while hot");
+        for (int side = 0; side < 4; side++) {
+            float sum = 0;
+            for (int i = 0; i < 4; i++) {
+                float heat = taps[4 * side + i].heat;
+                check(heat >= 40, "port below 40 heat at 85% temperature");
+                near(heat, 40, "face " + side + " tap " + i);
+                sum += heat;
+            }
+            near(sum, 160, "total heat from face " + side);
+        }
+        // Unconnected ports do not redirect their share to the remaining tap.
+        for (int i = 1; i < taps.length; i++) taps[i].tile.setAir();
+        var sink = (HeatCrafterBuild)place(exchanger, x + 4, y - 1, 0);
+        sink.liquids.add(Liquids.water, 100);
+        tick(taps[0], sink);
+        tick(taps[0], sink);
+        near(taps[0].heat, 40, "single connected port");
+        near(sink.heat, 40, "single port exchanger input");
+        near(sink.efficiency, 4, "single port exchanger efficiency");
+        runReactor(reactor, 5, 0);
+        runReactor(reactor, 15, 1.22f);
+        tick(taps[0]);
+        near(reactor.heat, .90, "higher reactor temperature");
+        near(reactor.heat(), 160d * 90 / 85, "heat continues increasing above 85%");
+        near(taps[0].heat, 40d * 90 / 85, "single port heat at 90%");
+        System.out.printf("REACTOR temperature=%.8f tap=%.8f face=%.8f%n",
+            reactor.heat, taps[0].heat, reactor.heat());
+
+        // The processor reads core temperature, even while delivered heat is still catching up.
+        var probe = (LogicBuild)place(Blocks.microProcessor, x, y + 5, 0);
+        probe.links.add(new LogicLink(x, y, probe.findLinkName(block), true));
+        probe.updateCode("getlink target 0\nsensor temp target @heat\n" +
+            "op lessThanEq run temp 0.85\ncontrol enabled target run 0 0 0\nend", false, null);
+        boolean stopped = false, restarted = false;
+        for (int i = 0; i < 20; i++) {
+            reactor.liquids.add(Liquids.water, 1.22f);
+            tick(probe, reactor);
+            if (!reactor.enabled && reactor.getPowerProduction() == 0) stopped = true;
+            if (stopped && reactor.enabled && reactor.getPowerProduction() > 0) {
+                restarted = true;
+                break;
+            }
+        }
+        check(stopped && restarted, "logic processor stops the hot reactor and restarts it after cooling");
     }
 
     static void distribution() {

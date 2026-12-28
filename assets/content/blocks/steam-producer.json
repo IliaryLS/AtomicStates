@@ -1,28 +1,24 @@
 {
+  "fullOverride": "dp-steam-producer-full",
   "size": 2.0,
   "type": "GenericCrafter",
   "drawer": {
     "type": "DrawMulti",
+    "iconOverride": [
+      "-full"
+    ],
     "drawers": [
       {
-        "type": "DrawRegion"
-      },
-      {
-        "type": "DrawGlowRegion",
-        "suffix": "-top"
-      },
-      {
         "type": "DrawRegion",
-        "suffix": "-cap"
+        "name": "dp-steam-producer-bottom"
       },
       {
-        "type": "DrawLiquidRegion",
-        "drawLiquid": "water"
+        "type": "DrawLiquidTile",
+        "drawLiquid": "water",
+        "padding": 4.0
       },
       {
-        "type": "DrawLiquidRegion",
-        "suffix": "-liquid2",
-        "drawLiquid": "dp-steam-water"
+        "type": "DrawRegion"
       }
     ]
   },

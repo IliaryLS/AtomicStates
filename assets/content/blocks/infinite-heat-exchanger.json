@@ -52,7 +52,7 @@
       {
         "type": "DrawRegion",
         "suffix": "-rotor",
-        "rotateSpeed": 3.5
+        "rotateSpeed": -3.5
       },
       {
         "type": "DrawDefault"

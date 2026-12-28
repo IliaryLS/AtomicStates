@@ -1,0 +1,14 @@
+jump L_vanilla lessThan itemIndex 20
+set it @dp-crystal-thorium
+jump L_identified equal itemIndex 20
+set it @dp-doralia
+jump L_identified equal itemIndex 21
+set it @dp-einsteinium
+jump L_identified equal itemIndex 22
+set it @dp-myriad-alloy
+jump L_identified equal itemIndex 23
+set it @dp-entangle-operator
+jump L_identified always 0 0
+L_vanilla:
+lookup item it itemIndex
+L_identified:

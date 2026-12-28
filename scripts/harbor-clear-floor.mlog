@@ -1,0 +1,22 @@
+# Included once in each reset loop. A changed floor already clears its ore.
+# Count actual changes, so scanning undamaged bays does not incur a per-row delay.
+L_floor_grid:
+op or grid x y
+op and grid grid 7
+select wanted equal grid 0 @dark-panel-2 @dark-panel-3
+L_floor_write:
+getblock floor actual x y
+jump L_check_ore equal actual wanted
+setblock floor wanted x y @derelict 0
+jump L_count_tile always 0 0
+L_check_ore:
+getblock ore cover x y
+jump L_tile_next equal cover @air
+setblock ore @air x y @derelict 0
+L_count_tile:
+op add changes changes 1
+L_tile_next:
+jump L_advance lessThan changes 16
+set changes 0
+wait 0
+L_advance:

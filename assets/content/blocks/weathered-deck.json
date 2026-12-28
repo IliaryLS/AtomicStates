@@ -1,0 +1,11 @@
+{
+  "type": "Floor",
+  "credit": "DP-原子物态",
+  "variants": 3,
+  "speedMultiplier": 1.02,
+  "mapColor": "8a8f91",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false
+}

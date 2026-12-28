@@ -1,0 +1,18 @@
+{
+  "type": "Prop",
+  "credit": "DP-原子物态",
+  "variants": 4,
+  "solid": false,
+  "breakable": true,
+  "alwaysReplace": true,
+  "instantDeconstruct": true,
+  "unitMoveBreakable": false,
+  "layer": 32,
+  "mapColor": "527c4d",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "customShadow": true,
+  "obstructsLight": false
+}

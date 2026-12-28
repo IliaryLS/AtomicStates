@@ -142,7 +142,8 @@ public class GlintGameplay extends Logic {
         check(onboard.health == 800 && onboard.fogRadius == 22, "carrier Equinox");
         check(plan.unit == type("frontier") && plan.requirements.size == 2, "Frontier plan");
         check(plan.requirements.contains(r -> r.item == jet && r.amount == 24), "Equinox count");
-        check(plan.requirements.contains(r -> r.item == UnitTypes.omura && r.amount == 1), "Omura");
+        check(plan.requirements.contains(r -> r.item == type("apex") && r.amount == 1), "Apex");
+        check(!assembler.acceptPayload(assembler, new UnitPayload(UnitTypes.omura.create(blue))), "accepted legacy Omura");
         check(!assembler.acceptPayload(assembler, new UnitPayload(onboard.create(blue))), "accepted carrier variant");
         for (var r : plan.requirements) {
             for (int i = 0; i < r.amount; i++) {
@@ -585,7 +586,7 @@ public class GlintGameplay extends Logic {
         var first = add.upgrades.copy();
         var second = mult.upgrades.copy();
         loadDefinitions();
-        check(add.upgrades.size == first.size + 2 && mult.upgrades.size == second.size + 2, "upgrade counts");
+        check(add.upgrades.size == first.size + 3 && mult.upgrades.size == second.size + 3, "upgrade counts");
         for (var r : first) check(add.upgrades.contains(r, true), "lost additive upgrade");
         for (var r : second) check(mult.upgrades.contains(r, true), "lost multiplicative upgrade");
         arena();

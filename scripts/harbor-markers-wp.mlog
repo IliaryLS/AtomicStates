@@ -1,0 +1,1050 @@
+# Atomic States Harbor v3.4 - Macro Dividers, Team Color Borders, Zone Labels & UI/Badge Init (IDs 1000..1999, 2000..2095, 5000..5147)
+# The static map gets two passes. Clients keep repairing the four SE panels locally.
+# Keep the live contents owned by range and range-status, including while dragging.
+# Missing markers are recreated in place. Existing ones keep their text, textures and bar lengths.
+# ALL text/UI/texture markers use drawLayer = 87 (cleanly BELOW flyingUnitLow=90, bullet=100, effect=110, flyingUnit=115).
+setrate 1000
+set pass 0
+
+L_build:
+# --- 1. Static UI panel frames ---
+L_sp_r0:
+# SE Range Panel (5000, 5006..5009) — strictly left-aligned to x=282..315
+set spRet 1
+set spQ 5000
+set spL 5006
+set sx0 282
+set sy0 138.5
+set sx1 315
+set sy1 155.5
+set spCol %8abcd1cc
+jump L_se_box always 0 0
+L_sp_r1:
+# SE DPS HUD Panel (5050..5054)
+set spRet 2
+set spQ 5050
+set spL 5051
+set sx0 282
+set sy0 117.5
+set sx1 315
+set sy1 137.5
+set spCol %ffb6c1cc
+jump L_se_box always 0 0
+L_sp_r2:
+# SE Unit Picker Panel (5100..5104)
+set spRet 3
+set spQ 5100
+set spL 5101
+set sx0 282
+set sy0 98.0
+set sx1 315
+set sy1 116.5
+set spCol %8abcd1cc
+jump L_se_box always 0 0
+L_sp_r3:
+# SE Status Panel (5120..5124) — strictly left-aligned to x=282..315
+set spRet 4
+set spQ 5120
+set spL 5121
+set sx0 282
+set sy0 156.5
+set sx1 315
+set sy1 168.5
+set spCol %ffd37fcc
+jump L_se_box always 0 0
+L_sp_r4:
+
+# 3 DPS bar track lines (5060..5062)
+set bi 0
+L_se_trk:
+jump L_se_lbls greaterThanEq bi 3
+op add tid 5060 bi
+op mul ty bi -2.8
+op add ty ty 128.2
+makemarker line tid 0 0 false
+setmarker world tid 1 0 0
+setmarker minimap tid 1 0 0
+setmarker posi tid 0 284 ty
+setmarker posi tid 1 313 ty
+setmarker color tid %2a3444cc 0 0
+setmarker stroke tid 6.8 0 0
+setmarker outline tid 0 0 0
+setmarker drawLayer tid 84 0 0
+op add bi bi 1
+jump L_se_trk always 0 0
+
+L_se_lbls:
+# Static labels for Range Panel, Unit Picker arrows, Status arrows & bottom divider buttons
+makemarker text 5002 306.5 153.0 false
+setmarker world 5002 1 0 0
+setmarker minimap 5002 1 0 0
+print "[#f25555]重置"
+setmarker flushText 5002 0 0 0
+setmarker fontSize 5002 0.9 0 0
+setmarker drawLayer 5002 87 0 0
+
+makemarker text 5014 286.0 143.1 false
+setmarker world 5014 1 0 0
+setmarker minimap 5014 1 0 0
+print "[#c0ceff]数量:"
+setmarker flushText 5014 0 0 0
+setmarker fontSize 5014 0.86 0 0
+setmarker drawLayer 5014 87 0 0
+
+makemarker text 5015 291.0 143.1 false
+setmarker world 5015 1 0 0
+setmarker minimap 5015 1 0 0
+print "[#f25555]-"
+setmarker flushText 5015 0 0 0
+setmarker fontSize 5015 1.15 0 0
+setmarker drawLayer 5015 87 0 0
+
+makemarker text 5017 300.0 143.1 false
+setmarker world 5017 1 0 0
+setmarker minimap 5017 1 0 0
+print "[#60dc8c]+"
+setmarker flushText 5017 0 0 0
+setmarker fontSize 5017 1.15 0 0
+setmarker drawLayer 5017 87 0 0
+
+makemarker text 5018 286.0 140.3 false
+setmarker world 5018 1 0 0
+setmarker minimap 5018 1 0 0
+print "[#c0ceff]间隔:"
+setmarker flushText 5018 0 0 0
+setmarker fontSize 5018 0.86 0 0
+setmarker drawLayer 5018 87 0 0
+
+makemarker text 5019 291.0 140.3 false
+setmarker world 5019 1 0 0
+setmarker minimap 5019 1 0 0
+print "[#f25555]-"
+setmarker flushText 5019 0 0 0
+setmarker fontSize 5019 1.15 0 0
+setmarker drawLayer 5019 87 0 0
+
+makemarker text 5026 300.0 140.3 false
+setmarker world 5026 1 0 0
+setmarker minimap 5026 1 0 0
+print "[#60dc8c]+"
+setmarker flushText 5026 0 0 0
+setmarker fontSize 5026 1.15 0 0
+setmarker drawLayer 5026 87 0 0
+
+makemarker text 5022 310.0 135.0 false
+setmarker world 5022 1 0 0
+setmarker minimap 5022 1 0 0
+print "[#f25555]清统计"
+setmarker flushText 5022 0 0 0
+setmarker fontSize 5022 0.85 0 0
+setmarker drawLayer 5022 87 0 0
+
+makemarker text 5105 285.0 114.6 false
+setmarker world 5105 1 0 0
+setmarker minimap 5105 1 0 0
+print "[#8abcd1]<"
+setmarker flushText 5105 0 0 0
+setmarker fontSize 5105 1.1 0 0
+setmarker drawLayer 5105 87 0 0
+
+makemarker text 5107 312.0 114.6 false
+setmarker world 5107 1 0 0
+setmarker minimap 5107 1 0 0
+print "[#8abcd1]>"
+setmarker flushText 5107 0 0 0
+setmarker fontSize 5107 1.1 0 0
+setmarker drawLayer 5107 87 0 0
+
+makemarker text 5127 284.8 164.4 false
+setmarker world 5127 1 0 0
+setmarker minimap 5127 1 0 0
+print "[#ffd37f]<"
+setmarker flushText 5127 0 0 0
+setmarker fontSize 5127 1.0 0 0
+setmarker drawLayer 5127 87 0 0
+
+makemarker text 5129 312.2 164.4 false
+setmarker world 5129 1 0 0
+setmarker minimap 5129 1 0 0
+print "[#ffd37f]>"
+setmarker flushText 5129 0 0 0
+setmarker fontSize 5129 1.0 0 0
+setmarker drawLayer 5129 87 0 0
+
+makemarker shapeText 5011 351.5 86.0 false
+setmarker world 5011 1 0 0
+setmarker minimap 5011 1 0 0
+print "[#8abcd1]重置靶阵"
+setmarker flushText 5011 0 0 0
+setmarker shape 5011 4 1 1
+setmarker radius 5011 1.9 0 0
+setmarker rotation 5011 45 0 0
+setmarker color 5011 %2a3444cc 0 0
+setmarker textHeight 5011 0 0 0
+setmarker fontSize 5011 0.8 0 0
+setmarker drawLayer 5011 87 0 0
+
+makemarker shapeText 5013 351.5 80.5 false
+setmarker world 5013 1 0 0
+setmarker minimap 5013 1 0 0
+print "[#f25555]清空右区"
+setmarker flushText 5013 0 0 0
+setmarker shape 5013 4 1 1
+setmarker radius 5013 1.9 0 0
+setmarker rotation 5013 45 0 0
+setmarker color 5013 %442024cc 0 0
+setmarker textHeight 5013 0 0 0
+setmarker fontSize 5013 0.8 0 0
+setmarker drawLayer 5013 87 0 0
+
+# --- 2. Idempotent HUD geometry. The two data producers repaint their own values. ---
+
+makemarker text 5001 291.0 153.0 false
+setmarker world 5001 1 0 0
+setmarker minimap 5001 1 0 0
+setmarker fontSize 5001 0.9 0 0
+setmarker drawLayer 5001 87 0 0
+
+makemarker texture 5028 289.5 149.6 false
+setmarker world 5028 1 0 0
+setmarker minimap 5028 1 0 0
+setmarker textureSize 5028 2.1 2.1 0
+setmarker drawLayer 5028 87 0 0
+
+makemarker text 5003 301.5 149.6 false
+setmarker world 5003 1 0 0
+setmarker minimap 5003 1 0 0
+setmarker fontSize 5003 0.85 0 0
+setmarker drawLayer 5003 87 0 0
+
+makemarker text 5004 298.5 146.3 false
+setmarker world 5004 1 0 0
+setmarker minimap 5004 1 0 0
+setmarker fontSize 5004 0.88 0 0
+setmarker drawLayer 5004 87 0 0
+
+makemarker text 5016 295.5 143.1 false
+setmarker world 5016 1 0 0
+setmarker minimap 5016 1 0 0
+setmarker fontSize 5016 0.95 0 0
+setmarker drawLayer 5016 87 0 0
+
+makemarker text 5025 295.5 140.3 false
+setmarker world 5025 1 0 0
+setmarker minimap 5025 1 0 0
+setmarker fontSize 5025 0.95 0 0
+setmarker drawLayer 5025 87 0 0
+
+makemarker text 5027 308.8 141.7 false
+setmarker world 5027 1 0 0
+setmarker minimap 5027 1 0 0
+setmarker fontSize 5027 0.95 0 0
+setmarker drawLayer 5027 87 0 0
+
+makemarker text 5020 288.0 135.0 false
+setmarker world 5020 1 0 0
+setmarker minimap 5020 1 0 0
+setmarker fontSize 5020 0.85 0 0
+setmarker drawLayer 5020 87 0 0
+
+makemarker text 5021 299.5 135.0 false
+setmarker world 5021 1 0 0
+setmarker minimap 5021 1 0 0
+setmarker fontSize 5021 0.85 0 0
+setmarker drawLayer 5021 87 0 0
+
+makemarker text 5058 298.5 131.6 false
+setmarker world 5058 1 0 0
+setmarker minimap 5058 1 0 0
+setmarker fontSize 5058 0.95 0 0
+setmarker drawLayer 5058 87 0 0
+
+makemarker text 5059 298.5 119.5 false
+setmarker world 5059 1 0 0
+setmarker minimap 5059 1 0 0
+setmarker fontSize 5059 0.80 0 0
+setmarker drawLayer 5059 87 0 0
+
+makemarker text 5106 298.5 114.6 false
+setmarker world 5106 1 0 0
+setmarker minimap 5106 1 0 0
+setmarker fontSize 5106 0.85 0 0
+setmarker drawLayer 5106 87 0 0
+
+# 8 Unit Picker Chips: icon TextureMarker (5140..5147) + text (5108..5115)
+set chi 0
+L_mk_uc_l:
+jump L_mk_st_dyn greaterThanEq chi 8
+op mod cc chi 2
+op div cr chi 2
+op floor cr cr 0
+op mul cy cr -3.2
+op add cy cy 111.4
+op mul ix cc 16.0
+op add ix ix 284.6
+op add iid 5140 chi
+makemarker texture iid ix cy false
+setmarker world iid 1 0 0
+setmarker minimap iid 1 0 0
+setmarker textureSize iid 2.0 2.0 0
+setmarker drawLayer iid 87 0 0
+op mul tx cc 16.0
+op add tx tx 291.8
+op add cid 5108 chi
+makemarker text cid tx cy false
+setmarker world cid 1 0 0
+setmarker minimap cid 1 0 0
+setmarker fontSize cid 0.80 0 0
+setmarker drawLayer cid 87 0 0
+op add chi chi 1
+jump L_mk_uc_l always 0 0
+
+# Status Panel dynamic texts + custom TextureMarker badge (5139, alpha=0 initially)
+L_mk_st_dyn:
+makemarker text 5125 288.5 166.9 false
+setmarker world 5125 1 0 0
+setmarker minimap 5125 1 0 0
+setmarker fontSize 5125 0.82 0 0
+setmarker drawLayer 5125 87 0 0
+
+makemarker text 5126 307.5 166.9 false
+setmarker world 5126 1 0 0
+setmarker minimap 5126 1 0 0
+setmarker fontSize 5126 0.78 0 0
+setmarker drawLayer 5126 87 0 0
+
+makemarker text 5128 298.5 164.4 false
+setmarker world 5128 1 0 0
+setmarker minimap 5128 1 0 0
+setmarker fontSize 5128 0.78 0 0
+setmarker drawLayer 5128 87 0 0
+
+# 6 Status chip text markers (5130..5135): 3 cols x 2 rows aligned inside x=282..315
+set sci 0
+L_mk_sc_l:
+jump L_mk_hub_dyn greaterThanEq sci 6
+op mod sc sci 3
+op div sr sci 3
+op floor sr sr 0
+op mul sx sc 11.0
+op add sx sx 287.5
+op mul sy sr -3.0
+op add sy sy 161.4
+op add scid 5130 sci
+makemarker text scid sx sy false
+setmarker world scid 1 0 0
+setmarker minimap scid 1 0 0
+setmarker fontSize scid 0.80 0 0
+setmarker drawLayer scid 87 0 0
+op add sci sci 1
+jump L_mk_sc_l always 0 0
+
+L_mk_hub_dyn:
+jump L_watch greaterThanEq pass 2
+# --- 3. Macro 3x3 grid separator lines & zone borders ---
+set mid 1000
+
+set lx0 175.5
+set ly0 16
+set lx1 175.5
+set ly1 431
+set col %8abcd166
+set st 2.0
+set dl 25
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set lx0 271.5
+set lx1 271.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set lx0 16
+set ly0 175.5
+set lx1 431
+set ly1 175.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+set ly0 271.5
+set ly1 271.5
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 lx0 ly0
+setmarker posi mid 1 lx1 ly1
+setmarker color mid col 0 0
+setmarker stroke mid st 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid dl 0 0
+setmarker minimap mid 1 0 0
+
+# --- Box Border Drawer ---
+set bstr 2.6
+set bdl 32
+
+# NW PvP Arena outer frame
+set bx0 18.5
+set by0 274.5
+set bx1 172.5
+set by1 428.5
+set bcol %ffb6c1aa
+set bstr 3.0
+set ret 0
+jump L_box always 0 0
+L_r0:
+
+# NW P1..P4 team-colored borders (Teams 2, 3, 5, 6)
+set bstr 2.4
+set bx0 19.5
+set by0 355.5
+set bx1 91.5
+set by1 427.5
+set bcol %f25555cc
+set ret 1
+jump L_box always 0 0
+L_r1:
+
+set bx0 99.5
+set by0 355.5
+set bx1 171.5
+set by1 427.5
+set bcol %a27ce5cc
+set ret 2
+jump L_box always 0 0
+L_r2:
+
+set bx0 19.5
+set by0 275.5
+set bx1 91.5
+set by1 347.5
+set bcol %6c87fdcc
+set ret 3
+jump L_box always 0 0
+L_r3:
+
+set bx0 99.5
+set by0 275.5
+set bx1 171.5
+set by1 347.5
+set bcol %e05438cc
+set ret 4
+jump L_box always 0 0
+L_r4:
+
+# NE C1..C4 isolated blueprint core bay borders (Teams 10, 11, 12, 13)
+set bx0 275.5
+set by0 355.5
+set bx1 347.5
+set by1 427.5
+set bcol %6063d9dd
+set ret 5
+jump L_box always 0 0
+L_r5:
+
+set bx0 355.5
+set by0 355.5
+set bx1 427.5
+set by1 427.5
+set bcol %bf5c09dd
+set ret 6
+jump L_box always 0 0
+L_r6:
+
+set bx0 275.5
+set by0 275.5
+set bx1 347.5
+set by1 347.5
+set bcol %6818a3dd
+set ret 7
+jump L_box always 0 0
+L_r7:
+
+set bx0 355.5
+set by0 275.5
+set bx1 427.5
+set by1 347.5
+set bcol %3ab651dd
+set ret 8
+jump L_box always 0 0
+L_r8:
+
+# SW B1..B4 general research bays (Team 1)
+set bstr 2.0
+set bcol %ffd37f99
+set bx0 19.5
+set by0 99.5
+set bx1 91.5
+set by1 171.5
+set ret 9
+jump L_box always 0 0
+L_r9:
+
+set bx0 99.5
+set by0 99.5
+set bx1 171.5
+set by1 171.5
+set ret 10
+jump L_box always 0 0
+L_r10:
+
+set bx0 19.5
+set by0 19.5
+set bx1 91.5
+set by1 91.5
+set ret 11
+jump L_box always 0 0
+L_r11:
+
+set bx0 99.5
+set by0 19.5
+set bx1 171.5
+set by1 91.5
+set ret 12
+jump L_box always 0 0
+L_r12:
+
+# W/E Cross-Map Bays
+set bcol %8abcd1aa
+set bx0 19.5
+set by0 179.5
+set bx1 171.5
+set by1 267.5
+set ret 13
+jump L_box always 0 0
+L_r13:
+
+set bx0 275.5
+set by0 179.5
+set bx1 427.5
+set by1 267.5
+set ret 14
+jump L_box always 0 0
+L_r14:
+
+# N Thermal Pool, Single Doralia Growth Plot, and Containment Bay
+set bcol %80e8ffbb
+set bx0 192
+set by0 314
+set bx1 214
+set by1 336
+set ret 15
+jump L_box always 0 0
+L_r15:
+
+set bcol %54d67ddd
+set bx0 231.5
+set by0 295.5
+set bx1 243.5
+set by1 307.5
+set ret 16
+jump L_box always 0 0
+L_r16:
+
+set bcol %ff9a52cc
+set bx0 187.5
+set by0 367.5
+set bx1 259.5
+set by1 415.5
+set ret 17
+jump L_box always 0 0
+L_r17:
+
+# SE Firing Range outer border & equal 2-way dividers
+set bcol %ffb6c1aa
+set bstr 2.4
+set bx0 275.5
+set by0 19.5
+set bx1 427.5
+set by1 169.5
+set ret 18
+jump L_box always 0 0
+L_r18:
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker minimap mid 1 0 0
+setmarker posi mid 0 276 94.5
+setmarker posi mid 1 427 94.5
+setmarker color mid %ffb6c1aa 0 0
+setmarker stroke mid 2.0 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid 32 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker minimap mid 1 0 0
+setmarker posi mid 0 351.5 20
+setmarker posi mid 1 351.5 93.5
+setmarker color mid %17ac84cc 0 0
+setmarker stroke mid 2.2 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid 32 0 0
+
+set bstr 2.0
+set bcol %17ac84bb
+set bx0 352.5
+set by0 19.5
+set bx1 427.5
+set by1 93.5
+set ret 19
+jump L_box always 0 0
+L_r19:
+
+# S Archive Gallery 8 plinth borders
+set bstr 1.6
+set bcol %c0ceff88
+set gi 0
+L_gal_loop:
+jump L_labels greaterThanEq gi 8
+op div colIdx gi 4
+op mod rowIdx gi 4
+op floor colIdx colIdx 0
+op mul gx0 colIdx 46
+op add gx0 gx0 182.5
+op add gx1 gx0 36.0
+op mul gy0 rowIdx 38
+op add gy0 gy0 24.5
+op add gy1 gy0 30.0
+set bx0 gx0
+set by0 gy0
+set bx1 gx1
+set by1 gy1
+set ret 100
+jump L_box always 0 0
+L_r100:
+op add mid mid 1
+makemarker text mid 0 0 true
+setmarker minimap mid 1 0 0
+op add tx gx0 18
+op add ty gy1 -1.5
+setmarker pos mid tx ty 0
+op add gnum gi 1
+print "[#c0ceff]展台 #0"
+print gnum
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.3 0 0
+setmarker drawLayer mid 87 0 0
+op add gi gi 1
+jump L_gal_loop always 0 0
+
+# --- 4. Crisp TextMarker Zone Banners (ALL drawLayer = 87!) ---
+L_labels:
+op add mid mid 1
+makemarker text mid 224 236.5 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]原子[#ffb6c1]物态[white] · 避风港"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.85 0 0
+setmarker drawLayer mid 87 0 0
+
+# HUB illuminators & backup eraser switch tooltips
+op add mid mid 1
+makemarker text mid 198 269.2 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]全场照明"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.80 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 198 260.8 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]环境光"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 198 244.2 true
+setmarker minimap mid 1 0 0
+print "[#80e8ff]擦除"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.78 0 0
+setmarker drawLayer mid 87 0 0
+
+# NW PvP labels
+op add mid mid 1
+makemarker text mid 55.5 424 true
+setmarker minimap mid 1 0 0
+print "[#f25555]P1 · 红队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 424 true
+setmarker minimap mid 1 0 0
+print "[#a27ce5]P2 · 紫队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 55.5 344 true
+setmarker minimap mid 1 0 0
+print "[#6c87fd]P3 · 蓝队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 344 true
+setmarker minimap mid 1 0 0
+print "[#e05438]P4 · 瘤队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.65 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 173 353.3 true
+setmarker minimap mid 1 0 0
+print "[#ffb6c1]重置PvP"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.9 0 0
+setmarker drawLayer mid 87 0 0
+
+# SW General Bay labels & clear switch tooltips
+op add mid mid 1
+makemarker text mid 55.5 168 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]B1 · 研究舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 168 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]B2 · 研究舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 55.5 88 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]B3 · 研究舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 135.5 88 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]B4 · 研究舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.55 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 93 137.4 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 173 137.4 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 93 57.4 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 173 57.4 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]清舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+
+# W/E Cross-Map Banners
+op add mid mid 1
+makemarker text mid 118 263 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]W · 西港 (距东 256)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.5 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 173 226.4 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]清港"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 352 263 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]E · 东场 (距西 256)"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.5 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 274 226.4 true
+setmarker minimap mid 1 0 0
+print "[#8abcd1]清场"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.82 0 0
+setmarker drawLayer mid 87 0 0
+
+# N Thermal, Single Growth Plot, and Containment Bay
+op add mid mid 1
+makemarker text mid 203 341 true
+setmarker minimap mid 1 0 0
+print "[#80e8ff]温泉热源"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.2 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 237.5 310.5 true
+setmarker minimap mid 1 0 0
+print "[#54d67d]多诺观察区"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.15 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 237 290.8 true
+setmarker minimap mid 1 0 0
+print "[#54d67d]重置"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 224 420.5 true
+setmarker minimap mid 1 0 0
+print "[#ff9a52]活化多诺隔离舱"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.35 0 0
+setmarker drawLayer mid 87 0 0
+op add mid mid 1
+makemarker text mid 220 360.5 true
+setmarker minimap mid 1 0 0
+print "[#ff9a52]净化"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 87 0 0
+
+# The four owner-only clear buttons now belong to the private toolbars.
+# Keep all later static marker IDs stable.
+op add mid mid 4
+
+# SE Range Equal 2-Way Banners
+op add mid mid 1
+makemarker text mid 376 166.5 true
+setmarker minimap mid 1 0 0
+print "[accent]单位靶区"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.05 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 313 90.5 true
+setmarker minimap mid 1 0 0
+print "[#ffd37f]自定义靶 · 友军"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.1 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 390 90.5 true
+setmarker minimap mid 1 0 0
+print "[#17ac84]自定义靶 · 14队"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 1.1 0 0
+setmarker drawLayer mid 87 0 0
+
+op add mid mid 1
+makemarker text mid 379 43.0 true
+setmarker minimap mid 1 0 0
+print "[#ffa048]射击点火"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.95 0 0
+setmarker drawLayer mid 87 0 0
+
+# Distance ruler ticks along top half divider (y=96.5, firing line ~x=310)
+set ri 0
+L_dist_loop:
+jump L_pass_done greaterThanEq ri 5
+op mul dval ri 20
+op add dval dval 20
+op add dx 310 dval
+op add mid mid 1
+makemarker text mid dx 96.5 true
+setmarker minimap mid 1 0 0
+print dval
+print "m"
+setmarker flushText mid 0 0 0
+setmarker fontSize mid 0.85 0 0
+setmarker drawLayer mid 87 0 0
+op add ri ri 1
+jump L_dist_loop always 0 0
+
+# --- Box LineMarker subroutine ---
+L_box:
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx0 by0
+setmarker posi mid 1 bx1 by0
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx1 by0
+setmarker posi mid 1 bx1 by1
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx1 by1
+setmarker posi mid 1 bx0 by1
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+op add mid mid 1
+makemarker line mid 0 0 true
+setmarker posi mid 0 bx0 by1
+setmarker posi mid 1 bx0 by0
+setmarker color mid bcol 0 0
+setmarker stroke mid bstr 0 0
+setmarker outline mid 0 0 0
+setmarker drawLayer mid bdl 0 0
+setmarker minimap mid 1 0 0
+
+jump L_r0 equal ret 0
+jump L_r1 equal ret 1
+jump L_r2 equal ret 2
+jump L_r3 equal ret 3
+jump L_r4 equal ret 4
+jump L_r5 equal ret 5
+jump L_r6 equal ret 6
+jump L_r7 equal ret 7
+jump L_r8 equal ret 8
+jump L_r9 equal ret 9
+jump L_r10 equal ret 10
+jump L_r11 equal ret 11
+jump L_r12 equal ret 12
+jump L_r13 equal ret 13
+jump L_r14 equal ret 14
+jump L_r15 equal ret 15
+jump L_r16 equal ret 16
+jump L_r17 equal ret 17
+jump L_r18 equal ret 18
+jump L_r19 equal ret 19
+jump L_r100 equal ret 100
+
+# --- Shared UI Box (quad + 4 border lines) subroutine ---
+L_se_box:
+makemarker quad spQ 0 0 false
+setmarker world spQ 1 0 0
+setmarker minimap spQ 1 0 0
+setmarker posi spQ 0 sx0 sy0
+setmarker posi spQ 1 sx1 sy0
+setmarker posi spQ 2 sx1 sy1
+setmarker posi spQ 3 sx0 sy1
+setmarker color spQ %121824e4 0 0
+setmarker drawLayer spQ 82 0 0
+
+makemarker line spL 0 0 false
+setmarker world spL 1 0 0
+setmarker minimap spL 1 0 0
+setmarker posi spL 0 sx0 sy0
+setmarker posi spL 1 sx1 sy0
+setmarker color spL spCol 0 0
+setmarker stroke spL 1.5 0 0
+setmarker outline spL 0 0 0
+setmarker drawLayer spL 84 0 0
+
+op add spL spL 1
+makemarker line spL 0 0 false
+setmarker world spL 1 0 0
+setmarker minimap spL 1 0 0
+setmarker posi spL 0 sx1 sy0
+setmarker posi spL 1 sx1 sy1
+setmarker color spL spCol 0 0
+setmarker stroke spL 1.5 0 0
+setmarker outline spL 0 0 0
+setmarker drawLayer spL 84 0 0
+
+op add spL spL 1
+makemarker line spL 0 0 false
+setmarker world spL 1 0 0
+setmarker minimap spL 1 0 0
+setmarker posi spL 0 sx1 sy1
+setmarker posi spL 1 sx0 sy1
+setmarker color spL spCol 0 0
+setmarker stroke spL 1.5 0 0
+setmarker outline spL 0 0 0
+setmarker drawLayer spL 84 0 0
+
+op add spL spL 1
+makemarker line spL 0 0 false
+setmarker world spL 1 0 0
+setmarker minimap spL 1 0 0
+setmarker posi spL 0 sx0 sy1
+setmarker posi spL 1 sx0 sy0
+setmarker color spL spCol 0 0
+setmarker stroke spL 1.5 0 0
+setmarker outline spL 0 0 0
+setmarker drawLayer spL 84 0 0
+
+jump L_sp_r0 equal spRet 0
+jump L_sp_r1 equal spRet 1
+jump L_sp_r2 equal spRet 2
+jump L_sp_r3 equal spRet 3
+jump L_sp_r4 always 0 0
+
+L_pass_done:
+op add pass pass 1
+jump L_watch greaterThanEq pass 2
+wait 1.5
+jump L_build always 0 0
+
+# An already running server may hand us a processor at its final instruction.
+# Keep it resumable. This loop never sends a packet or restarts the room.
+L_watch:
+wait 1
+jump L_watch notEqual @client 1
+jump L_build always 0 0

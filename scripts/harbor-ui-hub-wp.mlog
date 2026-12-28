@@ -1,0 +1,427 @@
+# Console server. Slot 0 is the keypad transaction, 10..12 belong to the private
+# guardian or PvP resupply. 13/14 are PvP rebuild and supply deadlines.
+# 15 toggles the eraser, 20..25 are public actions, 30..51 feed the view.
+setrate 1000
+jump L_start notEqual @client 1
+stop
+L_start:
+__STATION__
+set page 0
+# Only the four PvP stations start with automatic supply enabled.
+op add other home privateBay
+op equal keep other 0
+set lastUse @tick
+set nextFill 0
+set stockAt 0
+set heldBy null
+set init 1
+write "建筑生命" cell1 60
+write "建筑伤害" cell1 61
+write "建造速度" cell1 62
+write "单位生命" cell1 63
+write "单位伤害" cell1 64
+write "造兵速度" cell1 65
+write "单位造价" cell1 66
+write "采矿速度" cell1 67
+write "太阳能" cell1 68
+write "阻力系数" cell1 69
+write "单位上限" cell1 70
+write "环境暗度 %" cell1 71
+set version 0
+write 0 cell1 0
+L_defaults:
+write defaultHp cell1 40
+write 1 cell1 41
+write 5 cell1 42
+write 1 cell1 43
+write 1 cell1 44
+write 1 cell1 45
+write 1 cell1 46
+write 1 cell1 47
+write 1 cell1 48
+write 1 cell1 49
+write 64 cell1 50
+jump L_changed equal home 0
+jump L_changed equal init 1
+write 0 cell1 21
+write 4 cell1 20
+L_changed:
+set init 0
+op add version version 1
+write version cell1 31
+write page cell1 30
+write keep cell1 12
+L_wait:
+wait 0
+L_poll:
+getblock building core cx cy
+jump L_no_core strictEqual core null
+sensor belongs core @team
+jump L_check_owner equal belongs team
+L_no_core:
+set core null
+L_check_owner:
+jump L_private equal privateBay 1
+jump L_transaction equal home 1
+# The arena owns the four spawns. Rearm only the affected team's supply.
+read stockAt cell1 14
+read rearm cell1 11
+jump L_transaction equal rearm 0
+write 0 cell1 11
+set keep 1
+set nextFill 0
+jump L_changed always 0 0
+L_private:
+read owner cell1 10
+read reset cell1 11
+jump L_transaction equal reset 0
+write 0 cell1 11
+write 0 cell1 0
+set page 0
+set keep 0
+set heldBy null
+jump L_defaults equal reset 1
+jump L_changed always 0 0
+
+# The keypad captures its opening player. Neither a neighbour nor a spectator can apply a reply.
+L_transaction:
+read key cell1 0
+jump L_release equal key 0
+set lastUse @tick
+jump L_refill greaterThan key 0
+write 0 cell1 0
+read heldBy cell1 1
+jump L_refill equal key -99
+sensor dead heldBy @dead
+jump L_refill notEqual dead 0
+sensor editingTeam heldBy @team
+jump L_refill notEqual editingTeam team
+jump L_reply equal privateBay 0
+jump L_refill notEqual heldBy owner
+L_reply:
+read value cell1 7
+op sub field -1 key
+jump L_limit lessThan field 12
+jump L_refill strictEqual core null
+jump L_refill notEqual core editedCore
+op sub itemIndex field 12
+op floor amount value 0
+set mode 0
+jump L_item always 0 0
+
+L_release:
+jump L_roster strictEqual heldBy null
+sensor holding heldBy @shooting
+jump L_unlock notEqual holding 1
+sensor gone heldBy @dead
+jump L_roster equal gone 0
+L_unlock:
+set heldBy null
+L_roster:
+fetch playerCount pilots team 0 0
+set pi 0
+L_players:
+jump L_idle greaterThanEq pi pilots
+fetch player pilot team pi 0
+op add pi pi 1
+jump L_players strictEqual pilot null
+jump L_aim equal privateBay 0
+jump L_players notEqual pilot owner
+L_aim:
+sensor sx pilot @shootX
+sensor sy pilot @shootY
+op sub dx sx x
+op sub dy sy y
+set hit 0
+jump L_bounds equal home 1
+op sub tx sx toggleX
+op abs tx tx 0
+jump L_stock_bar greaterThan tx 7
+op sub ty sy toggleY
+op abs ty ty 0
+jump L_stock_bar greaterThan ty 1.6
+set hit 1
+jump L_hover always 0 0
+L_stock_bar:
+jump L_bay_bounds equal privateBay 0
+op sub ty sy y0
+op add ty ty 2
+op abs ty ty 0
+jump L_bay_bounds greaterThan ty 2.4
+op sub tx sx x0
+set hit 2
+jump L_players lessThan tx 26
+jump L_hover lessThanEq tx 36
+set hit 3
+jump L_players lessThan tx 38
+jump L_hover lessThanEq tx 48
+set hit 4
+jump L_players lessThan tx 61.5
+jump L_players greaterThan tx 70.5
+jump L_hover always 0 0
+L_bay_bounds:
+jump L_players equal page 0
+L_bounds:
+jump L_players lessThan dx -25
+jump L_players greaterThanEq dx 25
+jump L_players lessThan dy -10.8
+jump L_players greaterThan dy 10.8
+L_hover:
+set lastUse @tick
+status false @status-disarmed pilot 0.2
+sensor sh pilot @shooting
+jump L_players notEqual sh 1
+jump L_players notEqual heldBy null
+set heldBy pilot
+jump L_toggle equal hit 1
+jump L_bulk equal hit 2
+jump L_keep equal hit 3
+jump L_stock_toggle equal hit 4
+jump L_header greaterThanEq dy 7.45
+jump L_footer lessThan dy -7.15
+jump L_fields equal page 1
+jump L_items equal page 2
+jump L_refill always 0 0
+L_idle:
+jump L_refill equal page 0
+op sub idle @tick lastUse
+jump L_refill lessThan idle 900
+jump L_close always 0 0
+L_header:
+# Four tabs in the public hub, three tabs (including close) in the team panels.
+jump L_team_tabs equal home 0
+jump L_close lessThan dx -12.5
+jump L_open lessThan dx 0
+jump L_stock_tab lessThan dx 12.5
+set page 3
+jump L_changed always 0 0
+L_team_tabs:
+jump L_close lessThan dx -8
+jump L_open lessThan dx 8
+L_stock_tab:
+set page 2
+jump L_changed always 0 0
+L_toggle:
+jump L_close notEqual page 0
+L_open:
+set page 1
+jump L_changed always 0 0
+L_stock_toggle:
+jump L_close equal page 2
+set page 2
+jump L_changed always 0 0
+L_close:
+set page 0
+jump L_changed always 0 0
+L_footer:
+jump L_public equal home 1
+jump L_bulk lessThan dx -12
+jump L_keep lessThan dx 0
+jump L_defaults lessThan dx 12
+jump L_close always 0 0
+L_public:
+set action 1
+jump L_dispatch lessThan dx -14.2
+set action 2
+jump L_dispatch lessThan dx -4.8
+jump L_defaults lessThan dx 4.4
+set action 3
+jump L_dispatch lessThan dx 13.8
+write pilot cell1 15
+jump L_wait always 0 0
+L_dispatch:
+write action cell1 20
+jump L_wait always 0 0
+
+# Rules occupy four rows per column. The third column is only present on the public console.
+L_fields:
+jump L_refill greaterThan dy 6.5
+jump L_refill lessThanEq dy -5.5
+op add column dx 24
+jump L_refill lessThan column 0
+jump L_refill greaterThanEq column 48
+op mod h column 16
+op idiv column column 16
+jump L_field_row equal home 1
+jump L_refill equal column 2
+L_field_row:
+op sub row 6.5 dy
+op idiv row row 3
+op mul field column 4
+op add field field row
+op add addr field 40
+read current cell1 addr
+jump L_size notEqual field 11
+read current cell1 24
+L_size:
+set limit 1000
+set lower 0.1
+set standard 1
+set step 0.1
+jump L_hp equal field 0
+jump L_no_min equal field 1
+jump L_construction equal field 2
+jump L_got equal field 3
+jump L_no_min equal field 4
+jump L_factory equal field 5
+set limit 100
+jump L_no_min equal field 6
+jump L_got equal field 7
+jump L_no_min equal field 9
+set limit 1000
+jump L_no_min equal field 8
+set step 10
+set standard 64
+set limit 10000
+jump L_no_min equal field 10
+set standard 0
+set limit 95
+set step 5
+jump L_no_min always 0 0
+L_hp:
+set limit 1000000000
+set standard defaultHp
+jump L_got always 0 0
+L_construction:
+set standard 5
+L_factory:
+set limit 50
+jump L_got always 0 0
+L_no_min:
+set lower 0
+L_got:
+jump L_minus lessThan h 4
+jump L_plus greaterThan h 12
+op add keyName field 60
+read title cell1 keyName
+jump L_key always 0 0
+L_minus:
+op sub value current step
+jump L_limit notEqual field 0
+jump L_limit lessThan current 1000000000
+set value 50
+jump L_limit always 0 0
+L_plus:
+op add value current step
+jump L_limit notEqual field 0
+jump L_limit lessThan current 50
+set value 1000000000
+L_limit:
+op min value value limit
+op max value value lower
+jump L_round lessThan field 10
+op floor value value 0
+jump L_store notEqual field 11
+write value cell1 21
+write 4 cell1 20
+jump L_changed always 0 0
+L_round:
+op mul value value 100
+op add value value 0.5
+op floor value value 0
+op div value value 100
+L_store:
+write value cell1 addr
+jump L_changed always 0 0
+
+# Icon clicks toggle one item. Quantity clicks enter a value, including zero.
+L_items:
+jump L_refill strictEqual core null
+jump L_refill lessThan dy -6.375
+op add column dx 25
+op mod h column 10
+op idiv column column 10
+op sub row 7.375 dy
+jump L_refill lessThan row 0
+op idiv row row 2.75
+op mul itemIndex row 5
+op add itemIndex itemIndex column
+set mode 1
+jump L_item always 0 0
+
+L_keep:
+op xor keep keep 1
+set nextFill 0
+jump L_changed always 0 0
+L_refill:
+jump L_wait lessThan @tick stockAt
+jump L_wait equal keep 0
+jump L_wait lessThan @tick nextFill
+jump L_wait strictEqual core null
+op add nextFill @tick 30
+# Avoid repeatedly incinerating non-buildable items in E and scout cores.
+sensor kind core @type
+set burns 1
+jump L_fill equal kind @core-bastion
+jump L_fill equal kind @core-citadel
+jump L_fill equal kind @core-acropolis
+jump L_fill equal kind @dp-core-detector
+set burns 0
+L_fill:
+sensor amount core @itemCapacity
+set mode 3
+set itemIndex 0
+jump L_item always 0 0
+L_bulk:
+jump L_wait strictEqual core null
+sensor total core @totalItems
+set amount 999999
+jump L_bulk_start equal total 0
+set amount 0
+L_bulk_start:
+# L_manual turns off automatic supply only after a successful inventory change.
+set mode 2
+set itemIndex 0
+L_item:
+__ITEM__
+jump L_next_item strictEqual it null
+jump L_supply equal mode 3
+jump L_write notEqual mode 1
+sensor current core it
+jump L_quick lessThan h 3.55
+set editedCore core
+set title it
+set standard 0
+sensor limit core @itemCapacity
+op add field itemIndex 12
+jump L_key always 0 0
+L_quick:
+set amount 999999
+jump L_write equal current 0
+set amount 0
+jump L_write always 0 0
+L_supply:
+jump L_stocked equal burns 0
+jump L_next_item equal it @sand
+jump L_next_item equal it @coal
+jump L_next_item equal it @spore-pod
+jump L_next_item equal it @blast-compound
+jump L_next_item equal it @pyratite
+jump L_next_item equal it @dp-einsteinium
+jump L_next_item equal it @dp-entangle-operator
+L_stocked:
+sensor current core it
+jump L_next_item greaterThanEq current amount
+L_write:
+# A full-stock click or a pending keypad reply must not prime a fresh blast.
+jump L_wait lessThan @tick stockAt
+setprop it core amount
+L_next_item:
+jump L_manual lessThan mode 2
+op add itemIndex itemIndex 1
+jump L_item lessThan itemIndex 25
+jump L_wait equal mode 3
+L_manual:
+set keep 0
+jump L_changed always 0 0
+L_key:
+write pilot cell1 1
+write x cell1 2
+write y cell1 3
+write current cell1 4
+write title cell1 5
+write standard cell1 6
+write limit cell1 9
+op add command field 1
+write command cell1 0
+jump L_wait always 0 0
