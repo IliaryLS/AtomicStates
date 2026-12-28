@@ -1,0 +1,72 @@
+{
+  "credit": "DP-原子物态",
+  "color": "4cb8ff",
+  "damage": 0.55,
+  "speedMultiplier": 0.78,
+  "dragMultiplier": 1.4,
+  "effectChance": 0.22,
+  "effect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "lifetime": 24,
+        "sizeFrom": 2,
+        "sizeTo": 11,
+        "strokeFrom": 1.4,
+        "strokeTo": 0,
+        "interp": "pow2Out",
+        "colorFrom": "b8ecffaa",
+        "colorTo": "4cb8ff00",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "circle",
+        "particles": 2,
+        "lifetime": 26,
+        "length": 6,
+        "sizeFrom": 1.1,
+        "sizeTo": 2.4,
+        "interp": "pow2Out",
+        "colorFrom": "dcf7ff88",
+        "colorTo": "4cb8ff00",
+        "lightOpacity": 0
+      }
+    ]
+  },
+  "transitionDamage": 0,
+  "applyEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "lifetime": 26,
+        "sizeFrom": 3,
+        "sizeTo": 22,
+        "strokeFrom": 2.4,
+        "strokeTo": 0,
+        "interp": "pow3Out",
+        "colorFrom": "d6f6ff",
+        "colorTo": "4cb8ff00",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "circle",
+        "particles": 8,
+        "length": 18,
+        "baseLength": 2,
+        "lifetime": 30,
+        "sizeFrom": 2.6,
+        "sizeTo": 0.6,
+        "interp": "pow2Out",
+        "colorFrom": "e8fbffcc",
+        "colorTo": "4cb8ff00",
+        "lightOpacity": 0
+      }
+    ]
+  },
+  "alwaysUnlocked": true,
+  "hideDetails": false
+}
