@@ -1,5 +1,7 @@
 {
   "type": "Separator",
+  "ambientSound": "dp-as-quench",
+  "ambientSoundVolume": 0.055,
   "credit": "DP-原子物态",
   "category": "crafting",
   "databaseTag": "crafting",

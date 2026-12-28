@@ -1,4 +1,5 @@
 {
+  "fullOverride": "dp-phonon-waveguide-full",
   "requirements": [
     {
       "item": "graphite",

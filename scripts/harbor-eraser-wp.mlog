@@ -2,7 +2,9 @@
 # Links:
 #   cell1:   Shared eraserCell at (9,2)
 #            slot 0 = reqSeq (monotonic trigger for UTF-16 terrain restore WPs)
-#            slot 1..4 = rx0, ry0, rx1, ry1 (inclusive, strictly <= 16x16!)
+#            slots 1..4 = inclusive terrain patch, published by sequence in slot 0
+#            slots 8..13 = completed sequence for each of the six restore bands
+#            slots 16..63 = 12 queued drags (press X/Y, release X/Y)
 #            slot 5 = armedCount (0..4, read by harbor-ui-hub-wp.mlog for button state)
 #   switch1: Backup edge-triggered switch at (198,246) (arms nearest player)
 # Features:
@@ -12,7 +14,7 @@
 #   - Exact tile-center rounding floor(coord + 0.5) matching World.toTile()
 #   - Blocked in NW PvP (x<=177, y>=270) & NE Isolated Blueprint Core Bays (x>=270, y>=270)
 #   - Clears non-player units (skips @controlled==2) inside selection rect on release
-#   - Drag or tap rectangle strictly clamped to max 16x16; skips hidden WP vaults
+#   - Drag or tap rectangle strictly clamped to max 64x64; skips hidden WP vaults
 #   - Protects cores, WPs, cells, switches, messages, illuminators, payload-routers
 #   - Local client preview QuadMarker (7001, layer=83) + border Lines (7002..7005, layer=85.5) + readout (7006, layer=87)
 setrate 1000
@@ -25,61 +27,14 @@ jump L_mk_init equal @client 1
 jump L_mk_init strictEqual cell1 null
 write 0 cell1 0
 write 0 cell1 5
+set ackSlot 8
+L_clear_ack:
+write 0 cell1 ackSlot
+op add ackSlot ackSlot 1
+jump L_clear_ack lessThan ackSlot 14
 
 L_mk_init:
-# Preview markers (hidden at -100, -100)
-makemarker quad 7001 0 0 true
-setmarker minimap 7001 1 0 0
-setmarker posi 7001 0 -100 -100
-setmarker posi 7001 1 -100 -100
-setmarker posi 7001 2 -100 -100
-setmarker posi 7001 3 -100 -100
-setmarker color 7001 %80e8ff40 0 0
-setmarker drawLayer 7001 83 0 0
-
-makemarker line 7002 0 0 true
-setmarker minimap 7002 1 0 0
-setmarker posi 7002 0 -100 -100
-setmarker posi 7002 1 -100 -100
-setmarker color 7002 %80e8ffdd 0 0
-setmarker stroke 7002 2.0 0 0
-setmarker outline 7002 0 0 0
-setmarker drawLayer 7002 85.5 0 0
-
-makemarker line 7003 0 0 true
-setmarker minimap 7003 1 0 0
-setmarker posi 7003 0 -100 -100
-setmarker posi 7003 1 -100 -100
-setmarker color 7003 %80e8ffdd 0 0
-setmarker stroke 7003 2.0 0 0
-setmarker outline 7003 0 0 0
-setmarker drawLayer 7003 85.5 0 0
-
-makemarker line 7004 0 0 true
-setmarker minimap 7004 1 0 0
-setmarker posi 7004 0 -100 -100
-setmarker posi 7004 1 -100 -100
-setmarker color 7004 %80e8ffdd 0 0
-setmarker stroke 7004 2.0 0 0
-setmarker outline 7004 0 0 0
-setmarker drawLayer 7004 85.5 0 0
-
-makemarker line 7005 0 0 true
-setmarker minimap 7005 1 0 0
-setmarker posi 7005 0 -100 -100
-setmarker posi 7005 1 -100 -100
-setmarker color 7005 %80e8ffdd 0 0
-setmarker stroke 7005 2.0 0 0
-setmarker outline 7005 0 0 0
-setmarker drawLayer 7005 85.5 0 0
-
-makemarker text 7006 -100 -100 true
-setmarker minimap 7006 1 0 0
-print ""
-setmarker flushText 7006 0 0 0
-setmarker fontSize 7006 0.95 0 0
-setmarker drawLayer 7006 87 0 0
-
+set paintIn 0
 set eu0 null
 set eu1 null
 set eu2 null
@@ -108,14 +63,14 @@ set et0 0
 set et1 0
 set et2 0
 set et3 0
-set lclk0 0
-set lclk1 0
-set lclk2 0
-set lclk3 0
+set pending 0
+set firstJob 0
+set nextJob 0
+set resume 0
 set reqSeq 0
 set lastSwTick 0
 set armedCount 0
-set prevArmedCount -1
+set prevArmedCount 0
 set syncTick 0
 set lDrag 0
 set lAx 0
@@ -283,20 +238,30 @@ set et3 curEt
 
 # Write armedCount to cell1 slot 5
 jump L_sync_srv strictEqual cell1 null
-jump L_sync_srv equal armedCount prevArmedCount
+jump L_work equal armedCount prevArmedCount
 set prevArmedCount armedCount
+set syncTick 90
 write armedCount cell1 5
+
+# Give input and continuous disarm priority over each bounded work slice.
+L_work:
+jump L_take equal resume 0
+set @counter resume
 
 # --- SERVER: 4. Sync armed slots to clients ---
 L_sync_srv:
 op add syncTick syncTick 1
+jump L_resend greaterThanEq syncTick 90
+jump L_client_render equal armedCount 0
 jump L_client_render lessThan syncTick 10
-set syncTick 0
+L_resend:
+# No client consumes armedCount. The hub reads it directly from the cell.
+select echo equal armedCount 0 84 4
+select syncTick greaterThan syncTick 90 echo 0
 sync eu0
 sync eu1
 sync eu2
 sync eu3
-sync armedCount
 jump L_client_render always 0 0
 
 # --- Subroutine: Toggle arm/disarm for togP ---
@@ -347,10 +312,7 @@ set eu3 togP
 set ed3 0
 op add et3 @tick 5400
 L_tg_end:
-sync eu0
-sync eu1
-sync eu2
-sync eu3
+set syncTick 90
 jump L_tog_r0 equal retTog 0
 jump L_tog_r1 always 0 0
 
@@ -395,13 +357,13 @@ op add curEt @tick 5400
 jump L_ps_ret always 0 0
 
 L_ps_dragging:
-# Clamp drag strictly to max 16x16 (diff <= 15)
-op sub loX curAx 15
-op add hiX curAx 15
+# Clamp drag strictly to max 64x64 (inclusive, difference <= 63)
+op sub loX curAx 63
+op add hiX curAx 63
 op max curBx sx loX
 op min curBx curBx hiX
-op sub loY curAy 15
-op add hiY curAy 15
+op sub loY curAy 63
+op add hiY curAy 63
 op max curBy sy loY
 op min curBy curBy hiY
 op max curBx curBx 0
@@ -419,11 +381,11 @@ op max rx1 curAx curBx
 op min ry0 curAy curBy
 op max ry1 curAy curBy
 
-# Double-check 16x16 hard cap
-op add capX rx0 15
-op min rx1 rx1 capX
-op add capY ry0 15
-op min ry1 ry1 capY
+# Double-check the 64x64 hard cap before accepting the entire rectangle
+op add capX rx0 63
+jump L_er_forbid greaterThan rx1 capX
+op add capY ry0 63
+jump L_er_forbid greaterThan ry1 capY
 
 # Block NW PvP (x<=177, y>=270) & NE Isolated Blueprint Core Bays (x>=270, y>=270)
 # Protect the two wings of the public exhibit. The central walkway stays open.
@@ -447,54 +409,195 @@ effect placeBlock fxX fxY 1.5 %f25555
 jump L_ps_ret always 0 0
 
 L_er_zone_ok:
-# Pass 1: Clear non-protected blocks & all ores
-set ey ry0
-L_er_y:
-jump L_er_trig greaterThan ey ry1
-set ex rx0
-L_er_x:
-jump L_er_ny greaterThan ex rx1
-# Skip hidden WP vaults (SW x<=15,y<=15 and SE x>=432,y<=15)
-jump L_er_v2 greaterThan ex 15
-jump L_er_nx lessThanEq ey 15
-L_er_v2:
-jump L_er_do lessThan ex 432
-jump L_er_nx lessThanEq ey 15
-L_er_do:
-setblock ore @air ex ey @derelict 0
+# Only the producer and consumer in this processor access the FIFO.
+jump L_er_forbid strictEqual cell1 null
+jump L_er_forbid greaterThanEq pending 12
+op mul addr nextJob 4
+op add addr addr 16
+write curAx cell1 addr
+op add addr addr 1
+write curAy cell1 addr
+op add addr addr 1
+write curBx cell1 addr
+op add addr addr 1
+write curBy cell1 addr
+op add nextJob nextJob 1
+op mod nextJob nextJob 12
+op add pending pending 1
+jump L_ps_ret always 0 0
+
+# Take one immutable job. Gestures may reuse rx0..ry1 on every subsequent poll.
+L_take:
+jump L_sync_srv lessThanEq pending 0
+op mul addr firstJob 4
+op add addr addr 16
+read startX cell1 addr
+op add addr addr 1
+read startY cell1 addr
+op add addr addr 1
+read stopX cell1 addr
+op add addr addr 1
+read stopY cell1 addr
+op add firstJob firstJob 1
+op mod firstJob firstJob 12
+op sub pending pending 1
+op min left startX stopX
+op min bottom startY stopY
+op max right startX stopX
+op max top startY stopY
+op sub spanX right left
+op sub spanY top bottom
+select stepX lessThan stopX startX -1 1
+select stepY lessThan stopY startY -1 1
+op greaterThanEq wide spanX spanY
+op max lengthA spanX spanY
+op min lengthB spanX spanY
+op mul twice lengthB 2
+op greaterThanEq diag twice lengthA
+
+# Strips are at most 16 tiles deep. Diagonal drags advance in successive
+# corner-to-corner waves of patches and then of tiles inside each patch.
+op idiv lastA lengthA 16
+select depth equal diag 1 16 64
+op idiv lastB lengthB depth
+op add lastWave lastA lastB
+set wave 0
+set scanned 0
+set written 0
+L_wave:
+op sub patchB wave lastA
+op max patchB patchB 0
+op min endB wave lastB
+L_patch:
+op sub patchA wave patchB
+op mul a0 patchA 16
+op mul b0 patchB depth
+op sub da lengthA a0
+op min da da 15
+op sub db lengthB b0
+op sub limitB depth 1
+op min db db limitB
+select startDX equal wide 1 a0 b0
+select startDY equal wide 1 b0 a0
+op mul startDX startDX stepX
+op mul startDY startDY stepY
+op add originX startX startDX
+op add originY startY startDY
+select sizeX equal wide 1 da db
+select sizeY equal wide 1 db da
+op mul sizeX sizeX stepX
+op mul sizeY sizeY stepY
+op add endX originX sizeX
+op add endY originY sizeY
+op mul lastLine db diag
+op add lastLine lastLine da
+set line 0
+L_line:
+op sub j line da
+op max j j 0
+set endJ db
+jump L_tile equal diag 0
+op min endJ db line
+L_tile:
+op mul offsetA j diag
+op sub offsetA line offsetA
+select ix equal wide 1 offsetA j
+select iy equal wide 1 j offsetA
+op mul ix ix stepX
+op mul iy iy stepY
+op add ex originX ix
+op add ey originY iy
+
+# The two processor vaults remain off-limits even for a drag from outside.
+jump L_apply greaterThan ey 15
+jump L_next lessThanEq ex 15
+jump L_next greaterThanEq ex 432
+L_apply:
+# One immediate change per tile. For a tile with both a structure and ore,
+# let the terrain worker clear the ore as part of the floor replacement.
 getblock block blk ex ey
-jump L_er_nx strictEqual blk null
-jump L_er_nx equal blk @air
-jump L_er_nx equal blk @world-processor
-jump L_er_nx equal blk @world-cell
-jump L_er_nx equal blk @world-switch
-jump L_er_nx equal blk @world-message
-jump L_er_nx equal blk @illuminator
-jump L_er_nx equal blk @payload-router
-jump L_er_nx equal blk @core-shard
-jump L_er_nx equal blk @core-foundation
-jump L_er_nx equal blk @core-nucleus
-jump L_er_nx equal blk @core-citadel
-jump L_er_nx equal blk @core-acropolis
-jump L_er_nx equal blk @dp-core-marine
+jump L_next strictEqual blk null
+jump L_building notEqual blk @air
+getblock ore cover ex ey
+jump L_next equal cover @air
+setblock ore @air ex ey @derelict 0
+jump L_changed always 0 0
+L_building:
+jump L_next equal blk @world-processor
+jump L_next equal blk @world-cell
+jump L_next equal blk @world-switch
+jump L_next equal blk @world-message
+jump L_next equal blk @illuminator
+jump L_next equal blk @payload-router
+jump L_next equal blk @core-shard
+jump L_next equal blk @core-foundation
+jump L_next equal blk @core-nucleus
+jump L_next equal blk @core-bastion
+jump L_next equal blk @core-citadel
+jump L_next equal blk @core-acropolis
+jump L_next equal blk @dp-core-detector
+jump L_next equal blk @dp-core-marine
 setblock block @air ex ey @derelict 0
-L_er_nx:
-op add ex ex 1
-jump L_er_x always 0 0
-L_er_ny:
-op add ey ey 1
-jump L_er_y always 0 0
+L_changed:
+op add written written 1
+L_next:
+op add scanned scanned 1
+jump L_slice greaterThanEq written 16
+jump L_advance lessThan scanned 27
+L_slice:
+set written 0
+set scanned 0
+op add resume @counter 1
+jump L_sync_srv always 0 0
+L_advance:
+op add j j 1
+jump L_tile lessThanEq j endJ
+op add line line 1
+jump L_line lessThanEq line lastLine
+
+# Never reuse the shared rectangle until every terrain processor has
+# finished the preceding patch. Polling remains live during the wait.
+set finalPatch 0
+L_ack:
+set ackSlot 8
+L_check_band:
+read completed cell1 ackSlot
+jump L_still_busy notEqual completed reqSeq
+op add ackSlot ackSlot 1
+jump L_check_band lessThan ackSlot 14
+jump L_er_trig equal finalPatch 1
+op min patchLeft originX endX
+op min patchBottom originY endY
+op max patchRight originX endX
+op max patchTop originY endY
+write patchLeft cell1 1
+write patchBottom cell1 2
+write patchRight cell1 3
+write patchTop cell1 4
+op add reqSeq reqSeq 1
+write reqSeq cell1 0
+
+op add patchB patchB 1
+jump L_patch lessThanEq patchB endB
+op add wave wave 1
+jump L_wave lessThanEq wave lastWave
+set finalPatch 1
+L_still_busy:
+op add resume @counter 1
+jump L_sync_srv always 0 0
+jump L_ack always 0 0
 
 L_er_trig:
 set qCount 0
-# Pass 2: Clear non-player units inside [rx0-0.5..rx1+0.5] x [ry0-0.5..ry1+0.5] (skip @controlled==2!)
-op sub uX0 rx0 0.5
-op add uX1 rx1 0.5
-op sub uY0 ry0 0.5
-op add uY1 ry1 0.5
+set scanned 0
+# Pass 2: Clear non-player units inside [left-0.5..right+0.5] x [bottom-0.5..top+0.5] (skip @controlled==2!)
+op sub uX0 left 0.5
+op add uX1 right 0.5
+op sub uY0 bottom 0.5
+op add uY1 top 0.5
 set uti 0
 L_eu_t:
-jump L_er_send greaterThan uti 14
+jump L_er_fx greaterThan uti 14
 set qStart @tick
 L_rescan_eu_nt:
 fetch unitCount uc uti 0 0
@@ -515,6 +618,11 @@ op add qRet @counter 1
 jump L_queue always 0 0
 L_eu_un:
 op add ui ui -1
+op add scanned scanned 1
+jump L_eu_u lessThan scanned 30
+set scanned 0
+op add resume @counter 1
+jump L_sync_srv always 0 0
 jump L_eu_u always 0 0
 L_eu_nt:
 # Other teams can reorder the unit list between ticks. Recheck once after deaths settle.
@@ -527,21 +635,14 @@ L_done_eu_nt:
 op add uti uti 1
 jump L_eu_t always 0 0
 
-L_er_send:
-jump L_er_fx strictEqual cell1 null
-write rx0 cell1 1
-write ry0 cell1 2
-write rx1 cell1 3
-write ry1 cell1 4
-op add reqSeq reqSeq 1
-write reqSeq cell1 0
 L_er_fx:
-op add fxX rx0 rx1
+op add fxX left right
 op div fxX fxX 2
-op add fxY ry0 ry1
+op add fxY bottom top
 op div fxY fxY 2
 effect placeBlock fxX fxY 2.0 %80e8ff
-jump L_ps_ret always 0 0
+set resume 0
+jump L_sync_srv always 0 0
 
 L_ps_drop:
 set curU null
@@ -562,6 +663,52 @@ jump L_show_prev strictEqual @clientUnit eu3
 jump L_hide_prev always 0 0
 
 L_show_prev:
+op sub paintIn paintIn 1
+jump L_aim greaterThan paintIn 0
+set paintIn 12
+printflush null
+set prevForbid -1
+# Local geometry only. Position and colors follow the live endpoints below.
+makemarker quad 7001 0 0 false
+setmarker world 7001 1 0 0
+setmarker minimap 7001 1 0 0
+setmarker drawLayer 7001 83 0 0
+
+makemarker line 7002 0 0 false
+setmarker world 7002 1 0 0
+setmarker minimap 7002 1 0 0
+setmarker stroke 7002 2.0 0 0
+setmarker outline 7002 0 0 0
+setmarker drawLayer 7002 85.5 0 0
+
+makemarker line 7003 0 0 false
+setmarker world 7003 1 0 0
+setmarker minimap 7003 1 0 0
+setmarker stroke 7003 2.0 0 0
+setmarker outline 7003 0 0 0
+setmarker drawLayer 7003 85.5 0 0
+
+makemarker line 7004 0 0 false
+setmarker world 7004 1 0 0
+setmarker minimap 7004 1 0 0
+setmarker stroke 7004 2.0 0 0
+setmarker outline 7004 0 0 0
+setmarker drawLayer 7004 85.5 0 0
+
+makemarker line 7005 0 0 false
+setmarker world 7005 1 0 0
+setmarker minimap 7005 1 0 0
+setmarker stroke 7005 2.0 0 0
+setmarker outline 7005 0 0 0
+setmarker drawLayer 7005 85.5 0 0
+
+makemarker text 7006 -100 -100 false
+setmarker world 7006 1 0 0
+setmarker minimap 7006 1 0 0
+setmarker fontSize 7006 0.95 0 0
+setmarker drawLayer 7006 87 0 0
+
+L_aim:
 sensor lsh @clientUnit @shooting
 sensor lrX @clientUnit @shootX
 sensor lrY @clientUnit @shootY
@@ -575,16 +722,22 @@ op max lsy lsy 0
 op min lsy lsy 447
 jump L_l_hover equal lsh 0
 jump L_l_upd equal lDrag 1
+# Match the server's guard against starting a selection on the toolbar.
+jump L_l_start lessThan lrX 202
+jump L_l_start greaterThan lrX 252
+jump L_l_start lessThan lrY 246.5
+jump L_hide_prev lessThanEq lrY 269.5
+L_l_start:
 set lDrag 1
 set lAx lsx
 set lAy lsy
 L_l_upd:
-op sub loX lAx 15
-op add hiX lAx 15
+op sub loX lAx 63
+op add hiX lAx 63
 op max lBx lsx loX
 op min lBx lBx hiX
-op sub loY lAy 15
-op add hiY lAy 15
+op sub loY lAy 63
+op add hiY lAy 63
 op max lBy lsy loY
 op min lBy lBy hiY
 op min px0 lAx lBx
@@ -668,6 +821,7 @@ setmarker flushText 7006 0 0 0
 jump L_sleep always 0 0
 
 L_hide_prev:
+set paintIn 0
 set lDrag 0
 set prevForbid -1
 setmarker posi 7001 0 -100 -100

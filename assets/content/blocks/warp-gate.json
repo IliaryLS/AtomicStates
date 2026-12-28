@@ -23,8 +23,8 @@
   "grabWidth": 2.8,
   "grabHeight": 22,
   "shake": 0,
-  "shootSound": "shootEnergyField",
-  "receiveSound": "shieldWave",
+  "shootSound": "dp-as-gate-out",
+  "receiveSound": "dp-as-gate-in",
   "shootSoundVolume": 0.55,
   "smokeEffect": "none",
   "shootEffect": {

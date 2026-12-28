@@ -11,6 +11,7 @@ import mindustry.ai.types.RepairAI;
 import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.abilities.UnitSpawnAbility;
+import mindustry.entities.effect.ParticleEffect;
 import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.gen.*;
 import mindustry.io.SaveIO;
@@ -177,7 +178,10 @@ public class PlantagoDroneCheck extends GlintGameplay {
             && beam.repairSpeed == 3.85f, "automatic repair beam");
         check(bud instanceof TimedKillc && !bud.type.createWreck && !bud.type.createScorch &&
             bud.type.crashDamageMultiplier == 0 && bud.type.deathShake == 0 && bud.type.deathSoundVolume == 0 &&
-            bud.type.deathExplosionEffect == Fx.none && !bud.mounts[0].weapon.shootOnDeath, "destructive expiry");
+            !bud.mounts[0].weapon.shootOnDeath, "destructive expiry");
+        check(bud.type.deathExplosionEffect instanceof ParticleEffect petals &&
+            petals.region.equals("dp-plantago-petal") && petals.particles == 2 && petals.lifetime <= 30 &&
+            petals.lightOpacity == 0 && petals.colorTo.a == 0, "unexpected drone retirement effect");
         return bud;
     }
 
