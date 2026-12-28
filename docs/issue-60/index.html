@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>退潮以后 · 教程图布局草案</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1656px;padding:12px 16px 32px;background:#09151e;color:#e9f0ee;font:15px/1.6 "Microsoft YaHei UI",sans-serif}
+nav,section{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:10px 0}
+button{font:inherit;padding:6px 14px;color:#a7c9ca;background:#112633;border:1px solid #294451;cursor:pointer;border-radius:3px}
+button[aria-pressed=true]{color:#ffdb97;border-color:#dfa857}input{accent-color:#88d4c7}
+canvas{width:100%;height:auto;display:block;cursor:crosshair} [hidden]{display:none}
+section{border-left:3px solid #8bdec5;margin:10px 0;padding:9px 15px;background:#102530}
+strong{color:#ffda95}output{margin-left:auto;color:#96dced;font:16px Consolas,monospace}
+p{font-size:14px;color:#99b5bd;margin:8px 0}
+@media(max-width:740px){body{padding:5px}nav{gap:8px}section{gap:6px}.scroll{overflow:auto}canvas{min-width:920px}}
+</style>
+<nav>
+<button id="overview" aria-pressed="true">全岛布局</button><button id="station" aria-pressed="false">旧站详图</button>
+<label><input type="checkbox" id="pads" checked> 设施与道路</label>
+<label><input type="checkbox" id="lines" checked> 工业管线</label>
+<label><input type="checkbox" id="grid" checked> 32 格网格</label>
+<output id="xy">384 × 288</output>
+</nav>
+<section aria-live="polite"><strong id="place">选一处研究区</strong><span id="info">点击地图查看坐标、预留尺寸和用途。关闭设施和管线可查看地貌。</span></section>
+<div class="scroll">
+<canvas id="map" width="1624" height="1348" aria-label="海岸研究区规划图"></canvas>
+<canvas id="detail" width="1624" height="1064" hidden aria-label="浓缩机与周边换热器按格放置图"></canvas>
+</div>
+<p>规划草图 · 左下角为 (0, 0)，坐标按格计。建筑图形为示意，旧站详图按实际占地绘制。小屏可横向滚动。</p>
+<script src="plan.js"></script>
+</html>
