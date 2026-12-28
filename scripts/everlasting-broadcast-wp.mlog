@@ -2,14 +2,13 @@
 # 链接：
 #   processor1 = (6, 5) 副官主 HUD (everlasting-story-wp.mlog)
 #   message1   = (9, 4) 本机播报消息缓冲 (world-message)
-#   cell1      = (4, 4) 共享地图状态（cell1[1]=tideState, cell1[10]=openingPhase, cell1[11]=firstTideCue）
+#   cell1      = (4, 4) 保留原有链接，合闸状态由 ec_open2 同步
 #   cell2      = (10, 4) 19 种核心资源 EMA 移动均值缓存（槽位 0..18）
-# 播报内容（完整复刻《蚀月沙洲》wp_047 并适配《恒存城》潮汐与双语人味文风）：
-#   1. 周期涨潮预警提醒（首次涨潮后生效）
-#   2. 我方「经纬」核弹发射井 (@dp-meridian) 装填 >= 95%（带目标标点与遥测线）
-#   3. 敌方单位逼近任意我方核心 30 格内（实时遥测线盯住敌军直至消灭或播报结束）
-#   4. 16 种原版 + 3 种原子物态核心资源（浓缩钍/多诺晶/锿）EMA 亏损 (<50%) 与亏空 (<5%)
-#   5. 电网入不敷出（发电 < 耗电）与蓄电跌破 50%（带节点标点与遥测线）
+# 播报内容：
+#   1. 我方「经纬」核弹发射井 (@dp-meridian) 装填 >= 95%（带目标标点与遥测线）
+#   2. 敌方单位逼近任意我方核心 30 格内（实时遥测线盯住敌军直至消灭或播报结束）
+#   3. 16 种原版 + 3 种原子物态核心资源（浓缩钍/多诺晶/锿）EMA 亏损 (<50%) 与亏空 (<5%)
+#   4. 电网入不敷出（发电 < 耗电）与蓄电跌破 50%（带节点标点与遥测线）
 setrate 24
 
 # 无本机单位时不运行，纯客户端各自独立判断
@@ -22,7 +21,6 @@ set initDone 0
 L_mode_ok:
 jump L_ready equal initDone 1
 set initDone 1
-set tideArmed 0
 set cdLong 120000
 set cdMid 60000
 set cdShort 30000
@@ -32,7 +30,6 @@ set cdItemWarn 0
 set cdItemAlert 0
 set cdPowDeficit 0
 set cdPowLow 0
-set lastTideWarn 0
 set trackTarget null
 set trackUntil 0
 set ci 0
@@ -79,36 +76,8 @@ read hudPend processor1 "extPending"
 jump L_end equal hudPend 1
 
 # =========================================================================
-# 1. 后续周期涨潮战术提醒（首次涨潮由剧情世处播报，此后由本世处接管；改读可靠 TCP 标志）
+# 1. 我方「经纬」核弹发射井 (@dp-meridian) 装填 >= 95%（零 DP 安全）
 # =========================================================================
-getflag firstTide "ec_ftide"
-jump L_chk_meridian notEqual firstTide 1
-getflag isRWarn "ec_trwarn"
-jump L_reset_tide equal isRWarn 0
-jump L_chk_meridian equal lastTideWarn 1
-set lastTideWarn 1
-# 首次涨潮触发瞬间已在剧情世处提示，本循环仅从第二次涨潮起接管
-jump L_chk_meridian equal tideArmed 0
-set targetWarn null
-set bFace @dp-Yumu-working
-set bHold 9500
-printflush null
-jump L_tide_en equal english 1
-print "涨潮临近。\n沙洲将淹，留意水面航道。"
-jump L_emit always 0 0
-L_tide_en:
-print "High tide approaching.\nSandbars will flood; watch the sea lanes."
-jump L_emit always 0 0
-L_reset_tide:
-set lastTideWarn 0
-getflag isLow "ec_tlow"
-jump L_chk_meridian equal isLow 0
-set tideArmed 1
-
-# =========================================================================
-# 2. 我方「经纬」核弹发射井 (@dp-meridian) 装填 >= 95%（零 DP 安全）
-# =========================================================================
-L_chk_meridian:
 jump L_chk_core_near strictEqual @dp-meridian null
 jump L_chk_core_near greaterThan cdMeridian @time
 fetch buildCount mCnt @clientTeam 0 @dp-meridian
@@ -135,7 +104,7 @@ op add mi mi 1
 jump L_m_loop lessThan mi mCnt
 
 # =========================================================================
-# 3. 敌军逼近我方核心 30 格内（实时遥测线盯住敌军）
+# 2. 敌军逼近我方核心 30 格内（实时遥测线盯住敌军）
 # =========================================================================
 L_chk_core_near:
 fetch coreCount cCnt @clientTeam 0 @conveyor
@@ -166,7 +135,7 @@ op add ci ci 1
 jump L_c_loop lessThan ci cCnt
 
 # =========================================================================
-# 4. 核心资源亏损 (<50% EMA) 与亏空 (<5% EMA)（16 原版 + 3 原子物态素材）
+# 3. 核心资源亏损 (<50% EMA) 与亏空 (<5% EMA)（16 原版 + 3 原子物态素材）
 # =========================================================================
 L_chk_items:
 fetch core mainCore @clientTeam 0 @conveyor
@@ -297,7 +266,7 @@ op add iItem iItem 1
 jump L_it_loop lessThan iItem 19
 
 # =========================================================================
-# 5. 电网电力亏损（入不敷出）与蓄电跌破 50%（扫描电力节点 + 标点）
+# 4. 电网电力亏损（入不敷出）与蓄电跌破 50%（扫描电力节点 + 标点）
 # =========================================================================
 L_chk_power:
 jump L_pow_scan lessThan cdPowDeficit @time
@@ -372,7 +341,7 @@ set tyNode @power-node-large
 jump L_pow_type always 0 0
 
 # =========================================================================
-# 6. 统一派发给副官主 HUD (processor1 + message1)
+# 5. 统一派发给副官主 HUD (processor1 + message1)
 # =========================================================================
 L_emit:
 printflush message1

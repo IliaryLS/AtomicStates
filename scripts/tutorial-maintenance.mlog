@@ -1,0 +1,187 @@
+# 维护协议。生成器把原图的清单写到下方。cell1[7] 保存已处理的请求号。
+# 模式 0 保护结构，1 实验机，2 可拆管带，3 开关，4 配置，5 留言，6 施工缺口，7 样品箱。
+setrate 150
+start:
+jump online equal @client 0
+# setblock 经网络同步，原版配置和留言的本地绘制需要另一次通知。
+# 每轮只同步一份发生变更的槽位掩码，客户端只补显示，不放置方块或写内存。
+idle:
+wait 0.1
+jump idle equal seenPulse pulse
+set seenPulse pulse
+op mod mask pulse 1099511627776
+jump list always 0 0
+online:
+jump sleep equal cell1 null
+read req cell1 0
+read completed cell1 7
+op notEqual resetting req completed
+set result 2
+set mask 0
+jump list equal resetting 0
+write 1 cell1 1
+list:
+set slot 10
+set bit 1
+# GENERATED_TABLE
+jump idle equal @client 1
+jump finish equal mask 0
+op add sequence sequence 1
+op mod sequence sequence 1024
+op mul pulse sequence 1099511627776
+op add pulse pulse mask
+sync pulse
+finish:
+jump sleep equal resetting 0
+write req cell1 7
+write result cell1 1
+sleep:
+wait 1.1
+jump start always 0 0
+
+# 每个记录独占一个记忆位。防止扫描时擦除施工中或刚拆开的占地。
+inspect:
+op add slot slot 1
+op mod mode spec 10
+jump basic lessThan mode 3
+jump basic greaterThan mode 5
+op shl bit bit 1
+jump flags equal @client 0
+op and changed mask bit
+jump flags notEqual changed 0
+jump back always 0 0
+basic:
+jump back equal @client 1
+jump flags notEqual resetting 0
+jump back equal mode 2
+jump back equal mode 6
+flags:
+op idiv ax spec 10000000
+op idiv ay spec 10000
+op mod ay ay 1000
+op idiv size spec 100
+op mod size size 100
+op idiv dir spec 10
+op mod dir dir 10
+getblock block present ax ay
+jump replay equal @client 1
+jump vacant equal present @air
+write 0 cell1 slot
+jump conflict notEqual present expected
+jump back equal resetting 0
+getblock building target ax ay
+sensor faction target @team
+jump conflict notEqual faction @sharded
+sensor tx target @x
+sensor ty target @y
+op floor tx tx 0
+op floor ty ty 0
+jump conflict notEqual ax tx
+jump conflict notEqual ay ty
+jump back equal mode 0
+jump configure equal mode 3
+jump configure equal mode 4
+jump configure equal mode 5
+jump sample equal mode 7
+jump cargo equal expected @dp-entangle-anchor
+jump cargo equal expected @dp-entangle-vault
+jump clearSlot always 0 0
+
+# B 区只演示铜、铅和本地产出的算子。混有其他货物时保留整仓。
+cargo:
+sensor stock target @totalItems
+sensor copper target @copper
+sensor lead target @lead
+sensor fuel target @dp-entangle-operator
+op add demo copper lead
+op add demo demo fuel
+jump conflict notEqual stock demo
+jump clearSlot always 0 0
+
+# 只清除已声明的实验产物。保护贴核箱、混装物品和其他储物建筑。
+sample:
+sensor stock target @totalItems
+jump back lessThanEq stock 0
+sensor output target param
+jump conflict notEqual stock output
+fetch coreCount cores @sharded 0 0
+nearby:
+jump clearSlot lessThanEq cores 0
+op sub cores cores 1
+fetch core home @sharded cores 0
+sensor hx home @x
+sensor hy home @y
+op sub dx hx ax
+op sub dy hy ay
+op len dist dx dy
+jump conflict lessThan dist 9
+jump nearby always 0 0
+
+clearSlot:
+setblock block @air ax ay @sharded 0
+jump back equal mode 6
+jump space always 0 0
+vacant:
+jump back equal mode 6
+jump space notEqual resetting 0
+read missing cell1 slot
+jump space notEqual missing 0
+write 1 cell1 slot
+jump back always 0 0
+space:
+# 不覆盖异物、其他队伍、施工框，亦不跨过占地边缘的玩家方块。
+op sub off size 1
+op idiv off off 2
+op sub x0 ax off
+op sub y0 ay off
+op add x1 x0 size
+op add y1 y0 size
+set cy y0
+row:
+set cx x0
+column:
+getblock block occupied cx cy
+jump conflict notEqual occupied @air
+op add cx cx 1
+jump column lessThan cx x1
+op add cy cy 1
+jump row lessThan cy y1
+setblock block expected ax ay @sharded dir
+getblock building target ax ay
+sensor actual target @type
+jump conflict notEqual actual expected
+write 0 cell1 slot
+jump configure notEqual resetting 0
+write ax cell1 3
+write ay cell1 4
+write size cell1 6
+read count cell1 2
+op add count count 1
+write count cell1 2
+configure:
+jump back lessThan mode 3
+jump back greaterThan mode 5
+op or mask mask bit
+jump apply always 0 0
+replay:
+jump back notEqual present expected
+getblock building target ax ay
+sensor faction target @team
+jump back notEqual faction @sharded
+apply:
+jump offSwitch equal mode 3
+jump flush equal mode 5
+jump back notEqual mode 4
+control config target param 0 0 0
+jump back always 0 0
+offSwitch:
+control enabled target 0 0 0 0
+jump back always 0 0
+flush:
+print param
+printflush target
+jump back always 0 0
+conflict:
+set result 3
+back:
+set @counter resume
