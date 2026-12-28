@@ -1,0 +1,10 @@
+{
+  "credit": "DP-原子物态",
+  "color": "ff9c47",
+  "damage": 0.35,
+  "effect": "burning",
+  "effectChance": 0.25,
+  "transitionDamage": 0,
+  "alwaysUnlocked": true,
+  "hideDetails": false
+}
