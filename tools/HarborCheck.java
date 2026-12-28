@@ -150,6 +150,7 @@ public final class HarborCheck implements ApplicationListener {
         scenery();
         Player pilot = pilot("A");
         tick(30);
+        localRangeRecovery(pilot);
         gallery(pilot);
         checkHubCore();
         var second = pilot("B");
@@ -1541,6 +1542,78 @@ public final class HarborCheck implements ApplicationListener {
     private static void seText(int id, String text) {
         var m = (TextMarker)state.markers.get(id);
         check(m != null && m.text.contains(text), "SE " + id + " expected " + text + " found " + (m == null ? "-" : m.text));
+    }
+
+    // Join an already running lobby. A late client can lose any subset of its local UI
+    // after the server has finished the initial marker passes. No input should be needed.
+    private static void localRangeRecovery(Player p) {
+        var frames = logicAt(5, 2);
+        var range = logicAt(7, 2);
+        var status = logicAt(12, 3);
+        var erase = logicAt(10, 2);
+        var client = logicVars.get("@client", true);
+        var local = logicVars.get("@clientUnit", true);
+        boolean obj = client.isobj;
+        double flag = client.numval;
+        Object original = local.objval;
+        var slot = erase.executor.optionalVar("eu0");
+        Object priorSlot = slot.obj();
+        var screens = List.of(frames, range, status, erase);
+        try {
+            client.isobj = false;
+            client.numval = 1;
+            local.objval = p.unit();
+            slot.setobj(p.unit());
+            point(p, 326, 142, true);
+            for (int i = 0; i < 4; i++) for (var screen : screens) screen.updateTile();
+            seText(7006, "1×1");
+            var labels = new HashMap<Integer, String>();
+            int count = state.markers.size();
+            for (int i = 5000; i <= 5147; i++) {
+                if (state.markers.get(i) instanceof TextMarker t) labels.put(i, t.text);
+                if (i != 5002) state.markers.remove(i);
+            }
+            check(labels.size() >= 30, "Incomplete SE panel before test");
+            var kept = state.markers.get(5002);
+            for (int i = 7001; i <= 7006; i++) state.markers.remove(i);
+            point(p, 335, 149, true);
+            for (int i = 1; i <= 94; i++) {
+                for (var screen : screens) screen.updateTile();
+                if (i == 13) seText(7006, "10×8");
+            }
+            for (int id : new int[]{5000, 5050, 5100, 5120, 5055, 5056, 5057, 5147, 7001, 7002, 7003, 7004, 7005}) {
+                var marker = state.markers.get(id);
+                check(marker != null && marker.world >= 0 && state.markers.worldMarkers.get(marker.world) == marker,
+                    "Missing world layer " + id);
+            }
+            check(kept == state.markers.get(5002), "Replaced a healthy label");
+            for (var label : labels.entrySet()) {
+                var m = (TextMarker)state.markers.get(label.getKey());
+                check(m != null && label.getValue().equals(m.text), "Stale SE label " + label.getKey()
+                    + ": " + (m == null ? "-" : m.text) + " vs " + label.getValue());
+            }
+            check(state.markers.size() == count, "Marker count changed after repair");
+            check(((TextureMarker)state.markers.get(5028)).texture.value == range.executor.optionalVar("selUnit").obj(),
+                "Selection icon after repair");
+            checkMinimap();
+            seText(7006, "10×8");
+            point(p, 385, 167, true);
+            erase.updateTile();
+            seText(7006, "16×16");
+            point(p, 290, 305, false);
+            erase.updateTile();
+            seText(7006, "禁止擦除");
+            slot.setobj(null);
+            erase.updateTile();
+            check(erase.executor.optionalVar("lDrag").numi() == 0, "Drag latch after disarm");
+            System.out.println("PASS local range redraw, exact labels, minimap, in-flight eraser drag and forbidden preview");
+        } finally {
+            client.isobj = obj;
+            client.numval = flag;
+            local.objval = original;
+            slot.setobj(priorSlot);
+            point(p, 224, 218, false);
+        }
     }
 
     private static void checkUnitPicker(Player p) {

@@ -27,59 +27,7 @@ write 0 cell1 0
 write 0 cell1 5
 
 L_mk_init:
-# Preview markers (hidden at -100, -100)
-makemarker quad 7001 0 0 true
-setmarker minimap 7001 1 0 0
-setmarker posi 7001 0 -100 -100
-setmarker posi 7001 1 -100 -100
-setmarker posi 7001 2 -100 -100
-setmarker posi 7001 3 -100 -100
-setmarker color 7001 %80e8ff40 0 0
-setmarker drawLayer 7001 83 0 0
-
-makemarker line 7002 0 0 true
-setmarker minimap 7002 1 0 0
-setmarker posi 7002 0 -100 -100
-setmarker posi 7002 1 -100 -100
-setmarker color 7002 %80e8ffdd 0 0
-setmarker stroke 7002 2.0 0 0
-setmarker outline 7002 0 0 0
-setmarker drawLayer 7002 85.5 0 0
-
-makemarker line 7003 0 0 true
-setmarker minimap 7003 1 0 0
-setmarker posi 7003 0 -100 -100
-setmarker posi 7003 1 -100 -100
-setmarker color 7003 %80e8ffdd 0 0
-setmarker stroke 7003 2.0 0 0
-setmarker outline 7003 0 0 0
-setmarker drawLayer 7003 85.5 0 0
-
-makemarker line 7004 0 0 true
-setmarker minimap 7004 1 0 0
-setmarker posi 7004 0 -100 -100
-setmarker posi 7004 1 -100 -100
-setmarker color 7004 %80e8ffdd 0 0
-setmarker stroke 7004 2.0 0 0
-setmarker outline 7004 0 0 0
-setmarker drawLayer 7004 85.5 0 0
-
-makemarker line 7005 0 0 true
-setmarker minimap 7005 1 0 0
-setmarker posi 7005 0 -100 -100
-setmarker posi 7005 1 -100 -100
-setmarker color 7005 %80e8ffdd 0 0
-setmarker stroke 7005 2.0 0 0
-setmarker outline 7005 0 0 0
-setmarker drawLayer 7005 85.5 0 0
-
-makemarker text 7006 -100 -100 true
-setmarker minimap 7006 1 0 0
-print ""
-setmarker flushText 7006 0 0 0
-setmarker fontSize 7006 0.95 0 0
-setmarker drawLayer 7006 87 0 0
-
+set paintIn 0
 set eu0 null
 set eu1 null
 set eu2 null
@@ -562,6 +510,52 @@ jump L_show_prev strictEqual @clientUnit eu3
 jump L_hide_prev always 0 0
 
 L_show_prev:
+op sub paintIn paintIn 1
+jump L_aim greaterThan paintIn 0
+set paintIn 12
+printflush null
+set prevForbid -1
+# Local geometry only. Position and colors follow the live endpoints below.
+makemarker quad 7001 0 0 false
+setmarker world 7001 1 0 0
+setmarker minimap 7001 1 0 0
+setmarker drawLayer 7001 83 0 0
+
+makemarker line 7002 0 0 false
+setmarker world 7002 1 0 0
+setmarker minimap 7002 1 0 0
+setmarker stroke 7002 2.0 0 0
+setmarker outline 7002 0 0 0
+setmarker drawLayer 7002 85.5 0 0
+
+makemarker line 7003 0 0 false
+setmarker world 7003 1 0 0
+setmarker minimap 7003 1 0 0
+setmarker stroke 7003 2.0 0 0
+setmarker outline 7003 0 0 0
+setmarker drawLayer 7003 85.5 0 0
+
+makemarker line 7004 0 0 false
+setmarker world 7004 1 0 0
+setmarker minimap 7004 1 0 0
+setmarker stroke 7004 2.0 0 0
+setmarker outline 7004 0 0 0
+setmarker drawLayer 7004 85.5 0 0
+
+makemarker line 7005 0 0 false
+setmarker world 7005 1 0 0
+setmarker minimap 7005 1 0 0
+setmarker stroke 7005 2.0 0 0
+setmarker outline 7005 0 0 0
+setmarker drawLayer 7005 85.5 0 0
+
+makemarker text 7006 -100 -100 false
+setmarker world 7006 1 0 0
+setmarker minimap 7006 1 0 0
+setmarker fontSize 7006 0.95 0 0
+setmarker drawLayer 7006 87 0 0
+
+L_aim:
 sensor lsh @clientUnit @shooting
 sensor lrX @clientUnit @shootX
 sensor lrY @clientUnit @shootY
@@ -668,6 +662,7 @@ setmarker flushText 7006 0 0 0
 jump L_sleep always 0 0
 
 L_hide_prev:
+set paintIn 0
 set lDrag 0
 set prevForbid -1
 setmarker posi 7001 0 -100 -100
