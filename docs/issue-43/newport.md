@@ -105,6 +105,8 @@ AI 每 6 帧检查一次 32 格内的敌方鱼雷，按相对速度判断是否�
 
 [NewportCheck.java](../../tools/NewportCheck.java) 在 v160.9 无头环境中加载实际地图，检查内嵌资源、开局部署、四座 RTG 补钍、船坞造舰下水、港内维修、十波编队和第 9 波友军增援。终波存档分两次回读，分别验证敌方舰载机仍在空中时的五星胜利，以及基地失守时的失败事件。测试逐波触发并清理敌舰，未覆盖整局实战和多人联机。
 
+复查服务器上的旧布局时，可运行 `NewportCheck <远海行动地图> --direct` 或 `NewportWowsCheck <WOWS 行动地图> --direct`。这条路径跳过船厂、港内维修和航速检查，从开局逐波推进到第十波，胜利前不读档。测试会移除一座雷达，保留敌方舰载机和最后一艘驱逐舰。击沉驱逐舰后，必须显示四星且只触发一次黄队胜利事件。随后回读终波存档，检查基地和最后一批敌舰同时被毁时是否判负。WOWS 测试模拟服务器交付舰队，联机选舰仍需另外验证。
+
 构建服务器图时，在独立目录运行 `python tools/tide_duel.py dist/newport-net --strait`。以 JDK 17 和桌面版 JAR 编译 `PlantagoRender.java`、`NewportTerrain.java` 与 `NewportOperation.java`。从空工作目录运行 `NewportOperation <仓库根目录> <输出地图> <截图目录> <dist/newport-net/assets 的绝对路径> --wows`。构图器检查二十个同步炮口、雷达供电和泊位。省略 `--wows` 时使用普通远海资源构建原版。
 
 无头测试需加入服务端后端和 Kotlin 标准库。先编译 `NewportCheck.java` 与 `NewportWowsCheck.java`，再用 Kotlin 2.3.20 编译六份 `430185.*.kt` 配套文件及 `NewportEscortCheck.kt`、`NewportManeuverCheck.kt`、`NewportWatchCheck.kt`、`NewportMissionCheck.kt`、`NewportMarkerCheck.kt`。随后用同一类路径编译 `NewportArtilleryCheck.java`。每项以独立 JVM 运行，参数均为 WOWS 行动地图的绝对路径。

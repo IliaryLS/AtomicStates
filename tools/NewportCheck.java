@@ -32,18 +32,21 @@ import static mindustry.Vars.*;
  * - Starter 10-ship task force, 3 radar stations, 2 supply depots, coastal forts and powered shipyard
  * - Harbor Repair Zone healing + extinguishing dp-naval-fire and dp-flooding
  * - All 10 staged directional waves (North/West/South), Wave 9 Romeo reinforcement, Wave 10 Boss Gunkan
- * - Five-star victory despite surviving aircraft, native victory and defeat events
+ * - Five-star victory after reload, native victory and defeat events
+ * - With --direct: an uninterrupted four-star victory with enemy aircraft still alive
  */
 public class NewportCheck implements ApplicationListener {
     static final Team blue = Team.sharded, red = Team.crux;
     static Fi source;
+    private boolean direct;
 
     public static void main(String[] args) {
         launch(args, new NewportCheck());
     }
 
     static void launch(String[] args, NewportCheck test) {
-        check(args.length == 1, test.getClass().getSimpleName() + " MAP.msav");
+        test.direct = args.length == 2 && "--direct".equals(args[1]);
+        check(args.length == 1 || test.direct, test.getClass().getSimpleName() + " MAP.msav [--direct]");
         source = new Fi(args[0]);
         check(source.exists() && source.extension().equals("msav"), "missing map " + source);
         headless = true;
@@ -91,7 +94,7 @@ public class NewportCheck implements ApplicationListener {
     // Tests in this hook use a disposable branch of the initial save.
     void checkBase() {
         var yard = (UnitFactory.UnitFactoryBuild)world.build(375, 82);
-        check(yard.block == Blocks.navalFactory && yard.currentPlan == 0, "Missing configured naval factory");
+        check(yard != null && yard.block == Blocks.navalFactory && yard.currentPlan == 0, "Missing configured naval factory");
         var plan = ((UnitFactory)yard.block).plans.get(yard.currentPlan);
         check(plan.unit == UnitTypes.risso, "Unexpected shipyard plan: " + plan.unit);
         for (int x = 396; x <= 402; x += 2) {
@@ -156,6 +159,43 @@ public class NewportCheck implements ApplicationListener {
         check(Math.abs(state.wavetime - (remaining - 20)) < 1, "Wrong remaining time after reload");
         checkClock(1);
         System.out.println("PASS First-wave clock, zero padding, pause, timer stop/resume and save/load");
+    }
+
+    private void checkFacilities(Fi dir) throws ReflectiveOperationException {
+        // Verify save/load does NOT duplicate injected ships
+        var initSave = dir.child("init-save.msav");
+        SaveIO.write(initSave);
+        checkBase();
+        SaveIO.load(initSave);
+        state.set(GameState.State.playing);
+        tick(20);
+        check(Groups.unit.count(u -> isCombat(u, blue)) == 10,
+            "Save/load duplicated starter fleet: " + Groups.unit.count(u -> isCombat(u, blue)));
+        System.out.println("PASS WP injected 3 powered dp-station-radar and 6 armed dp-wasteland; 10 ships after reload");
+        checkCountdown(dir.child("countdown.msav"));
+
+        var m611 = state.markers.get(611);
+        check(m611 != null && state.markers.get(614) != null, "missing world markers");
+        var layerField = mindustry.game.MapObjectives.ObjectiveMarker.class.getDeclaredField("drawLayer");
+        layerField.setAccessible(true);
+        check(m611 instanceof mindustry.game.MapObjectives.TextMarker && layerField.getFloat(m611) == 156f,
+            "expected crisp text drawLayer=156, got " + layerField.getFloat(m611));
+
+        // Test Harbor Repair Zone: damage + ignite + flood Apex inside repair circle (344, 92)
+        var apex = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-apex"));
+        var fire = content.statusEffect("dp-naval-fire");
+        var flood = content.statusEffect("dp-flooding");
+        apex.set(344 * tilesize, 92 * tilesize);
+        apex.health = apex.maxHealth * 0.5f;
+        apex.apply(fire, 600);
+        apex.apply(flood, 600);
+        float beforeHp = apex.health;
+        tick(90);
+        check(!apex.hasEffect(fire) && !apex.hasEffect(flood), "repair zone failed to extinguish fire/flooding");
+        // The WOWS harbor needs more than five capped pulses to recover 500 HP.
+        if ("newport-v1".equals(state.rules.tags.get("tide-mode"))) tick(120);
+        check(apex.health > beforeHp + 500, "repair zone failed to heal Apex: " + beforeHp + " -> " + apex.health);
+        System.out.printf("PASS Harbor Repair Zone extinguished fire/flooding and healed %.0f -> %.0f HP%n", beforeHp, apex.health);
     }
 
     @Override public void init() {
@@ -247,40 +287,8 @@ public class NewportCheck implements ApplicationListener {
             check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-momentum")) == 3, "expected 3 CA");
             check(Groups.unit.count(u -> u.team == blue && u.type.name.equals("dp-flux")) == 4, "expected 4 DD");
             check(memVal(12) == 1, "dpPlaced memory guard not set");
-            // Verify save/load does NOT duplicate injected ships
-            var initSave = dir.child("init-save.msav");
-            SaveIO.write(initSave);
-            checkBase();
-            SaveIO.load(initSave);
-            state.set(GameState.State.playing);
-            tick(20);
-            check(Groups.unit.count(u -> isCombat(u, blue)) == 10,
-                "Save/load duplicated starter fleet: " + Groups.unit.count(u -> isCombat(u, blue)));
-            System.out.println("PASS WP injected 3 powered dp-station-radar and 6 armed dp-wasteland; 10 ships after reload");
-            checkCountdown(dir.child("countdown.msav"));
-
-            var m611 = state.markers.get(611);
-            check(m611 != null && state.markers.get(614) != null, "missing world markers");
-            var layerField = mindustry.game.MapObjectives.ObjectiveMarker.class.getDeclaredField("drawLayer");
-            layerField.setAccessible(true);
-            check(m611 instanceof mindustry.game.MapObjectives.TextMarker && layerField.getFloat(m611) == 156f,
-                "expected crisp text drawLayer=156, got " + layerField.getFloat(m611));
-
-            // Test Harbor Repair Zone: damage + ignite + flood Apex inside repair circle (344, 92)
-            var apex = Groups.unit.find(u -> u.team == blue && u.type.name.equals("dp-apex"));
-            var fire = content.statusEffect("dp-naval-fire");
-            var flood = content.statusEffect("dp-flooding");
-            apex.set(344 * tilesize, 92 * tilesize);
-            apex.health = apex.maxHealth * 0.5f;
-            apex.apply(fire, 600);
-            apex.apply(flood, 600);
-            float beforeHp = apex.health;
-            tick(90);
-            check(!apex.hasEffect(fire) && !apex.hasEffect(flood), "repair zone failed to extinguish fire/flooding");
-            // The WOWS harbor needs more than five capped pulses to recover 500 HP.
-            if ("newport-v1".equals(state.rules.tags.get("tide-mode"))) tick(120);
-            check(apex.health > beforeHp + 500, "repair zone failed to heal Apex: " + beforeHp + " -> " + apex.health);
-            System.out.printf("PASS Harbor Repair Zone extinguished fire/flooding and healed %.0f -> %.0f HP%n", beforeHp, apex.health);
+            // The direct path also works on older layouts without the current shipyard.
+            if (!direct) checkFacilities(dir);
 
             // Step through all 10 staged waves (no submarines, uniform enemy formation speed)
             int[] expectedCounts = {4, 4, 4, 6, 5, 6, 6, 9, 8, 10};
@@ -300,7 +308,11 @@ public class NewportCheck implements ApplicationListener {
                     "Wave " + stage + " unexpectedly spawned enemy submarine");
 
                 // Verify enemy navigation / combat engagement & uniform formation speed cap (<= 3.6 tiles/s)
-                if (stage == 1 || stage == 5) {
+                if (!direct && (stage == 1 || stage == 5)) {
+                    // Ship fire can destroy a radar in these 180 ticks. Keep the combat trial
+                    // separate from the intact-outpost scenario used for the five-star check.
+                    var encounter = dir.child("encounter-" + stage + ".msav");
+                    SaveIO.write(encounter);
                     var lead = Groups.unit.find(u -> isCombat(u, red));
                     float x0 = lead.x, y0 = lead.y;
                     boolean engaged = false;
@@ -319,6 +331,10 @@ public class NewportCheck implements ApplicationListener {
                         "Wave " + stage + " enemy stuck and idle at spawn: " + lead.type.name + " dist=" + (lead.dst(x0, y0) / tilesize));
                     check(maxTilesPerSec <= 3.9f, "Wave " + stage + " enemy exceeded formation speed cap: " + maxTilesPerSec);
                     if (stage == 1) System.out.printf("PASS Enemy formation speed unified (max %.2f tiles/s)%n", maxTilesPerSec);
+                    SaveIO.load(encounter);
+                    state.set(GameState.State.playing);
+                    tick(1);
+                    check(memVal(0) == stage && memVal(7) == 0, "Unexpected wave or radar loss after encounter reload");
                 }
 
                 // Wave 9: verify enemy carrier + allied reinforcement cruiser Romeo
@@ -339,17 +355,23 @@ public class NewportCheck implements ApplicationListener {
                         && gunkan.hasEffect(mindustry.content.StatusEffects.boss),
                         "Wave 10 missing boss Gunkan");
                     check(memVal(6) == 0, "Premature victory before Wave 10 enemies cleared");
-                    // Test save/load persistence mid-boss-wave
                     var save = dir.child("mid-boss.msav");
                     SaveIO.write(save);
-                    SaveIO.load(save);
-                    state.set(GameState.State.playing);
-                    tick(20);
-                    check(memVal(0) == 10 && memVal(2) == 1, "Save/load lost Wave 10 state");
+                    if (direct) {
+                        // Losing a secondary objective must not block a fresh game's native victory.
+                        world.tile(276, 294).setAir();
+                        tick(20);
+                        check(memVal(7) == 1, "Expected exactly the north radar to fall");
+                    } else {
+                        SaveIO.load(save);
+                        state.set(GameState.State.playing);
+                        tick(20);
+                        check(memVal(0) == 10 && memVal(2) == 1, "Save/load lost Wave 10 state");
+                    }
                     // Noncombatants must not count toward victory or mask the last destroyer.
                     var bystanders = spawnBystanders();
                     var lastShip = Groups.unit.find(u -> u.team == red && u.type.name.equals("dp-flux"));
-                    check(lastShip != null, "Missing wave 10 destroyer after reload");
+                    check(lastShip != null, "Missing wave 10 destroyer");
                     for (var u : Groups.unit.copy()) {
                         if (isCombat(u, red) && u != lastShip) u.kill();
                     }
@@ -360,12 +382,13 @@ public class NewportCheck implements ApplicationListener {
                     lastShip.kill();
                     tick(45);
                     for (var unit : bystanders) check(unit.isValid(), "Bystander did not survive to verdict: " + unit);
-                    check(memVal(6) == 1 && !state.rules.waves && state.rules.mission.contains("5 / 5"),
-                        "Missing five-star result after clearing Wave 10: " + state.rules.mission);
+                    String score = direct ? "4 / 5" : "5 / 5";
+                    check(memVal(6) == 1 && !state.rules.waves && state.rules.mission.contains(score),
+                        "Missing " + score + " result after clearing Wave 10: " + state.rules.mission);
                     check(!state.rules.mission.contains("下一波"), "Victory still shows a countdown");
                     check(state.gameOver && winners.equals(List.of(blue)), "Expected a single sharded victory, got " + winners);
-                    System.out.printf("PASS Wave 10 reload, boss kill, %d surviving noncombatants, five stars and native sharded win%n",
-                        bystanders.size());
+                    System.out.printf("PASS Wave 10 %s, boss kill, %d surviving noncombatants, %s and native sharded win%n",
+                        direct ? "direct" : "reload", bystanders.size(), score);
 
                     // A simultaneous last kill and core loss must still lose the operation.
                     SaveIO.load(save);

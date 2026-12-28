@@ -176,12 +176,12 @@ public class NewportWowsCheck extends NewportCheck {
         var romeo = Groups.unit.find(u -> u.team == blue && u.flag == 701);
         check(romeo != null && romeo.controller() instanceof LogicAI ai && ai.control == LUnitControl.approach
             && ai.moveX == 314 * tilesize && ai.moveY == 176 * tilesize && memVal(5) == 0,
-            "Romeo lost its world processor order after reload");
-        System.out.println("PASS Romeo still follows the world processor approach order after reload");
+            "Romeo lost its world processor order during wave 10");
+        System.out.println("PASS Romeo still follows the world processor approach order during wave 10");
         check("launched".equals(state.rules.tags.get("newport-fleet"))
             && Groups.unit.count(u -> isCombat(u, blue) && u.flag == fleetFlag) == 9
             && Groups.unit.count(u -> isCombat(u, blue) && u.flag == fleetFlag + 1) == 1,
-            "wave 10 reload lost the deployed fleet marker or ship flags");
+            "wave 10 lost the deployed fleet marker or ship flags");
         var survivors = new ArrayList<>(super.spawnBystanders());
         survivors.addAll(spotters());
         return survivors;
