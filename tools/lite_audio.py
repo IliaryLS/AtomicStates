@@ -1,4 +1,4 @@
-"""Approved Lite loops. Only the offline export step needs FFmpeg."""
+"""Approved loops shared by AudioLite and Lite. Only the offline export step needs FFmpeg."""
 from hashlib import sha256
 import json
 from pathlib import Path

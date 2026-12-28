@@ -1,5 +1,6 @@
 """Lossless PNG and v13 map compression. Use pack_variants.py for release batches."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 import hashlib
 import io
@@ -13,8 +14,10 @@ from PIL import Image, ImageChops
 
 if __package__:
     from .atomic_dp import assemble
+    from . import map_compression
 else:
     from atomic_dp import assemble
+    import map_compression
 
 
 def chunk(tag, data):
@@ -160,7 +163,7 @@ def compact_zip(path, sprites, cache, strong, audio=None):
                 continue
             name = member.filename
             data = src.read(member)
-            if name.startswith("sprites/"):
+            if sprites is not None and name.startswith("sprites/"):
                 if data not in cache:
                     cache[data] = compact_png(data, strong)
                 result = cache[data]
@@ -181,7 +184,7 @@ def compact_zip(path, sprites, cache, strong, audio=None):
     return output.getvalue(), changed
 
 
-def compact_map(data, sprites, strong, audio=None):
+def compact_map(data, sprites, strong, audio=None, *, layout=True):
     raw, start, end = assemble._read_map(data)
     entries = assemble._entries(raw[start + 4:end])
     matched = changed = 0
@@ -189,7 +192,7 @@ def compact_map(data, sprites, strong, audio=None):
         kind, name = key
         if audio and kind == 4:
             entries[key] = ctype, audio.get((name, blob), blob)
-        if kind != 3:
+        if kind != 3 or sprites is None:
             continue
         choices = sprites.get(sprite_path(name))
         if not choices:
@@ -206,10 +209,22 @@ def compact_map(data, sprites, strong, audio=None):
             if len(result) <= len(blob):
                 changed += result != blob
                 entries[key] = ctype, result
-    if not matched:
+    if sprites is not None and not matched:
         raise ValueError("no sprites match the supplied DP ZIPs")
     region = assemble._encode(entries)
-    rebuilt = raw[:start] + struct.pack(">I", len(region)) + region + raw[end:]
+    tail = raw[end:]
+    if layout:
+        grouped = map_compression.group_images(entries)
+        if list(entries) != list(grouped):
+            candidate = assemble._encode(grouped)
+            if len(zlib.compress(candidate, 9)) < len(zlib.compress(region, 9)):
+                if assemble._entries(candidate) != entries:
+                    raise ValueError("image grouping changed embedded assets")
+                region = candidate
+        tail = map_compression.optimize_processors(tail, strong)
+    rebuilt = raw[:start] + struct.pack(">I", len(region)) + region + tail
+    if rebuilt == raw and not layout:
+        return data, 0
     compressed = zlib.compress(rebuilt, 9)
     if strong:
         compressed = min(compressed, strong(rebuilt), key=len)
@@ -219,7 +234,22 @@ def compact_map(data, sprites, strong, audio=None):
     return compressed, changed
 
 
-def build(inputs, directory, strong=None, *, map_dir=None, replacements=None, audio=None):
+def _save(path, dest, result, count):
+    original = path.stat().st_size
+    if len(result) >= original:
+        result, count = path.read_bytes(), 0
+    with dest.open("xb") as output:
+        output.write(result)
+    return path, original, len(result), count
+
+
+def _build_map(path, *, destinations, sprites, strong, audio, layout):
+    result, count = compact_map(path.read_bytes(), sprites, strong, audio, layout=layout)
+    return _save(path, destinations[path], result, count)
+
+
+def build(inputs, directory, strong=None, *, map_dir=None, replacements=None, audio=None,
+          audio_only=False, jobs=1):
     packs = [p for p in inputs if p.suffix.lower() == ".zip"]
     maps = [p for p in inputs if p.suffix.lower() == ".msav"]
     if not packs or len(packs) + len(maps) != len(inputs):
@@ -230,21 +260,33 @@ def build(inputs, directory, strong=None, *, map_dir=None, replacements=None, au
     for dest in destinations.values():
         if dest.exists():
             raise FileExistsError(dest)
-    cache, sprites = dict(replacements or {}), {}
+    # Derived variants inherit the verified Compact layout. AudioLite never
+    # decodes, re-encodes or reorders an image, even a custom map sprite.
+    layout = replacements is None and not audio_only
+    cache = dict(replacements or {})
+    sprites = None if audio_only else {}
     directory.mkdir(parents=True, exist_ok=True)
     if maps and map_dir:
         map_dir.mkdir(parents=True, exist_ok=True)
-    for path in packs + maps:
-        if path in packs:
-            result, count = compact_zip(path, sprites, cache, strong, audio)
-        else:
-            result, count = compact_map(path.read_bytes(), sprites, strong, audio)
-        original = path.stat().st_size
-        if len(result) >= original:
-            result, count = path.read_bytes(), 0
-        with destinations[path].open("xb") as output:
-            output.write(result)
-        yield path, original, len(result), count
+    for path in packs:
+        result, count = compact_zip(path, sprites, cache, strong, audio)
+        yield _save(path, destinations[path], result, count)
+
+    # Map outputs are independent once the shared pack has been encoded.
+    encode = partial(_build_map, destinations=destinations, sprites=sprites,
+                     strong=strong, audio=audio, layout=layout)
+    if jobs > 1 and len(maps) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(maps))) as pool:
+            yield from pool.map(encode, maps)
+    else:
+        yield from map(encode, maps)
+
+
+def release_compressor():
+    from zopfli.zlib import compress
+    # One map mixes PNGs, sound, JSON, terrain and compressed programs. Permit
+    # more DEFLATE blocks than the default 15 without unbounded splitting.
+    return partial(compress, numiterations=5, blocksplittingmax=64)
 
 
 def main():
@@ -257,11 +299,9 @@ def main():
     strong = None
     if args.strong:
         try:
-            from zopfli.zlib import compress
+            strong = release_compressor()
         except ImportError:
             parser.error("--strong requires zopfli")
-
-        strong = partial(compress, numiterations=5)
 
     exceeded = False
     try:

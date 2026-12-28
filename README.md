@@ -82,20 +82,27 @@ Compress-Archive -Path .\assets\* -DestinationPath "$batch/Full/AtomicStatesAsse
 python -m pip install Pillow zopfli
 python tools/pack_variants.py $batch
 python tools/pack_variants.py $batch --check
+python tools/pack_variants.py $batch --server-maps
 ```
 
 | 目录 | 用途 |
 | --- | --- |
 | `Full/` | 原始资源与地图。作为下一次编辑的底本。 |
-| `Compact/` | 逐像素无损。保留透明像素下的 RGB，比较原有滤波方式、8 位索引和 RGBA 编码。用于常规分发及服务器同步。 |
-| `Lite/` | 轻量副本。贴图保留尺寸与透明度，合并部分近色，可见像素每个 RGB 通道最多改变 4 级。保护队色、遮罩和低色数图案。六条循环音效改用 24 kHz 单声道 Vorbis q0。 |
-| `Publish/` | 按体积选出的待发布副本。标准 ZIP 选 Compact。地图逐张选择，Compact 不超过 800,000 字节就用 Compact，超限才用 Lite。 |
+| `Compact/` | 无损版。逐像素保留 RGBA 和原音频。独立下载包和服务器地图都用这一版。 |
+| `AudioLite/` | 保留 Compact 的全部贴图，只精简六条循环音效。 |
+| `Lite/` | 与 AudioLite 共用轻量音效，另合并部分近色。保留贴图尺寸、透明度、队色、遮罩和低色数图案。可见像素每个 RGB 通道最多改变 4 级。 |
+| `Publish/` | 地图站待发布副本。每张图按 Compact → AudioLite → Lite 选第一个不超过 800,000 字节的成品。独立 ZIP 始终取 Compact。 |
 
-工具只在本地写文件。两版都超限的地图不进入 `Publish/Maps/`，命令返回 1 并列出文件和体积，其他合格地图仍可单独验收。批次根目录的 `variants.json` 记录字节数、SHA-256 和每个文件的选择。`--check` 在发布前复查实际文件和选版，另存或手动替换后需要重新生成。日常试包可用 `--fast` 跳过 Zopfli。
+`variants.json` 记录每个文件的字节数、SHA-256 和选版。若某张图三档均超限，打包和 `--check` 返回 1，列出体积并从 `Publish/Maps/` 排除该图。其余合格地图仍可单独验收。发布前用 `--check` 复查选版与哈希。编辑器另存可能重新压缩整张图，修改后应从原件重新生成、验收。日常试包可用 `--fast` 跳过 Zopfli。
 
-贴图按资源路径、尺寸及解码像素匹配。编辑器生成的缓存路径允许同类型同文件名的摘要目录不同。Lite 资源包与内嵌地图共用[六条轻量循环声](audio/issue-181/README.md#lite-循环音效)。只替换与标准包和原版音频逐字节匹配的对应文件，保留其他音效及地图自定义版本。日常打包无需 FFmpeg。
+服务器同步前用 `--server-maps` 获取经过复核的 Compact 路径、字节数和 SHA-256。地图站超限不影响这份清单。工具只写本地文件，实际同步仍按[服务器地图同步约定](AGENTS.md#服务器地图同步)核对目标、备份和校验。机械推进混合图须另做专用检查。
 
-地图内的资源名、JSON、其他补丁、地形、规则和世处都保持原样。旧图先更新内容，机械推进混合图仍按[同步约定](AGENTS.md)处理。请勿用 Lite 作为下次打包底本。单独做无损对照时仍可调用 `tools/compact_pack.py`。
+### 压缩范围
+
+- Compact 对比原 PNG、滤波和调色板编码，连透明像素的 RGB 也保留。按路径、尺寸和完整像素匹配，允许编辑器对同类同名资源使用不同的摘要目录。
+- 地图按 PNG 色彩类型和尺寸归类，将相同的图片数据排到一起，保留同名图片的相对次序和其他条目的位置。将世处中重复的代码与不同的参数、链接分段压缩，逐个核对解压结果和还原后的地图区块。两项优化仅在对应区块变小时采用。资源路径、JSON、其他补丁、地形、规则、世处代码和链接保持原样。
+- AudioLite 和 Lite 分别从同批 Compact 生成，共用[六条 24 kHz 单声道循环音效](audio/issue-181/README.md#lite-循环音效)。只替换文件名和内容都匹配的原音频，保留地图自定义版本。日常打包无需 FFmpeg。
+- 请从 Full 编辑和更新内容。勿将 AudioLite 或 Lite 回灌为下次打包的素材或底图。单独做无损对照可调用 `tools/compact_pack.py`。
 
 ## 开发流程
 

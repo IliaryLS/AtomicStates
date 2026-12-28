@@ -100,9 +100,10 @@ class BatchTest(unittest.TestCase):
             return variants.build_batch(self.batch)
 
     def test_limit_is_per_map_and_inclusive(self):
-        self.assertEqual(variants.select_map(800000, 600000), "Compact")
-        self.assertEqual(variants.select_map(800001, 800000), "Lite")
-        self.assertIsNone(variants.select_map(800001, 800001))
+        self.assertEqual(variants.select_map(800000, 700000, 600000), "Compact")
+        self.assertEqual(variants.select_map(800001, 800000, 600000), "AudioLite")
+        self.assertEqual(variants.select_map(800001, 800001, 800000), "Lite")
+        self.assertIsNone(variants.select_map(800001, 800001, 800001))
 
     def test_batch_preserves_map_overrides_and_drops_double_pack(self):
         with ZipFile(self.full / variants.PROCESSORS, "w") as z:
@@ -114,7 +115,7 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(variants.verify(self.batch), manifest)
         self.assertEqual(self.map.read_bytes(), before)
         self.assertEqual(old.read_bytes(), b"old archive")
-        for mode in ("Compact", "Lite", "Publish"):
+        for mode in ("Compact", "AudioLite", "Lite", "Publish"):
             directory = self.batch / mode
             self.assertFalse((directory / old.name).exists())
             self.assertEqual((directory / variants.PROCESSORS).read_bytes(),
@@ -133,7 +134,7 @@ class BatchTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.build()
 
-    def test_only_approved_loops_change_in_lite(self):
+    def test_audio_lite_keeps_all_images_and_shares_only_approved_loops_with_lite(self):
         sounds = {p.name: p.read_bytes() for p in (lite_audio.ROOT / "assets/sounds").iterdir()
                   if p.is_file()}
         with ZipFile(self.full / variants.STANDARD, "a") as z:
@@ -145,17 +146,27 @@ class BatchTest(unittest.TestCase):
         approved = {"as-annealing.ogg", "as-mantle-drill.ogg", "as-quench.ogg",
                     "as-reactor.ogg", "as-cutstream.ogg", "as-stirling.ogg"}
         self.assertEqual(set(lite_audio.LOOPS), approved)
-        for mode in ("Full", "Compact", "Lite", "Publish"):
+        for mode in ("Full", "Compact", "AudioLite", "Lite", "Publish"):
             directory = self.batch / mode
             pack = assemble._pack(directory / variants.STANDARD)
             raw, start, end = assemble._read_map((directory / "Maps" / self.map.name).read_bytes())
             entries = assemble._entries(raw[start + 4:end])
             self.assertEqual(list(self.entries), list(entries))
+            if mode == "Compact":
+                lossless = (pack, entries)
+                original_layout = (raw[:start], raw[end:])
+            if mode == "AudioLite":
+                self.assertEqual((raw[:start], raw[end:]), original_layout)
+                for base, updated in zip(lossless, (pack, entries), strict=True):
+                    self.assertEqual(list(base), list(updated))
+                    for key in base:
+                        if key[0] != 4:
+                            self.assertEqual(updated[key], base[key])
             for data in (pack, entries):
                 clips = {n: b for (kind, n), (_, b) in data.items() if kind == 4}
                 self.assertEqual(set(clips), set(sounds))
                 changed = {n for n in clips if clips[n] != sounds[n]}
-                self.assertEqual(changed, approved if mode == "Lite" else set())
+                self.assertEqual(changed, approved if mode in ("AudioLite", "Lite") else set())
                 for n in changed:
                     self.assertEqual(clips[n], (lite_audio.LITE / n).read_bytes())
                     self.assertLess(len(clips[n]), len(sounds[n]))
@@ -174,14 +185,15 @@ class BatchTest(unittest.TestCase):
                              (5, first): (None, (sounds / first).read_bytes())})
         self.map.write_bytes(fixture(self.entries))
         self.build()
-        pack = assemble._pack(self.batch / "Lite" / variants.STANDARD)
-        self.assertEqual(pack[4, second][1], other)
-        self.assertEqual(pack[4, first][1], (lite_audio.LITE / first).read_bytes())
-        raw, start, end = assemble._read_map((self.batch / "Lite/Maps" / self.map.name).read_bytes())
-        entries = assemble._entries(raw[start + 4:end])
-        for key, pair in self.entries.items():
-            if key[0] in (4, 5):
-                self.assertEqual(entries[key], pair)
+        for mode in ("AudioLite", "Lite"):
+            pack = assemble._pack(self.batch / mode / variants.STANDARD)
+            self.assertEqual(pack[4, second][1], other)
+            self.assertEqual(pack[4, first][1], (lite_audio.LITE / first).read_bytes())
+            raw, start, end = assemble._read_map((self.batch / mode / "Maps" / self.map.name).read_bytes())
+            entries = assemble._entries(raw[start + 4:end])
+            for key, pair in self.entries.items():
+                if key[0] in (4, 5):
+                    self.assertEqual(entries[key], pair)
 
     def test_loop_savings_can_qualify_a_map_without_changing_the_standard_download(self):
         name = "as-mantle-drill.ogg"
@@ -194,10 +206,15 @@ class BatchTest(unittest.TestCase):
         files = self.build()["files"]
         key = "Maps/" + self.map.name
         self.assertGreater(files[key]["Compact"]["bytes"], variants.LIMIT)
+        self.assertLessEqual(files[key]["AudioLite"]["bytes"], variants.LIMIT)
         self.assertLessEqual(files[key]["Lite"]["bytes"], variants.LIMIT)
-        self.assertEqual(files[key]["publish"], "Lite")
+        self.assertEqual(files[key]["publish"], "AudioLite")
         self.assertEqual((self.batch / "Publish" / key).read_bytes(),
-                         (self.batch / "Lite" / key).read_bytes())
+                         (self.batch / "AudioLite" / key).read_bytes())
+        self.assertEqual(files[key]["server"], "Compact")
+        server = variants.server_maps(self.batch)[key]
+        self.assertEqual(server, {"path": (self.batch / "Compact" / key).resolve().as_posix(),
+                                  **files[key]["Compact"]})
         self.assertEqual(assemble._pack(self.batch / "Publish" / variants.STANDARD)[4, name][1], original)
 
     def test_corrupt_loop_cannot_leave_publishable_files(self):
@@ -224,6 +241,28 @@ class BatchTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "batch changed"):
             variants.verify(self.batch)
 
+    def test_verify_catches_unselected_audio_lite_changes_and_old_manifests(self):
+        manifest = self.build()
+        key = "Maps/" + self.map.name
+        self.assertEqual(manifest["files"][key]["publish"], "Compact")
+        audio = self.batch / "AudioLite" / key
+        original = audio.read_bytes()
+        audio.write_bytes(bytes(len(original)))
+        with self.assertRaisesRegex(ValueError, "batch changed"):
+            variants.server_maps(self.batch)
+        audio.write_bytes(original)
+        del manifest["files"][key]["AudioLite"]
+        (self.batch / variants.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "batch changed"):
+            variants.verify(self.batch)
+
+    def test_preexisting_audio_lite_is_never_overwritten(self):
+        dest = self.batch / "AudioLite"
+        dest.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.build()
+        self.assertEqual(set(self.batch.iterdir()), {dest, self.full})
+
     def test_lite_selected_only_for_map_over_budget(self):
         # Use incompressible data to straddle the actual website limit and
         # a sprite with redundant hidden RGB to make the two outputs differ.
@@ -238,6 +277,7 @@ class BatchTest(unittest.TestCase):
         larger.write_bytes(fixture({**self.entries, **extra}))
         files = self.build()["files"]
         self.assertGreater(files["Maps/larger.msav"]["Compact"]["bytes"], 800000)
+        self.assertEqual(files["Maps/larger.msav"]["Compact"], files["Maps/larger.msav"]["AudioLite"])
         self.assertLessEqual(files["Maps/larger.msav"]["Lite"]["bytes"], 800000)
         for name, mode in ((larger.name, "Lite"), (self.map.name, "Compact")):
             self.assertEqual(files["Maps/" + name]["publish"], mode)
@@ -248,7 +288,7 @@ class BatchTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected file"):
             variants.verify(self.batch)
 
-    def test_both_too_big_only_blocks_that_map(self):
+    def test_all_three_too_big_only_blocks_that_map_on_the_map_site(self):
         other = self.maps / "too-big.msav"
         other.write_bytes(fixture({**self.entries, (4, "extra.mp3"): (None, random.Random(42).randbytes(801000))}))
         manifest = self.build()
@@ -261,6 +301,22 @@ class BatchTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as exc:
                 variants.main()
         self.assertEqual(exc.exception.code, 1)
+        with patch("sys.argv", ["pack_variants", str(self.batch), "--server-maps"]), \
+                redirect_stdout(StringIO()) as out:
+            variants.main()
+        listed = json.loads(out.getvalue())
+        self.assertEqual(set(listed), {"Maps/" + self.map.name, "Maps/" + other.name})
+        for name, row in listed.items():
+            self.assertEqual(Path(row["path"]), (self.batch / "Compact" / name).resolve())
+            self.assertEqual(variants.fingerprint(Path(row["path"])), manifest["files"][name]["Compact"])
+
+    def test_pack_only_still_stages_compact_and_has_no_server_targets(self):
+        self.map.unlink()
+        manifest = self.build()
+        self.assertEqual(set(manifest["files"]), {variants.STANDARD})
+        self.assertEqual(variants.server_maps(self.batch), {})
+        self.assertEqual((self.batch / "Publish" / variants.STANDARD).read_bytes(),
+                         (self.batch / "Compact" / variants.STANDARD).read_bytes())
 
     def test_bad_input_cannot_leave_publishable_files(self):
         self.map.write_bytes(b"broken")

@@ -12,10 +12,11 @@
 
 ## 打包和地图站发布
 
-- 同一批次使用独立的新目录。把验收的标准 `AtomicStatesAssets.zip`、可选的 `AtomicStates-WorldProcessors.zip` 和本批 `Maps/*.msav` 放在 `Full/`，运行 `python tools/pack_variants.py <批次目录>`，同时生成无损 `Compact/`、轻量 `Lite/` 和待发布副本 `Publish/`。不再生成或分发双倍包。保留各地图内的珠芽参数和缓存路径。
-- 始终从同批原件生成，禁用 Lite 回灌源素材或后续打包底图。服务器沿用无损 Compact，按下方约定逐个核对目标、备份与哈希。普通打包不上传地图站或发布 Release。
-- Lite 的标准包和内嵌地图只压缩[指定的六条循环音效](audio/issue-181/README.md#lite-循环音效)，使用从 WAV 母带导出的 24 kHz 单声道 Vorbis q0 副本。保留同名异源的地图音效。Full、Compact 的音频保持原样。
-- 发布前运行 `python tools/pack_variants.py <批次目录> --check`。地图站逐张按成品字节数选择，Compact 不超过 800,000 字节就使用 Compact，超限才用同批合格的 Lite。两版都超限时报告对应地图并停止发布该图。只从 `Publish/Maps/` 取已验收且已核对站点映射的地图，独立资源包默认用 Compact。校验失败或文件另存后重新生成、验收。
+- 每批使用独立的新目录。将验收的标准 `AtomicStatesAssets.zip`、可选的 `AtomicStates-WorldProcessors.zip` 和本批 `Maps/*.msav` 放入 `Full/`。运行 `python tools/pack_variants.py <批次目录>`，生成 `Compact/`、`AudioLite/`、`Lite/`、`Publish/` 和 `variants.json`。不再生成或分发双倍包。保留地图各自的珠芽参数和缓存路径。
+- Compact 无损压缩 PNG，在地图内归拢重复贴图、分段压缩世处。保留完整像素、原音频、同名贴图次序、世处代码和链接。AudioLite 和 Lite 分别从同批 Compact 生成，只对[指定的六条循环声](audio/issue-181/README.md#lite-循环音效)使用轻量副本，保留同名异源的声音。AudioLite 沿用 Compact 原图，Lite 再合并部分近色。禁止将两种有损版回灌源素材或后续底图。
+- 发布前运行 `python tools/pack_variants.py <批次目录> --check`。地图站逐张按 Compact → AudioLite → Lite 选择第一个不超过 800,000 字节的成品。三档都超限时报告并停止发布该图。只从 `Publish/Maps/` 取已验收且已核对站点映射的地图。独立资源包用 Compact。另存或校验失败后重新生成、验收。普通打包不上传地图站或发布 Release。
+- 服务器只用无损 Compact。同步前运行 `python tools/pack_variants.py <批次目录> --server-maps` 复核路径、字节数与哈希，按下方约定匹配和备份目标。即使地图站超限也不切换为有损版，不从 `Publish/` 同步。
+
 
 ## 服务器地图同步
 
