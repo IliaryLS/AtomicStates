@@ -1,4 +1,5 @@
 {
+  "fullOverride": "dp-stirling-generator-full",
   "size": "2",
   "effect": "steam",
   "flashColor2": "89e6e8ff",
@@ -7,28 +8,30 @@
   "explosionRadius": 5.0,
   "drawer": {
     "type": "DrawMulti",
+    "iconOverride": [
+      "-full"
+    ],
     "drawers": [
       {
         "type": "DrawRegion",
-        "region": "dp-stirling-generator-bottom",
         "name": "dp-stirling-generator-bottom"
       },
       {
         "type": "DrawRegion",
-        "region": "dp-stirling-generator-fan1",
-        "name": "dp-stirling-generator-fan1",
+        "name": "dp-stirling-generator-rotator",
+        "spinSprite": true,
         "rotateSpeed": 12.0,
         "drawPlan": false
       },
       {
-        "type": "DrawRegion",
-        "region": "dp-stirling-generator-fan2",
-        "name": "dp-stirling-generator-fan2"
+        "type": "DrawRegion"
       },
       {
-        "type": "DrawLiquidRegion",
-        "alpha": 0.6,
-        "drawLiquid": "cryofluid"
+        "type": "DrawHeatInput",
+        "suffix": "-heat",
+        "heatColor": "ff8264cd",
+        "heatPulse": 0.1,
+        "heatPulseScl": 8.0
       }
     ]
   },
