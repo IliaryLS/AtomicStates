@@ -10,7 +10,7 @@
 
 | 玩家缺什么 | 从哪里来 | 容易误判的地方 |
 | --- | --- | --- |
-| [临界蒸汽](../../assets/content/liquids/steam-water.json) | 热交换器、太阳能集热阵列、热能或涡轮蒸汽机，嬗变副产；后期无穷换热器 | 可独立于万象取得。声子波导器将汽转热，传输机只传已有热量 |
+| [临界蒸汽](../../assets/content/liquids/steam-water.json) | 热交换器、太阳能集热阵列、热能蒸汽机或燃烧锅炉，嬗变副产；后期无穷换热器 | 可独立于万象取得。声子波导器将汽转热，传输机只传已有热量 |
 | [浓缩钍](../../assets/content/items/crystal-thorium.json) | 电磁离心浓缩机；增值仪照大型钍墙或密晶体墙 | 增值仪自身需要 5 个，先用浓缩机起步 |
 | [銰](../../assets/content/items/einsteinium.json) | 原子嬗变室把浓缩钍与铅转成銰和钛 | 与第一颗多诺晶可并行；两者随后都进入熔炉 |
 | [多诺晶](../../assets/content/items/doralia.json) | 辐照巨浪合金墙，或用等级足够的钻头开采预铺多诺矿 | 固体多诺晶与活化多诺晶方块分开。矿层和墙体路线均无需启动全图同化 |
@@ -28,7 +28,7 @@
 | [热交换器](../../assets/content/blocks/heat-exchanger.json) | 2 | 铜 75、钢化玻璃 50、石墨 25 | 水与相邻热源 | 8 热产 0.4 临界蒸汽/t，10 热可产 0.5/t。水管与汽管分开 |
 | [太阳能集热阵列](../../assets/content/blocks/solar-collector.json) | 2 | 铜 145、石墨 20、钢化玻璃 80 | 水，日照属性影响效率 | 太阳能制汽，基准 0.25/t。可作独立开局汽源 |
 | [热能蒸汽机](../../assets/content/blocks/thermal-steamgenerator.json) | 2 | 铜 20、铅 30、石墨 15、钢化玻璃 35 | 水、地形属性 | 地热制汽，优先在有热属性的位置对比产量，勿按标称 0.5/t 估算普通地面 |
-| [涡轮蒸汽机](../../assets/content/blocks/steam-producer.json) | 2 | 铜 60、钢化玻璃 20、硅 35 | 水 0.3/t，加可燃性至少 0.5 的物品，如煤 | 产汽 0.3/t。测试只给水时没有出汽 |
+| [燃烧锅炉](../../assets/content/blocks/combustion-boiler.json) | 2 | 铜 60、钢化玻璃 20、硅 35 | 水 0.3/t，加可燃性至少 0.5 的物品，如煤 | 产汽 0.3/t。测试只给水时没有出汽 |
 | [高压气罐](../../assets/content/blocks/highpress-tank.json) | 2 | 钢化玻璃 10、钍 15 | 管路通入蒸汽 | 容量 3500。用液位观察供需，勿与回水混接 |
 | [分路交叉器](../../assets/content/blocks/copper-junction.json) | 2 | 铜 2、钢化玻璃 1 | 进汽 0.05/t，按白轴接汽、蓝轴接水 | 两个汽口各 0.0245/t，两个水口各 0.0005/t。会冷凝，单条不适合主供汽 |
 | [蒸汽路由器](../../assets/content/blocks/steam-router.json) | 2 | 铜 2、钢化玻璃 4 | 临界蒸汽 0.4/t，排水 | 每面 2 热，回水 0.4/t。只接一面拿不到四面总和 |

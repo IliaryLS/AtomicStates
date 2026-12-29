@@ -1,25 +1,15 @@
 {
-  "fullOverride": "dp-steam-producer-full",
+  "fullOverride": "dp-combustion-boiler-full",
   "size": 2.0,
   "type": "GenericCrafter",
   "drawer": {
     "type": "DrawMulti",
-    "iconOverride": [
-      "-full"
-    ],
+    "iconOverride": ["-full"],
     "drawers": [
-      {
-        "type": "DrawRegion",
-        "name": "dp-steam-producer-bottom"
-      },
-      {
-        "type": "DrawLiquidTile",
-        "drawLiquid": "water",
-        "padding": 4.0
-      },
-      {
-        "type": "DrawRegion"
-      }
+      {"type": "DrawDefault"},
+      {"type": "DrawRegion", "suffix": "-top1"},
+      {"type": "DrawGlowRegion", "suffix": "-top0", "blending": "normal", "color": "ffffffff", "alpha": 1.0, "glowIntensity": 0.0},
+      {"type": "DrawGlowRegion", "suffix": "-heat", "color": "ffffffff", "alpha": 0.48, "glowIntensity": 0.12}
     ]
   },
   "outputLiquid": {

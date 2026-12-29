@@ -16,47 +16,15 @@
   "databaseTag": "crafting",
   "alwaysUnlocked": true,
   "buildVisibility": "shown",
+  "fullOverride": "dp-heat-exchanger-full",
   "drawer": {
     "type": "DrawMulti",
+    "iconOverride": ["-full"],
     "drawers": [
-      {
-        "type": "DrawRegion",
-        "name": "dp-heat-exchanger-bottom"
-      },
-      {
-        "type": "DrawLiquidTile",
-        "drawLiquid": "water",
-        "padBottom": 0.0
-      },
-      {
-        "type": "DrawBubbles",
-        "color": "dfdfdfff",
-        "amount": 12.0,
-        "radius": 1.4,
-        "sides": 8.0,
-        "recurrence": 5.0,
-        "spread": 7.0,
-        "fill": true
-      },
-      {
-        "type": "DrawLiquidTile",
-        "drawLiquid": "dp-steam-water",
-        "alpha": 0.55
-      },
-      {
-        "type": "DrawRegion",
-        "name": "dp-heat-exchanger-fans",
-        "drawPlan": false,
-        "buildingRotate": true,
-        "rotateSpeed": 6.0
-      },
-      {
-        "type": "DrawRegion",
-        "suffix": "-top"
-      },
-      {
-        "type": "DrawHeatInput"
-      }
+      {"type": "DrawRegion", "suffix": "-bottom"},
+      {"type": "DrawLiquidTile", "drawLiquid": "water", "padding": 4.0},
+      {"type": "DrawDefault"},
+      {"type": "DrawHeatInput"}
     ]
   },
   "canOverdrive": false,
