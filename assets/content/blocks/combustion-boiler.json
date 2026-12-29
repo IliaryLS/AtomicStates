@@ -1,7 +1,7 @@
 {
   "fullOverride": "dp-combustion-boiler-full",
   "size": 2.0,
-  "type": "GenericCrafter",
+  "type": "HeatProducer",
   "drawer": {
     "type": "DrawMulti",
     "iconOverride": ["-full"],
@@ -12,18 +12,15 @@
       {"type": "DrawGlowRegion", "suffix": "-heat", "color": "ffffffff", "alpha": 0.48, "glowIntensity": 0.12}
     ]
   },
-  "outputLiquid": {
-    "liquid": "dp-steam-water",
-    "amount": 0.3
-  },
+  "craftTime": 80,
+  "heatOutput": 6,
+  "rotate": true,
+  "rotateDraw": false,
   "consumes": {
-    "itemFlammable": {
-      "minFlammability": 0.5,
-      "booster": true
-    },
-    "liquid": {
-      "amount": 0.3,
-      "liquid": "water"
+    "items": {
+      "items": [
+        {"item": "coal", "amount": 1}
+      ]
     }
   },
   "requirements": [
