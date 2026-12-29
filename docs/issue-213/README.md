@@ -173,16 +173,18 @@ java "-Dfile.encoding=UTF-8" -cp "server-release.jar;dist/peregrine-check" Pereg
 
 分形现已正式接入 `assets/content/units/peregrine-missile-fractal.json`（搭配服务端权威母晶载体 `peregrine-missile-fractal-core.json`）与 `peregrine.json` 的 `dp-doralia` 槽位，双语文案采用 [#219](https://github.com/IliaryLS/AtomicStates/issues/219) 候选稿，反导世处同步升级至 v2.8（每队 7 位掩码，505 条指令）以识别 `@dp-peregrine-missile-fractal`。
 
-### 联机二次助推修复、休止符折返引信与装填渐变
+### 联机二次助推修复、休止符折返引信、装填渐变与导弹视效升级
 
 - **分形联机二次助推误播特效修复**　 v160.8 客户端对非玩家单位执行 `Weapon.update` 时 `isRemote()` 为 `false`，仍按插值位移 `deltaLen()/Time.delta` 判断 `maxShootVelocity`；默认 200 ms 快照抵达当帧插值位移趋零，导致客户端在二次助推预热完成瞬间本地误触发原母晶武器。现将分形主引信拆为无声、无特效的服务端权威 `spawnUnit` 载体 `dp-peregrine-missile-fractal-core`（仅 `!net.client()` 生成并通过 `Call.unitSpawn` + 20 刻快照兜底同步，拦截击毁时 `shootOnDeath=false` 不会释出母晶），同时将分形引信收紧为 `maxShootVelocity=0.2`、`shootWarmupSpeed=0.0155`（64.5 刻上膛），消除联机客户端误爆与高帧卡顿误触。
 - **休止符定点折返引信**　 将休止符调至 `rotateSpeed=720`、`accel=0.14`、`drag=0.04`、`missileAccelTime=325`、`recoil=-1.52`，保留 `lifetime=470` 与第 42 刻冷发射最低速/点火时序，并加入与光解同构的静音 `EmptyBulletType` 折返引信（`shootWarmupSpeed=0.0056`、`maxShootVelocity=0.35`，`killShooter=true`，配合 `weapons[0].shootOnDeath=true` 联机同步）。15–225 格抵达准星即折返瞬爆（误差 0.18–2.19 格，飞行 183–448 刻），不再在准星附近绕飞等待寿命耗尽，同时保持越墙与反导拦截时序。
 - **巡弋在架弹药装填渐变**　 `peregrine.json` 的四类 `ammoParts` 由 `recoil` 显隐改为与原版创伤一致的 `reload` 渐变（`curve: pow2In`、`color: ffffffff -> ffffff00`、`mixColor: ffffff00 -> ffd37fff`），光解空腔内六边形同步乘以 `1 - reload²`，发射后立即隐藏并在装填期间平滑渐显。
+- **四类导弹多重渐变尾焰与尾烟**　 在保持三枚冷弹离架滑行期零焰零烟与偏转热点火的前提下，为四种弹体叠加多层 `EffectSpawnerPart` 渐变拖尾与双层圆形尾烟：休止符采用深品红→浓缩钍粉→浅绯红→白芯配玫瑰灰烟，光解采用切伦科夫深蓝→銰青蓝→浅棱镜白配冷雾灰蓝烟，分形采用多诺翠绿→琥珀金→青柠金→白芯配暖灰橄榄烟，偏转以钛蓝原生矢量拖尾叠加橙金→耀金→白芯与细密高空凝结尾烟。
+- **光解、休止符与分形引爆特效升级**　 在不改动任何伤害、半径、延迟与状态参数的前提下：光解改为「六边形空间约束坍缩 → 玻璃态空间碎裂」（120 刻延时内由 144 半径双层反向旋转六边形与 6 枚顶点锚定内敛角标收拢至暗核奇点并向内抽吸能量丝，引爆时释放 144 半径双六边形碎裂波、冰青碎片与收口暗裂，换用 `explosionObviate` 音效）；休止符主爆与 10 枚破片全面切换为浓缩钍粉红/绯红主题色核爆与滞留玫瑰灰尘云；分形服务端母晶展开与首次三叉裂变补强为柔光晶闪、金/青柠/青蓝多层六边与三角谐波冲击波及放射晶裂（`explosionArtilleryShock` + `despawnShake: 5`），并为一代/二代分枝节点加入轻量闪裂提示。
 
 ### 当前版本的检查
 
-- **源文件和编辑器**　 145 个 JSON 均可解析且无重复键，行尾（JSON LF / bundle CRLF）核对通过。`java tools/PeregrineSprites.java --check` 通过。PatchEditor 1.19 导入、应用 18 项核心资源（含 `peregrine`、`peregrine-missile-requiem`、`peregrine-missile-fractal` 与 `peregrine-missile-fractal-core`）、导出、清空再导入通过，864 个非缓存源文件逐字节一致，缺失资产为 0。
-- **音频**　 开启音频后端、静音应用总线。用 [SoundEditorCheck](../../tools/SoundEditorCheck.java) 在导入和再导入中检查 15 个音效的绑定、解码与播放，确认休止符、光解和分形共用 `dp-as-peregrine-eject` 并延迟启用 `loopMissileTrail`。
+- **源文件和编辑器**　 139 个内容 JSON 均可解析且无重复键，修改项行尾（JSON LF / bundle CRLF）核对通过。`java tools/PeregrineSprites.java --check` 通过。PatchEditor 1.19 导入、应用 18 项核心资源（含 `peregrine`、`peregrine-missile-requiem`、`peregrine-missile-photolysis`、`peregrine-missile-counterpoint`、`peregrine-missile-fractal` 与 `peregrine-missile-fractal-core`）、导出、清空再导入通过，864 个非缓存源文件逐字节一致，缺失资产为 0。
+- **视觉与音频**　 在 v160.8 桌面端 OpenGL 实机渲染核对了四种导弹巡航多重尾焰与尾烟、光解 120 刻坍缩与碎裂全流程、休止符浓缩钍主题核爆以及分形母晶展开与 1→3→9→27 裂变关键帧。开启音频后端、静音应用总线，用 [SoundEditorCheck](../../tools/SoundEditorCheck.java) 在导入和再导入中检查 15 个音效的绑定、解码与播放，确认休止符、光解和分形共用 `dp-as-peregrine-eject` 并延迟启用 `loopMissileTrail`。
 - **飞行、分形、休止符与拦截**　 [无头回归](../../tools/PeregrineBalanceCheck.java) 全部通过：4×4×2 组换弹/连射均无装填串用；休止符、光解、分形冷发射与读档无二次弹射；四弹 `reload` 渐变与光解六边形曲线校验通过；休止符 15–225 格越墙定点引爆误差 0.18–2.19 格且反导拦截全通过；分形 15–225 格越墙落点误差 0.67–0.92 格并展开 27 枚晶振、第 3/19/38/65 刻剪枝剩余 0/18/24/26 爆、反导拦截后母晶与解离均为 0、5 组极端步长跳变无二次助推误触。另在模拟 `net.client()=true` 客户端同步测试中，200 ms 快照暂停下分形与休止符飞行期均产生 0 弹丸 / 0 误爆，分形收到服务端 `UnitSpawnCallPacket` 后在落点精准展开 1 枚母晶与 27 爆（坐标误差 0.0000 格），后续快照不重复触发。反导 v2.8 在含独立巡弋 7 类导弹的临时图（505 指令，4 刻内首次下令）与原《辐射病》内存副本均全部通过。
 - **待验项**　 真实联机服务器实机画面验收、旧存档实际迁移与移动端性能仍待验收。
 

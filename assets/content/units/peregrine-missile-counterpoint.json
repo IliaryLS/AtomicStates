@@ -53,9 +53,130 @@
   "engineSize": 1.65,
   "engineLayer": 110,
   "engineColor": "ffd37fff",
-  "trailLength": 7,
-  "trailColor": "ffd37fff",
+  "trailLength": 11,
+  "trailColor": "7c9ee8aa",
   "outlineColor": "2d2f39ff",
+  "parts": [
+    {
+      "type": "EffectSpawnerPart",
+      "y": -7.5,
+      "effectRot": 180,
+      "effectChance": 1,
+      "useProgress": false,
+      "effect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "particles": 2,
+            "cone": 16,
+            "baseLength": 1,
+            "length": 11,
+            "randLength": true,
+            "sizeFrom": 1.35,
+            "sizeTo": 3.8,
+            "interp": "pow2Out",
+            "sizeInterp": "pow2Out",
+            "colorFrom": "c6d6ee68",
+            "colorTo": "64769000",
+            "colorInterp": "pow2In",
+            "lifetime": 26,
+            "layer": 87.3,
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "particles": 1,
+            "cone": 10,
+            "offsetX": 4.5,
+            "baseLength": 1,
+            "length": 7,
+            "randLength": true,
+            "sizeFrom": 1.2,
+            "sizeTo": 3.2,
+            "interp": "pow2Out",
+            "sizeInterp": "pow2Out",
+            "colorFrom": "dce6f75c",
+            "colorTo": "7386a300",
+            "colorInterp": "pow2Out",
+            "lifetime": 20,
+            "layer": 87.6,
+            "lightOpacity": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "y": -7,
+      "effectRot": 180,
+      "effectChance": 1,
+      "useProgress": false,
+      "effect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect",
+            "region": "particle",
+            "particles": 1,
+            "length": 0,
+            "offsetX": 5.5,
+            "sizeFrom": 1,
+            "sizeTo": 1,
+            "widthFrom": 12.5,
+            "widthTo": 13.5,
+            "heightFrom": 3.0,
+            "heightTo": 0.18,
+            "colorFrom": "ff9e4278",
+            "colorTo": "6c8fe800",
+            "colorInterp": "pow2Out",
+            "lifetime": 9,
+            "layer": 88.8,
+            "lightColor": "ffd37fff",
+            "lightOpacity": 0.15
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "particle",
+            "particles": 1,
+            "length": 0,
+            "offsetX": 4.4,
+            "sizeFrom": 1,
+            "sizeTo": 1,
+            "widthFrom": 11.2,
+            "widthTo": 12.0,
+            "heightFrom": 1.9,
+            "heightTo": 0.1,
+            "colorFrom": "ffd37fd8",
+            "colorTo": "ff8c3800",
+            "colorInterp": "linear",
+            "lifetime": 6,
+            "layer": 89.3,
+            "lightOpacity": 0
+          },
+          {
+            "type": "ParticleEffect",
+            "region": "particle",
+            "particles": 1,
+            "length": 0,
+            "offsetX": 3.2,
+            "sizeFrom": 1,
+            "sizeTo": 1,
+            "widthFrom": 9.2,
+            "widthTo": 9.6,
+            "heightFrom": 0.95,
+            "heightTo": 0.04,
+            "colorFrom": "ffffffff",
+            "colorTo": "fff4c400",
+            "colorInterp": "pow2In",
+            "lifetime": 4,
+            "layer": 89.7,
+            "lightOpacity": 0
+          }
+        ]
+      }
+    }
+  ],
   "abilities": [
     {
       "type": "ShieldArcAbility",
