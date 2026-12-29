@@ -1,0 +1,47 @@
+{
+  "type": "GenericCrafter",
+  "category": "crafting",
+  "databaseTag": "crafting",
+  "buildVisibility": "shown",
+  "credit": "DP-原子物态",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "size": 2,
+  "health": 360,
+  "hasPower": true,
+  "hasItems": true,
+  "itemCapacity": 25,
+  "craftTime": 240,
+  "consumes": {
+    "power": 1,
+    "items": {
+      "items": [
+        {
+          "item": "titanium",
+          "amount": 25
+        }
+      ]
+    }
+  },
+  "outputItem": {
+    "item": "dp-counterpoint-magazine",
+    "amount": 1
+  },
+  "requirements": [
+    {
+      "item": "graphite",
+      "amount": 25
+    },
+    {
+      "item": "titanium",
+      "amount": 40
+    },
+    {
+      "item": "silicon",
+      "amount": 30
+    }
+  ],
+  "generateIcons": false,
+  "fullOverride": "dp-counterpoint-packer"
+}

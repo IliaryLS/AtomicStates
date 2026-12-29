@@ -1,4 +1,4 @@
-# Atomic States - Peregrine Titanium Anti-Missile Intercept (World Processor v2.4)
+# Atomic States - Peregrine Counterpoint Intercept (World Processor v2.5)
 # No links. Teams 1..6. One six-bit mask per team in a single integer.
 # Never pass a null UnitType to fetch (it would select ALL units).
 # v160.8 only reports player control. Track up to 16 live claims, identified by
@@ -11,10 +11,14 @@ setrate 100
 set minTeam 1
 set maxTeam 6
 set loopDelay 0.05
-# Old maps patched the vanilla turret. Never claim it when the DP turret exists.
+# Legacy Scathe and pre-magazine Peregrine used titanium. Never claim vanilla
+# Scathe when Peregrine exists, or match an empty gun to a missing item.
 set launcher @scathe
+set interceptorAmmo @titanium
 jump round strictEqual @dp-peregrine null
 set launcher @dp-peregrine
+jump round strictEqual @dp-counterpoint-magazine null
+set interceptorAmmo @dp-counterpoint-magazine
 round:
 set mask 0
 set i.team maxTeam
@@ -68,6 +72,7 @@ sensor oil scathe @oil
 sensor sx scathe @shootX
 sensor sy scathe @shootY
 jump read_0 strictEqual scathe gun0
+jump unowned lessThan highSlot 1
 jump read_1 strictEqual scathe gun1
 jump read_2 strictEqual scathe gun2
 jump read_3 strictEqual scathe gun3
@@ -210,7 +215,7 @@ jump watching lessThan owner 0
 jump discard notEqual owner teamid
 jump discard greaterThanEq @tick expires
 set owned 1
-jump release notEqual ammo @titanium
+jump release notEqual ammo interceptorAmmo
 jump release lessThanEq oil 0
 jump release equal mask 0
 jump find_target always 0 0
@@ -218,7 +223,7 @@ watching:
 op add changed owner teamid
 jump discard notEqual changed 0
 jump next_scathe lessThan @tick expires
-jump discard notEqual ammo @titanium
+jump discard notEqual ammo interceptorAmmo
 jump discard lessThanEq oil 0
 sensor firing scathe @shooting
 jump discard notEqual firing 0
@@ -227,7 +232,7 @@ jump find_target always 0 0
 unowned:
 jump next_scathe equal mask 0
 jump next_scathe notEqual player 0
-jump next_scathe notEqual ammo @titanium
+jump next_scathe notEqual ammo interceptorAmmo
 jump next_scathe lessThanEq oil 0
 sensor firing scathe @shooting
 jump next_scathe notEqual firing 0
@@ -407,8 +412,6 @@ op add d2 dx dy
 sensor r scathe @range
 op mul r2 r r
 jump release greaterThan d2 r2
-sensor ammo scathe @currentAmmoType
-jump release notEqual ammo @titanium
 sensor oil scathe @oil
 jump release lessThanEq oil 0
 set fire 1
@@ -435,6 +438,8 @@ jump discard notEqual ax sx
 sensor ay scathe @shootY
 jump discard notEqual ay sy
 jump cease equal fire 0
+sensor ammo scathe @currentAmmoType
+jump release notEqual ammo interceptorAmmo
 control shootp scathe target 1 0 0
 sensor sx scathe @shootX
 sensor sy scathe @shootY

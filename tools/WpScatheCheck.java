@@ -15,6 +15,7 @@ import mindustry.gen.Unit;
 import mindustry.io.SaveIO;
 import mindustry.logic.LAccess;
 import mindustry.logic.LExecutor;
+import mindustry.type.Item;
 import mindustry.world.Block;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
@@ -76,6 +77,8 @@ public class WpScatheCheck implements ApplicationListener {
         launcher = content.block("dp-peregrine");
         if (launcher == null) launcher = Blocks.scathe;
         else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis"));
+        var magazine = content.item("dp-counterpoint-magazine");
+        interceptorAmmo = launcher == Blocks.scathe || magazine == null ? Items.titanium : magazine;
         for (String type : missiles) check(content.unit(type) != null, "missing " + type);
         world.tile(0, 1).setBlock(Blocks.worldProcessor, Team.sharded);
         processor = (LogicBuild)world.tile(0, 1).build;
@@ -94,6 +97,7 @@ public class WpScatheCheck implements ApplicationListener {
     }
 
     Block launcher;
+    Item interceptorAmmo;
     final List<String> missiles = new ArrayList<>(List.of("scathe-missile", "scathe-missile-phase",
             "scathe-missile-surge", "dp-meridian-missile-oblivion"));
     TurretBuild gun;
@@ -106,16 +110,16 @@ public class WpScatheCheck implements ApplicationListener {
         var result = (TurretBuild)tile.build;
         result.liquids.add(Liquids.oil, 90);
         result.efficiency = 1;
-        ammo(result, Items.titanium);
-        check(result.hasAmmo(), "titanium fixture");
+        ammo(result, interceptorAmmo);
         return result;
     }
 
-    void ammo(TurretBuild turret, mindustry.type.Item item) {
+    void ammo(TurretBuild turret, Item item) {
         turret.ammo.clear();
         turret.totalAmmo = 0;
-        for (int i = 0; i < 35; i++) turret.handleItem(turret, item);
+        for (int i = 0; i < 35 && turret.acceptItem(turret, item); i++) turret.handleItem(turret, item);
         turret.updateConsumption();
+        check(turret.hasAmmo() && turret.getAmmoContent() == item, "cannot load " + item);
     }
 
     void load(String program) {
@@ -166,6 +170,7 @@ public class WpScatheCheck implements ApplicationListener {
         }
         check(mutate == null, "missed mid-scan mutation");
         check(ex.optionalVar("launcher").obj() == launcher, "wrong interceptor block");
+        check(ex.optionalVar("interceptorAmmo").obj() == interceptorAmmo, "wrong interceptor ammo");
         return steps;
     }
 
@@ -265,15 +270,34 @@ public class WpScatheCheck implements ApplicationListener {
         add(0, 2, 90);
         round();
         check(shots == 1, "ammo fixture");
-        ammo(gun, content.item("dp-einsteinium"));
-        check(gun.getAmmoContent() == content.item("dp-einsteinium"), "non-titanium fixture");
-        round();
-        check(stops == 1 && !gun.logicShooting, "ammo changed");
-        round();
-        check(stops == 0 && shots == 0, "non-titanium");
-        ammo(gun, Items.titanium);
-        round();
-        check(shots == 1, "titanium restored");
+        if (interceptorAmmo != Items.titanium) {
+            gun.useAmmo();
+            round();
+            check(shots == 1 && gun.totalAmmo == 25, "last counterpoint");
+            gun.useAmmo();
+            round();
+            check(stops == 1 && !gun.logicShooting && gun.totalAmmo == 0, "magazine exhausted");
+            round();
+            check(shots == 0 && stops == 0, "empty magazine");
+            ammo(gun, interceptorAmmo);
+            round();
+            check(shots == 1, "magazine restored");
+        }
+        var strategic = interceptorAmmo == Items.titanium
+                ? List.of("dp-crystal-thorium", "dp-einsteinium")
+                : List.of("dp-requiem-magazine", "dp-photolysis-magazine");
+        for (String id : strategic) {
+            var other = content.item(id);
+            check(other != null, "missing " + id);
+            round(() -> ammo(gun, other));
+            check(stops == 1 && shots == 0 && !gun.logicShooting, "ammo changed mid-scan " + id);
+            round();
+            check(stops == 0 && shots == 0, "unexpected command for " + id);
+            ammo(gun, interceptorAmmo);
+            round();
+            check(shots == 1, "interceptor ammo restored");
+            System.out.println("PASS " + interceptorAmmo + " -> " + id + " -> " + interceptorAmmo);
+        }
         gun.liquids.clear();
         gun.updateConsumption();
         round();

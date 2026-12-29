@@ -46,7 +46,7 @@
   },
   "coolantMultiplier": 15,
   "ammoPerShot": 25,
-  "maxAmmo": 75,
+  "maxAmmo": 50,
   "targetAir": false,
   "targetGround": false,
   "targetUnderBlocks": false,
@@ -73,11 +73,11 @@
   "shootSound": "shootScathe",
   "coolEffect": "placeBlock",
   "ammoTypes": {
-    "titanium": {
+    "dp-counterpoint-magazine": {
       "shootEffect": "none",
       "smokeEffect": "none",
       "spawnUnit": "dp-peregrine-missile-counterpoint",
-      "ammoMultiplier": 2,
+      "ammoMultiplier": 50,
       "showStats": true,
       "targetBlocks": false,
       "reloadMultiplier": 25,
@@ -85,7 +85,7 @@
       "extraRangeMargin": 1080,
       "type": "BasicBulletType"
     },
-    "dp-einsteinium": {
+    "dp-photolysis-magazine": {
       "smokeEffect": "none",
       "shootEffect": {
         "type": "MultiEffect",
@@ -117,10 +117,10 @@
       "minRangeChange": 40,
       "rangeChange": 210,
       "reloadMultiplier": 2,
-      "ammoMultiplier": 2,
+      "ammoMultiplier": 50,
       "type": "BasicBulletType"
     },
-    "dp-crystal-thorium": {
+    "dp-requiem-magazine": {
       "smokeEffect": "none",
       "shootEffect": {
         "type": "MultiEffect",
@@ -189,7 +189,7 @@
           }
         ]
       },
-      "ammoMultiplier": 2
+      "ammoMultiplier": 50
     }
   },
   "generateIcons": false,
@@ -214,7 +214,7 @@
       }
     ],
     "ammoParts": {
-      "dp-crystal-thorium": [
+      "dp-requiem-magazine": [
         {
           "type": "RegionPart",
           "name": "dp-peregrine-missile-requiem",
@@ -234,7 +234,7 @@
           "layerOffset": 0.01
         }
       ],
-      "dp-einsteinium": [
+      "dp-photolysis-magazine": [
         {
           "type": "RegionPart",
           "name": "dp-peregrine-missile-photolysis",
@@ -287,7 +287,7 @@
           ]
         }
       ],
-      "titanium": [
+      "dp-counterpoint-magazine": [
         {
           "type": "RegionPart",
           "name": "dp-peregrine-missile-counterpoint",
