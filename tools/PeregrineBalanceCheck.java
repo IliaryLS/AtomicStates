@@ -60,7 +60,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             stock.ammoTypes.get(Items.carbide).spawnUnit == content.unit("scathe-missile") &&
             !stock.ammoTypes.containsKey(Items.titanium), "stock Scathe changed");
         var gun = (ItemTurret)content.block("dp-peregrine");
-        check(gun != stock && gun.ammoTypes.size == 3 && gun.ammoPerShot == 13 && gun.maxAmmo == 25, "independent launcher");
+        check(gun != stock && gun.ammoTypes.size == 4 && gun.ammoPerShot == 13 && gun.maxAmmo == 25, "independent launcher");
         var laser = type("peregrine-missile-photolysis").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
         check(laser != null && laser.bullet.statusDuration == 600, "photolysis laser");
         for (var ammo : gun.ammoTypes) {
@@ -68,6 +68,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
                 case "titanium" -> 20;
                 case "dp-crystal-thorium" -> 400;
                 case "dp-einsteinium" -> 250;
+                case "dp-doralia" -> 320;
                 default -> throw new AssertionError(ammo.key);
             };
             check(gun.reload / ammo.value.reloadMultiplier == seconds * 60 && ammo.value.ammoMultiplier == 1,
@@ -102,6 +103,8 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         saveAmmo();
         coldLaunch("requiem", "dp-crystal-thorium", 42, 42);
         coldLaunch("photolysis", "dp-einsteinium", 45, 48);
+        coldLaunch("fractal", "dp-doralia", 45, 48);
+        fractal(script);
     }
 
     void emptyRange() {
@@ -244,6 +247,129 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         if (rear) check(obstacle ? target.isValid() && target.health == target.maxHealth : !target.isValid(),
             label + " rear");
         System.out.println("PASS " + label);
+    }
+
+    // Verify Fractal wall-crossing deployment, 1->3->9->27 pruning without false detonation,
+    // and Counterpoint WP interception preventing Mother Crystal release.
+    void fractal(String script) {
+        var missile = type("peregrine-missile-fractal");
+        var mother = missile.weapons.first().bullet;
+        var relay = mother.intervalBullet;
+        var gen1 = relay.fragBullet;
+        var gen2 = gen1.intervalBullet;
+        var gen3 = gen2.intervalBullet;
+        var osc = gen3.intervalBullet;
+        var burst = osc.intervalBullet;
+
+        // 1) Over-wall deployment at short, medium and max range.
+        for (int distance : new int[]{15, 80, 180, 225}) {
+            emptyRange();
+            var gun = launcher(24, 40, red, content.item("dp-doralia"), 13);
+            var player = pilot(gun);
+            float tx = gun.x + distance * tilesize, ty = gun.y;
+            if (distance >= 45) world.tile(24 + distance / 2, 40).setBlock(Blocks.thoriumWallLarge, blue);
+            var front = distance >= 45 ? world.build(24 + distance / 2, 40) : null;
+            var hit = new Impact(burst.hitEffect);
+            burst.hitEffect = hit;
+            int launch = 0, deployed = 0;
+            float mx = 0, my = 0;
+            try {
+                for (int t = 1; t <= 820; t++) {
+                    player.aimX = tx;
+                    player.aimY = ty;
+                    player.isShooting = launch == 0;
+                    hit.now = t;
+                    step(gun);
+                    if (launch == 0 && gun.totalShots > 0) launch = t;
+                    if (deployed == 0) {
+                        var m = Groups.bullet.find(b -> b.type == mother);
+                        if (m != null) { deployed = t; mx = m.x; my = m.y; }
+                    }
+                }
+            } finally {
+                burst.hitEffect = hit.original;
+            }
+            float error = Mathf.dst(tx, ty, mx, my) / tilesize;
+            check(launch > 0 && deployed > launch && error < 1.2f && hit.hits == 27,
+                "Fractal d=" + distance + " err=" + error + " bursts=" + hit.hits);
+            if (front != null) check(front.isValid() && front.health == front.maxHealth, "Fractal hit front wall");
+            System.out.println("PASS Fractal d=" + distance + " flight=" + (deployed - launch) +
+                " error=" + error + " bursts=" + hit.hits);
+        }
+
+        // 2) Early pruning must reduce resonance bursts without false detonation.
+        int[] cutTick = {3, 19, 38, 65};
+        var cutType = new mindustry.entities.bullet.BulletType[]{mother, gen1, gen2, osc};
+        int[] expectedBursts = {0, 18, 24, 26};
+        for (int i = 0; i < cutTick.length; i++) {
+            final var targetType = cutType[i];
+            emptyRange();
+            var hit = new Impact(burst.hitEffect);
+            burst.hitEffect = hit;
+            mother.create((mindustry.gen.Entityc)null, red, 120 * tilesize, 50 * tilesize, 0f);
+            boolean removed = false;
+            try {
+                for (int t = 1; t <= 110; t++) {
+                    hit.now = t;
+                    state.tick += Time.delta;
+                    tick();
+                    if (!removed && t == cutTick[i]) {
+                        var victim = Groups.bullet.find(b -> b.type == targetType);
+                        check(victim != null, "Fractal missing prune target stage=" + i);
+                        victim.remove();
+                        removed = true;
+                    }
+                }
+            } finally {
+                burst.hitEffect = hit.original;
+            }
+            check(removed && hit.hits == expectedBursts[i] && Groups.bullet.isEmpty(),
+                "Fractal prune stage=" + i + " bursts=" + hit.hits + " expected=" + expectedBursts[i]);
+            System.out.println("PASS Fractal prune stage=" + i + " tick=" + cutTick[i] + " bursts=" + hit.hits);
+        }
+
+        // 3) Auto anti-missile WP intercepts Fractal mid-flight with zero Mother Crystal deployment.
+        emptyRange();
+        var attack = launcher(24, 40, red, content.item("dp-doralia"), 13);
+        var guard = launcher(144, 49, blue, Items.titanium, 25);
+        for (int i = 3; i <= 10; i++) world.tile(144 + i, 49).setBlock(Blocks.titaniumConveyor, blue, 2);
+        world.tile(155, 49).setBlock(Blocks.itemSource, blue);
+        ((mindustry.world.blocks.sandbox.ItemSource.ItemSourceBuild)world.build(155, 49)).outputItem = Items.titanium;
+        world.tile(3, 3).setBlock(Blocks.worldProcessor, Team.derelict);
+        var wp = (LogicBuild)world.build(3, 3);
+        wp.updateCode(script, false, null);
+        wp.enabled = true;
+        var hit = new Impact(burst.hitEffect);
+        burst.hitEffect = hit;
+        boolean launched = false, intercepted = false, absorbed = false;
+        int motherCount = 0;
+        Unit interceptor = null;
+        try {
+            for (int t = 1; t <= 500; t++) {
+                if (attack.totalShots == 0) attack.control(LAccess.shoot, 144, 40, 1, 0);
+                guard.liquids.set(Liquids.oil, 100);
+                step(attack);
+                if (interceptor == null && guard.totalShots > 0)
+                    interceptor = Groups.unit.find(u -> u.type == type("peregrine-missile-counterpoint"));
+                var f = Groups.unit.find(u -> u.type == missile);
+                if (f != null) launched = true;
+                else if (launched && !intercepted) {
+                    intercepted = true;
+                    if (interceptor != null && interceptor.isAdded()) {
+                        for (var ab : interceptor.abilities) {
+                            if (ab instanceof ShieldArcAbility arc && arc.data < arc.max) absorbed = true;
+                        }
+                    }
+                }
+                if (Groups.bullet.contains(b -> b.type == mother)) motherCount++;
+            }
+        } finally {
+            burst.hitEffect = hit.original;
+        }
+        check(launched && intercepted && absorbed && guard.totalShots == 1 && motherCount == 0 && hit.hits == 0,
+            "Fractal intercept failed: launched=" + launched + " intercepted=" + intercepted +
+            " absorbed=" + absorbed + " guardShots=" + guard.totalShots + " mother=" + motherCount + " bursts=" + hit.hits);
+        System.out.println("PASS Fractal intercepted by WP Counterpoint (shield=true), mother=0 bursts=0");
     }
 
     // One round only, no processor. Separate physical flight from control of the launcher's aim.

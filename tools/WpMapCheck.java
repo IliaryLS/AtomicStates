@@ -59,7 +59,7 @@ public class WpMapCheck implements ApplicationListener {
         "entangle-logistics-3", "entangle-logistics-5",
         "entangle-operator-1", "entangle-operator-2", "entangle-operator-3", "entangle-operator-5");
     private static final Set<String> ENTANGLE = Set.of("entangle-logistics", "entangle-operator");
-    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis");
+    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis", "dp-peregrine-missile-fractal");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
         "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};

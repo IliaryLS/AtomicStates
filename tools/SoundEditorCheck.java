@@ -15,7 +15,8 @@ public class SoundEditorCheck extends P1EditorRoundTrip {
         ids = new String[]{
             "starweave", "canticle", "annealing", "wake", "warp-gate", "mantle-drill",
             "phase-quench-smelter", "paradox-reactor", "skim", "cutstream", "stirling-generator", "lycoris",
-            "peregrine", "peregrine-missile-requiem", "peregrine-missile-photolysis", "peregrine-missile-counterpoint"
+            "peregrine", "peregrine-missile-requiem", "peregrine-missile-photolysis",
+            "peregrine-missile-counterpoint", "peregrine-missile-fractal"
         };
         launch(args, SoundEditorCheck::new, true);
     }
@@ -81,7 +82,9 @@ public class SoundEditorCheck extends P1EditorRoundTrip {
         check("as-peregrine-eject", jet, false);
         if (peregrine.ammoTypes.get(content.item("dp-crystal-thorium")).shootSound != jet)
             throw new AssertionError("Requiem ejection sound");
-        for (String id : new String[]{"requiem", "photolysis"}) {
+        if (peregrine.ammoTypes.get(content.item("dp-doralia")).shootSound != jet)
+            throw new AssertionError("Fractal ejection sound");
+        for (String id : new String[]{"requiem", "photolysis", "fractal"}) {
             var missile = content.unit("dp-peregrine-missile-" + id);
             var engine = missile.weapons.peek();
             if (missile.loopSound != Sounds.none || engine.activeSound != Sounds.loopMissileTrail ||

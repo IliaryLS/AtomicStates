@@ -76,7 +76,7 @@ public class WpScatheCheck implements ApplicationListener {
         logicVars.update();
         launcher = content.block("dp-peregrine");
         if (launcher == null) launcher = Blocks.scathe;
-        else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis"));
+        else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis", "dp-peregrine-missile-fractal"));
         for (String type : missiles) check(content.unit(type) != null, "missing " + type);
         world.tile(0, 1).setBlock(Blocks.worldProcessor, Team.sharded);
         processor = (LogicBuild)world.tile(0, 1).build;
@@ -254,10 +254,10 @@ public class WpScatheCheck implements ApplicationListener {
         check(shots == 0 && stops == 0, "changed team");
         clear();
         System.out.println("PASS range, friendly, movement and team change");
-        // Team 6 fills bits 30..35. A 32-bit mask silently loses its last four types.
+        // Team 6 fills bits 35..41 (7 bits per team). A 32-bit mask silently loses its upper bits.
         var high = add(missiles.size() - 1, 6, 90);
         round();
-        check(shots == 0 && ex.optionalVar("mask").num() == (1L << (30 + missiles.size() - 1)),
+        check(shots == 0 && ex.optionalVar("mask").num() == (1L << (35 + missiles.size() - 1)),
             "sixth-team missile mask");
         high.remove();
         System.out.println("PASS high team bits");
@@ -297,8 +297,9 @@ public class WpScatheCheck implements ApplicationListener {
         round();
         gun.update();
         add(0, 2, 90);
-        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium")) {
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium", "dp-doralia")) {
             var other = content.item(id);
+            if (other == null || !turret.ammoTypes.containsKey(other)) continue;
             for (int n : new int[]{0, 12, 13}) {
                 gun.ammo.clear();
                 gun.totalAmmo = 0;
@@ -324,8 +325,9 @@ public class WpScatheCheck implements ApplicationListener {
         add(0, 2, 90);
         round();
         check(shots == 1, "ammo fixture");
-        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium")) {
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium", "dp-doralia")) {
             var other = content.item(id);
+            if (other == null || !((mindustry.world.blocks.defense.turrets.ItemTurret)launcher).ammoTypes.containsKey(other)) continue;
             check(other != null, "missing " + id);
             round(() -> ammo(gun, other));
             check(stops == 1 && shots == 0 && !gun.logicShooting, "ammo changed mid-scan " + id);

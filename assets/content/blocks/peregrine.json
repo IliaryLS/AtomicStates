@@ -192,6 +192,42 @@
         ]
       },
       "ammoMultiplier": 1
+    },
+    "dp-doralia": {
+      "shootSound": "dp-as-peregrine-eject",
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 24, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 28, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 24, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
+      "spawnUnit": "dp-peregrine-missile-fractal",
+      "minRangeChange": 40,
+      "rangeChange": 0,
+      "reloadMultiplier": 1.5625,
+      "ammoMultiplier": 1,
+      "type": "BasicBulletType"
     }
   },
   "generateIcons": false,
@@ -293,6 +329,26 @@
         {
           "type": "RegionPart",
           "name": "dp-peregrine-missile-counterpoint",
+          "outline": false,
+          "progress": {
+            "type": "recoil",
+            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01
+        }
+      ],
+      "dp-doralia": [
+        {
+          "type": "RegionPart",
+          "name": "dp-peregrine-missile-fractal",
           "outline": false,
           "progress": {
             "type": "recoil",
