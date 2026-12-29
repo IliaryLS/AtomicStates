@@ -159,8 +159,18 @@
           "type": "RegionPart",
           "name": "dp-peregrine-missile-requiem",
           "outline": false,
-          "progress": "warmup",
-          "moveY": 1.25,
+          "progress": {
+            "type": "recoil",
+            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
           "layerOffset": 0.01
         }
       ],
@@ -169,24 +179,52 @@
           "type": "RegionPart",
           "name": "dp-peregrine-missile-photolysis",
           "outline": false,
-          "progress": "warmup",
-          "moveY": 1.25,
-          "layerOffset": 0.01
-        },
-        {
-          "type": "ShapePart",
-          "sides": 6,
-          "hollow": true,
-          "color": "a2e6ff",
-          "radius": 1.12,
-          "stroke": 0.44,
-          "rotateSpeed": 3,
-          "y": 2,
-          "progress": "warmup",
-          "moveY": 1.25,
-          "layerOffset": 0.02,
-          "radiusTo": 2.45,
-          "strokeTo": 0.72
+          "progress": {
+            "type": "recoil",
+            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01,
+          "children": [
+            {
+              "type": "ShapePart",
+              "sides": 6,
+              "hollow": true,
+              "color": "96d1e7",
+              "radius": 0,
+              "stroke": 0,
+              "rotateSpeed": 3,
+              "y": 2,
+              "progress": {
+                "type": "warmup",
+                "ops": [
+                  {"op": "compress", "start": 0, "end": 0.9},
+                  {"op": "mul", "amount": 0.32},
+                  {"op": "add", "amount": 0.68},
+                  {
+                    "op": "mul",
+                    "other": {
+                      "type": "recoil",
+                      "ops": [
+                        {"op": "compress", "start": 0.73, "end": 0.77},
+                        {"op": "inv"}
+                      ]
+                    }
+                  }
+                ]
+              },
+              "layerOffset": 0.02,
+              "radiusTo": 1.15,
+              "strokeTo": 0.4
+            }
+          ]
         }
       ],
       "titanium": [
@@ -194,8 +232,18 @@
           "type": "RegionPart",
           "name": "dp-peregrine-missile-counterpoint",
           "outline": false,
-          "progress": "warmup",
-          "moveY": 1.25,
+          "progress": {
+            "type": "recoil",
+            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
           "layerOffset": 0.01
         }
       ]

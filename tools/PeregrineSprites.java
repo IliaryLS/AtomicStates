@@ -1,290 +1,339 @@
-import java.awt.*;
+import java.awt.AlphaComposite;
+import java.awt.Polygon;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
 import javax.imageio.ImageIO;
 
-/** Original pixel layers for the DP launcher and its missiles. Run from the repository root with JDK 17. */
+/** JDK 17. Run from the repository root, optionally with --check to compare without writing. */
 public class PeregrineSprites {
-    static final int ink=0x292a35, pit=0x343541, dark=0x494954, mid=0x6d6e7d, light=0x989aa6,
-        steel=0xb0bac0, white=0xf4f5fb, pink=0xffb6c1, rose=0xd27d8c, blue=0x8abcd1, slate=0x597f99;
-    static final File out=new File("assets/sprites");
+    static final File out = new File("assets/sprites");
+    static final int rackRim = 4, unitRim = 3, unitOutline = 0x2d2f39;
+    static boolean checkOnly;
 
     static class Layer extends BufferedImage {
         boolean right;
-        Layer(int n){ this(n,n); }
-        Layer(int w,int h){ super(w,h,TYPE_INT_ARGB); }
-        int lit(int a,int b){return right?b:a;}
-        void face(int color,int... p){
-            Polygon poly=new Polygon();
-            for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){
-                int dx=Math.abs(p[i]-p[j]),dy=Math.abs(p[i+1]-p[j+1]);
-                if(dx!=0&&dy!=0&&dx!=dy)throw new IllegalArgumentException(java.util.Arrays.toString(p));
-                poly.addPoint(p[i],p[i+1]);
+
+        Layer(int size){
+            this(size, size);
+        }
+
+        Layer(int width, int height){
+            super(width, height, TYPE_INT_ARGB);
+        }
+
+        int lit(int leftColor, int rightColor){
+            return right ? rightColor : leftColor;
+        }
+
+        // Mirror geometry around the centre between pixels, never the baked lighting.
+        void face(int color, int... xy){
+            Polygon poly = new Polygon();
+            for(int i = 0, prev = xy.length - 2; i < xy.length; prev = i, i += 2){
+                int dx = Math.abs(xy[i] - xy[prev]), dy = Math.abs(xy[i+1] - xy[prev+1]);
+                if(dx != 0 && dy != 0 && dx != dy)
+                    throw new IllegalArgumentException("Non-45 degree edge in " + Arrays.toString(xy));
+                poly.addPoint(xy[i], xy[i+1]);
             }
-            if(!poly.getBounds().intersection(getRaster().getBounds()).equals(poly.getBounds()))
-                throw new IllegalArgumentException("outside sprite");
-            for(int y=0;y<getHeight();y++)for(int x=0;x<getWidth();x++)
-                if(poly.contains(x+.5,y+.5))setRGB(right?getWidth()-1-x:x,y,0xff000000|color);
+            var bounds = poly.getBounds();
+            if(!getRaster().getBounds().contains(bounds))
+                throw new IllegalArgumentException("Outside sprite " + Arrays.toString(xy));
+            for(int y = bounds.y; y < bounds.y + bounds.height; y++){
+                for(int x = bounds.x; x < bounds.x + bounds.width; x++){
+                    if(poly.contains(x + .5, y + .5))
+                        setRGB(right ? getWidth() - 1 - x : x, y, 0xff000000 | color);
+                }
+            }
         }
-        void panel(int c,int x,int y,int w,int h,int r){
-            face(c,x+r,y,x+w-r,y,x+w,y+r,x+w,y+h-r,x+w-r,y+h,x+r,y+h,x,y+h-r,x,y+r);
+
+        // Use the same disk as Pixmaps.outline. DrawTurret leaves the sliding doors unoutlined.
+        Layer outlined(int radius, int color){
+            Layer dst = new Layer(getWidth(), getHeight());
+            for(int y = 0; y < getHeight(); y++) for(int x = 0; x < getWidth(); x++){
+                if(getRGB(x, y) == 0) continue;
+                if(x < radius || y < radius || x >= getWidth() - radius || y >= getHeight() - radius)
+                    throw new IllegalStateException("No room for outline at " + x + ", " + y);
+                for(int dy = -radius; dy <= radius; dy++) for(int dx = -radius; dx <= radius; dx++){
+                    if(dx*dx + dy*dy <= radius*radius) dst.setRGB(x + dx, y + dy, 0xff000000 | color);
+                }
+            }
+            dst.add(this);
+            return dst;
         }
-        void add(Layer l){
-            var g=createGraphics();g.drawImage(l,(getWidth()-l.getWidth())/2,(getHeight()-l.getHeight())/2,null);g.dispose();
+
+        void add(Layer layer){
+            add(layer, AlphaComposite.SrcOver);
         }
-        void save(String suffix)throws Exception{
-            ImageIO.write(this,"png",new File(out,"peregrine"+suffix+".png"));
+
+        void add(Layer layer, AlphaComposite mode){
+            var g = createGraphics();
+            g.setComposite(mode);
+            g.drawImage(layer, (getWidth() - layer.getWidth())/2, (getHeight() - layer.getHeight())/2, null);
+            g.dispose();
+        }
+
+        void compare(BufferedImage image, String name){
+            int w = getWidth(), h = getHeight();
+            if(image == null || image.getWidth() != w || image.getHeight() != h ||
+                !Arrays.equals(getRGB(0, 0, w, h, null, 0, w), image.getRGB(0, 0, w, h, null, 0, w)))
+                throw new IllegalStateException("Sprite differs: " + name);
+        }
+
+        void save(String suffix) throws IOException{
+            File file = new File(out, "peregrine" + suffix + ".png");
+            if(checkOnly) compare(ImageIO.read(file), file.getName());
+            else ImageIO.write(this, "png", file);
         }
     }
 
-    static final int ochre=0xd19d68, gold=0xffda77, sun=0xffec9b;
+    // Local right-facing facets stay lit even at the inside of a fold.
+    static final int shade = 0x4d4e58, metal = 0x7b7b7b, outline = 0x404049, bore = 0x2c2d38;
+    static final int brass = 0xd4806b, gold = 0xffd27e;
+
     static Layer rack(){
-        Layer b=new Layer(128);
-        // Fixed crosshead with an inset launch channel.
-        b.panel(ink,7,32,114,70,17);
-        b.panel(pit,12,37,104,60,15);
-        b.panel(ink,34,13,60,104,14);
-        b.panel(pit,39,18,50,94,12);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=r;
-            int plate=b.lit(dark,mid), rim=b.lit(mid,light);
-            b.face(ink,6,50,17,39,27,39,27,78,6,78);
-            b.face(plate,9,52,18,43,23,43,23,72,9,72);
-            b.face(rim,9,52,18,43,23,43,14,52);
-            b.face(b.lit(ochre,gold),9,61,17,53,17,64,9,72);
-            b.face(plate,50,22,58,14,58,91,50,99);
-            b.face(rim,50,22,58,14,58,23,50,31);
-            b.face(ink,53,37,58,32,58,87,53,92);
-            b.face(mid,61,40,64,37,64,83,61,86);
-            // Rear trunnions hold the sliding jaws.
-            b.face(ink,6,81,21,66,38,66,56,84,56,111,43,124,24,124,6,106);
-            b.face(plate,10,83,23,70,36,70,52,86,52,109,41,120,26,120,10,104);
-            b.face(rim,10,83,23,70,36,70,22,84,10,96);
-            b.face(dark,11,99,31,79,38,86,18,106);
-            b.face(b.lit(ochre,gold),17,96,33,80,43,90,27,106);
-            b.face(b.lit(gold,sun),32,81,38,87,22,103,16,97);
-            b.face(pit,27,110,44,93,48,97,31,114);
-            b.face(rim,32,119,48,103,48,110,39,119);
-            // Split exhaust manifold behind the missile.
-            b.face(ink,41,98,48,91,64,107,64,117,57,124,51,124,41,114);
-            b.face(plate,45,100,48,97,64,113,57,120,53,120,45,112);
-            b.face(rim,45,100,48,97,60,109,56,113,45,102);
+        Layer b = new Layer(128);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = right;
+            int outer = b.lit(shade, metal), inner = b.lit(metal, shade);
+            int band = b.lit(brass, gold), turn = b.lit(gold, brass);
+
+            // Keep the recessed seat dark behind Photolysis throughout the 4px stroke.
+            b.face(outer, 64,32, 44,32, 23,53, 23,82, 48,107, 64,107);
+            b.face(bore, 53,18, 57,18, 61,14, 64,14, 64,26, 53,26);
+            b.face(inner, 36,32, 50,18, 56,18, 64,26, 64,100, 36,72);
+            b.face(outer, 50,18, 56,18, 64,26, 64,40, 50,26);
+            b.face(outline, 64,32, 52,32, 44,40, 44,83, 49,88, 64,88);
+            b.face(bore, 64,38, 60,38, 54,44, 54,69, 64,79);
+            b.face(outer, 44,83, 50,83, 50,71, 64,85, 64,97, 57,97, 44,84);
+
+            // The two lateral slides carry the movable jaws.
+            b.face(outer, 8,54, 22,40, 29,40, 39,50, 39,67, 22,84, 8,70);
+            b.face(inner, 17,45, 22,40, 26,40, 26,81, 21,81, 17,77);
+            b.face(band, 8,54, 17,45, 17,55, 8,64);
+            b.face(turn, 17,45, 22,40, 22,50, 17,55);
+
+            // Tapered aft blocks with recessed exhausts.
+            b.face(outer, 10,88, 27,71, 52,96, 52,107, 39,120, 29,120, 10,101);
+            b.face(inner, 20,78, 27,71, 46,90, 46,100, 43,103, 33,103, 20,90);
+            b.face(band, 10,88, 20,78, 20,92, 10,102);
+            b.face(turn, 20,78, 38,96, 38,110, 20,92);
+            b.face(outer, 38,96, 51,83, 64,96, 64,122, 57,122, 38,103);
+            b.face(inner, 38,96, 51,83, 64,96, 64,114, 57,114, 44,101, 42,103, 38,103);
+            vents(b, bore);
         }
         return b;
     }
 
     static Layer door(boolean right){
-        Layer b=new Layer(128);b.right=right;
-        int plate=b.lit(dark,mid),rim=b.lit(mid,light),band=b.lit(ochre,gold);
-        // A deep shoulder, a recessed actuator and a single continuous front jaw.
-        b.face(ink,14,33,33,14,37,14,47,4,52,4,58,10,58,55,44,69,44,78,
-            36,86,31,86,14,69);
-        b.face(plate,18,35,35,18,46,18,46,60,40,66,40,76,34,82,18,66);
-        b.face(rim,18,35,35,18,42,18,24,36,18,42);
-        b.face(pit,27,39,40,26,40,57,27,70);
-        b.face(band,18,49,26,41,26,58,18,66);
-        b.face(rim,31,64,37,58,37,72,32,77,31,76);
-        b.face(ink,31,24,47,8,52,8,56,12,56,54,45,65,31,51);
-        b.face(plate,34,23,49,8,51,8,54,11,54,52,45,61,34,50);
-        b.face(rim,34,23,49,8,51,8,54,11,54,15,45,15,34,26);
-        b.face(band,34,32,54,52,45,61,34,50);
-        b.face(b.lit(gold,sun),48,46,54,52,49,57,43,51);
-        b.face(pit,41,25,49,17,49,26,41,34);
+        Layer b = new Layer(128);
+        b.right = right;
+        int outer = b.lit(shade, metal), inner = b.lit(metal, shade);
+        int band = b.lit(brass, gold), turn = b.lit(gold, brass);
+
+        // One folded cheek and a hooked tip. The clamping shoe slides 10px.
+        b.face(outer, 41,8, 49,8, 54,13, 54,21, 40,35, 40,63, 42,65, 42,81,
+            37,86, 30,79, 30,74, 17,61, 17,47, 24,40, 24,25);
+        b.face(inner, 44,8, 49,8, 54,13, 54,21, 40,35, 40,63, 42,65, 42,81,
+            37,86, 37,73, 30,66, 30,30, 44,16);
+        b.face(outer, 30,55, 40,45, 40,52, 30,62);
+        b.face(band, 17,47, 24,40, 30,34, 30,48, 17,61);
+        b.face(turn, 30,34, 40,24, 40,38, 30,48);
+        b.face(band, 24,25, 38,11, 38,18, 24,32);
         return b;
     }
-    // Armoured nose, split forward collar, two-stage charge and swept tail.
-    static Layer requiem()throws Exception{
-        Layer b=new Layer(56,96),cell=new Layer(56,96);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=cell.right=r;
-            int plate=b.lit(dark,mid),edge=b.lit(mid,light),cap=b.lit(light,steel);
-            b.face(dark,28,4,25,4,18,11,18,20,13,25,13,31,5,39,5,48,13,56,
-                16,56,16,65,5,76,5,85,11,91,17,91,22,86,28,86);
-            b.face(edge,28,4,25,4,18,11,18,20,28,30);
-            b.face(cap,28,4,25,4,18,11,18,16,26,8,28,8);
-            b.face(plate,28,13,25,13,18,20,28,30);
-            b.face(cap,13,25,18,20,28,30,28,39,24,39,13,28);
-            b.face(plate,13,31,24,42,24,54,16,54,5,43,5,39);
-            b.face(edge,5,39,13,31,19,37,9,47,5,43);
-            b.face(b.lit(rose,pink),17,39,28,28,28,51,24,51,17,44);
-            b.face(b.lit(pink,0xffdee3),23,38,28,33,28,44,23,39);
-            b.face(pit,15,50,19,46,28,55,28,65,15,52);
-            b.face(b.lit(rose,pink),15,52,19,48,28,57,28,66,25,66,15,56);
-            b.face(plate,16,62,28,74,28,86,22,86,16,80);
-            b.face(edge,5,76,16,65,22,71,9,84,5,80);
-            b.face(plate,11,82,17,76,22,81,16,87);
-            b.face(cap,17,70,22,65,28,71,28,80,27,80);
-            b.face(pit,20,82,28,82,28,88,23,88,20,85);
-            // Recessed fuses, fin roots and nozzle lips.
-            b.face(pit,28,14,21,21,28,28);
-            b.face(plate,5,46,10,41,14,45,9,50);
-            b.face(edge,14,45,19,50,16,53,11,48);
-            b.face(pit,12,81,16,77,20,81,16,85);
-            b.face(edge,22,81,28,81,28,84,25,84);
-            cell.face(r?0xffffff:0xdcc6c6,28,16,23,21,28,26);
+
+    // Cut slots into the rack and stamp the heat mask from exactly the same faces.
+    static void vents(Layer b, int color){
+        b.face(color, 16,101, 20,97, 35,112, 31,116);
+        b.face(color, 56,106, 64,114, 64,119, 56,111);
+    }
+
+    static Layer heat(){
+        Layer b = new Layer(128);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = right;
+            vents(b, 0xffffff);
         }
-        b.save("-missile-requiem");cell.save("-missile-requiem-cell");return b;
+        return b;
     }
 
-    // Open emitter, flanked by two shoulder plates. The hexagon is drawn by ShapePart.
-    static void photolysis()throws Exception{
-        Layer b=new Layer(56,96),cell=new Layer(56,96);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=cell.right=r;
-            int plate=b.lit(dark,mid),rim=b.lit(mid,light),cap=b.lit(light,steel);
-            int cyan=b.lit(slate,blue),glint=b.lit(blue,0xc1ebfb);
-            // Forward sensor and a short neck above the aperture.
-            b.face(dark,28,4,24,4,18,10,18,20,11,27,11,39,15,39,15,34,22,27,28,27);
-            b.face(rim,28,4,24,4,18,10,18,18,26,26,28,26);
-            b.face(cap,28,4,24,4,18,10,18,15,25,8,28,8);
-            b.face(plate,28,9,25,9,18,16,18,19,25,26,28,26);
-            b.face(pit,28,10,21,17,28,24);
-            cell.face(r?0xffffff:0xdcc6c6,28,12,23,17,28,22);
-            // Split arms wrap around a 26-pixel void centred at (28,40).
-            b.face(dark,19,18,5,32,5,42,9,46,6,49,6,55,17,66,28,66,
-                28,53,22,53,15,46,15,34,24,25,24,23);
-            b.face(rim,19,18,5,32,5,39,11,33,11,31,21,21,21,20);
-            b.face(cap,19,18,9,28,13,28,21,20);
-            b.face(plate,5,37,16,26,20,30,15,35,15,44,11,48,5,42);
-            b.face(cyan,5,37,11,31,11,40,8,43,5,40);
-            b.face(glint,5,37,11,31,11,34,5,40);
-            b.face(pit,11,44,15,40,15,46,22,53,28,53,28,61);
-            b.face(rim,6,49,10,45,16,51,12,55);
-            b.face(plate,6,49,12,55,16,51,28,63,28,70,21,70,6,55);
-            // Paired phase bands lock the lower shoulders to the engine.
-            b.face(cyan,12,55,16,51,28,63,28,70,27,70);
-            b.face(glint,15,52,16,51,28,63,28,66,26,66,15,55);
-            b.face(dark,15,62,28,75,28,86,22,86,15,79);
-            b.face(pit,17,62,28,73,28,80,17,69);
-            b.face(cyan,17,65,28,76,28,82,26,82,17,73);
-            // Swept tail fins, recessed vents and exhaust collar.
-            b.face(dark,15,64,5,74,5,82,13,90,22,81,22,71);
-            b.face(rim,15,64,5,74,5,81,19,67,16,64);
-            b.face(plate,5,81,17,69,22,74,22,81,13,90,5,82);
-            b.face(pit,10,81,16,75,19,78,13,84);
-            b.face(cap,17,70,20,67,28,75,28,81);
-            b.face(pit,21,79,28,86,28,89,24,89,21,86);
-            b.face(rim,21,80,25,84,28,84,28,87,24,87,21,84);
+    // Long rounds share a recessed sensor. Shade the lower face of the
+    // cell before team tinting, and keep its socket when the round is on deck.
+    static final int dark = 0x4a4b53, mid = 0x6e7080, light = 0x989aa4;
+    static final int pink = 0xffb6c1, rose = 0xb96885, blue = 0x8abcd1, slate = 0x587a90;
+    static final int cellLight = 0xffffff, cellShade = 0xdcc6c6;
+
+    static void sensor(Layer body, Layer cell, int x, int y){
+        body.face(dark, x,y-8, x-8,y, x-8,y+3, x-2,y+9, x,y+9);
+        cell.face(cellShade, x,y-6, x-6,y, x-6,y+2, x-2,y+6, x,y+6);
+        cell.face(cellLight, x,y-6, x-6,y, x-4,y+2, x,y+2);
+    }
+
+    // Short, swept foreplanes on the three long rounds. The root is on the hull.
+    static void canard(Layer b, int x, int y, int span){
+        int tipX = x - span, tipY = y + span;
+        b.face(mid, tipX,tipY, x,y, x+6,y+6, tipX+5,tipY+7, tipX,tipY+7);
+        b.face(light, tipX,tipY, x,y, x+3,y+3, tipX,tipY+6);
+    }
+
+    // Requiem's long pink charge sits between the canards and the split tail.
+    static Layer requiem() throws IOException{
+        Layer b = new Layer(56, 96), cell = new Layer(56, 96);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = cell.right = right;
+            b.face(dark, 28,4, 26,4, 17,13, 17,63, 4,76, 4,86, 10,92, 21,81, 25,85, 28,85);
+            b.face(mid, 28,4, 26,4, 17,13, 17,24, 28,35);
+            b.face(light, 28,4, 26,4, 17,13, 17,19, 26,10, 28,10);
+            sensor(b, cell, 28, 18);
+            canard(b, 17, 24, 9);
+            // Chisel cut through the crystal, above the locking collar.
+            b.face(rose, 28,27, 18,37, 18,45, 28,55);
+            b.face(pink, 28,27, 18,37, 28,47);
+            b.face(rose, 17,49, 28,60, 28,70, 24,70, 17,63);
+            b.face(pink, 17,49, 28,60, 28,66, 17,55);
+            // The two long trailing edges frame the engine at (28,88).
+            b.face(mid, 4,76, 16,64, 22,70, 5,87, 4,86);
+            b.face(light, 4,76, 16,64, 20,68, 4,84);
+            b.face(mid, 21,75, 25,79, 28,79, 28,83, 25,83, 21,79);
         }
-        b.save("-missile-photolysis");cell.save("-missile-photolysis-cell");
+        b.save("-missile-requiem");
+        cell.save("-missile-requiem-cell");
+        return b;
     }
 
-    // A short interceptor with a reinforced nose and a shield emitter in each wing.
-    static void counterpoint()throws Exception{
-        Layer b=new Layer(48,68),cell=new Layer(48,68);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=cell.right=r;
-            int edge=b.lit(mid,light),cap=b.lit(light,steel);
-            b.face(dark,24,4,22,4,15,11,15,23,4,34,4,49,10,55,16,49,19,52,19,59,
-                23,63,24,63);
-            b.face(edge,24,4,22,4,15,11,15,23,24,32);
-            b.face(cap,24,4,22,4,15,11,15,14,24,14);
-            b.face(b.lit(ochre,gold),15,17,24,26,24,34,15,25);
-            b.face(b.lit(dark,mid),4,34,15,23,20,28,20,43,10,53,4,47);
-            b.face(edge,4,34,15,23,18,26,4,40);
-            b.face(b.lit(ochre,gold),4,40,14,30,14,40,7,47,4,44);
-            b.face(b.lit(gold,sun),7,40,11,36,11,40,7,44);
-            b.face(pit,16,29,24,37,24,51,16,43);
-            b.face(edge,16,35,24,43,24,54,16,46);
-            b.face(b.lit(dark,mid),19,51,24,56,24,63,19,58);
-            b.face(pit,24,24,17,31,24,38);
-            b.face(edge,19,51,24,56,24,60,19,55);
-            b.face(b.lit(dark,mid),15,17,20,12,24,12,24,17,20,21,19,21);
-            cell.face(r?0xffffff:0xdcc6c6,24,26,19,31,24,36);
+    // Photolysis: an open prism. The moving hexagon is a ShapePart.
+    static void photolysis() throws IOException{
+        Layer b = new Layer(56, 96), cell = new Layer(56, 96);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = cell.right = right;
+            // The 18px aperture at (28,40) leaves 12px after the unit outline.
+            b.face(dark, 28,4, 26,4, 18,12, 18,22, 14,26, 14,54, 17,57,
+                17,65, 7,75, 7,91, 10,91, 20,81, 24,81, 27,84, 28,84,
+                28,49, 24,49, 19,44, 19,36, 24,31, 28,31);
+            b.face(mid, 28,4, 26,4, 18,12, 18,22, 23,27, 28,27);
+            b.face(light, 28,4, 26,4, 18,12, 18,19, 26,11, 28,11);
+            sensor(b, cell, 28, 16);
+            canard(b, 18, 22, 9);
+            b.face(slate, 14,38, 18,34, 18,46, 28,56, 28,69, 14,55);
+            b.face(blue, 14,38, 18,34, 18,46, 28,56, 28,63, 14,49);
+            b.face(mid, 7,75, 17,65, 23,71, 7,87);
+            b.face(light, 7,75, 17,65, 21,69, 7,83);
+            b.face(mid, 21,70, 28,77, 28,82, 21,75);
         }
-        b.save("-missile-counterpoint");cell.save("-missile-counterpoint-cell");
+        b.save("-missile-photolysis");
+        cell.save("-missile-photolysis-cell");
     }
 
-    // Doralia cleaves along a bright central ridge. Each side bay repeats the crystal.
-    static void shard(Layer b,int x,int y,int w,int h){
-        int m=y+h-w;
-        b.face(b.lit(0xb17634,0xe7aa3d),x,y,x-w,y+w,x-w,m,x,y+h);
-        b.face(b.lit(0xe9ae44,0xffda68),x,y,x-w,y+w,x-w,m,x,m-w);
-        b.face(b.lit(0xffdb71,0xffefab),x,y,x-w,y+w,x,y+2*w);
-        if(h>4*w)b.face(b.lit(0xffcb54,0xffe992),x,y+2*w,x-w,y+w,x-w,y+w+3,x,y+2*w+3);
-    }
+    // Counterpoint carries the titanium stripe on the leading edge of each tail fin.
+    static final int titanium = 0x8aa3f4, titaniumShade = 0x6874c4;
 
-    static void fractal()throws Exception{
-        Layer b=new Layer(56,96),cell=new Layer(56,96);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=cell.right=r;
-            int plate=b.lit(dark,mid),rim=b.lit(mid,light),cap=b.lit(light,steel);
-            // Nose fairing, aft keel and thruster.
-            b.face(dark,28,4,24,4,17,11,17,24,11,30,11,56,17,62,17,77,
-                23,83,23,88,28,88);
-            b.face(rim,28,4,24,4,17,11,17,22,28,33);
-            b.face(cap,28,4,24,4,17,11,17,16,25,8,28,8);
-            b.face(plate,28,10,25,10,17,18,28,29);
-            b.face(pit,28,12,21,19,28,26);
-            cell.face(r?0xffffff:0xdcc6c6,28,14,23,19,28,24);
-            b.face(rim,17,20,22,25,17,30,12,25);
-            b.face(cap,12,25,17,20,17,26,12,31);
-            b.face(pit,28,25,17,36,17,57,28,68);
-            b.face(plate,17,57,28,68,28,79,17,68);
-            b.face(rim,17,61,28,72,28,78,17,67);
-            b.face(pit,21,76,28,83,28,89,24,89,21,86);
-            b.face(rim,21,78,25,82,28,82,28,85,24,85,21,82);
-            // Three stepped crystal nests on a common spine.
-            shard(b,28,27,8,34);
-            // A thin blue seam across the gold mother crystal.
-            b.face(b.lit(slate,blue),20,38,28,46,28,49,20,41);
-            b.face(dark,15,24,5,34,5,49,13,57,18,52,18,27);
-            b.face(rim,5,34,15,24,18,27,5,40);
-            b.face(cap,5,34,12,27,15,30,8,37,5,37);
-            b.face(plate,5,41,9,37,9,46,16,53,12,57,5,50);
-            b.face(pit,14,30,8,36,8,46,14,52,18,48,18,34);
-            b.panel(dark,10,32,8,18,4);
-            // Paired rear fins with a cutout for the launch shoe.
-            b.face(dark,5,62,16,51,22,57,22,76,12,86,5,79);
-            b.face(plate,5,62,15,52,20,57,5,72);
-            b.face(rim,5,62,15,52,18,55,5,68);
-            b.face(cap,5,62,11,56,14,59,5,68);
-            b.face(rim,5,72,15,62,15,72,8,79,5,76);
-            b.face(pit,11,76,17,70,20,73,14,79);
-            b.face(plate,11,79,21,69,21,76,14,83,11,83);
-            b.face(pit,16,49,28,61,28,69,16,57);
-            b.face(b.lit(ochre,gold),16,53,28,65,28,69,16,57);
-            shard(b,14,33,4,16);
-            shard(b,42,33,4,16);
+    static void counterpoint() throws IOException{
+        Layer b = new Layer(48, 68), cell = new Layer(48, 68);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = cell.right = right;
+            b.face(dark, 24,4, 23,4, 17,10, 17,40, 7,50, 7,61, 10,64,
+                18,56, 18,58, 23,63, 24,63);
+            b.face(mid, 24,4, 23,4, 17,10, 17,18, 24,25);
+            b.face(light, 24,4, 23,4, 17,10, 17,14, 23,8, 24,8);
+            b.face(dark, 24,10, 17,17, 17,20, 22,25, 24,25);
+            cell.face(cellShade, 24,12, 19,17, 19,19, 22,22, 24,22);
+            cell.face(cellLight, 24,12, 19,17, 21,19, 24,19);
+            b.face(mid, 11,26, 17,20, 22,25, 15,32, 11,32);
+            b.face(light, 11,26, 17,20, 19,22, 11,30);
+            b.face(titaniumShade, 17,28, 24,35, 24,45, 17,38);
+            b.face(titanium, 17,28, 24,35, 24,40, 17,33);
+            b.face(mid, 7,50, 17,40, 23,46, 7,62);
+            b.face(titaniumShade, 7,50, 17,40, 21,44, 7,58);
+            b.face(titanium, 7,50, 17,40, 19,42, 7,54);
+            b.face(mid, 19,49, 24,54, 24,58, 19,53);
         }
-        b.save("-missile-fractal");cell.save("-missile-fractal-cell");
+        b.save("-missile-counterpoint");
+        cell.save("-missile-counterpoint-cell");
     }
 
-    // A projectile sprite with a separate back region. Its two side facets turn inwards.
-    static void oscillator()throws Exception{
-        Layer b=new Layer(28,40),back=new Layer(28,40);
-        for(boolean r:new boolean[]{false,true}){
-            b.right=back.right=r;
-            int root=b.lit(0x286546,0x38894d),leaf=b.lit(0x4fb648,0x8cde6c);
-            int shine=b.lit(0xbeef89,0xe6ffbd);
-            back.face(ink,14,0,5,9,5,13,0,18,0,27,9,36,10,36,14,40);
-            back.face(pit,14,2,7,9,7,18,2,23,2,26,14,38);
-            b.face(root,14,3,8,9,8,19,14,25);
-            b.face(leaf,14,3,8,9,8,16,14,10);
-            b.face(shine,14,7,10,11,10,15,14,19);
-            b.face(white,14,8,11,11,14,14);
-            b.face(root,2,19,6,15,6,20,12,26,12,32,2,22);
-            b.face(leaf,2,19,6,15,6,21,10,25,7,28,2,23);
-            b.face(shine,2,19,5,16,5,20,2,23);
-            b.face(b.lit(ochre,gold),6,26,14,34,14,37,6,29);
-            b.face(leaf,14,24,10,28,14,32);
+    // The same cut is used on the mother crystal and its two smaller buds.
+    static final int amber = 0xb57523, doralia = 0xeac34f, lemon = 0xffeda9;
+
+    static void fractal() throws IOException{
+        Layer b = new Layer(56, 96), cell = new Layer(56, 96);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = cell.right = right;
+            // Split fairings and three seats on a common stem.
+            b.face(dark, 28,4, 26,4, 18,12, 18,21, 12,27, 12,48, 16,52, 16,58,
+                17,59, 17,61, 4,74, 4,84, 9,89, 12,89, 12,82, 18,76, 21,79, 21,81, 26,86, 28,86);
+            b.face(mid, 28,4, 26,4, 18,12, 18,21, 24,27, 28,27);
+            b.face(light, 28,4, 26,4, 18,12, 18,19, 26,11, 28,11);
+            sensor(b, cell, 28, 17);
+            canard(b, 18, 21, 10);
+            // Mirror half of the centre crystal, but a whole bud on each wing.
+            b.face(amber, 28,27, 21,34, 21,51, 28,58);
+            b.face(doralia, 28,27, 21,34, 21,44, 28,51);
+            b.face(lemon, 28,27, 21,34, 28,41);
+            b.face(amber, 15,32, 11,36, 11,47, 15,51, 19,47, 19,36);
+            b.face(doralia, 15,32, 11,36, 11,42, 15,46, 19,42, 19,36);
+            b.face(lemon, 15,32, 11,36, 15,40, 19,36);
+            b.face(mid, 4,74, 17,61, 23,67, 5,85, 4,84);
+            b.face(light, 4,74, 17,61, 21,65, 4,82);
+            b.face(slate, 16,50, 28,62, 28,70, 16,58);
+            b.face(blue, 16,50, 28,62, 28,66, 16,54);
+            b.face(mid, 21,69, 28,76, 28,81, 21,74);
+        }
+        b.save("-missile-fractal");
+        cell.save("-missile-fractal-cell");
+    }
+
+    // BasicBulletType draws these two sheets with white tint.
+    static void oscillator() throws IOException{
+        Layer b = new Layer(28, 40), back = new Layer(28, 40);
+        for(boolean right : new boolean[]{false, true}){
+            b.right = back.right = right;
+            back.face(unitOutline, 14,1, 5,10, 5,14, 1,18, 1,26, 14,39);
+            back.face(0x286347, 14,3, 8,9, 8,22, 14,28);
+            back.face(doralia, 6,25, 14,33, 14,37, 6,29);
+            // A bright cut, a lower facet, and a pair of branches folding back.
+            b.face(0x4fb648, 14,3, 8,9, 8,16, 14,22);
+            b.face(0xa5eb78, 14,3, 8,9, 14,15);
+            b.face(0xedffb9, 14,5, 10,9, 14,13);
+            b.face(0x4fb648, 2,18, 6,14, 6,20, 14,28, 14,32, 9,32, 2,25);
+            b.face(0xa5eb78, 2,18, 6,14, 6,20, 10,24, 7,27, 2,22);
         }
         back.save("-missile-crystal-oscillator-back");
         b.save("-missile-crystal-oscillator");
     }
 
-    public static void main(String[] args)throws Exception{
-        Layer rack=rack(),l=door(false),r=door(true),preview=new Layer(128),heat=new Layer(128);
-        rack.save("");l.save("-door-l");r.save("-door-r");
-        // DrawTurret supplies the stock block-4 base. Only the assembly rotates.
-        preview.add(rack);preview.add(requiem());preview.add(l);preview.add(r);
+    public static void main(String[] args) throws IOException{
+        if(args.length > 1 || (args.length == 1 && !"--check".equals(args[0])))
+            throw new IllegalArgumentException("Expected [--check]");
+        checkOnly = args.length == 1;
+        Layer rack = rack(), left = door(false), right = door(true);
+        Layer leftDoor = left.outlined(rackRim, outline), rightDoor = right.outlined(rackRim, outline);
+        Layer round = requiem().outlined(unitRim, unitOutline);
+
+        // DrawTurret outlines the whole preview. Keep only the seams inside the
+        // closed silhouette, then compare both ways of assembling the icon.
+        Layer preview = new Layer(128);
+        preview.add(rack);
+        preview.add(left);
+        preview.add(right);
+        preview.add(round, AlphaComposite.SrcAtop);
+        preview.add(leftDoor, AlphaComposite.SrcAtop);
+        preview.add(rightDoor, AlphaComposite.SrcAtop);
+
+        Layer closed = rack.outlined(rackRim, outline);
+        closed.add(round);
+        closed.add(leftDoor);
+        closed.add(rightDoor);
+        closed.compare(preview.outlined(rackRim, outline), "closed launcher vs. preview");
+
+        rack.save("");
+        leftDoor.save("-door-l");
+        rightDoor.save("-door-r");
+        heat().save("-heat");
         preview.save("-preview");
-        for(boolean side:new boolean[]{false,true}){
-            heat.right=side;
-            heat.face(gold,45,101,48,98,59,109,56,112);
-            heat.panel(gold,39,53,4,16,1);
-        }
-        heat.save("-heat");
-        photolysis();counterpoint();fractal();oscillator();
+        photolysis();
+        counterpoint();
+        fractal();
+        oscillator();
     }
 }
