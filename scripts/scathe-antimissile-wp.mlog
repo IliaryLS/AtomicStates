@@ -1,4 +1,4 @@
-# Atomic States - Peregrine Counterpoint Intercept (World Processor v2.5)
+# Atomic States - Peregrine Counterpoint Intercept (World Processor v2.6)
 # No links. Teams 1..6. One six-bit mask per team in a single integer.
 # Never pass a null UnitType to fetch (it would select ALL units).
 # v160.8 only reports player control. Track up to 16 live claims, identified by
@@ -11,14 +11,10 @@ setrate 100
 set minTeam 1
 set maxTeam 6
 set loopDelay 0.05
-# Legacy Scathe and pre-magazine Peregrine used titanium. Never claim vanilla
-# Scathe when Peregrine exists, or match an empty gun to a missing item.
+# Use the patched Scathe only on legacy maps without Peregrine.
 set launcher @scathe
-set interceptorAmmo @titanium
 jump round strictEqual @dp-peregrine null
 set launcher @dp-peregrine
-jump round strictEqual @dp-counterpoint-magazine null
-set interceptorAmmo @dp-counterpoint-magazine
 round:
 set mask 0
 set i.team maxTeam
@@ -215,7 +211,7 @@ jump watching lessThan owner 0
 jump discard notEqual owner teamid
 jump discard greaterThanEq @tick expires
 set owned 1
-jump release notEqual ammo interceptorAmmo
+jump release notEqual ammo @titanium
 jump release lessThanEq oil 0
 jump release equal mask 0
 jump find_target always 0 0
@@ -223,7 +219,7 @@ watching:
 op add changed owner teamid
 jump discard notEqual changed 0
 jump next_scathe lessThan @tick expires
-jump discard notEqual ammo interceptorAmmo
+jump discard notEqual ammo @titanium
 jump discard lessThanEq oil 0
 sensor firing scathe @shooting
 jump discard notEqual firing 0
@@ -232,7 +228,7 @@ jump find_target always 0 0
 unowned:
 jump next_scathe equal mask 0
 jump next_scathe notEqual player 0
-jump next_scathe notEqual ammo interceptorAmmo
+jump next_scathe notEqual ammo @titanium
 jump next_scathe lessThanEq oil 0
 sensor firing scathe @shooting
 jump next_scathe notEqual firing 0
@@ -243,8 +239,7 @@ find_target:
 set target null
 sensor x scathe @x
 sensor y scathe @y
-sensor r scathe @range
-op mul best r r
+sensor best scathe @range
 set threats mask
 set i.team minTeam
 enemy_team_loop:
@@ -300,11 +295,9 @@ sensor dx u @x
 sensor dy u @y
 op sub dx dx x
 op sub dy dy y
-op mul dx dx dx
-op mul dy dy dy
-op add d2 dx dy
-jump missile_loop greaterThan d2 best
-set best d2
+op len distance dx dy
+jump missile_loop greaterThan distance best
+set best distance
 set target u
 set targetTeam i.team
 set targetType kind
@@ -402,16 +395,13 @@ jump release notEqual ut targetTeam
 jump release equal ut teamid
 sensor tty target @type
 jump release notEqual tty targetType
-sensor dx target @x
-sensor dy target @y
-op sub dx dx x
-op sub dy dy y
-op mul dx dx dx
-op mul dy dy dy
-op add d2 dx dy
+sensor tx target @x
+sensor ty target @y
+op sub dx tx x
+op sub dy ty y
+op len distance dx dy
 sensor r scathe @range
-op mul r2 r r
-jump release greaterThan d2 r2
+jump release greaterThan distance r
 sensor oil scathe @oil
 jump release lessThanEq oil 0
 set fire 1
@@ -439,7 +429,23 @@ sensor ay scathe @shootY
 jump discard notEqual ay sy
 jump cease equal fire 0
 sensor ammo scathe @currentAmmoType
-jump release notEqual ammo interceptorAmmo
+jump release notEqual ammo @titanium
+# @ammo sums all stacks. Both launcher versions consume 25 points per shot.
+sensor stock scathe @ammo
+jump release lessThan stock 25
+# A newly delivered partial titanium stack can hide a usable strategic round.
+# Let targetPosition run hasAmmo without firing, then inspect the chosen stack.
+control shootp scathe target 0 0 0
+# If no stack is usable the aim stays put. A stationary target may already be aligned.
+sensor ax scathe @shootX
+jump check_round notEqual ax sx
+sensor ay scathe @shootY
+jump check_round notEqual ay sy
+jump discard notEqual sx tx
+jump discard notEqual sy ty
+check_round:
+sensor ammo scathe @currentAmmoType
+jump cease notEqual ammo @titanium
 control shootp scathe target 1 0 0
 sensor sx scathe @shootX
 sensor sy scathe @shootY

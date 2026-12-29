@@ -201,13 +201,10 @@ public class WpMapCheck implements ApplicationListener {
             boolean legacyInterceptor = name.equals("scathe-antimissile") && content.block("dp-peregrine") == null
                 && PEREGRINE_MISSILES.stream().allMatch(id -> content.unit(id) == null)
                 && raw.contains("set launcher @scathe") && raw.contains("strictEqual @dp-peregrine null");
-            boolean legacyAmmo = name.equals("scathe-antimissile") && content.item("dp-counterpoint-magazine") == null
-                && raw.contains("set interceptorAmmo @titanium") && raw.contains("strictEqual @dp-counterpoint-magazine null");
             var tokens = DP.matcher(raw.replaceAll("\"[^\"]*\"", ""));
             while (tokens.find()) {
                 if (legacyInterceptor && (tokens.group().equals("@dp-peregrine") ||
                         PEREGRINE_MISSILES.contains(tokens.group().substring(1)))) continue;
-                if (legacyAmmo && tokens.group().equals("@dp-counterpoint-magazine")) continue;
                 var value = logicVars.get(tokens.group(), true);
                 if (value == null || value.obj() == null) missing.add(tokens.group());
             }
@@ -406,8 +403,7 @@ public class WpMapCheck implements ApplicationListener {
         tile.setBlock(launcher == null ? Blocks.scathe : launcher, Team.sharded);
         var gun = (TurretBuild)tile.build;
         gun.liquids.add(Liquids.oil, 90);
-        var magazine = content.item("dp-counterpoint-magazine");
-        var ammo = launcher == null || magazine == null ? Items.titanium : magazine;
+        var ammo = Items.titanium;
         for (int i = 0; i < 35 && gun.acceptItem(gun, ammo); i++) gun.handleItem(gun, ammo);
         gun.updateConsumption();
         require(gun.hasAmmo() && gun.getAmmoContent() == ammo, "missing interceptor ammo " + ammo);

@@ -77,8 +77,6 @@ public class WpScatheCheck implements ApplicationListener {
         launcher = content.block("dp-peregrine");
         if (launcher == null) launcher = Blocks.scathe;
         else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis"));
-        var magazine = content.item("dp-counterpoint-magazine");
-        interceptorAmmo = launcher == Blocks.scathe || magazine == null ? Items.titanium : magazine;
         for (String type : missiles) check(content.unit(type) != null, "missing " + type);
         world.tile(0, 1).setBlock(Blocks.worldProcessor, Team.sharded);
         processor = (LogicBuild)world.tile(0, 1).build;
@@ -90,6 +88,7 @@ public class WpScatheCheck implements ApplicationListener {
         System.out.println("PASS compiled " + code.size() + " instructions, " + launcher + " range " + gun.range()/8);
         testTraffic();
         testTargets();
+        testPartialAmmo();
         testControl();
         testFirstShot();
         testCapacity();
@@ -97,7 +96,6 @@ public class WpScatheCheck implements ApplicationListener {
     }
 
     Block launcher;
-    Item interceptorAmmo;
     final List<String> missiles = new ArrayList<>(List.of("scathe-missile", "scathe-missile-phase",
             "scathe-missile-surge", "dp-meridian-missile-oblivion"));
     TurretBuild gun;
@@ -110,7 +108,7 @@ public class WpScatheCheck implements ApplicationListener {
         var result = (TurretBuild)tile.build;
         result.liquids.add(Liquids.oil, 90);
         result.efficiency = 1;
-        ammo(result, interceptorAmmo);
+        ammo(result, Items.titanium);
         return result;
     }
 
@@ -159,7 +157,7 @@ public class WpScatheCheck implements ApplicationListener {
                 mutate = null;
             }
             String op = code.get(pc);
-            if (op.startsWith("control shootp ")) {
+            if (op.startsWith("control shootp ") && op.endsWith(" 1 0 0")) {
                 shots++;
                 if (first == 0) first = steps;
                 aimed = (Unit)ex.optionalVar("target").obj();
@@ -170,7 +168,6 @@ public class WpScatheCheck implements ApplicationListener {
         }
         check(mutate == null, "missed mid-scan mutation");
         check(ex.optionalVar("launcher").obj() == launcher, "wrong interceptor block");
-        check(ex.optionalVar("interceptorAmmo").obj() == interceptorAmmo, "wrong interceptor ammo");
         return steps;
     }
 
@@ -266,37 +263,48 @@ public class WpScatheCheck implements ApplicationListener {
         System.out.println("PASS high team bits");
     }
 
+    void testPartialAmmo() {
+        var turret = (mindustry.world.blocks.defense.turrets.ItemTurret)launcher;
+        check(turret.ammoPerShot == 25 && !turret.predictTarget, "interceptor assumptions");
+        add(0, 2, 90);
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium")) {
+            var other = content.item(id);
+            for (int n : new int[]{0, 12, 13}) {
+                gun.ammo.clear();
+                gun.totalAmmo = 0;
+                for (int i = 0; i < n; i++) gun.handleItem(gun, other);
+                gun.updateConsumption();
+                // Simulate a feeder immediately before the scan, ahead of the turret update.
+                gun.handleItem(gun, Items.titanium);
+                check(gun.getAmmoContent() == Items.titanium && gun.sense(LAccess.ammo) == (n + 1) * 2,
+                    "partially loaded fixture " + id);
+                round();
+                check(shots == 0 && !gun.logicShooting, "partial titanium triggered " + id + " n=" + n);
+                if (n == 13) check(gun.getAmmoContent() == other, "usable round not selected");
+            }
+            System.out.println("PASS partial titanium over 0, 12, 13 " + id);
+        }
+        clear();
+        ammo(gun, Items.titanium);
+        gun.update();
+        round();
+    }
+
     void testControl() {
         add(0, 2, 90);
         round();
         check(shots == 1, "ammo fixture");
-        if (interceptorAmmo != Items.titanium) {
-            gun.useAmmo();
-            round();
-            check(shots == 1 && gun.totalAmmo == 25, "last counterpoint");
-            gun.useAmmo();
-            round();
-            check(stops == 1 && !gun.logicShooting && gun.totalAmmo == 0, "magazine exhausted");
-            round();
-            check(shots == 0 && stops == 0, "empty magazine");
-            ammo(gun, interceptorAmmo);
-            round();
-            check(shots == 1, "magazine restored");
-        }
-        var strategic = interceptorAmmo == Items.titanium
-                ? List.of("dp-crystal-thorium", "dp-einsteinium")
-                : List.of("dp-requiem-magazine", "dp-photolysis-magazine");
-        for (String id : strategic) {
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium")) {
             var other = content.item(id);
             check(other != null, "missing " + id);
             round(() -> ammo(gun, other));
             check(stops == 1 && shots == 0 && !gun.logicShooting, "ammo changed mid-scan " + id);
             round();
             check(stops == 0 && shots == 0, "unexpected command for " + id);
-            ammo(gun, interceptorAmmo);
+            ammo(gun, Items.titanium);
             round();
             check(shots == 1, "interceptor ammo restored");
-            System.out.println("PASS " + interceptorAmmo + " -> " + id + " -> " + interceptorAmmo);
+            System.out.println("PASS " + Items.titanium + " -> " + id + " -> " + Items.titanium);
         }
         gun.liquids.clear();
         gun.updateConsumption();
