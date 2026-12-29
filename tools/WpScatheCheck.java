@@ -265,7 +265,37 @@ public class WpScatheCheck implements ApplicationListener {
 
     void testPartialAmmo() {
         var turret = (mindustry.world.blocks.defense.turrets.ItemTurret)launcher;
-        check(turret.ammoPerShot == 25 && !turret.predictTarget, "interceptor assumptions");
+        boolean single = launcher == content.block("dp-peregrine") && turret.maxAmmo == 25;
+        int points = single ? 1 : 2;
+        check(turret.ammoPerShot == (single ? 13 : 25) && !turret.predictTarget &&
+            gun.sense(LAccess.ammoCapacity) == turret.maxAmmo, "interceptor assumptions");
+        add(0, 2, 90);
+        gun.ammo.clear();
+        gun.totalAmmo = 0;
+        for (int n = 1; n <= 13; n++) {
+            check(gun.acceptItem(gun, Items.titanium), "refused titanium " + n);
+            gun.handleItem(gun, Items.titanium);
+            gun.updateConsumption();
+            round();
+            check(shots == (n == 13 ? 1 : 0), "titanium threshold at " + n);
+        }
+        System.out.println("PASS titanium threshold 13 items, capacity " + turret.maxAmmo);
+        if (single) {
+            ammo(gun, Items.titanium);
+            check(gun.totalAmmo == 25 && !gun.acceptItem(gun, Items.titanium), "single-round capacity");
+            gun.useAmmo();
+            gun.updateConsumption();
+            round();
+            check(gun.totalAmmo == 12 && stops == 1 && !gun.logicShooting, "single-round stop");
+            gun.handleItem(gun, Items.titanium);
+            gun.updateConsumption();
+            round();
+            check(shots == 1 && gun.logicShooting, "one titanium must restore tracking");
+            System.out.println("PASS full stock -> 12 titanium -> 13 titanium");
+        }
+        clear();
+        round();
+        gun.update();
         add(0, 2, 90);
         for (String id : List.of("dp-crystal-thorium", "dp-einsteinium")) {
             var other = content.item(id);
@@ -276,7 +306,7 @@ public class WpScatheCheck implements ApplicationListener {
                 gun.updateConsumption();
                 // Simulate a feeder immediately before the scan, ahead of the turret update.
                 gun.handleItem(gun, Items.titanium);
-                check(gun.getAmmoContent() == Items.titanium && gun.sense(LAccess.ammo) == (n + 1) * 2,
+                check(gun.getAmmoContent() == Items.titanium && gun.sense(LAccess.ammo) == (n + 1) * points,
                     "partially loaded fixture " + id);
                 round();
                 check(shots == 0 && !gun.logicShooting, "partial titanium triggered " + id + " n=" + n);

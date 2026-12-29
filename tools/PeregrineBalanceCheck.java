@@ -60,7 +60,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             stock.ammoTypes.get(Items.carbide).spawnUnit == content.unit("scathe-missile") &&
             !stock.ammoTypes.containsKey(Items.titanium), "stock Scathe changed");
         var gun = (ItemTurret)content.block("dp-peregrine");
-        check(gun != stock && gun.ammoTypes.size == 3 && gun.ammoPerShot == 25 && gun.maxAmmo == 100, "independent launcher");
+        check(gun != stock && gun.ammoTypes.size == 3 && gun.ammoPerShot == 13 && gun.maxAmmo == 25, "independent launcher");
         var laser = type("peregrine-missile-photolysis").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
         check(laser != null && laser.bullet.statusDuration == 600, "photolysis laser");
         for (var ammo : gun.ammoTypes) {
@@ -70,21 +70,22 @@ public class PeregrineBalanceCheck extends GlintGameplay {
                 case "dp-einsteinium" -> 250;
                 default -> throw new AssertionError(ammo.key);
             };
-            check(gun.reload / ammo.value.reloadMultiplier == seconds * 60 && ammo.value.ammoMultiplier == 2,
+            check(gun.reload / ammo.value.reloadMultiplier == seconds * 60 && ammo.value.ammoMultiplier == 1,
                 ammo.key + " reload or cost");
         }
         mixedLoad(gun);
-        for (var ammo : gun.ammoTypes) {
-            int dryTicks = (int)(gun.reload / ammo.value.reloadMultiplier);
-            fullLoad(ammo.key, false, dryTicks);
-            fullLoad(ammo.key, true, dryTicks * 2 / 5);
+        for (var from : gun.ammoTypes.keys().toSeq()) {
+            for (var to : gun.ammoTypes.keys().toSeq()) {
+                singleRound(gun, from, to, false);
+                singleRound(gun, from, to, true);
+            }
         }
         String script = new Fi("scripts/scathe-antimissile-wp.mlog").readString("UTF-8");
         for (int distance : new int[]{80, 120, 180, 220, 225}) {
             trial(distance, 0, script, Control.processor);
             trial(distance, 13, script, Control.processor);
             trial(distance, 25, script, Control.processor);
-            trial(distance, 50, script, Control.processor);
+            trial(distance, 25, script, Control.belt);
             if (distance > 180) trial(distance, 13, script, Control.replenish);
         }
         for (int distance : new int[]{80, 120, 180, 220, 225}) {
@@ -98,10 +99,6 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         photolysis(180, true, false);
         photolysis(180, true, true);
         for (boolean player : new boolean[]{true, false}) counterpoint(player);
-        for (boolean water : new boolean[]{false, true}) {
-            observeReload(12, water);
-            observeReload(13, water);
-        }
         saveAmmo();
     }
 
@@ -224,7 +221,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         boolean refreshed = gun.unit().aimY() > gun.y + 20 * tilesize;
         String label = "Counterpoint player=" + playerControl + " crossed=" + crossed +
             " aimChanged=" + refreshed + " turned=" + turned;
-        check(entered && crossed && gun.totalShots == 1 && gun.totalAmmo == 1, label + " last shot");
+        check(entered && crossed && gun.totalShots == 1 && gun.totalAmmo == 0, label + " last shot");
         if (playerControl) check(refreshed && turned, label + " manual tracking");
         System.out.println((playerControl ? "PASS " : "OBSERVE ") + label);
     }
@@ -234,109 +231,100 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         gun.handleStack(item, count, null);
     }
 
-    void fullLoad(Item item, boolean water, int ticksPerShot) {
-        emptyRange();
-        var gun = launcher(24, 40, red, item, 0);
-        gun.reloadCounter = 0;
-        check(gun.acceptStack(item, 100, null) == 50, "raw capacity " + item);
-        feed(gun, item, 50);
-        check(gun.totalAmmo == 100 && !gun.acceptItem(gun, item), "overfill " + item);
-        var unit = pilot(gun);
-        unit.aimX = gun.x + 100 * tilesize;
-        unit.aimY = gun.y;
-        unit.isShooting = true;
-        for (int shot = 1; shot <= 4; shot++) {
-            int elapsed = 0;
-            while (gun.totalShots < shot && elapsed < ticksPerShot + 120) {
-                if (water) gun.liquids.set(Liquids.water, 100);
-                step(gun);
-                elapsed++;
-            }
-            check(gun.totalShots == shot && gun.totalAmmo == 100 - shot * 25 && elapsed == ticksPerShot,
-                item + " shot " + shot + " time=" + elapsed + " ammo=" + gun.totalAmmo);
+    void fireRaw(ItemTurretBuild gun, Unit player, Item item, boolean water, int ticks) {
+        int before = gun.totalShots, initial = gun.totalAmmo, elapsed = 0;
+        player.isShooting = true;
+        while (gun.totalShots == before && elapsed < ticks + 120) {
+            if (water) gun.liquids.set(Liquids.water, 100);
+            step(gun);
+            elapsed++;
+            if (elapsed == 1) check(gun.getAmmoContent() == item, "wrong selection " + item);
         }
-        check(gun.ammo.isEmpty(), "residual stack " + item);
-        System.out.println("PASS " + item + " x50 water=" + water + " 4 shots x " + ticksPerShot + " ticks, empty");
+        player.isShooting = false;
+        var bullet = ((ItemTurret)gun.block).ammoTypes.get(item);
+        var missile = bullet.spawnUnit != null ? bullet.spawnUnit : bullet.spawnBullets.first().spawnUnit;
+        check(gun.totalShots == before + 1 && gun.totalAmmo == initial - 13 &&
+            Groups.unit.contains(u -> u.team == gun.team && u.type == missile && u.within(gun, 32)),
+            "wrong launch " + item);
+        check(elapsed == ticks && gun.reloadCounter == 0, item + " elapsed " + elapsed + " expected " + ticks);
     }
 
-    // Only the test process gets a fourth item. Test the ammo stack, not a Fractal missile.
-    void mixedLoad(ItemTurret block) {
-        var future = content.item("dp-doralia");
-        Item[] inputs = {Items.titanium, content.item("dp-crystal-thorium"), content.item("dp-einsteinium"), future};
-        check(future != null && !block.ammoTypes.containsKey(future), "check fourth ammo fixture");
-        block.ammoTypes.put(future, block.ammoTypes.get(inputs[2]));
-        try {
-            for (Item extra : inputs) {
-                emptyRange();
-                var gun = launcher(24, 40, red, extra, 0);
-                gun.reloadCounter = 0;
-                for (Item item : inputs) feed(gun, item, 12);
-                for (int i = 0; i < 120; i++) step(gun);
-                check(gun.totalAmmo == 96 && !gun.hasAmmo() && gun.reloadCounter == 0, "invalid precharge");
-                check(gun.acceptItem(gun, extra) && gun.acceptStack(extra, 50, null) == 2, "jam " + extra);
-                gun.handleItem(gun, extra);
-                step(gun);
-                step(gun);
-                check(gun.hasAmmo() && gun.getAmmoContent() == extra && gun.reloadCounter > 0, "cannot resume " + extra);
-            }
-            emptyRange();
-            var gun = launcher(24, 40, red, Items.titanium, 13);
-            gun.reloadCounter = 0;
-            for (int i = 1; i < inputs.length; i++) feed(gun, inputs[i], 12);
-            step(gun);
-            step(gun);
-            check(gun.hasAmmo() && gun.getAmmoContent() == Items.titanium && gun.reloadCounter > 0,
-                "usable ammunition buried under three incomplete stacks");
-            System.out.println("PASS fourth item in memory only, 4 x 24 points plus any single item, buried ammo");
-        } finally {
-            block.ammoTypes.remove(future);
-        }
-    }
-
-    // A shared counter can survive a direct switch. Keep this as a measured limitation.
-    void observeReload(int titanium, boolean water) {
+    void singleRound(ItemTurret block, Item from, Item to, boolean water) {
         emptyRange();
-        var gun = launcher(24, 40, red, Items.titanium, titanium);
+        var gun = launcher(24, 40, red, from, 0);
         gun.reloadCounter = 0;
         var player = pilot(gun);
         player.aimX = gun.x + 100 * tilesize;
         player.aimY = gun.y;
-        for (int i = 0; i < (water ? 480 : 1200); i++) {
-            if (water) gun.liquids.set(Liquids.water, 100);
-            step(gun);
+        var label = from + " -> " + to + " water=" + water;
+        int first = (int)(block.reload / block.ammoTypes.get(from).reloadMultiplier);
+        int second = (int)(block.reload / block.ammoTypes.get(to).reloadMultiplier);
+        if (water) {
+            first = first * 2 / 5;
+            second = second * 2 / 5;
         }
-        float before = gun.reloadCounter;
-        check(before == (titanium < 13 ? 0 : ((ItemTurret)gun.block).reload), "wrong titanium threshold");
-        feed(gun, content.item("dp-crystal-thorium"), 13);
-        player.isShooting = true;
-        int delay = 0;
-        while (gun.totalShots == 0 && delay < 24120) {
-            if (water) gun.liquids.set(Liquids.water, 100);
-            step(gun);
-            delay++;
+        check(gun.acceptStack(from, 100, null) == 25, "raw capacity");
+        if (from == to) {
+            feed(gun, from, 25);
+            fireRaw(gun, player, from, water, first);
+        } else {
+            // Precharge a complete round, then try to switch before the first launch.
+            feed(gun, from, 13);
+            for (int t = 0; t < first; t++) {
+                if (water) gun.liquids.set(Liquids.water, 100);
+                step(gun);
+            }
+            check(gun.reloadCounter == block.reload && gun.acceptStack(to, 13, null) == 12, label);
+            feed(gun, to, 12);
+            check(gun.totalAmmo == 25 && !gun.acceptItem(gun, to) && !gun.acceptItem(gun, from),
+                "overfill " + label);
+            fireRaw(gun, player, from, water, 94);
         }
-        check(gun.totalShots == 1 && Groups.unit.contains(u -> u.type == type("peregrine-missile-requiem")),
-            "missing Requiem");
-        if (titanium < 13) check(delay == (water ? 9600 : 24000), "incomplete stack charged");
-        System.out.println((titanium < 13 ? "PASS " : "OBSERVE ") + titanium + " titanium to 13 crystal-thorium water=" +
-            water + " precharge=" + before + " delay=" + delay);
+        check(gun.totalAmmo == 12 && gun.getAmmoContent() == to && !gun.hasAmmo(), "second round " + label);
+        for (int t = 0; t < 180; t++) step(gun);
+        check(gun.reloadCounter == 0, "partial charge " + label);
+        gun.handleItem(gun, to);
+        fireRaw(gun, player, to, water, second);
+        check(gun.totalAmmo == 0 && gun.ammo.isEmpty(), "remaining ammo " + label);
+        System.out.println("PASS " + label + " reload=" + first + "/" + second + " no carry");
+    }
+
+    void mixedLoad(ItemTurret block) {
+        var ti = Items.titanium;
+        var ct = content.item("dp-crystal-thorium");
+        var es = content.item("dp-einsteinium");
+        for (Item last : new Item[]{ti, ct, es}) {
+            emptyRange();
+            var gun = launcher(24, 40, red, ti, 12);
+            gun.reloadCounter = 0;
+            feed(gun, ct, 12);
+            check(gun.acceptStack(last, 50, null) == 1 && gun.acceptItem(gun, last), "last slot");
+            gun.handleItem(gun, last);
+            step(gun);
+            step(gun);
+            if (last == es) {
+                System.out.println("OBSERVE 12+12+1 mixed ammo ready=" + gun.hasAmmo() +
+                    " free=" + (block.maxAmmo - gun.totalAmmo));
+            } else {
+                check(gun.hasAmmo() && gun.getAmmoContent() == last && gun.reloadCounter > 0, "two-way mix " + last);
+                System.out.println("PASS 12+12 and one extra " + last);
+            }
+        }
     }
 
     void saveAmmo() {
         emptyRange();
         world.tile(10, 10).setBlock(Blocks.coreShard, blue);
-        var gun = launcher(24, 40, red, Items.titanium, 13);
-        gun.useAmmo();
-        feed(gun, content.item("dp-crystal-thorium"), 24);
-        feed(gun, content.item("dp-einsteinium"), 25);
+        var gun = launcher(24, 40, red, Items.titanium, 12);
+        feed(gun, content.item("dp-crystal-thorium"), 13);
         var file = Core.settings.getDataDirectory().child("peregrine-raw.msav");
         SaveIO.write(file);
         SaveIO.load(file);
         gun = (ItemTurretBuild)world.build(24, 40);
-        check(gun.totalAmmo == 99 && gun.ammo.size == 3 && gun.ammo.get(0).amount == 1 &&
-            gun.ammo.get(1).amount == 48 && gun.ammo.get(2).amount == 50 &&
-            gun.getAmmoContent() == content.item("dp-einsteinium"), "lost mixed stock");
-        System.out.println("PASS SaveIO preserved 1 + 48 + 50 mixed ammo points");
+        check(gun.totalAmmo == 25 && gun.ammo.size == 2 && gun.ammo.first().amount == 12 &&
+            gun.ammo.peek().amount == 13 && gun.getAmmoContent() == content.item("dp-crystal-thorium"),
+            "lost mixed stock");
+        System.out.println("PASS SaveIO preserved 12 + 13 mixed ammo points");
     }
 
     ItemTurretBuild launcher(int x, int y, Team team, Item ammo, int items) {
@@ -351,7 +339,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         return gun;
     }
 
-    enum Control { processor, replenish, idle, player }
+    enum Control { processor, replenish, belt, idle, player }
 
     Unit pilot(ItemTurretBuild gun) {
         var p = Player.create();
@@ -386,7 +374,14 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         var target = world.build(26 + distance, 60);
         Unit attacker = null, defender = null;
         boolean refill = control == Control.replenish;
-        if (control == Control.processor || refill) {
+        boolean belted = control == Control.belt;
+        if (belted) {
+            int x = guard.tileX(), y = guard.tileY();
+            for (int i = 3; i <= 10; i++) world.tile(x + i, y).setBlock(Blocks.titaniumConveyor, blue, 2);
+            world.tile(x + 11, y).setBlock(Blocks.itemSource, blue);
+            ((mindustry.world.blocks.sandbox.ItemSource.ItemSourceBuild)world.build(x + 11, y)).outputItem = Items.titanium;
+        }
+        if (control == Control.processor || refill || belted) {
             world.tile(3, 3).setBlock(Blocks.worldProcessor, Team.derelict);
             var wp = (LogicBuild)world.build(3, 3);
             wp.updateCode(script, false, null);
@@ -424,8 +419,8 @@ public class PeregrineBalanceCheck extends GlintGameplay {
                 interceptor = Groups.unit.find(u -> u.type == type("peregrine-missile-counterpoint"));
                 if (interceptor != null) counterShot = t;
             }
-            // 13 titanium leave one point, so another 12 restore one full interceptor.
-            if (refill && counterShot > 0 && t == counterShot + 60) feed(guard, Items.titanium, 12);
+            // One second after firing from minimum stock, restore a complete interceptor.
+            if (refill && counterShot > 0 && t == counterShot + 60) feed(guard, Items.titanium, 13);
             if (end == 0 && missile != null && !missile.isAdded()) {
                 end = t;
                 // The two missiles can move several tiles between samples. Check the arc itself.
@@ -440,18 +435,18 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         String label = control + " " + distance + " tiles, titanium=" + titanium + ", launch=" + shot +
             ", response=" + counterShot + ", flight=" + flight + ", shield=" + absorbed +
             ", targetHP=" + Math.max(0, target.health);
-        check(shot > 0 && attack.totalShots == 1 && attack.totalAmmo == 1 && end > shot, label + " launch");
+        check(shot > 0 && attack.totalShots == 1 && attack.totalAmmo == 0 && end > shot, label + " launch");
         check(front.isValid() && front.health == front.maxHealth, label + " front wall");
         boolean expectShot = titanium > 0 && control != Control.idle;
         if (expectShot) {
-            check(guard.totalShots == 1 && guard.totalAmmo == titanium * 2 - 25 + (refill ? 24 : 0) &&
+            check(guard.totalShots == 1 && guard.totalAmmo == (belted ? 25 : titanium - 13 + (refill ? 13 : 0)) &&
                 counterShot > shot && counterShot < end, label + " interceptor launch");
         } else {
             check(guard.totalShots == 0, label + " unexpected interceptor");
         }
-        // With only one point left, v160.8 stops updating the launcher's unit aim.
+        // With less than a full round left, v160.8 stops updating the launcher's unit aim.
         // At long range the last interceptor can miss. Observe both outcomes explicitly.
-        boolean lastShotAtRange = titanium == 13 && !refill && distance > 180;
+        boolean lastShotAtRange = control == Control.processor && titanium >= 13 && distance > 180;
         if (expectShot && (!lastShotAtRange || absorbed)) {
             check(absorbed && flight < 470, label + " intercept");
             check(target.isValid() && target.health == target.maxHealth, label + " protected target");

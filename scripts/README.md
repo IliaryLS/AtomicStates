@@ -159,10 +159,10 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $lab --scathe $scrip
 
 ### 独立巡弋与反导世处
 
-自动反导使用[反导世处 v2.6](scathe-antimissile-wp.mlog)。有独立巡弋时，世处只接管装填钛的 `@dp-peregrine`。没有独立巡弋的旧图仍可接管旧扩展补丁为 `@scathe` 增加的钛弹。世处识别三种原版创伤导弹、经纬的寂灭、巡弋的休止符和光解，跳过地图中不存在的类型。
+自动反导使用[反导世处 v2.7](scathe-antimissile-wp.mlog)。有独立巡弋时，世处只接管装填钛的 `@dp-peregrine`。没有独立巡弋的旧图仍可接管旧扩展补丁为 `@scathe` 增加的钛弹。世处识别三种原版创伤导弹、经纬的寂灭、巡弋的休止符和光解，跳过地图中不存在的类型。
 
-- **反导炮建议专供钛。** v160.8 的 `@ammo` 是所有弹种合计的点数。少于 25 点时停止开火。新到的一件钛可能暂时遮住可发射的战略弹。世处在开火前先用不开火的 `shootp` 让炮台选择可用弹药，再确认 `@currentAmmoType` 仍为钛。
-- 下令与实际发射之间仍可进料。若在开火前临时补足另一种弹药，炮台可能在下一次扫描前换弹误射。手动改用战略弹时应先解除反导控制。末发打空后，持续跟瞄还需要及时补钛。
+- **反导炮建议专供钛。** v160.8 的 `@ammo` 是所有弹种合计的点数。v2.7 对容量为 25 点的巡弋按每发 13 点检查，其余直供旧炮沿用 25 点门槛。v2.6 仍要求至少 25 点，新巡弋只装 13 至 24 钛时不会自动开火。新到的一件钛可能暂时遮住可发射的战略弹。世处在开火前先用不开火的 `shootp` 让炮台选择可用弹药，再确认 `@currentAmmoType` 仍为钛。
+- 新巡弋装满 25 钛，发射偏转后余 12 钛，再补 1 钛才能继续跟瞄。装填一发偏转后没有空间再装齐一发战略弹。混入三种不足一发的原料仍可能卡仓。旧炮下令后补足另一种弹药仍可能误射，手动改用战略弹前应先解除反导控制。
 
 上文《辐射病》和蓝图实验室记录的是内嵌的 v2.1，无法识别独立巡弋。仅替换 DP 不会更新世处。替换程序时保留原队伍和扫描区间，避风港的两座世处分别扫描 1 至 6 队、10 至 13 队。
 
@@ -204,7 +204,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-deploy
 | [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.6 | 574 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心收起、展开、碾压。每队共享缓存并自动补仓，含万象合金和纠缠算子 |
 | [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.4 | 985 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化、日晷种子落地 |
 | [`doralia-mining-wp.mlog`](doralia-mining-wp.mlog) | v1.0 | 189 | 无 | `1..6`，跳过生态队 | 晶体解离、矿层降级、独立随机恢复 |
-| [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.6 | 497 | 无 | `1..6` | 「巡弋」装填钛，自动拦截敌方巡弋、创伤和经纬导弹 |
+| [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.7 | 501 | 无 | `1..6` | 「巡弋」装填钛，自动拦截敌方巡弋、创伤和经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.15 | 855 | 独占同队 `world-cell` 两个，链接为 `cell1`、`cell2` | 仅所属队伍 | 指定优先，普通仓空选试送，贴核接口控制回核和补给，核心保留 30 算子 |
 | [`entangle-operator-wp.mlog`](entangle-operator-wp.mlog) | v1.0 | 256 | 无 | 仅所属队伍 | 发生器、信息板、被动算力、61 格矿题、断供停产 |
 

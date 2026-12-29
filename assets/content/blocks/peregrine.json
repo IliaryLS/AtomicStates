@@ -45,8 +45,8 @@
     "booster": true
   },
   "coolantMultiplier": 15,
-  "ammoPerShot": 25,
-  "maxAmmo": 100,
+  "ammoPerShot": 13,
+  "maxAmmo": 25,
   "targetAir": false,
   "targetGround": false,
   "targetUnderBlocks": false,
@@ -77,7 +77,7 @@
       "shootEffect": "none",
       "smokeEffect": "none",
       "spawnUnit": "dp-peregrine-missile-counterpoint",
-      "ammoMultiplier": 2,
+      "ammoMultiplier": 1,
       "showStats": true,
       "targetBlocks": false,
       "reloadMultiplier": 25,
@@ -117,7 +117,7 @@
       "minRangeChange": 40,
       "rangeChange": 210,
       "reloadMultiplier": 2,
-      "ammoMultiplier": 2,
+      "ammoMultiplier": 1,
       "type": "BasicBulletType"
     },
     "dp-crystal-thorium": {
@@ -189,7 +189,7 @@
           }
         ]
       },
-      "ammoMultiplier": 2
+      "ammoMultiplier": 1
     }
   },
   "generateIcons": false,
