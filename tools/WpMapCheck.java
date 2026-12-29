@@ -59,7 +59,7 @@ public class WpMapCheck implements ApplicationListener {
         "entangle-logistics-3", "entangle-logistics-5",
         "entangle-operator-1", "entangle-operator-2", "entangle-operator-3", "entangle-operator-5");
     private static final Set<String> ENTANGLE = Set.of("entangle-logistics", "entangle-operator");
-    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile", "dp-peregrine-missile-phase");
+    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
         "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
@@ -152,7 +152,7 @@ public class WpMapCheck implements ApplicationListener {
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
         if (code.contains("@dp-operator-synthesizer") && code.contains("op rand salt ")) return "entangle-operator";
         if (code.contains("@titanium") && (code.contains("@scathe-missile") ||
-                code.contains("@dp-peregrine-missile"))) return "scathe-antimissile";
+                PEREGRINE_MISSILES.stream().anyMatch(id -> code.contains("@" + id)))) return "scathe-antimissile";
         // Mining also references doralia.team and the activated crystal.
         if (code.contains("@status-dp-lilium-dwell") && code.contains("@dp-ore-doralia-trace")) return "doralia-mining";
         if (code.contains("@dp-bulbil") && code.contains("@dp-entangle-operator")) return "plantago-logistics";

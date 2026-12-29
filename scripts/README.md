@@ -159,7 +159,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $lab --scathe $scrip
 
 ### 独立巡弋与反导世处
 
-地图使用独立巡弋（Peregrine）时，请同时更新[反导世处 v2.3](scathe-antimissile-wp.mlog)。有 `@dp-peregrine` 时，世处只接管这座炮的钛弹，原版 `@scathe` 保留自己的控制。旧图没有独立巡弋时，仍接管旧版扩展补丁为 `@scathe` 增加的钛弹。世处保留原版三种创伤导弹与经纬导弹的识别，新增 `@dp-peregrine-missile` 和 `@dp-peregrine-missile-phase`，跳过地图中不存在的类型。
+地图使用独立巡弋（Peregrine）时，请同时更新[反导世处 v2.4](scathe-antimissile-wp.mlog)。有 `@dp-peregrine` 时，世处只接管这座炮的钛弹，原版 `@scathe` 保留自己的控制。旧图没有独立巡弋时，仍接管旧版扩展补丁为 `@scathe` 增加的钛弹。世处保留原版三种创伤导弹与经纬导弹的识别，新增 `@dp-peregrine-missile-requiem` 和 `@dp-peregrine-missile-photolysis`，跳过地图中不存在的类型。
 
 上文《辐射病》和蓝图实验室记录的是内嵌的 v2.1。旧程序无法识别独立巡弋。仅替换 DP 不会更新世处。替换程序时保留原队伍和扫描区间，避风港的两座世处分别扫描 1 至 6 队、10 至 13 队。
 
@@ -201,7 +201,7 @@ java "-Dfile.encoding=UTF-8" -cp $jar tools/WpMapCheck.java $map --mcv-deploy
 | [`mcv-core-wp.mlog`](mcv-core-wp.mlog) | v2.6 | 574 | `cell1` = `world-cell`（512格） | `1..6` | 移动核心收起、展开、碾压。每队共享缓存并自动补仓，含万象合金和纠缠算子 |
 | [`doralia-ecology-wp.mlog`](doralia-ecology-wp.mlog) | v2.4 | 985 | 无 | 生态方 `doralia.team=4`，目标 `1..6`（跳过自身） | 活化多诺晶扩散、共振抑制、核心趋化、生物电弧修复、单位/建筑同化、日晷种子落地 |
 | [`doralia-mining-wp.mlog`](doralia-mining-wp.mlog) | v1.0 | 189 | 无 | `1..6`，跳过生态队 | 晶体解离、矿层降级、独立随机恢复 |
-| [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.3 | 491 | 无 | `1..6` | 「巡弋」装填钛弹自动拦截敌方巡弋、创伤和经纬导弹 |
+| [`scathe-antimissile-wp.mlog`](scathe-antimissile-wp.mlog) | v2.4 | 491 | 无 | `1..6` | 「巡弋」装填钛弹自动拦截敌方巡弋、创伤和经纬导弹 |
 | [`entangle-logistics-wp.mlog`](entangle-logistics-wp.mlog) | v0.15 | 855 | 独占同队 `world-cell` 两个，链接为 `cell1`、`cell2` | 仅所属队伍 | 指定优先，普通仓空选试送，贴核接口控制回核和补给，核心保留 30 算子 |
 | [`entangle-operator-wp.mlog`](entangle-operator-wp.mlog) | v1.0 | 256 | 无 | 仅所属队伍 | 发生器、信息板、被动算力、61 格矿题、断供停产 |
 

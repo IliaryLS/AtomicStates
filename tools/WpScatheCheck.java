@@ -75,7 +75,7 @@ public class WpScatheCheck implements ApplicationListener {
         logicVars.update();
         launcher = content.block("dp-peregrine");
         if (launcher == null) launcher = Blocks.scathe;
-        else missiles.addAll(List.of("dp-peregrine-missile", "dp-peregrine-missile-phase"));
+        else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis"));
         for (String type : missiles) check(content.unit(type) != null, "missing " + type);
         world.tile(0, 1).setBlock(Blocks.worldProcessor, Team.sharded);
         processor = (LogicBuild)world.tile(0, 1).build;

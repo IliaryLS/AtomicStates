@@ -73,7 +73,7 @@
   "coolEffect": "placeBlock",
   "ammoTypes": {
     "titanium": {
-      "spawnUnit": "dp-peregrine-interceptor",
+      "spawnUnit": "dp-peregrine-missile-counterpoint",
       "ammoMultiplier": 2,
       "showStats": true,
       "targetBlocks": false,
@@ -83,7 +83,7 @@
       "type": "BasicBulletType"
     },
     "dp-einsteinium": {
-      "spawnUnit": "dp-peregrine-missile-phase",
+      "spawnUnit": "dp-peregrine-missile-photolysis",
       "minRangeChange": 40,
       "rangeChange": 210,
       "reloadMultiplier": 2,
@@ -93,7 +93,7 @@
     "dp-crystal-thorium": {
       "spawnBullets": [
         {
-          "spawnUnit": "dp-peregrine-missile"
+          "spawnUnit": "dp-peregrine-missile-requiem"
         }
       ],
       "type": "ArtilleryBulletType",
@@ -157,7 +157,7 @@
       "dp-crystal-thorium": [
         {
           "type": "RegionPart",
-          "name": "dp-peregrine-missile",
+          "name": "dp-peregrine-missile-requiem",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,
@@ -167,17 +167,32 @@
       "dp-einsteinium": [
         {
           "type": "RegionPart",
-          "name": "dp-peregrine-missile-phase",
+          "name": "dp-peregrine-missile-photolysis",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,
           "layerOffset": 0.01
+        },
+        {
+          "type": "ShapePart",
+          "sides": 6,
+          "hollow": true,
+          "color": "a2e6ff",
+          "radius": 1.12,
+          "stroke": 0.44,
+          "rotateSpeed": 3,
+          "y": 2,
+          "progress": "warmup",
+          "moveY": 1.25,
+          "layerOffset": 0.02,
+          "radiusTo": 2.45,
+          "strokeTo": 0.72
         }
       ],
       "titanium": [
         {
           "type": "RegionPart",
-          "name": "dp-peregrine-interceptor",
+          "name": "dp-peregrine-missile-counterpoint",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,

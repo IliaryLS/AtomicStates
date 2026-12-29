@@ -72,8 +72,8 @@
       "range": 120,
       "statusDuration": 1360,
       "healPercent": 0,
-      "effectRadius": 2,
-      "sectors": 3,
+      "effectRadius": 0,
+      "sectors": 0,
       "color": "298bffff",
       "y": 2,
       "rotateSpeed": 0.8,
@@ -173,6 +173,19 @@
       "alwaysShooting": true,
       "ejectEffect": "smoke",
       "mirror": false
+    }
+  ],
+  "parts": [
+    {
+      "type": "ShapePart",
+      "sides": 6,
+      "hollow": true,
+      "color": "a2e6ff",
+      "radius": 2.45,
+      "stroke": 0.72,
+      "rotateSpeed": 3,
+      "y": 2,
+      "layer": 110
     }
   ]
 }

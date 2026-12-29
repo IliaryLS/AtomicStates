@@ -58,7 +58,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             !stock.ammoTypes.containsKey(Items.titanium), "stock Scathe changed");
         var gun = (ItemTurret)content.block("dp-peregrine");
         check(gun != stock && gun.ammoTypes.size == 3 && gun.ammoPerShot == 25, "independent launcher");
-        var laser = type("peregrine-missile-phase").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
+        var laser = type("peregrine-missile-photolysis").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
         check(laser != null && laser.bullet.statusDuration == 600, "photolysis laser");
         for (var ammo : gun.ammoTypes) {
             int seconds = switch (ammo.key.name) {
@@ -161,9 +161,9 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             state.tick += Time.delta;
             tick();
             if (shot == 0 && attack.totalShots == 1) shot = t;
-            if (missile == null) missile = Groups.unit.find(u -> u.type == type("peregrine-missile"));
+            if (missile == null) missile = Groups.unit.find(u -> u.type == type("peregrine-missile-requiem"));
             if (interceptor == null && guard.totalShots > 0) {
-                interceptor = Groups.unit.find(u -> u.type == type("peregrine-interceptor"));
+                interceptor = Groups.unit.find(u -> u.type == type("peregrine-missile-counterpoint"));
                 if (interceptor != null) counterShot = t;
             }
             if (end == 0 && missile != null && !missile.isAdded()) {
