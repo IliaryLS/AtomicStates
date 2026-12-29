@@ -58,6 +58,11 @@ public class DistrictCheck extends District implements ApplicationListener {
             Time.setDeltaProvider(() -> 1f);
             Time.delta = 1;
             var task = Class.forName(args[1]).asSubclass(District.class);
+            if (task == TutorialLogisticsUpgrade.class) {
+                TutorialLogisticsUpgrade.export(Path.of(args[0]), Path.of(args[2]));
+                System.exit(0);
+                return;
+            }
             if (args.length == 3 && args[2].equals("--build")) task.getDeclaredMethod("build").invoke(null);
             logic.play();
             // Isolated lab fixtures start after the two shared milestones. FlightCheck

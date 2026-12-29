@@ -64,11 +64,19 @@ class Maintenance extends District {
         };
     }
 
-    // Decimal fields X|YYY|SS|R|M. Five instructions per record, even for multi-blocks.
+    // Decimal fields X|YYY|SS|R|M. One record per center, even for multi-blocks.
     static void emit(StringBuilder table, int x, int y, String id, int rot, int mode, String arg) {
         int size = content.block(id).size;
         long spec = x*10000000L + y*10000 + size*100 + rot*10 + mode;
-        table.append("set spec ").append(spec).append("\nset expected @").append(id)
+        table.append("set spec ").append(spec);
+        if (id.equals("dp-entangle-anchor") || id.equals("dp-entangle-vault")) {
+            // A merged port reports the shared capacity. Change mode 1 (reset) to 0 (protect).
+            check(mode == 1, "unexpected cargo mode");
+            table.append("\ngetblock building port ").append(x).append(" ").append(y)
+                .append("\nsensor capacity port @itemCapacity\nop greaterThan shared capacity ")
+                .append(content.block(id).itemCapacity).append("\nop sub spec spec shared");
+        }
+        table.append("\nset expected @").append(id)
             .append("\nset param ").append(arg).append("\nop add resume @counter 1\njump inspect always 0 0\n");
     }
 
@@ -110,10 +118,9 @@ class Maintenance extends District {
         return rebuild(out);
     }
 
-    static String rebuild(Fi out) {
+    static StringBuilder[] collectTables(StringJoiner guard) {
         var tables = new StringBuilder[stations.length];
         Arrays.setAll(tables, i -> new StringBuilder());
-        var guard = new StringJoiner("\n");
         var list = new ArrayList<Building>();
         for (var t : world.tiles) {
             if (t.build == null || t.build.tile != t || t.team()!=Team.sharded) continue;
@@ -138,6 +145,12 @@ class Maintenance extends District {
         emit(tables[0],248,176,"dp-phonon-transmitter",1,6,"null");
         emit(tables[1],195,201,"surge-wall",0,6,"null");
         emit(tables[3],190,241,"pulse-conduit",1,6,"null");
+        return tables;
+    }
+
+    static String rebuild(Fi out) {
+        var guard = new StringJoiner("\n");
+        var tables = collectTables(guard);
         String protection = guard.toString();
         out.child("protected.csv").writeString(protection);
         String template = new Fi("scripts/tutorial-maintenance.mlog").readString("UTF-8").replace("\r","");

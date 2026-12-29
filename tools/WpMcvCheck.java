@@ -33,6 +33,7 @@ public class WpMcvCheck implements ApplicationListener {
     Team ti = Team.get(3);
     Unit pilot;
     int tests;
+    int[] deployPeak = new int[6];
     int tick;
     boolean yieldedUnderGuard;
     Boolean fixedRule;
@@ -106,6 +107,8 @@ public class WpMcvCheck implements ApplicationListener {
         check(stage!=null && stage.block()==air, "empty MCV staging tile " + stage);
         if (entangleOnly) entangleRegression();
         else regression();
+        for(int size=3;size<=5;size++) if(deployPeak[size]>0)
+            System.out.println("peak deployment steps/tick size="+size+" steps="+deployPeak[size]);
         System.out.println("PASS " + tests);
         System.exit(0);
     }
@@ -208,11 +211,28 @@ public class WpMcvCheck implements ApplicationListener {
         v("frame").setnum(v("frame").num()+3);
         go("deploy_aim");
         runTo("next_mcv_unit");
+        if(proc.ipt!=v("normal.ipt").numi()) throw new AssertionError("preview leaked its rate");
     }
 
     int deploy() {
         go("deploy_preflight");
-        return runTo("next_mcv_unit");
+        int size=v("size").numi(), steps=0, batch=0, peak=0;
+        // Preflight and refill both yield. Each individual batch, including
+        // revalidation of the entire 5x5 footprint, must still fit one tick.
+        while(ex.counter.numi()!=labels.get("next_mcv_unit")) {
+            if(++steps>20000 || ++batch>1000) throw new AssertionError("deployment exceeded tick budget");
+            if(ex.counter.numi()==labels.get("deploy_scan") && proc.ipt!=1000)
+                throw new AssertionError("incorrect commit rate "+proc.ipt);
+            if(ex.instructions[ex.counter.numi()] instanceof LExecutor.ExplosionI)
+                throw new AssertionError("crush pulse during commit");
+            peak=Math.max(peak,batch);
+            int before=tick;
+            step();
+            if(tick!=before) batch=0;
+        }
+        if(proc.ipt!=v("normal.ipt").numi()) throw new AssertionError("commit leaked its rate");
+        deployPeak[size]=Math.max(deployPeak[size],peak);
+        return steps;
     }
 
     Unit carrier() {return (Unit)v("MCV").obj();}
