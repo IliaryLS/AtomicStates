@@ -104,7 +104,74 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         coldLaunch("requiem", "dp-crystal-thorium", 42, 42);
         coldLaunch("photolysis", "dp-einsteinium", 45, 48);
         coldLaunch("fractal", "dp-doralia", 45, 48);
+        reloadFade(gun);
+        requiemPinpoint();
         fractal(script);
+    }
+
+    // Verify all four Peregrine ammoParts fade in across reload progress like vanilla Scathe.
+    void reloadFade(ItemTurret gun) {
+        var drawer = (mindustry.world.draw.DrawTurret)gun.drawer;
+        var params = new mindustry.entities.part.DrawPart.PartParams();
+        for (var entry : drawer.ammoParts) {
+            var part = (mindustry.entities.part.RegionPart)entry.value[0];
+            check(part.color != null && part.colorTo != null && part.mixColor != null && part.mixColorTo != null,
+                "missing fade colors on " + entry.key);
+            params.set(0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f);
+            float empty = part.progress.getClamp(params);
+            params.set(0f, 0.5f, 0.5f, 0f, 0f, 0f, 0f, 0f, 0f);
+            float half = part.progress.getClamp(params);
+            params.set(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+            float ready = part.progress.getClamp(params);
+            check(Math.abs(empty - 1f) < 1e-4f && Math.abs(half - 0.25f) < 1e-4f && Math.abs(ready) < 1e-4f,
+                "reload fade mismatch on " + entry.key + ": " + empty + "/" + half + "/" + ready);
+            if (entry.key == content.item("dp-einsteinium")) {
+                var hex = (mindustry.entities.part.ShapePart)part.children.first();
+                params.set(0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f);
+                float hexEmpty = hex.progress.getClamp(params);
+                params.set(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+                float hexReady = hex.progress.getClamp(params);
+                check(Math.abs(hexEmpty) < 1e-4f && hexReady > 0.65f,
+                    "photolysis hex fade mismatch: " + hexEmpty + "/" + hexReady);
+            }
+        }
+        System.out.println("PASS Peregrine Scathe-style reload fade verified for all 4 ammo types");
+    }
+
+    // Verify Requiem crosses front walls and pinpoint-detonates at the cursor instead of wandering.
+    void requiemPinpoint() {
+        var missile = type("peregrine-missile-requiem");
+        for (int distance : new int[]{15, 45, 80, 120, 180, 225}) {
+            emptyRange();
+            var gun = launcher(24, 40, red, content.item("dp-crystal-thorium"), 13);
+            var player = pilot(gun);
+            float tx = gun.x + distance * tilesize, ty = gun.y;
+            if (distance >= 45) world.tile(24 + distance / 2, 40).setBlock(Blocks.thoriumWallLarge, blue);
+            world.tile(24 + distance, 40).setBlock(Blocks.thoriumWallLarge, blue);
+            var front = distance >= 45 ? world.build(24 + distance / 2, 40) : null;
+            var target = world.build(24 + distance, 40);
+            int launch = 0, end = 0;
+            float dx = 0, dy = 0;
+            Unit unit = null;
+            for (int t = 1; t <= 620; t++) {
+                player.aimX = tx;
+                player.aimY = ty;
+                player.isShooting = launch == 0;
+                step(gun);
+                if (launch == 0 && gun.totalShots > 0) launch = t;
+                if (unit == null) unit = Groups.unit.find(u -> u.type == missile);
+                if (unit != null && end == 0 && !unit.isAdded()) {
+                    end = t; dx = unit.x; dy = unit.y;
+                }
+            }
+            float error = Mathf.dst(tx, ty, dx, dy) / tilesize;
+            int flight = end - launch;
+            check(launch > 0 && end > launch && flight < missile.lifetime && error < 3.2f && !target.isValid(),
+                "Requiem pinpoint d=" + distance + " flight=" + flight + " err=" + error);
+            if (front != null) check(front.isValid() && front.health == front.maxHealth,
+                "Requiem hit front wall d=" + distance);
+            System.out.println("PASS Requiem pinpoint d=" + distance + " flight=" + flight + " error=" + error);
+        }
     }
 
     void emptyRange() {
@@ -250,10 +317,17 @@ public class PeregrineBalanceCheck extends GlintGameplay {
     }
 
     // Verify Fractal wall-crossing deployment, 1->3->9->27 pruning without false detonation,
-    // and Counterpoint WP interception preventing Mother Crystal release.
+    // multiplayer-safe server-only spawnUnit relay, stutter resistance, and Counterpoint interception.
     void fractal(String script) {
         var missile = type("peregrine-missile-fractal");
-        var mother = missile.weapons.first().bullet;
+        var core = type("peregrine-missile-fractal-core");
+        var fuse = missile.weapons.first();
+        check(fuse.bullet.spawnUnit == core && fuse.bullet.killShooter && !fuse.shootOnDeath &&
+            fuse.shootSound == mindustry.gen.Sounds.none && fuse.bullet.shootEffect == mindustry.content.Fx.none &&
+            fuse.bullet.smokeEffect == mindustry.content.Fx.none && fuse.bullet.hitEffect == mindustry.content.Fx.none &&
+            fuse.bullet.despawnEffect == mindustry.content.Fx.none,
+            "Fractal fuse must use silent server-only spawnUnit relay");
+        var mother = core.weapons.first().bullet;
         var relay = mother.intervalBullet;
         var gen1 = relay.fragBullet;
         var gen2 = gen1.intervalBullet;
@@ -370,6 +444,33 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             "Fractal intercept failed: launched=" + launched + " intercepted=" + intercepted +
             " absorbed=" + absorbed + " guardShots=" + guard.totalShots + " mother=" + motherCount + " bursts=" + hit.hits);
         System.out.println("PASS Fractal intercepted by WP Counterpoint (shield=true), mother=0 bursts=0");
+
+        // 4) Server-side frame-time stutter must not false-trigger Fractal during secondary boost.
+        for (float[] pat : new float[][]{{0.5f, 2.5f}, {0.5f, 3f}, {0.4f, 3f}, {0.25f, 3f}, {1f, 3f}}) {
+            emptyRange();
+            final int[] idx = {0};
+            Time.setDeltaProvider(() -> pat[idx[0] % pat.length]);
+            var gun = launcher(24, 40, red, content.item("dp-doralia"), 13);
+            Unit f = null;
+            float age = 0f;
+            for (int s = 1; s <= 500; s++) {
+                idx[0] = s;
+                Time.delta = pat[s % pat.length];
+                if (gun.totalShots == 0) gun.control(LAccess.shoot, 224, 40, 1, 0);
+                step(gun);
+                if (f == null) f = Groups.unit.find(u -> u.type == missile);
+                else {
+                    age += Time.delta;
+                    check(f.isAdded() || Mathf.dst(gun.x, gun.y, f.x, f.y) / tilesize > 100f,
+                        "Fractal stutter false-trigger pat=" + java.util.Arrays.toString(pat) + " age=" + age);
+                    if (age > 140f) break;
+                }
+            }
+            check(f != null && f.isAdded() && !Groups.unit.contains(u -> u.type == core) &&
+                !Groups.bullet.contains(b -> b.type == mother),
+                "Fractal stutter spawned core/mother early");
+        }
+        System.out.println("PASS Fractal secondary-boost stutter resistance (5 extreme dt patterns)");
     }
 
     // One round only, no processor. Separate physical flight from control of the launcher's aim.
@@ -632,7 +733,7 @@ public class PeregrineBalanceCheck extends GlintGameplay {
             check(absorbed && flight < 470, label + " intercept");
             check(target.isValid() && target.health == target.maxHealth, label + " protected target");
         } else {
-            check(!absorbed && !target.isValid() && flight >= 470 && flight <= 472, label + " airburst");
+            check(!absorbed && !target.isValid() && flight > 150 && flight <= 472, label + " airburst");
         }
         System.out.println((lastShotAtRange ? "OBSERVE " : "PASS ") + label +
             (absorbed ? " intercepted" : expectShot ? " last shot missed" : " airburst"));

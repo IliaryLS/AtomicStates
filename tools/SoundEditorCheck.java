@@ -16,7 +16,7 @@ public class SoundEditorCheck extends P1EditorRoundTrip {
             "starweave", "canticle", "annealing", "wake", "warp-gate", "mantle-drill",
             "phase-quench-smelter", "paradox-reactor", "skim", "cutstream", "stirling-generator", "lycoris",
             "peregrine", "peregrine-missile-requiem", "peregrine-missile-photolysis",
-            "peregrine-missile-counterpoint", "peregrine-missile-fractal"
+            "peregrine-missile-counterpoint", "peregrine-missile-fractal", "peregrine-missile-fractal-core"
         };
         launch(args, SoundEditorCheck::new, true);
     }

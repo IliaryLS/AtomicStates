@@ -258,11 +258,13 @@
           "name": "dp-peregrine-missile-requiem",
           "outline": false,
           "progress": {
-            "type": "recoil",
-            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
           },
           "color": "ffffffff",
           "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
           "moves": [
             {
               "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
@@ -278,11 +280,13 @@
           "name": "dp-peregrine-missile-photolysis",
           "outline": false,
           "progress": {
-            "type": "recoil",
-            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
           },
           "color": "ffffffff",
           "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
           "moves": [
             {
               "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
@@ -309,9 +313,9 @@
                   {
                     "op": "mul",
                     "other": {
-                      "type": "recoil",
+                      "type": "reload",
                       "ops": [
-                        {"op": "compress", "start": 0.73, "end": 0.77},
+                        {"op": "curve", "interp": "pow2In"},
                         {"op": "inv"}
                       ]
                     }
@@ -331,11 +335,13 @@
           "name": "dp-peregrine-missile-counterpoint",
           "outline": false,
           "progress": {
-            "type": "recoil",
-            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
           },
           "color": "ffffffff",
           "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
           "moves": [
             {
               "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
@@ -351,11 +357,13 @@
           "name": "dp-peregrine-missile-fractal",
           "outline": false,
           "progress": {
-            "type": "recoil",
-            "ops": [{"op": "compress", "start": 0.73, "end": 0.77}]
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
           },
           "color": "ffffffff",
           "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
           "moves": [
             {
               "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
