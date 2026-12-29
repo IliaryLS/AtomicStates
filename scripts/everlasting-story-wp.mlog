@@ -700,7 +700,7 @@ select line equal english 1 "Empty talk sinks states;\nsolid work builds them." 
 jump speak always 0 0
 sc0i4:
 set face @dp-Yumu-gracias
-select line equal english 1 "Titanium-fed [highlight]Scathes[] intercept nukes.\nBuild a few ahead of nuclear threats." "装填钛的[highlight]巡弋[]为反导核弹井。\n如果面临核威胁，可以提前建几座。"
+select line equal english 1 "Load [highlight]Peregrine[] with titanium to intercept nukes.\nBuild a few ahead of nuclear threats." "装填钛的[highlight]巡弋[]为反导核弹井。\n如果面临核威胁，可以提前建几座。"
 jump speak always 0 0
 sc0i5:
 set face @dp-Yumu-confused

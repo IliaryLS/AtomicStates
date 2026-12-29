@@ -4,7 +4,7 @@ import java.io.File;
 import javax.imageio.ImageIO;
 
 /** Original pixel layers for the DP launcher and its missiles. Run from the repository root with JDK 17. */
-public class ScatheSprites {
+public class PeregrineSprites {
     static final int ink=0x292a35, pit=0x343541, dark=0x494954, mid=0x6d6e7d, light=0x989aa6,
         steel=0xb0bac0, white=0xf4f5fb, pink=0xffb6c1, rose=0xd27d8c, blue=0x8abcd1, slate=0x597f99;
     static final File out=new File("assets/sprites");
@@ -33,7 +33,7 @@ public class ScatheSprites {
             var g=createGraphics();g.drawImage(l,(getWidth()-l.getWidth())/2,(getHeight()-l.getHeight())/2,null);g.dispose();
         }
         void save(String suffix)throws Exception{
-            ImageIO.write(this,"png",new File(out,"scathe"+suffix+".png"));
+            ImageIO.write(this,"png",new File(out,"peregrine"+suffix+".png"));
         }
     }
 

@@ -1,6 +1,8 @@
 # 独立巡弋与越墙试验
 
-新炮台 `dp-scathe` 独立于原版创伤 `scathe`。移除了旧补丁对创伤、四个创伤弹体、`anthicus-missile`、`renale` 的改写。原版创伤恢复碳化物、相织布、巨浪合金三种弹药。旧地图与蓝图的原版建筑不会自动变成巡弋。更新地图时要同时更新 [反导世处](../../scripts/scathe-antimissile-wp.mlog)，保留原来的队伍范围。见[脚本说明](../../scripts/README.md#独立巡弋与反导世处)。
+巡弋的英文名为 Peregrine，逻辑引用为 `@dp-peregrine`。原版创伤保留 `@scathe`。移除了旧补丁对创伤、四个创伤弹体、`anthicus-missile`、`renale` 的改写。原版创伤恢复碳化物、相织布、巨浪合金三种弹药。旧地图与蓝图的原版建筑不会自动变成巡弋。更新地图时要同时更新 [反导世处](../../scripts/scathe-antimissile-wp.mlog)，保留原来的队伍范围。见[脚本说明](../../scripts/README.md#独立巡弋与反导世处)。
+
+使用过改名前草稿的测试地图和蓝图需要替换巡弋及其三种弹体的旧标识符。v2.2 的反导世处仍引用旧名称，请和内容一起更新到 v2.3。下表列出三种弹体的新标识符。
 
 ## 调整结果
 
@@ -8,9 +10,9 @@
 
 | 弹药 | 标称射程（格） | 基线 → 新装填（秒） | 每轮耗油 | 新弹体 |
 | --- | ---: | ---: | ---: | --- |
-| 钛 · 偏转 | 135 → 210 | 41.67 → 20 | 240 | `dp-scathe-interceptor` |
-| 浓缩钍 · 休止符 | 225 | 500 → 400 | 4800 | `dp-scathe-missile` |
-| 銰 · 光解 | 251.25 | 500 → 250 | 3000 | `dp-scathe-missile-phase` |
+| 钛 · 偏转 | 135 → 210 | 41.67 → 20 | 240 | `dp-peregrine-interceptor` |
+| 浓缩钍 · 休止符 | 225 | 500 → 400 | 4800 | `dp-peregrine-missile` |
+| 銰 · 光解 | 251.25 | 500 → 250 | 3000 | `dp-peregrine-missile-phase` |
 
 - **休止符**原先在多种距离下都飞至约 222 格才爆炸。现在关闭对地碰撞，单独保留死亡触发弹头和十枚碎片，导弹追踪炮台准星，470 刻到期。原信标改为瞄点视觉提示，飞行和引爆不依赖世处。中途移开准星会改道。爆炸半径由 35 格降至 25 格，建筑倍率从 2.4 降至 0.85。主爆仍为 12000，凋零仍为 8 秒。靠近爆点的墙可能受范围伤害。
 - **光解**保留触地爆炸、沿途激光和对反导的抗性。主爆从约 19451 降到 14400，半径从 22.5 格降到 18 格，建筑倍率从 1 降至 0.4，定身从 8 秒降至 3 秒。激光装填从 5 刻变为 10 刻，凋零从 600 秒缩为 10 秒。五档距离各十个种子，手动定点对未还击的满血王座观察 2000 刻，单发击杀由 37/50 降至 0/50。新弹有 32 次施加凋零。未调整全局凋零。
@@ -21,12 +23,12 @@
 从仓库根目录运行下列命令。使用 JDK 17 和官方 v160.8 服务端 JAR。用临时场地，不加载服务器存档。
 
 ```powershell
-New-Item -ItemType Directory -Force dist/scathe-check | Out-Null
-javac -encoding UTF-8 -cp server-release.jar -d dist/scathe-check tools/GlintGameplay.java tools/ScatheBalanceCheck.java
-java "-Dfile.encoding=UTF-8" -cp "server-release.jar;dist/scathe-check" ScatheBalanceCheck
+New-Item -ItemType Directory -Force dist/peregrine-check | Out-Null
+javac -encoding UTF-8 -cp server-release.jar -d dist/peregrine-check tools/GlintGameplay.java tools/PeregrineBalanceCheck.java
+java "-Dfile.encoding=UTF-8" -cp "server-release.jar;dist/peregrine-check" PeregrineBalanceCheck
 ```
 
-进攻方装 13 件浓缩钍。半程和终点各放一面 3200 耐久的大型钍墙。守方偏离终点 9 格，预装填并供油，运行反导 v2.2。发射后停止下发进攻指令。测试同时核对发射、弹药、弧盾消耗、弹体消失时间和两面墙的耐久。
+进攻方装 13 件浓缩钍。半程和终点各放一面 3200 耐久的大型钍墙。守方偏离终点 9 格，预装填并供油，运行反导 v2.3。发射后停止下发进攻指令。测试同时核对发射、弹药、弧盾消耗、弹体消失时间和两面墙的耐久。
 
 | 防守钛库存 | 80、120、180 格 | 220、225 格 |
 | --- | --- | --- |
@@ -44,4 +46,4 @@ java "-Dfile.encoding=UTF-8" -cp "server-release.jar;dist/scathe-check" ScatheBa
 
 ## 贴图
 
-使用 `java tools/ScatheSprites.java` 重新生成 11 个 RGBA 图层。4×4 炮台使用原版 `block-4` 底座，旋转发射轨和左右开合夹臂共用 128×128 画布。三种弹体分别绘制并在装填时复用。图标显式引用 `dp-scathe-preview`，避免自动图标处理原版底座时生成空白图。无需把原版底板复制到资源包。
+使用 `java tools/PeregrineSprites.java` 重新生成 11 个 RGBA 图层。4×4 炮台使用原版 `block-4` 底座，旋转发射轨和左右开合夹臂共用 128×128 画布。三种弹体分别绘制并在装填时复用。图标显式引用 `dp-peregrine-preview`，避免自动图标处理原版底座时生成空白图。无需把原版底板复制到资源包。

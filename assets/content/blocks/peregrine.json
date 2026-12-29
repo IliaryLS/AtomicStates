@@ -73,7 +73,7 @@
   "coolEffect": "placeBlock",
   "ammoTypes": {
     "titanium": {
-      "spawnUnit": "dp-scathe-interceptor",
+      "spawnUnit": "dp-peregrine-interceptor",
       "ammoMultiplier": 2,
       "showStats": true,
       "targetBlocks": false,
@@ -83,7 +83,7 @@
       "type": "BasicBulletType"
     },
     "dp-einsteinium": {
-      "spawnUnit": "dp-scathe-missile-phase",
+      "spawnUnit": "dp-peregrine-missile-phase",
       "minRangeChange": 40,
       "rangeChange": 210,
       "reloadMultiplier": 2,
@@ -93,7 +93,7 @@
     "dp-crystal-thorium": {
       "spawnBullets": [
         {
-          "spawnUnit": "dp-scathe-missile"
+          "spawnUnit": "dp-peregrine-missile"
         }
       ],
       "type": "ArtilleryBulletType",
@@ -138,7 +138,7 @@
     "parts": [
       {
         "type": "RegionPart",
-        "name": "dp-scathe-door-l",
+        "name": "dp-peregrine-door-l",
         "outline": false,
         "progress": "warmup",
         "moveX": -2.5,
@@ -146,7 +146,7 @@
       },
       {
         "type": "RegionPart",
-        "name": "dp-scathe-door-r",
+        "name": "dp-peregrine-door-r",
         "outline": false,
         "progress": "warmup",
         "moveX": 2.5,
@@ -157,7 +157,7 @@
       "dp-crystal-thorium": [
         {
           "type": "RegionPart",
-          "name": "dp-scathe-missile",
+          "name": "dp-peregrine-missile",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,
@@ -167,7 +167,7 @@
       "dp-einsteinium": [
         {
           "type": "RegionPart",
-          "name": "dp-scathe-missile-phase",
+          "name": "dp-peregrine-missile-phase",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,
@@ -177,7 +177,7 @@
       "titanium": [
         {
           "type": "RegionPart",
-          "name": "dp-scathe-interceptor",
+          "name": "dp-peregrine-interceptor",
           "outline": false,
           "progress": "warmup",
           "moveY": 1.25,
@@ -186,5 +186,5 @@
       ]
     }
   },
-  "fullOverride": "dp-scathe-preview"
+  "fullOverride": "dp-peregrine-preview"
 }

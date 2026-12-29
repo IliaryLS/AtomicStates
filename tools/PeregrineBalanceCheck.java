@@ -23,13 +23,13 @@ import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import static mindustry.Vars.*;
 
 /** JDK 17 / v160.8. Compile alongside GlintGameplay.java. Run from the project root. */
-public class ScatheBalanceCheck extends GlintGameplay {
+public class PeregrineBalanceCheck extends GlintGameplay {
     public static void main(String[] args) {
         platform = new Platform(){};
         net = new mindustry.net.Net(platform.getNet());
         new HeadlessApplication(new ApplicationListener() {
             @Override public void init() {
-                Core.settings.setDataDirectory(Core.files.local("dist/scathe-balance/" + System.nanoTime()));
+                Core.settings.setDataDirectory(Core.files.local("dist/peregrine-balance/" + System.nanoTime()));
                 loadLocales = false;
                 headless = true;
                 loadSettings();
@@ -40,7 +40,7 @@ public class ScatheBalanceCheck extends GlintGameplay {
                 content.createModContent();
                 content.init();
                 mods.loadModPatches();
-                var test = new ScatheBalanceCheck();
+                var test = new PeregrineBalanceCheck();
                 logic = test;
                 netServer = new NetServer();
                 test.run();
@@ -56,9 +56,9 @@ public class ScatheBalanceCheck extends GlintGameplay {
         check(stock.reload == 600 && stock.ammoTypes.size == 3 &&
             stock.ammoTypes.get(Items.carbide).spawnUnit == content.unit("scathe-missile") &&
             !stock.ammoTypes.containsKey(Items.titanium), "stock Scathe changed");
-        var gun = (ItemTurret)content.block("dp-scathe");
+        var gun = (ItemTurret)content.block("dp-peregrine");
         check(gun != stock && gun.ammoTypes.size == 3 && gun.ammoPerShot == 25, "independent launcher");
-        var laser = type("scathe-missile-phase").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
+        var laser = type("peregrine-missile-phase").weapons.find(w -> w.bullet.status == content.statusEffect("dp-wither"));
         check(laser != null && laser.bullet.statusDuration == 600, "photolysis laser");
         for (var ammo : gun.ammoTypes) {
             int seconds = switch (ammo.key.name) {
@@ -83,7 +83,7 @@ public class ScatheBalanceCheck extends GlintGameplay {
     }
 
     ItemTurretBuild launcher(int x, int y, Team team, Item ammo, int items) {
-        world.tile(x, y).setBlock(content.block("dp-scathe"), team);
+        world.tile(x, y).setBlock(content.block("dp-peregrine"), team);
         var gun = (ItemTurretBuild)world.build(x, y);
         gun.rotation = team == red ? 0 : 180;
         gun.reloadCounter = ((ItemTurret)gun.block).reload;
@@ -161,9 +161,9 @@ public class ScatheBalanceCheck extends GlintGameplay {
             state.tick += Time.delta;
             tick();
             if (shot == 0 && attack.totalShots == 1) shot = t;
-            if (missile == null) missile = Groups.unit.find(u -> u.type == type("scathe-missile"));
+            if (missile == null) missile = Groups.unit.find(u -> u.type == type("peregrine-missile"));
             if (interceptor == null && guard.totalShots > 0) {
-                interceptor = Groups.unit.find(u -> u.type == type("scathe-interceptor"));
+                interceptor = Groups.unit.find(u -> u.type == type("peregrine-interceptor"));
                 if (interceptor != null) counterShot = t;
             }
             if (end == 0 && missile != null && !missile.isAdded()) {
