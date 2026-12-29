@@ -66,7 +66,7 @@ public class PeregrineSprites {
             add(layer, AlphaComposite.SrcOver);
         }
 
-        void add(Layer layer, AlphaComposite mode){
+        void add(BufferedImage layer, AlphaComposite mode){
             var g = createGraphics();
             g.setComposite(mode);
             g.drawImage(layer, (getWidth() - layer.getWidth())/2, (getHeight() - layer.getHeight())/2, null);
@@ -351,6 +351,15 @@ public class PeregrineSprites {
         closed.add(leftDoor);
         closed.add(rightDoor);
         closed.compare(preview.outlined(rackRim, outline), "closed launcher vs. preview");
+
+        // DrawTurret adds block-4 at placement time. The UI displays fullOverride on its own.
+        BufferedImage base = ImageIO.read(new File(out, "wasteland-base.png"));
+        if(base.getWidth() != 128 || base.getHeight() != 128)
+            throw new IllegalStateException("Expected the 4x4 turret base");
+        Layer full = new Layer(128);
+        full.add(base, AlphaComposite.SrcOver);
+        full.add(closed);
+        full.save("-full");
 
         rack.save("");
         leftDoor.save("-door-l");
