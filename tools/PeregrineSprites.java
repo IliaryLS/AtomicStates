@@ -120,7 +120,12 @@ public class PeregrineSprites {
             b.face(turn, 20,78, 38,96, 38,110, 20,92);
             b.face(outer, 38,96, 51,83, 64,96, 64,122, 57,122, 38,103);
             b.face(inner, 38,96, 51,83, 64,96, 64,114, 57,114, 44,101, 42,103, 38,103);
-            vents(b, bore);
+
+            // Two angled outlets and one straight aft port, cut into thicker lips.
+            b.face(inner, 16,96, 20,92, 38,110, 34,114);
+            b.face(outer, 51,106, 64,106, 64,122, 57,122, 51,116);
+            b.face(inner, 51,106, 64,106, 64,116, 56,116, 51,111);
+            ports(b, bore);
         }
         return b;
     }
@@ -143,83 +148,96 @@ public class PeregrineSprites {
         return b;
     }
 
-    // Cut slots into the rack and stamp the heat mask from exactly the same faces.
-    static void vents(Layer b, int color){
-        b.face(color, 16,101, 20,97, 35,112, 31,116);
-        b.face(color, 56,106, 64,114, 64,119, 56,111);
+    // At shootY = -1 the launch point is (64,68). The two oblique ports
+    // sit 13.45 world units from it and the central port sits 11.75 behind it.
+    static void ports(Layer b, int color){
+        b.face(color, 17,99, 23,99, 34,110, 34,114, 29,114, 17,102);
+        b.face(color, 55,111, 64,111, 64,118, 58,118, 55,115);
     }
 
     static Layer heat(){
         Layer b = new Layer(128);
         for(boolean right : new boolean[]{false, true}){
             b.right = right;
-            vents(b, 0xffffff);
+            ports(b, 0xffffff);
         }
         return b;
     }
 
-    // Long rounds share a recessed sensor. Shade the lower face of the
-    // cell before team tinting, and keep its socket when the round is on deck.
     static final int dark = 0x4a4b53, mid = 0x6e7080, light = 0x989aa4;
     static final int pink = 0xffb6c1, rose = 0xb96885, blue = 0x8abcd1, slate = 0x587a90;
     static final int cellLight = 0xffffff, cellShade = 0xdcc6c6;
 
+    // The upper half of each sensor catches light before team tinting.
     static void sensor(Layer body, Layer cell, int x, int y){
         body.face(dark, x,y-8, x-8,y, x-8,y+3, x-2,y+9, x,y+9);
         cell.face(cellShade, x,y-6, x-6,y, x-6,y+2, x-2,y+6, x,y+6);
         cell.face(cellLight, x,y-6, x-6,y, x-4,y+2, x,y+2);
     }
 
-    // Short, swept foreplanes on the three long rounds. The root is on the hull.
-    static void canard(Layer b, int x, int y, int span){
-        int tipX = x - span, tipY = y + span;
-        b.face(mid, tipX,tipY, x,y, x+6,y+6, tipX+5,tipY+7, tipX,tipY+7);
-        b.face(light, tipX,tipY, x,y, x+3,y+3, tipX,tipY+6);
-    }
-
-    // Requiem's long pink charge sits between the canards and the split tail.
+    // Requiem: split collar, two pink charges and low, wide fins.
     static Layer requiem() throws IOException{
         Layer b = new Layer(56, 96), cell = new Layer(56, 96);
         for(boolean right : new boolean[]{false, true}){
             b.right = cell.right = right;
-            b.face(dark, 28,4, 26,4, 17,13, 17,63, 4,76, 4,86, 10,92, 21,81, 25,85, 28,85);
-            b.face(mid, 28,4, 26,4, 17,13, 17,24, 28,35);
-            b.face(light, 28,4, 26,4, 17,13, 17,19, 26,10, 28,10);
-            sensor(b, cell, 28, 18);
-            canard(b, 17, 24, 9);
-            // Chisel cut through the crystal, above the locking collar.
-            b.face(rose, 28,27, 18,37, 18,45, 28,55);
-            b.face(pink, 28,27, 18,37, 28,47);
-            b.face(rose, 17,49, 28,60, 28,70, 24,70, 17,63);
-            b.face(pink, 17,49, 28,60, 28,66, 17,55);
-            // The two long trailing edges frame the engine at (28,88).
-            b.face(mid, 4,76, 16,64, 22,70, 5,87, 4,86);
-            b.face(light, 4,76, 16,64, 20,68, 4,84);
-            b.face(mid, 21,75, 25,79, 28,79, 28,83, 25,83, 21,79);
+            b.face(dark, 28,4, 25,4, 18,11, 18,20, 13,25, 13,31, 5,39, 5,48, 13,56,
+                16,56, 16,65, 5,76, 5,85, 11,91, 15,91, 22,84, 28,84);
+            b.face(mid, 28,4, 25,4, 18,11, 18,20, 26,28, 28,28);
+            b.face(light, 28,4, 25,4, 18,11, 18,17, 25,10, 28,10);
+            sensor(b, cell, 28, 19);
+
+            // The leading facets on the collar and the elbows turn inwards.
+            b.face(light, 13,25, 18,20, 28,30, 23,35);
+            b.face(mid, 13,25, 23,35, 19,39, 13,33);
+            b.face(mid, 5,39, 13,31, 19,37, 9,47, 5,43);
+            b.face(light, 5,39, 13,31, 16,34, 5,45);
+            b.face(mid, 11,48, 15,44, 20,49, 16,53);
+
+            b.face(rose, 17,39, 28,28, 28,51, 24,51, 17,44);
+            b.face(pink, 17,39, 28,28, 28,50);
+            b.face(0xffdee3, 23,39, 28,34, 28,44);
+            b.face(rose, 15,52, 19,48, 28,57, 28,66, 25,66, 15,56);
+            b.face(pink, 15,52, 19,48, 28,57, 28,65);
+
+            b.face(mid, 5,76, 16,65, 22,71, 9,84, 5,80);
+            b.face(light, 5,76, 16,65, 19,68, 5,82);
+            b.face(mid, 17,70, 22,65, 28,71, 28,80, 27,80);
+            b.face(light, 19,68, 22,65, 28,71, 28,77);
+            b.face(mid, 6,81, 16,71, 24,79, 14,89);
+            b.face(dark, 11,81, 15,77, 19,81, 15,85);
+            b.face(mid, 22,78, 25,81, 28,81, 28,85, 25,85, 22,82);
         }
         b.save("-missile-requiem");
         cell.save("-missile-requiem-cell");
         return b;
     }
 
-    // Photolysis: an open prism. The moving hexagon is a ShapePart.
+    // Photolysis: two short foreplanes flank the aperture. The charge hangs below it.
     static void photolysis() throws IOException{
         Layer b = new Layer(56, 96), cell = new Layer(56, 96);
         for(boolean right : new boolean[]{false, true}){
             b.right = cell.right = right;
-            // The 18px aperture at (28,40) leaves 12px after the unit outline.
-            b.face(dark, 28,4, 26,4, 18,12, 18,22, 14,26, 14,54, 17,57,
-                17,65, 7,75, 7,91, 10,91, 20,81, 24,81, 27,84, 28,84,
-                28,49, 24,49, 19,44, 19,36, 24,31, 28,31);
-            b.face(mid, 28,4, 26,4, 18,12, 18,22, 23,27, 28,27);
-            b.face(light, 28,4, 26,4, 18,12, 18,19, 26,11, 28,11);
-            sensor(b, cell, 28, 16);
-            canard(b, 18, 22, 9);
-            b.face(slate, 14,38, 18,34, 18,46, 28,56, 28,69, 14,55);
-            b.face(blue, 14,38, 18,34, 18,46, 28,56, 28,63, 14,49);
-            b.face(mid, 7,75, 17,65, 23,71, 7,87);
-            b.face(light, 7,75, 17,65, 21,69, 7,83);
-            b.face(mid, 21,70, 28,77, 28,82, 21,75);
+            // The 24px aperture at (28,40) leaves 18px after the unit outline.
+            b.face(dark, 28,4, 27,4, 19,12, 19,21, 10,30, 10,47, 16,53, 16,63,
+                9,70, 9,85, 14,90, 16,90, 16,82, 20,78, 24,82, 28,82,
+                28,52, 25,52, 16,43, 16,37, 25,28, 28,28);
+            b.face(mid, 28,4, 27,4, 19,12, 19,21, 23,25, 28,25);
+            b.face(light, 28,4, 27,4, 19,12, 19,17, 27,9, 28,9);
+            sensor(b, cell, 28, 18);
+
+            // Clear notches separate the foreplanes from the lower jaws.
+            b.face(mid, 4,34, 18,20, 24,26, 8,42, 4,38);
+            b.face(light, 4,34, 18,20, 21,23, 5,39, 4,38);
+            b.face(mid, 7,49, 13,43, 24,54, 18,60);
+            b.face(light, 7,49, 13,43, 17,47, 11,53);
+
+            b.face(dark, 5,71, 16,60, 23,67, 9,81, 5,77);
+            b.face(mid, 5,71, 16,60, 21,65, 8,78, 5,75);
+            b.face(light, 5,71, 16,60, 19,63, 6,76, 5,75);
+            b.face(mid, 9,81, 16,74, 16,83, 13,86, 9,82);
+            b.face(slate, 20,57, 25,52, 28,52, 28,81, 20,73);
+            b.face(blue, 20,57, 25,52, 28,52, 28,66, 20,58);
+            b.face(blue, 20,63, 28,71, 28,76, 20,68);
         }
         b.save("-missile-photolysis");
         cell.save("-missile-photolysis-cell");
@@ -252,32 +270,38 @@ public class PeregrineSprites {
         cell.save("-missile-counterpoint-cell");
     }
 
-    // The same cut is used on the mother crystal and its two smaller buds.
+    // Three Doralia crystals on a single spine, with a blue seam across the centre.
     static final int amber = 0xb57523, doralia = 0xeac34f, lemon = 0xffeda9;
 
     static void fractal() throws IOException{
         Layer b = new Layer(56, 96), cell = new Layer(56, 96);
         for(boolean right : new boolean[]{false, true}){
             b.right = cell.right = right;
-            // Split fairings and three seats on a common stem.
-            b.face(dark, 28,4, 26,4, 18,12, 18,21, 12,27, 12,48, 16,52, 16,58,
-                17,59, 17,61, 4,74, 4,84, 9,89, 12,89, 12,82, 18,76, 21,79, 21,81, 26,86, 28,86);
-            b.face(mid, 28,4, 26,4, 18,12, 18,21, 24,27, 28,27);
-            b.face(light, 28,4, 26,4, 18,12, 18,19, 26,11, 28,11);
-            sensor(b, cell, 28, 17);
-            canard(b, 18, 21, 10);
-            // Mirror half of the centre crystal, but a whole bud on each wing.
-            b.face(amber, 28,27, 21,34, 21,51, 28,58);
-            b.face(doralia, 28,27, 21,34, 21,44, 28,51);
-            b.face(lemon, 28,27, 21,34, 28,41);
-            b.face(amber, 15,32, 11,36, 11,47, 15,51, 19,47, 19,36);
-            b.face(doralia, 15,32, 11,36, 11,42, 15,46, 19,42, 19,36);
-            b.face(lemon, 15,32, 11,36, 15,40, 19,36);
-            b.face(mid, 4,74, 17,61, 23,67, 5,85, 4,84);
-            b.face(light, 4,74, 17,61, 21,65, 4,82);
-            b.face(slate, 16,50, 28,62, 28,70, 16,58);
-            b.face(blue, 16,50, 28,62, 28,66, 16,54);
-            b.face(mid, 21,69, 28,76, 28,81, 21,74);
+            b.face(dark, 28,4, 24,4, 17,11, 17,20, 5,32, 5,50,
+                11,56, 5,62, 5,79, 12,86, 19,79, 25,85, 28,85);
+            b.face(mid, 28,4, 24,4, 17,11, 17,22, 28,33);
+            b.face(light, 28,4, 24,4, 17,11, 17,17, 24,10, 28,10);
+            sensor(b, cell, 28, 18);
+            b.face(mid, 5,42, 8,39, 8,47, 14,53, 11,56, 5,50);
+            b.face(mid, 5,32, 17,20, 22,25, 5,42);
+            b.face(light, 5,32, 13,24, 16,27, 5,38);
+            b.face(light, 11,26, 17,20, 22,25, 16,31);
+
+            b.face(amber, 28,27, 20,35, 20,53, 28,61);
+            b.face(doralia, 28,27, 20,35, 20,46, 28,54);
+            b.face(lemon, 28,27, 20,35, 28,43);
+            b.face(blue, 20,38, 28,46, 28,49, 20,41);
+            b.face(amber, 14,33, 10,37, 10,46, 14,50, 18,46, 18,37);
+            b.face(doralia, 14,33, 10,37, 10,41, 14,45, 18,41, 18,37);
+            b.face(lemon, 14,33, 10,37, 14,41, 18,37);
+
+            b.face(mid, 5,62, 15,52, 20,57, 5,72);
+            b.face(light, 5,62, 15,52, 18,55, 5,68);
+            b.face(mid, 5,75, 15,65, 15,73, 9,79);
+            b.face(light, 5,75, 15,65, 15,71, 8,78);
+            b.face(mid, 17,61, 28,72, 28,78, 17,67);
+            b.face(mid, 21,76, 25,80, 28,80, 28,83, 25,83, 21,79);
+            b.face(doralia, 16,53, 28,65, 28,69, 16,57);
         }
         b.save("-missile-fractal");
         cell.save("-missile-fractal-cell");
@@ -288,15 +312,17 @@ public class PeregrineSprites {
         Layer b = new Layer(28, 40), back = new Layer(28, 40);
         for(boolean right : new boolean[]{false, true}){
             b.right = back.right = right;
-            back.face(unitOutline, 14,1, 5,10, 5,14, 1,18, 1,26, 14,39);
-            back.face(0x286347, 14,3, 8,9, 8,22, 14,28);
-            back.face(doralia, 6,25, 14,33, 14,37, 6,29);
+            back.face(unitOutline, 14,0, 5,9, 5,13, 0,18, 0,27, 9,36, 10,36, 14,40);
+            back.face(0x286347, 14,3, 8,9, 8,21, 14,27);
+            back.face(doralia, 6,26, 14,34, 14,37, 6,29);
             // A bright cut, a lower facet, and a pair of branches folding back.
-            b.face(0x4fb648, 14,3, 8,9, 8,16, 14,22);
-            b.face(0xa5eb78, 14,3, 8,9, 14,15);
-            b.face(0xedffb9, 14,5, 10,9, 14,13);
-            b.face(0x4fb648, 2,18, 6,14, 6,20, 14,28, 14,32, 9,32, 2,25);
-            b.face(0xa5eb78, 2,18, 6,14, 6,20, 10,24, 7,27, 2,22);
+            b.face(0x4fb648, 14,3, 8,9, 8,19, 14,25);
+            b.face(0xa5eb78, 14,3, 8,9, 8,14, 14,20);
+            b.face(0xedffb9, 14,7, 10,11, 10,14, 14,18);
+            b.face(0x4fb648, 2,19, 6,15, 6,21, 12,27, 12,32, 9,32, 2,25);
+            b.face(0xa5eb78, 2,19, 6,15, 6,21, 10,25, 7,28, 2,23);
+            b.face(0x286347, 7,28, 14,21, 14,34, 13,34);
+            b.face(0x4fb648, 14,24, 10,28, 14,32);
         }
         back.save("-missile-crystal-oscillator-back");
         b.save("-missile-crystal-oscillator");

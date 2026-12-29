@@ -69,10 +69,13 @@
   "recoilTime": 600,
   "shake": 8,
   "cooldownTime": 80,
+  "heatColor": "778a98",
   "shootSound": "shootScathe",
   "coolEffect": "placeBlock",
   "ammoTypes": {
     "titanium": {
+      "shootEffect": "none",
+      "smokeEffect": "none",
       "spawnUnit": "dp-peregrine-missile-counterpoint",
       "ammoMultiplier": 2,
       "showStats": true,
@@ -83,6 +86,33 @@
       "type": "BasicBulletType"
     },
     "dp-einsteinium": {
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 20, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 23, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 20, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
       "spawnUnit": "dp-peregrine-missile-photolysis",
       "minRangeChange": 40,
       "rangeChange": 210,
@@ -91,12 +121,42 @@
       "type": "BasicBulletType"
     },
     "dp-crystal-thorium": {
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 30, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 36, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 30, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
       "spawnBullets": [
         {
           "spawnUnit": "dp-peregrine-missile-requiem"
         }
       ],
       "type": "ArtilleryBulletType",
+      "width": 0,
+      "height": 0,
+      "trailEffect": "none",
       "speed": 7,
       "lifetime": 51.93,
       "damage": 0,
@@ -221,8 +281,8 @@
                 ]
               },
               "layerOffset": 0.02,
-              "radiusTo": 1.15,
-              "strokeTo": 0.4
+              "radiusTo": 1.58,
+              "strokeTo": 0.48
             }
           ]
         }

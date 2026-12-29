@@ -50,20 +50,23 @@
   "loopSound": "loopMissileTrail",
   "loopSoundVolume": 0.6,
   "engineOffset": 10,
-  "engineSize": 2.55,
-  "engineLayer": 110,
-  "engineColor": "8abcd1ff",
-  "trailLength": 18,
-  "trailColor": "8abcd1ff",
+  "engineSize": 0,
+  "trailLength": 0,
   "outlineColor": "2d2f39ff",
   "abilities": [
     {
       "type": "MoveEffectAbility",
-      "effect": "missileTrailSmoke",
-      "interval": 15,
+      "effect": {
+        "type": "ParticleEffect",
+        "particles": 5, "cone": 24, "length": 8, "interp": "pow2Out",
+        "sizeFrom": 0.75, "sizeTo": 0.15, "colorFrom": "bce9f1b8", "colorTo": "8abcd100",
+        "lifetime": 14, "lightOpacity": 0, "layer": 89
+      },
+      "minVelocity": 1.6,
+      "interval": 56,
       "y": -10,
-      "rotation": 180,
-      "color": "8cafcb66"
+      "rotateEffect": true,
+      "rotation": 180
     },
     {
       "type": "EnergyFieldAbility",
@@ -212,11 +215,86 @@
       "sides": 6,
       "hollow": true,
       "color": "96d1e7",
-      "radius": 1.15,
-      "stroke": 0.4,
+      "radius": 1.58,
+      "stroke": 0.48,
       "rotateSpeed": 3,
       "y": 2,
       "layer": 110
+    },
+    {
+      "type": "EffectSpawnerPart",
+      "y": -10,
+      "effectRot": 180,
+      "effectChance": 1,
+      "effect": {
+        "type": "ParticleEffect",
+        "region": "particle",
+        "particles": 1,
+        "length": 0,
+        "offsetX": 3,
+        "sizeFrom": 1,
+        "sizeTo": 1,
+        "widthFrom": 6.5,
+        "widthTo": 7,
+        "heightFrom": 2.4,
+        "heightTo": 0.12,
+        "colorFrom": "8abcd1d0",
+        "colorTo": "8abcd100",
+        "lifetime": 14,
+        "layer": 89,
+        "lightOpacity": 0
+      },
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.064, "end": 0.0646}]
+      }
+    },
+    {
+      "type": "HaloPart",
+      "shapes": 1,
+      "tri": true,
+      "shapeRotation": 180,
+      "haloRadius": 0,
+      "layer": 109.99,
+      "y": -8.5,
+      "moveY": -1.5,
+      "color": "8abcd1ff",
+      "radius": 0,
+      "radiusTo": 5.1,
+      "triLength": 0,
+      "triLengthTo": 7,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+      }
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "layer": 110,
+      "y": -8.5,
+      "moveY": -1.5,
+      "color": "8abcd1ff",
+      "radius": 0,
+      "radiusTo": 2.55,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+      }
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "layer": 110.01,
+      "y": -8.5,
+      "moveY": -0.5,
+      "color": "ffffffff",
+      "radius": 0,
+      "radiusTo": 1.27,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+      }
     }
   ]
 }

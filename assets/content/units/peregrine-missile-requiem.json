@@ -52,20 +52,35 @@
   "loopSound": "loopMissileTrail",
   "loopSoundVolume": 0.6,
   "engineOffset": 10,
-  "engineSize": 2.85,
-  "engineLayer": 110,
-  "engineColor": "ffb6c1ff",
-  "trailLength": 18,
-  "trailColor": "ffb6c1ff",
+  "engineSize": 0,
+  "trailLength": 0,
   "outlineColor": "2d2f39ff",
   "abilities": [
     {
       "type": "MoveEffectAbility",
-      "effect": "missileTrailSmoke",
+      "effect": {
+        "type": "ParticleEffect",
+        "region": "particle",
+        "particles": 1,
+        "length": 0,
+        "offsetX": 6,
+        "sizeFrom": 1,
+        "sizeTo": 1,
+        "widthFrom": 12,
+        "widthTo": 14,
+        "heightFrom": 2.8,
+        "heightTo": 0.12,
+        "colorFrom": "ffb6c1b0",
+        "colorTo": "ffb6c100",
+        "lifetime": 12,
+        "layer": 89,
+        "lightOpacity": 0
+      },
+      "minVelocity": 1.01,
       "interval": 1,
       "y": -10,
-      "rotation": 180,
-      "color": "ffb6c1ff"
+      "rotateEffect": true,
+      "rotation": 180
     }
   ],
   "parts": [
@@ -88,6 +103,53 @@
       "circle": true,
       "colorTo": "ffd208ff",
       "hollow": true
+    },
+    {
+      "type": "HaloPart",
+      "shapes": 1,
+      "tri": true,
+      "shapeRotation": 180,
+      "haloRadius": 0,
+      "layer": 109.99,
+      "y": -9.25,
+      "moveY": -0.75,
+      "color": "ffb6c1ff",
+      "radius": 0,
+      "radiusTo": 5.7,
+      "triLength": 0,
+      "triLengthTo": 7.8,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.266, "end": 0.282}]
+      }
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "layer": 110,
+      "y": -9.25,
+      "moveY": -0.75,
+      "color": "ffb6c1ff",
+      "radius": 0,
+      "radiusTo": 2.85,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.266, "end": 0.282}]
+      }
+    },
+    {
+      "type": "ShapePart",
+      "circle": true,
+      "layer": 110.01,
+      "y": -9.25,
+      "moveY": 0.25,
+      "color": "ffffffff",
+      "radius": 0,
+      "radiusTo": 1.43,
+      "progress": {
+        "type": "life",
+        "ops": [{"op": "compress", "start": 0.266, "end": 0.282}]
+      }
     }
   ],
   "weapons": [
