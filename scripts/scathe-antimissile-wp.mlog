@@ -1,5 +1,5 @@
-# Atomic States - Scathe Titanium Anti-Missile Intercept (World Processor v2.1)
-# No links. Teams 1..6. One four-bit mask per team in a single integer.
+# Atomic States - Scathe Titanium Anti-Missile Intercept (World Processor v2.2)
+# No links. Teams 1..6. One six-bit mask per team in a single integer.
 # Never pass a null UnitType to fetch (it would select ALL units).
 # v160.8 only reports player control. Track up to 16 live claims, identified by
 # building, team, predicted aim and expiry. A changed aim forfeits our claim.
@@ -11,11 +11,15 @@ setrate 100
 set minTeam 1
 set maxTeam 6
 set loopDelay 0.05
+# Old maps patched the vanilla turret. Never claim it when the DP turret exists.
+set launcher @scathe
+jump round strictEqual @dp-scathe null
+set launcher @dp-scathe
 round:
 set mask 0
 set i.team maxTeam
 census:
-op shl mask mask 4
+op shl mask mask 6
 jump absent_0 strictEqual @scathe-missile null
 fetch unitCount count i.team 0 @scathe-missile
 jump absent_0 lessThanEq count 0
@@ -36,6 +40,16 @@ fetch unitCount count i.team 0 @dp-meridian-missile-oblivion
 jump absent_3 lessThanEq count 0
 op or mask mask 8
 absent_3:
+jump absent_4 strictEqual @dp-scathe-missile null
+fetch unitCount count i.team 0 @dp-scathe-missile
+jump absent_4 lessThanEq count 0
+op or mask mask 16
+absent_4:
+jump absent_5 strictEqual @dp-scathe-missile-phase null
+fetch unitCount count i.team 0 @dp-scathe-missile-phase
+jump absent_5 lessThanEq count 0
+op or mask mask 32
+absent_5:
 op sub i.team i.team 1
 jump census greaterThanEq i.team minTeam
 jump visit notEqual mask 0
@@ -46,7 +60,7 @@ set teamid minTeam
 team_loop:
 set bid 0
 scathe_loop:
-fetch build scathe teamid bid @scathe
+fetch build scathe teamid bid launcher
 jump next_team strictEqual scathe null
 sensor player scathe @controlled
 sensor ammo scathe @currentAmmoType
@@ -230,7 +244,7 @@ set threats mask
 set i.team minTeam
 enemy_team_loop:
 jump next_enemy_team equal i.team teamid
-op and bits threats 15
+op and bits threats 63
 type_loop:
 jump next_enemy_team equal bits 0
 op and bit bits 1
@@ -253,7 +267,14 @@ jump type_4 equal bit 0
 set kind @dp-meridian-missile-oblivion
 jump scan_type always 0 0
 type_4:
-jump next_enemy_team always 0 0
+op and bit bits 16
+jump type_5 equal bit 0
+set kind @dp-scathe-missile
+jump scan_type always 0 0
+type_5:
+op and bit bits 32
+jump next_enemy_team equal bit 0
+set kind @dp-scathe-missile-phase
 scan_type:
 op sub bits bits bit
 jump type_loop strictEqual kind null
@@ -284,7 +305,7 @@ set targetTeam i.team
 set targetType kind
 jump missile_loop always 0 0
 next_enemy_team:
-op shr threats threats 4
+op shr threats threats 6
 op add i.team i.team 1
 jump enemy_team_loop greaterThan threats 0
 jump validate notEqual target null

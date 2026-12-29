@@ -1,0 +1,120 @@
+{
+  "type": "flying",
+  "controller": "MissileAI",
+  "credit": "ILI先发制人CP",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hidden": true,
+  "isEnemy": false,
+  "flying": true,
+  "lowAltitude": true,
+  "bounded": false,
+  "physics": false,
+  "logicControllable": false,
+  "playerControllable": false,
+  "allowedInPayloads": false,
+  "useUnitCap": false,
+  "hoverable": false,
+  "hittable": true,
+  "targetable": true,
+  "targetPriority": -1,
+  "singleTarget": true,
+  "targetAir": true,
+  "targetGround": false,
+  "targetUnderBlocks": true,
+  "drawMinimap": false,
+  "drawCell": true,
+  "wobble": true,
+  "envEnabled": -1,
+  "envDisabled": 0,
+  "health": 2555,
+  "armor": 0,
+  "hitSize": 6,
+  "range": 12,
+  "maxRange": 12,
+  "aimDst": 12,
+  "fogRadius": 2,
+  "dpsEstimate": 424,
+  "lifetime": 180,
+  "homingDelay": 10,
+  "missileAccelTime": 0,
+  "speed": 9.8,
+  "rotateSpeed": 8.5,
+  "accel": 0.5,
+  "drag": 0.3,
+  "createScorch": false,
+  "createWreck": false,
+  "deathExplosionEffect": "dynamicExplosion",
+  "deathSound": "unitExplode1",
+  "loopSound": "loopMissileTrail",
+  "loopSoundVolume": 0.05,
+  "engineOffset": 7,
+  "engineSize": 1.65,
+  "engineLayer": 110,
+  "engineColor": "ffd37fff",
+  "trailLength": 7,
+  "trailColor": "ffd37fff",
+  "outlineColor": "2d2f39ff",
+  "abilities": [
+    {
+      "type": "ShieldArcAbility",
+      "radius": 8,
+      "max": 2200,
+      "cooldown": 10,
+      "width": 10,
+      "whenShooting": false,
+      "chanceDeflect": -1,
+      "angle": 130,
+      "display": false,
+      "hitSound": "shootBeamPlasma"
+    }
+  ],
+  "weapons": [
+    {
+      "bullet": {
+        "type": "ExplosionBulletType",
+        "splashDamage": 12,
+        "damage": 30,
+        "splashDamageRadius": 25,
+        "shootEffect": {
+          "type": "MultiEffect",
+          "effects": [
+            {
+              "type": "WrapEffect",
+              "effect": "dynamicSpikes",
+              "color": "8ca9e8ff",
+              "rotation": 24
+            },
+            {
+              "type": "WaveEffect",
+              "colorFrom": "8ca9e8ff",
+              "colorTo": "8ca9e8ff",
+              "sizeTo": 40,
+              "lifetime": 12,
+              "strokeFrom": 4
+            }
+          ]
+        }
+      },
+      "mirror": false,
+      "shootOnDeath": true,
+      "shootCone": 360,
+      "shake": 0,
+      "shootSound": "none",
+      "shootOnDeathEffect": "massiveExplosion"
+    },
+    {
+      "shoot": {
+        "firstShotDelay": 180
+      },
+      "bullet": {
+        "splashDamage": 12,
+        "damage": 30,
+        "type": "ExplosionBulletType"
+      },
+      "alwaysShooting": true,
+      "mirror": false
+    }
+  ]
+}
