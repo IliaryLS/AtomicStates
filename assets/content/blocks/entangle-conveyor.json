@@ -7,12 +7,21 @@
   "shownPlanets": ["serpulo"],
   "size": 1,
   "health": 20,
+  "hasShadow": false,
   "canOverdrive": false,
   "itemCapacity": 8,
   "speed": 0.25,
   "baseEfficiency": 0,
   "recharge": 1,
   "outputRouter": true,
+  "hasPower": true,
+  "consumesPower": true,
+  "conductivePower": true,
+  "glowColor": "984cffff",
+  "glowAlpha": 0.78,
+  "consumes": {
+    "power": 0.05
+  },
   "loadEffect": "none",
   "unloadEffect": "none",
   "destroyEffect": {
