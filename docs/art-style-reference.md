@@ -16,10 +16,12 @@
 
 ### 原子嬗变室
 
-灰色金属主体，青蓝结构色，另外配置独立的发光层。
+灰色金属主体配合四层等离子体贴图，运行时按层着色。下图展示主体和第一层。
 
 ![原子嬗变室主体](../assets/sprites/atomic-transmutator.png)
-![原子嬗变室发光层](../assets/sprites/atomic-transmutator-glow.png)
+![原子嬗变室等离子体第一层](../assets/sprites/atomic-transmutator-plasma-0.png)
+
+[旧版独立发光层](issue-226/atomic-transmutator-glow.png)仅供对照。
 
 对应的 Pixil 源工程文件名为 atomic-transmutatior.pixil，与 PNG 的 atomic-transmutator 名称有拼写差异，查找源工程时需留意。
 
