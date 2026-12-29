@@ -86,6 +86,7 @@
       "type": "BasicBulletType"
     },
     "dp-einsteinium": {
+      "shootSound": "dp-as-peregrine-eject",
       "smokeEffect": "none",
       "shootEffect": {
         "type": "MultiEffect",
@@ -121,6 +122,7 @@
       "type": "BasicBulletType"
     },
     "dp-crystal-thorium": {
+      "shootSound": "dp-as-peregrine-eject",
       "smokeEffect": "none",
       "shootEffect": {
         "type": "MultiEffect",

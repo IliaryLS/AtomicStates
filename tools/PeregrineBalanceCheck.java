@@ -100,6 +100,8 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         photolysis(180, true, true);
         for (boolean player : new boolean[]{true, false}) counterpoint(player);
         saveAmmo();
+        coldLaunch("requiem", "dp-crystal-thorium", 42, 42);
+        coldLaunch("photolysis", "dp-einsteinium", 45, 48);
     }
 
     void emptyRange() {
@@ -123,6 +125,59 @@ public class PeregrineBalanceCheck extends GlintGameplay {
         logicVars.update();
         state.tick += Time.delta;
         tick();
+    }
+
+    // The velocity and weapon warmup are simulated even with graphics and audio disabled.
+    void coldLaunch(String id, String item, int minimumAt, int flameAt) {
+        emptyRange();
+        var gun = launcher(24, 40, red, content.item(item), 13);
+        var missile = type("peregrine-missile-" + id);
+        var flame = (mindustry.entities.part.ShapePart)missile.parts.peek();
+        var params = new mindustry.entities.part.DrawPart.PartParams();
+        for (int t = 0; t < 150 && gun.totalShots == 0; t++) {
+            gun.control(LAccess.shoot, gun.x / tilesize + 180, gun.y / tilesize, 1, 0);
+            step(gun);
+        }
+        var unit = Groups.unit.find(u -> u.type == missile);
+        check(unit != null && gun.totalShots == 1 && gun.totalAmmo == 0, id + " launch");
+        var eject = unit.mounts[unit.mounts.length - 2];
+        var engine = unit.mounts[unit.mounts.length - 1];
+        check(eject.weapon.noAttack && eject.weapon.bullet.createChance == 0 && engine.weapon.noAttack &&
+            engine.weapon.shoot.shots == 0, id + " extra shot");
+        float last = 0, initial = 0, slow = 0;
+        for (int t = 1; t <= 80; t++) {
+            step(gun);
+            String label = id + " at " + t;
+            float speed = unit.vel.len();
+            check(unit.isAdded() && eject.totalShots == (t == 1 ? 0 : 1), label + " ejection count");
+            if (t == 2) {
+                initial = speed;
+                check(unit.vel.x > 1.4f && speed < 1.6f, label + " forward impulse");
+            }
+            if (t > 2 && t <= minimumAt) check(speed < last, label + " coast");
+            if (t == minimumAt) {
+                slow = speed;
+                check(speed > 0 && speed < initial / 4, label + " minimum");
+            }
+            if (t > minimumAt && t <= flameAt + 5) check(speed > last, label + " acceleration");
+            last = speed;
+            params.life = ((mindustry.gen.TimedKillc)unit).fin();
+            check((flame.progress.getClamp(params) > 0) == (t >= flameAt), label + " exhaust");
+            boolean active = engine.shoot && unit.canShoot() && engine.warmup >= engine.weapon.minWarmup;
+            check(active == (t > flameAt), label + " engine gate");
+        }
+
+        // SaveIO clears weapon reload counters. A moving missile must not receive a second impulse.
+        var file = Core.settings.getDataDirectory().child("flight-" + id + ".msav");
+        SaveIO.write(file);
+        SaveIO.load(file);
+        var resumed = Groups.unit.find(u -> u.type.name.equals(missile.name));
+        check(resumed != null, id + " missing on load");
+        gun = (ItemTurretBuild)world.build(24, 40);
+        for (int i = 0; i < 5; i++) step(gun);
+        check(resumed.isAdded() && resumed.mounts[resumed.mounts.length - 2].totalShots == 0, id + " double ejection");
+        System.out.println("PASS " + id + " ejection=" + initial + " minimum=" + slow + " flame=" + flameAt +
+            " engineGate=" + (flameAt + 1) + " no repeat on load");
     }
 
     // Observe the actual delayed warhead. Missile removal and the laser hits are different events.

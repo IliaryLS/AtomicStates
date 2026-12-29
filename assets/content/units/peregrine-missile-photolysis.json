@@ -47,8 +47,7 @@
   "createWreck": false,
   "deathExplosionEffect": "massiveExplosion",
   "deathSound": "explosionMissile",
-  "loopSound": "loopMissileTrail",
-  "loopSoundVolume": 0.6,
+  "loopSound": "none",
   "engineOffset": 10,
   "engineSize": 0,
   "trailLength": 0,
@@ -188,8 +187,8 @@
       "controllable": false,
       "alwaysShooting": true,
       "linearWarmup": true,
-      "minWarmup": 0.96,
-      "shootWarmupSpeed": 0.02,
+      "minWarmup": 1,
+      "shootWarmupSpeed": 0.01755,
       "maxShootVelocity": 0.2,
       "reload": 900,
       "shootSound": "none",
@@ -207,6 +206,56 @@
         "shootEffect": "none",
         "smokeEffect": "none"
       }
+    },
+    {
+      "mirror": false,
+      "display": false,
+      "x": 0,
+      "y": 0,
+      "shootY": 0,
+      "recoil": 0,
+      "aiControllable": false,
+      "controllable": false,
+      "noAttack": true,
+      "useAttackRange": false,
+      "alwaysShooting": true,
+      "linearWarmup": true,
+      "shootWarmupSpeed": 1,
+      "minWarmup": 0.01,
+      "maxShootVelocity": 0,
+      "reload": 1200,
+      "shootStatus": "unmoving",
+      "shootStatusDuration": 43.5,
+      "shootSound": "none",
+      "ejectEffect": "none",
+      "bullet": {
+        "type": "EmptyBulletType",
+        "createChance": 0,
+        "recoil": -1.52,
+        "damage": 0,
+        "collides": false,
+        "shootEffect": "none",
+        "smokeEffect": "none"
+      }
+    },
+    {
+      "mirror": false,
+      "display": false,
+      "x": 0,
+      "y": 0,
+      "aiControllable": false,
+      "controllable": false,
+      "noAttack": true,
+      "useAttackRange": false,
+      "alwaysShooting": true,
+      "linearWarmup": true,
+      "shootWarmupSpeed": 0.0011764706,
+      "minWarmup": 0.056,
+      "activeSound": "loopMissileTrail",
+      "activeSoundVolume": 0.6,
+      "shootSound": "none",
+      "reload": 900,
+      "shoot": {"shots": 0}
     }
   ],
   "parts": [
@@ -246,7 +295,7 @@
       },
       "progress": {
         "type": "life",
-        "ops": [{"op": "compress", "start": 0.064, "end": 0.0646}]
+        "ops": [{"op": "compress", "start": 0.059, "end": 0.0598}]
       }
     },
     {
@@ -265,7 +314,7 @@
       "triLengthTo": 7,
       "progress": {
         "type": "life",
-        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+        "ops": [{"op": "compress", "start": 0.056, "end": 0.063}]
       }
     },
     {
@@ -279,7 +328,7 @@
       "radiusTo": 2.55,
       "progress": {
         "type": "life",
-        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+        "ops": [{"op": "compress", "start": 0.056, "end": 0.063}]
       }
     },
     {
@@ -293,7 +342,7 @@
       "radiusTo": 1.27,
       "progress": {
         "type": "life",
-        "ops": [{"op": "compress", "start": 0.0603, "end": 0.068}]
+        "ops": [{"op": "compress", "start": 0.056, "end": 0.063}]
       }
     }
   ]

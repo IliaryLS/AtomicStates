@@ -14,7 +14,8 @@ public class SoundEditorCheck extends P1EditorRoundTrip {
     public static void main(String[] args) {
         ids = new String[]{
             "starweave", "canticle", "annealing", "wake", "warp-gate", "mantle-drill",
-            "phase-quench-smelter", "paradox-reactor", "skim", "cutstream", "stirling-generator", "lycoris"
+            "phase-quench-smelter", "paradox-reactor", "skim", "cutstream", "stirling-generator", "lycoris",
+            "peregrine", "peregrine-missile-requiem", "peregrine-missile-photolysis", "peregrine-missile-counterpoint"
         };
         launch(args, SoundEditorCheck::new, true);
     }
@@ -74,6 +75,26 @@ public class SoundEditorCheck extends P1EditorRoundTrip {
         check("as-cutstream", turret("cutstream").loopSound, true);
         check("as-stirling", content.block("dp-stirling-generator").ambientSound, true);
         check("as-lycoris-break", shield.breakSound, false);
+
+        var peregrine = (ItemTurret)turret("peregrine");
+        var jet = peregrine.ammoTypes.get(content.item("dp-einsteinium")).shootSound;
+        check("as-peregrine-eject", jet, false);
+        if (peregrine.ammoTypes.get(content.item("dp-crystal-thorium")).shootSound != jet)
+            throw new AssertionError("Requiem ejection sound");
+        for (String id : new String[]{"requiem", "photolysis"}) {
+            var missile = content.unit("dp-peregrine-missile-" + id);
+            var engine = missile.weapons.peek();
+            if (missile.loopSound != Sounds.none || engine.activeSound != Sounds.loopMissileTrail ||
+                    engine.activeSoundVolume != 0.6f || !engine.alwaysShooting || !engine.linearWarmup ||
+                    engine.minWarmup <= 0 || Math.abs(engine.shootWarmupSpeed * missile.lifetime - 1f) > 0.00001f ||
+                    engine.shoot.shots != 0 || engine.shootSound != Sounds.none)
+                throw new AssertionError("Engine must wait for ignition on " + id);
+        }
+        var titanium = content.unit("dp-peregrine-missile-counterpoint");
+        if (peregrine.shootSound != Sounds.shootScathe ||
+                peregrine.ammoTypes.get(mindustry.content.Items.titanium).shootSound != Sounds.none ||
+                titanium.loopSound != Sounds.loopMissileTrail || titanium.loopSoundVolume != 0.05f)
+            throw new AssertionError("Counterpoint hot launch changed");
 
         if (skim.chargeSound != Sounds.chargeLancer) throw new AssertionError("Skim charge changed");
         for (String id : new String[]{"annealing", "cutstream"}) {
