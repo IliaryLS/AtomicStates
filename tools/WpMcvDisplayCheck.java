@@ -15,6 +15,7 @@ import mindustry.game.MapObjectives.*;
 import mindustry.game.Team;
 import mindustry.gen.Player;
 import mindustry.gen.Unit;
+import mindustry.graphics.Layer;
 import mindustry.io.MapIO;
 import mindustry.net.Net;
 import mindustry.world.Block;
@@ -34,7 +35,7 @@ public class WpMcvDisplayCheck implements ApplicationListener {
     Team owner = Team.get(6);
     static final String[] vehicles = {"dp-aleph", "dp-bet", "dp-gimel"};
     static final Set<String> displayOps = Set.of("set", "setrate", "op", "jump", "wait", "end", "stop",
-        "sensor", "getblock", "fetch", "read", "select", "lookup", "print", "printchar", "format",
+        "sensor", "getblock", "query", "fetch", "read", "select", "lookup", "print", "printchar", "format",
         "localeprint", "packcolor", "unpackcolor", "makemarker", "setmarker", "effect");
     static final class Capture extends Net {
         boolean running, joining;
@@ -177,6 +178,35 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         return true;
     }
 
+    void checkLayers() {
+        try {
+            var z = ObjectiveMarker.class.getDeclaredField("drawLayer");
+            z.setAccessible(true);
+            for (int id = 0; id <= 46; id++) {
+                var marker = state.markers.get(BASE + id);
+                if (marker == null) continue;
+                float layer = z.getFloat(marker);
+                check(layer > Layer.turretHeat && layer < Layer.groundUnit && layer < 58f,
+                    "marker " + id + " outside turret-to-track gap at " + layer);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    void teamFrame(boolean fading) {
+        checkLayers();
+        int rgb = owner.color.rgba() >>> 8;
+        var color = ((ShapeMarker)state.markers.get(BASE)).color;
+        check((color.rgba() >>> 8) == rgb && color.a > 0 && (fading ? color.a < 1 : color.a == 1),
+            "outline " + color + " for team " + owner.id + " expected " + owner.color);
+        for (int id = 5; id <= 12; id++) {
+            check(visible(id), "missing shoe " + id);
+            var shoe = (LineMarker)state.markers.get(BASE + id);
+            check(color.rgba() == shoe.color1.rgba() && color.rgba() == shoe.color2.rgba(), "shoe color " + id);
+        }
+    }
+
     void hidden() {
         for (int i = 0; i <= 46; i++) check(!visible(i), "stale local marker " + i);
         check(state.markers.worldMarkers.size == 1 && state.markers.size() == 1, "leaked IDs");
@@ -197,7 +227,11 @@ public class WpMcvDisplayCheck implements ApplicationListener {
             condition + " got level=" + number("level") + " canHold=" + number("canHold"));
         check(visible(0), "lost outline " + condition);
         int rgb = switch (level) { case 0 -> 0x80f2e1; case 1 -> 0xffc16b; default -> 0xff7771; };
-        check((((ShapeMarker)state.markers.get(BASE)).color.rgba() >>> 8) == rgb, "outline color " + condition);
+        teamFrame(false);
+        if (level > 0) {
+            var label = (TextMarker)state.markers.get(BASE + 4);
+            check(visible(4) && label.text.startsWith(level == 1 ? "[#ffc16b]" : "[#ff7771]"), "hint " + label.text);
+        }
         int paints = 0;
         for (int i = 13; i <= 37; i++) if (visible(i)) {
             var mark = (ShapeMarker)state.markers.get(BASE + i);
@@ -354,6 +388,7 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         aim(X, Y, true);
         advance(18);
         check(visible(1) && visible(2) && visible(3), "projection, sweep and progress");
+        teamFrame(false);
         var ghost = (TextureMarker)state.markers.get(BASE + 1);
         check(ghost.texture.value == expected && ghost.width == size * tilesize && ghost.height == size * tilesize,
             "wrong projection texture or size");
@@ -380,6 +415,7 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         local = null;
         advance(5);
         check(number("stateKind") == 3, "did not confirm actual placement");
+        teamFrame(true);
         noBeams();
         advance(30);
         hidden();
@@ -505,6 +541,55 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         System.out.println("PASS near-only tutorial and mechanical last-core settings");
     }
 
+    void occupied() {
+        clear();
+        // Previous synthetic drivers remain parked at the fixture. Isolate this query.
+        owner = Team.get(12);
+        pilot.team(owner);
+        install(source.replace("set max.team 6", "set max.team 13"));
+        drive(4);
+        aim(X, Y, true);
+        var friend = mindustry.content.UnitTypes.dagger.spawn(owner, (X + 1) * tilesize, Y * tilesize);
+        state.teams.updateTeamStats();
+        advance(72);
+        var hint = (TextMarker)state.markers.get(BASE + 4);
+        check(number("reason") == 7 && number("progress") == 1 && visible(4) &&
+            hint.text.contains("等待友军让位") && friend.vel.isZero(), "friendly hold hint " + hint.text);
+        teamFrame(false);
+        friend.remove();
+        var flying = mindustry.content.UnitTypes.flare.spawn(owner, X * tilesize, Y * tilesize);
+        var hostile = mindustry.content.UnitTypes.dagger.spawn(enemy, X * tilesize, Y * tilesize);
+        state.teams.updateTeamStats();
+        advance(8);
+        check(number("reason") == 0 && number("progress") == 1, "false occupancy");
+        flying.remove();
+        hostile.remove();
+        local = null;
+        advance(20);
+        hidden();
+        System.out.println("PASS local clearance hint, no movement or invalid blockers");
+    }
+
+    void palettes() {
+        clear();
+        for (int id : new int[]{0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 13}) {
+            if (id == 0) install(source.replace("set min.team 1", "set min.team 0").replace("set gap.to 0", "set gap.to -1"));
+            if (id == 1) install(source.replace("set max.team 6", "set max.team 13")
+                .replace("set gap.from 0", "set gap.from 7").replace("set gap.to 0", "set gap.to 9"));
+            owner = Team.get(id);
+            pilot.team(owner);
+            drive(3);
+            aim(X, Y, true);
+            advance(18);
+            check(visible(0) && visible(1), "no preview for team " + id);
+            teamFrame(false);
+        }
+        local = null;
+        advance(20);
+        hidden();
+        System.out.println("PASS team colors 0..6 and 10..13, above turrets and below units");
+    }
+
     void run() throws IOException {
         System.out.println("Display instructions " + wp.executor.instructions.length);
         advance(15);
@@ -518,6 +603,8 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         slowerFrames();
         rejoin();
         variants();
+        occupied();
+        palettes();
         System.out.println("PASS read-only MCV display, no sends");
     }
 }

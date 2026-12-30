@@ -1,4 +1,4 @@
-# Atomic States MCV mobile cores v2.8 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.9 (Mindustry 160.8)
 # Pair with one unlinked mcv-display-wp. The driver HUD never runs here.
 # Preserve the old pulse cadence. Diagnostic samples replace visual instructions
 # one-for-one because a shorter pass changes contact damage at a moving edge.
@@ -532,10 +532,9 @@ write frame cell1 seen.slot
 # reverse the next aim and restart the hold even with a stationary cursor.
 op sub progress @time starttime
 op div progress progress 1000
-jump deploy_preflight greaterThanEq progress 1
 set deploying.unit MCV
 set deploying.progress progress
-jump next_mcv_unit always 0 0
+jump clear_landing always 0 0
 deploy_preflight:
 setrate 1000
 wait 0
@@ -571,6 +570,110 @@ sensor current.owner MCV @controller
 jump deploy_denied notEqual current.owner owner
 getblock block pad cachex cachey
 jump deploy_denied notEqual pad @air
+jump deploy_denied notEqual commit.tick @tick
+# Reuse the same clearance pass while charging and immediately before placement.
+# Query takes a lower left corner and checks the full unit hitbox. A direct
+# setblock bypasses the usual build collision test. Never shove the driver.
+clear_landing:
+jump deploy_done equal @client 1
+op div clear.half size 2
+op sub clear.left x.effect clear.half
+op sub clear.bottom y.effect clear.half
+set clear.blocked 0
+query rect unit i.team clear.left clear.bottom size size
+sensor clear.count @queries @size
+set clear.index 0
+clear_loop:
+jump clear_end greaterThanEq clear.index clear.count
+read clear.unit @queries clear.index
+op add clear.index clear.index 1
+jump clear_loop strictEqual clear.unit null
+jump clear_loop equal clear.unit MCV
+clear_check:
+set clear.tick @tick
+sensor clear.air clear.unit @flying
+jump clear_loop equal clear.air 1
+sensor clear.dead clear.unit @dead
+jump clear_loop equal clear.dead 1
+sensor clear.team clear.unit @team
+jump clear_loop notEqual clear.team i.team
+set clear.blocked 1
+# A late arrival vetoes placement immediately. Keep the original hold and
+# let the next preview move the unit, never extend the atomic commit.
+jump clear_control equal committing 0
+jump deploy_denied notEqual commit.tick @tick
+write MCV cell1 deploy.slot
+jump deploy_done always 0 0
+clear_control:
+sensor clear.ctrl clear.unit @controlled
+jump clear_loop equal clear.ctrl @ctrlPlayer
+sensor clear.type clear.unit @type
+jump clear_loop equal clear.type shard.unit
+jump clear_loop equal clear.type foundation.unit
+jump clear_loop equal clear.type nucleus.unit
+# Give the next slice enough room to sample and write a normal component
+# together. No changes to position, controller or tangential velocity.
+setrate 250
+sensor clear.x clear.unit @x
+sensor clear.y clear.unit @y
+op sub clear.dx clear.x x.effect
+op sub clear.dy clear.y y.effect
+op abs clear.ax clear.dx 0
+op abs clear.ay clear.dy 0
+op greaterThanEq clear.horizontal clear.ax clear.ay
+select clear.offset equal clear.horizontal 1 clear.dx clear.dy
+select clear.sign lessThan clear.offset 0 -1 1
+op max clear.dist clear.ax clear.ay
+sensor clear.width clear.unit @size
+op mul clear.radius clear.width 0.5
+op add clear.limit clear.half clear.radius
+op sub clear.depth clear.limit clear.dist
+jump clear_loop lessThanEq clear.depth 0
+# Check the exit tile. Never accelerate into a solid wall, off the map or
+# directly onto a floor the landing check treats as unsafe.
+op add clear.step clear.half 0.5
+op mul clear.step clear.step clear.sign
+op add clear.exitX x.effect clear.step
+op add clear.exitY y.effect clear.step
+select clear.exitX equal clear.horizontal 1 clear.exitX clear.x
+select clear.exitY equal clear.horizontal 1 clear.y clear.exitY
+op round clear.exitX clear.exitX 0
+op round clear.exitY clear.exitY 0
+getblock block clear.block clear.exitX clear.exitY
+jump clear_loop strictEqual clear.block null
+sensor clear.solid clear.block @solid
+jump clear_loop notEqual clear.solid 0
+getblock floor clear.floor clear.exitX clear.exitY
+jump clear_loop strictEqual clear.floor null
+jump clear_loop equal clear.floor @space
+jump clear_loop equal clear.floor @empty
+jump clear_loop equal clear.floor @deep-water
+jump clear_loop equal clear.floor @deep-tainted-water
+jump clear_loop equal clear.floor @tar
+jump clear_loop equal clear.floor @pooled-cryofluid
+jump clear_loop equal clear.floor @molten-slag
+jump clear_loop equal clear.floor @arkycite-floor
+# Taper near the edge and leave faster outgoing units alone. Tiles/second.
+op mul clear.speed clear.depth 5
+op add clear.speed clear.speed 4
+op min clear.speed clear.speed 12
+select clear.axis equal clear.horizontal 1 @velocityX @velocityY
+sensor clear.vel clear.unit clear.axis
+op mul clear.normal clear.vel clear.sign
+jump clear_loop greaterThanEq clear.normal clear.speed
+op mul clear.speed clear.speed clear.sign
+sensor clear.pressed MCV @shooting
+jump deploy_done notEqual clear.pressed 1
+jump deploy_done equal @client 1
+jump clear_check notEqual clear.tick @tick
+setprop clear.axis clear.unit clear.speed
+jump clear_loop always 0 0
+clear_end:
+jump clear_place equal committing 1
+jump deploy_done equal clear.blocked 1
+jump deploy_preflight greaterThanEq progress 1
+jump deploy_done always 0 0
+clear_place:
 jump deploy_denied notEqual commit.tick @tick
 setblock block deploy.typ tile.x tile.y i.team 0
 getblock building core tile.x tile.y

@@ -13,12 +13,13 @@ import mindustry.gen.*;
 import mindustry.io.MapIO;
 import mindustry.net.Net;
 import mindustry.logic.LExecutor;
+import mindustry.logic.LAccess;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import static mindustry.Vars.*;
 
 /**
  * Run from a scratch directory with the v160.8 core and server classpath.
- * WpMcvCrushCheck RADIATION.msav ORIGINAL.mlog CANDIDATE.mlog [ticks]
+ * WpMcvCrushCheck RADIATION.msav ORIGINAL.mlog CANDIDATE.mlog [ticks|--clearance]
  * Loads the four-team Radiation map into memory and simulates a server at
  * 60 ticks/s. Counts LogicExplosionCallPacket sends before client fan-out.
  * Use a v2.7 original for strict timing and damage parity. Older unfiltered
@@ -30,6 +31,7 @@ public class WpMcvCrushCheck implements ApplicationListener {
     static final Team friend=Team.sharded, foe=Team.get(14);
     static final String[] vehicles={"dp-aleph","dp-bet","dp-gimel"};
     static int duration=600;
+    static boolean clearance;
     static Capture capture;
     LogicBuild wp;
     static class Capture extends Net {
@@ -57,8 +59,9 @@ public class WpMcvCrushCheck implements ApplicationListener {
         void posted(){runnables.run();}
     }
     public static void main(String[] argv) {
-        if(argv.length<3 || argv.length>4) throw new IllegalArgumentException("MAP ORIGINAL CANDIDATE [ticks]");
-        if(argv.length==4)duration=Integer.parseInt(argv[3]);
+        if(argv.length<3 || argv.length>4) throw new IllegalArgumentException("MAP ORIGINAL CANDIDATE [ticks|--clearance]");
+        clearance=argv.length==4 && argv[3].equals("--clearance");
+        if(argv.length==4 && !clearance)duration=Integer.parseInt(argv[3]);
         check(duration>=600,"requires at least 600 ticks per test");
         args=argv;
         platform=new Platform(){};
@@ -95,6 +98,14 @@ public class WpMcvCrushCheck implements ApplicationListener {
             for(int n=0;n<120;n++) tick();
             var oldCode=Files.readString(Path.of(args[1]));
             var newCode=Files.readString(Path.of(args[2]));
+            if(clearance){
+                for(int tier=0;tier<vehicles.length;tier++)
+                    for(String mode:List.of("ground","south","edge","outside","stuck","player","convoy","air","enemy",
+                            "blocked","wallExit","deepExit"))
+                        clearance(newCode,tier,mode);
+                System.out.println("PASS three tiers of friendly clearance");
+                System.exit(0);
+            }
             boolean strict=oldCode.contains("jump deploy_test_tile equal crush.tick @tick");
             System.out.println("Ticks per run: "+duration);
             for(String id:vehicles)for(String scenario:List.of("empty","moving","edge","large","wall","ally",
@@ -157,6 +168,120 @@ public class WpMcvCrushCheck implements ApplicationListener {
         capture.tick=0;
         logic.update();
         ((App)Core.app).posted();
+    }
+
+    // Exercise a real player hold and the normal index rebuild. Follow the
+    // velocity writes directly so ordinary movement, drag or combat knockback
+    // cannot be mistaken for a push by the MCV.
+    void clearance(String code,int tier,String mode){
+        String key=vehicles[tier]+" "+mode;
+        wp.updateCode(code,false,null);
+        wp.ipt=50;
+        wp.executor.counter.numval=0;
+        wp.accumulator=0;
+        for(int n=0;n<120;n++)tick();
+        var core=List.of(Blocks.coreShard,Blocks.coreFoundation,Blocks.coreNucleus).get(tier);
+        float cx=(X+(core.size%2==0?0.5f:0))*tilesize;
+        float cy=(Y+(core.size%2==0?0.5f:0))*tilesize;
+        float edge=cx+core.size*tilesize/2f;
+        boolean player=mode.equals("player"),stuck=mode.equals("stuck"),convoy=mode.equals("convoy");
+        boolean enemy=mode.equals("enemy"),air=mode.equals("air");
+        boolean south=mode.equals("south"),blocked=mode.equals("blocked");
+        boolean unsafe=mode.equals("wallExit")||mode.equals("deepExit");
+        boolean movable=mode.equals("ground")||mode.equals("edge")||stuck||south||blocked||unsafe;
+        boolean waitForExit=stuck||player||convoy;
+        var car=content.unit(vehicles[tier]).spawn(friend,(X-2)*tilesize,Y*tilesize);
+        var driver=Player.create();
+        driver.team(friend);
+        driver.unit(car);
+        driver.set(car);
+        driver.add();
+        var type=air?UnitTypes.flare:convoy?content.unit("dp-aleph"):UnitTypes.dagger;
+        float x=switch(mode){
+            case "edge" -> edge+type.hitSize/2f-0.5f;
+            case "outside" -> edge+type.hitSize/2f+1f;
+            case "south" -> cx;
+            default -> cx+0.5f*tilesize;
+        };
+        float y=south?cy-tilesize*0.5f:cy;
+        var other=type.spawn(enemy?foe:friend,x,y);
+        var second=Player.create();
+        if(player){
+            second.team(friend);
+            second.unit(other);
+            second.set(other);
+            second.add();
+        }else if(convoy){
+            var ai=new mindustry.ai.types.LogicAI();
+            ai.controller=wp;
+            ai.controlTimer=1000;
+            other.controller(ai);
+        }else if(enemy)other.apply(mindustry.content.StatusEffects.disarmed,1000f);
+        int[] writes={0};
+        var instructions=wp.executor.instructions;
+        for(int i=0;i<instructions.length;i++)if(instructions[i] instanceof LExecutor.SetPropI prop){
+            instructions[i]=ex->{
+                if(prop.of.obj()==other){
+                    var attr=prop.type.obj();
+                    check(south ? attr==LAccess.velocityY && prop.value.num()<0 :
+                        attr==LAccess.velocityX && prop.value.num()>0,key+" unexpected property "+attr);
+                    check(Math.abs(prop.value.num())<=12,key+" excessive shove");
+                    writes[0]++;
+                }
+                prop.run(ex);
+            };
+        }
+        var pad=world.tile(X,Y);
+        var obstruction=world.tile(X+1,Y-1);
+        var exit=world.tile(X+core.size/2+1,Math.round(cy/tilesize));
+        if(blocked)obstruction.setBlock(Blocks.copperWall,friend);
+        if(mode.equals("wallExit"))exit.setBlock(Blocks.copperWall,friend);
+        if(mode.equals("deepExit"))exit.setFloor(Blocks.deepwater.asFloor());
+        capture.resetCounts();
+        capture.running=true;
+        int t=-100;
+        for(;t<420 && pad.block()!=core;t++){
+            check(!car.dead && driver.unit()==car && !state.gameOver,key+" lost driver at "+t);
+            boolean pin=waitForExit && t<150;
+            if(pin||enemy||t<0){
+                other.set(x,y);
+                other.vel.setZero();
+                other.snapInterpolation();
+            }
+            if(blocked && t==150)obstruction.setAir();
+            if(unsafe && t==150){
+                exit.setAir();
+                exit.setFloor(Blocks.stone.asFloor());
+            }
+            if(waitForExit && t==150){
+                check(pad.block()==Blocks.air && other.isValid(),key+" built while occupied");
+                other.set(edge+6*tilesize,cy);
+                other.vel.setZero();
+                other.snapInterpolation();
+            }
+            if(enemy)other.health=10000;
+            driver.mouseX=cx;
+            driver.mouseY=cy;
+            driver.shooting=t>=0;
+            car.aim(cx,cy);
+            car.controlWeapons(driver.shooting);
+            tick();
+            if(t<0||!movable||((blocked||unsafe) && t<150))check(writes[0]==0,key+" unexpected push at "+t);
+            if(pin||(unsafe && t<150))check(pad.block()==Blocks.air,key+" built while occupied");
+            if(!enemy)check(other.isValid(),key+" occupant died at "+t);
+        }
+        check(pad.block()==core && pad.team()==friend && t>=60,key+" failed to deploy after "+t);
+        if(waitForExit)check(t>=150 && t<210,key+" failed to keep completed hold at "+t);
+        if(blocked)check(t>=210,key+" counted blocked time");
+        float distance=south?cy-other.y:other.x-cx;
+        if(movable)check(writes[0]>0 && distance-other.hitSize/2f>=edge-cx-0.01f,key+" failed to clear");
+        if(enemy)check(capture.total>0,key+" lost enemy crush");
+        System.out.println("PASS "+key+" pushes="+writes[0]+" deployed="+t);
+        capture.running=false;
+        driver.remove();
+        if(player)second.remove();
+        if(other.isAdded())other.remove();
+        pad.setAir();
     }
     // Run the same candidate once more with the original explosion restored on
     // every fresh empty result. Executing the original instruction inline keeps

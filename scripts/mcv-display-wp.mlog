@@ -1,4 +1,4 @@
-# Atomic States MCV driver display v1.0 (Mindustry 160.8)
+# Atomic States MCV driver display v1.1 (Mindustry 160.8)
 # One unlinked world processor per map. No authority, inventory or damage.
 # Match the map's main program. Harbor leaves teams 7..9 out. Tutorial
 # requires close aim and its original western core never packs.
@@ -54,7 +54,8 @@ jump clear greaterThanEq passed 250
 jump clear lessThan passed 0
 op div fraction passed 250
 op sub alpha 1 fraction
-packcolor tint 0.86 1 0.96 alpha
+unpackcolor r g b unused borderTint
+packcolor borderTint r g b alpha
 op mul slide fraction 0.46
 op add extent half slide
 jump frame always 0 0
@@ -183,7 +184,7 @@ set shade %ff7771a3
 shadeTile:
 makemarker shape mark ix iy false
 setmarker pos mark ix iy 0
-setmarker drawLayer mark 114 0 0
+setmarker drawLayer mark 53 0 0
 setmarker minimap mark 0 0 0
 setmarker shape mark 4 1 0
 setmarker rotation mark 45 0 0
@@ -260,6 +261,26 @@ select duration equal kind 1 1000 500
 op div progress age duration
 op min progress progress 1
 op max progress progress 0
+# Independent read-only hint. The server repeats this query before setblock.
+jump graphics notEqual stateKind 1
+op sub checkX cx half
+op sub checkY cy half
+query rect unit team checkX checkY span span
+sensor count @queries @size
+checkAllies:
+jump graphics lessThanEq count 0
+op sub count count 1
+read ally @queries count
+jump checkAllies strictEqual ally null
+jump checkAllies equal ally pilot
+sensor air ally @flying
+jump checkAllies equal air 1
+sensor gone ally @dead
+jump checkAllies equal gone 1
+sensor side ally @team
+jump checkAllies notEqual side team
+set reason 7
+set level 1
 jump graphics always 0 0
 release:
 jump decay notEqual holding 1
@@ -292,17 +313,11 @@ jump trim always 0 0
 trimmed:
 set markEnd mark
 jump finishing equal stateKind 3
-make:
-set tint %80f2e1ff
-jump amber equal level 1
-jump crimson equal level 2
-jump projection always 0 0
-amber:
-set tint %ffc16bff
-jump projection always 0 0
-crimson:
-set tint %ff7771ff
-projection:
+# @team is a numeric ID. Resolve the live team palette, even for team 0.
+lookup team faction team
+sensor borderTint faction @color
+select tint equal level 1 %ffc16bff %80f2e1ff
+# Draw above turrets (50.1), below MCV dust (58) and ground units (60).
 # Artwork, scan, and bar use tile coordinates. Shape radius/stroke are
 # world units. Do not animate the carrier itself, even on a short aim.
 op sub leftEdge cx half
@@ -315,7 +330,7 @@ op mul smooth p2 curve
 op sub retreat 1 progress
 makemarker texture 2470001 cx cy false
 setmarker minimap 2470001 0 0 0
-setmarker drawLayer 2470001 112 0 0
+setmarker drawLayer 2470001 51 0 0
 setmarker pos 2470001 cx cy 0
 setmarker texture 2470001 0 target 0
 setmarker textureSize 2470001 span span 0
@@ -342,7 +357,7 @@ waveReady:
 packcolor wash 0.39 0.97 0.88 waveAlpha
 makemarker shape 2470038 cx cy false
 setmarker minimap 2470038 0 0 0
-setmarker drawLayer 2470038 113 0 0
+setmarker drawLayer 2470038 52 0 0
 setmarker pos 2470038 cx cy 0
 setmarker shape 2470038 4 1 0
 setmarker rotation 2470038 45 0 0
@@ -351,7 +366,7 @@ setmarker color 2470038 wash 0 0
 setmarker world 2470038 active 0 0
 makemarker shape 2470002 cx cy false
 setmarker minimap 2470002 0 0 0
-setmarker drawLayer 2470002 115 0 0
+setmarker drawLayer 2470002 53.5 0 0
 setmarker pos 2470002 cx cy 0
 setmarker shape 2470002 4 0 0
 setmarker rotation 2470002 45 0 0
@@ -365,7 +380,7 @@ op mul endX part span
 op add endX endX leftEdge
 makemarker line 2470003 leftEdge barY false
 setmarker minimap 2470003 0 0 0
-setmarker drawLayer 2470003 116 0 0
+setmarker drawLayer 2470003 55 0 0
 setmarker posi 2470003 0 leftEdge barY
 setmarker posi 2470003 1 endX barY
 setmarker stroke 2470003 1.1 0 0
@@ -384,6 +399,7 @@ set en 1
 language:
 select label equal en 1 "Hold to deploy" "长按展开"
 jump packLabel equal stateKind 2
+jump allyLabel equal reason 7
 jump coverLabel equal reason 1
 jump crushLabel equal reason 2
 jump wallLabel equal reason 3
@@ -397,6 +413,9 @@ select label equal en 1 "Packing" "正在收起"
 jump drawLabel notEqual reason 6
 select label equal en 1 "Core protected" "核心受保护"
 jump drawLabel always 0 0
+allyLabel:
+select label equal en 1 "Waiting for allies" "等待友军让位"
+jump note always 0 0
 coverLabel:
 select label equal en 1 "Will replace blocks" "将覆盖建筑"
 jump drawLabel always 0 0
@@ -432,11 +451,15 @@ op add labelY high 0.62
 makemarker text 2470004 cx labelY false
 setmarker pos 2470004 cx labelY 0
 setmarker minimap 2470004 0 0 0
-setmarker drawLayer 2470004 117 0 0
+setmarker drawLayer 2470004 56 0 0
 setmarker fontSize 2470004 0.72 0 0
 setmarker labelFlags 2470004 1 1 0
 op notEqual showLabel label ""
 setmarker world 2470004 showLabel 0 0
+jump labelText equal level 0
+select prefix equal level 1 "[#ffc16b]" "[#ff7771]"
+print prefix
+labelText:
 print label
 setmarker flushText 2470004 0 0 0
 
@@ -450,7 +473,7 @@ op mul extent extent half
 frame:
 makemarker shape base cx cy false
 setmarker minimap base 0 0 0
-setmarker drawLayer base 115 0 0
+setmarker drawLayer base 54 0 0
 setmarker pos base cx cy 0
 setmarker shape base 4 0 0
 setmarker rotation base 45 0 0
@@ -458,7 +481,7 @@ setmarker outline base 0 0 0
 setmarker stroke base 0.84 0 0
 op mul radius span 5.65685425
 setmarker radius base radius 0 0
-setmarker color base tint 0 0
+setmarker color base borderTint 0 0
 # Four gradient facets meet at the real vehicle center. No world writes.
 # Corners belong to the projection, so even offset and half-tile targets
 # stay pinned while the light source follows the carrier.
@@ -508,7 +531,7 @@ op mul otherY extent xSign
 op add otherY cy otherY
 makemarker quad facet ux uy false
 setmarker minimap facet 0 0 0
-setmarker drawLayer facet 112.4 0 0
+setmarker drawLayer facet 51.4 0 0
 setmarker posi facet 0 ux uy
 setmarker posi facet 1 qx qy
 setmarker posi facet 2 otherX otherY
@@ -519,7 +542,7 @@ setmarker colori facet 2 outer 0
 setmarker colori facet 3 inner 0
 makemarker line ray ux uy false
 setmarker minimap ray 0 0 0
-setmarker drawLayer ray 113.5 0 0
+setmarker drawLayer ray 52.5 0 0
 setmarker posi ray 0 ux uy
 setmarker posi ray 1 qx qy
 setmarker outline ray 0 0 0
@@ -533,15 +556,15 @@ set arm 0
 segment:
 makemarker line edge qx qy false
 setmarker minimap edge 0 0 0
-setmarker drawLayer edge 116 0 0
+setmarker drawLayer edge 55 0 0
 setmarker posi edge 0 qx qy
 select endx equal arm 0 ex qx
 select endy equal arm 0 qy ey
 setmarker posi edge 1 endx endy
 setmarker outline edge 0 0 0
 setmarker stroke edge 1.55 0 0
-setmarker colori edge 0 tint 0
-setmarker colori edge 1 tint 0
+setmarker colori edge 0 borderTint 0
+setmarker colori edge 1 borderTint 0
 op add edge edge 1
 op add arm arm 1
 jump segment lessThan arm 2
