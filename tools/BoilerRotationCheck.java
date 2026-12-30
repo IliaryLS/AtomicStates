@@ -21,7 +21,7 @@ import static mindustry.Vars.*;
 public class BoilerRotationCheck extends P1EditorRoundTrip {
     static final int side = 128;
     static final String[] directions = {"右", "上", "左", "下"};
-    static final String[] states = {"放置预览", "待机", "升温", "满载", "底座", "顶部", "顶部亮层", "热区"};
+    static final String[] states = {"放置预览", "待机", "升温", "满载", "底座", "顶部", "热区"};
 
     public static void main(String[] args) {
         ids = new String[]{"combustion-boiler"};
@@ -52,9 +52,9 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
         var boiler = (HeaterGenerator)content.block("dp-combustion-boiler");
         if (!boiler.rotate || boiler.rotateDraw || boiler.rotateDrawEditor) throw new AssertionError("orientation");
         var layers = ((DrawMulti)boiler.drawer).drawers;
-        if (layers.length != 4) throw new AssertionError("layers");
+        if (layers.length != 3) throw new AssertionError("layers");
         if (boiler.uiIcon != Core.atlas.find(boiler.name + "-full")) throw new AssertionError("icon");
-        for (String suffix : new String[]{"", "-top1", "-top0", "-heat", "-full"}) {
+        for (String suffix : new String[]{"", "-top1", "-top2", "-heat", "-full"}) {
             var region = Core.atlas.find(boiler.name + suffix);
             if (!region.found() || region.width != 64 || region.height != 64) throw new AssertionError(suffix);
             region.texture.setFilter(TextureFilter.nearest);
@@ -73,7 +73,7 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
             var build = (HeaterGeneratorBuild)tile.build;
             var plan = new BuildPlan(tile.x, tile.y, rot, boiler);
             for (int col = 0; col < states.length; col++) {
-                int x = 165 + 145 * col;
+                int x = 210 + 163 * col;
                 if (rot == 0) label(states[col], x, 675, "ffd37f");
                 Draw.flush();
                 Draw.reset();
@@ -106,18 +106,25 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
                 throw new AssertionError("warmup " + rot);
             if (!Arrays.equals(frames[4], pixels[0][4]) || Arrays.equals(frames[4], frames[1]))
                 throw new AssertionError("fixed base " + rot);
-            // Check the three moving layers separately. The framebuffer starts at the bottom left.
-            for (int col = 5; col < states.length; col++) {
-                var previous = pixels[(rot + 3) % 4][col];
-                var current = frames[col];
-                if (Arrays.equals(previous, current)) throw new AssertionError("fixed " + states[col] + " " + rot);
-                for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
-                    int a = (y * side + x) * 4, b = (x * side + side - 1 - y) * 4;
-                    for (int c = 0; c < 3; c++) if (previous[a + c] != current[b + c])
-                        throw new AssertionError(states[col] + " rotation " + rot + " at " + x + "," + y);
-                }
+            // Compare against the artist's directional sprite, without blending the two variants.
+            var suffix = rot < 2 ? "-top1" : "-top2";
+            Core.graphics.clear(Color.valueOf("202733"));
+            Draw.reset();
+            Draw.proj(0, 0, 160, 90);
+            Draw.rect(Core.atlas.find(boiler.name + suffix), 8f, 8f, rot * 90f);
+            Draw.flush();
+            if (!Arrays.equals(frames[5], ScreenUtils.getFrameBufferPixels(0, 0, side, side, false)))
+                throw new AssertionError("directional top " + suffix + " " + rot);
+            // The independent heat mask rotates every quarter turn, even when the shading changes.
+            var previous = pixels[(rot + 3) % 4][6];
+            var current = frames[6];
+            if (Arrays.equals(previous, current)) throw new AssertionError("fixed heat " + rot);
+            for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
+                int a = (y * side + x) * 4, b = (x * side + side - 1 - y) * 4;
+                for (int c = 0; c < 3; c++) if (previous[a + c] != current[b + c])
+                    throw new AssertionError("heat rotation " + rot + " at " + x + "," + y);
             }
-            System.out.println("PASS rotation " + rot + " preview matches idle, fixed base, both tops and heat turn 90 degrees");
+            System.out.println("PASS rotation " + rot + " preview matches idle, fixed base, top " + suffix + ", heat turns 90 degrees");
         }
     }
 }

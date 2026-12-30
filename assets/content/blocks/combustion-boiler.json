@@ -7,8 +7,7 @@
     "iconOverride": ["-full"],
     "drawers": [
       {"type": "DrawRegion", "suffix": "", "buildingRotate": false},
-      {"type": "DrawRegion", "suffix": "-top1", "buildingRotate": true},
-      {"type": "DrawGlowRegion", "suffix": "-top0", "rotate": true, "blending": "normal", "color": "ffffffff", "alpha": 1.0, "glowIntensity": 0.0},
+      {"type": "DrawSideRegion"},
       {"type": "DrawGlowRegion", "suffix": "-heat", "rotate": true, "color": "ffffffff", "alpha": 0.48, "glowIntensity": 0.12}
     ]
   },
