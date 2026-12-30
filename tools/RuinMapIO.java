@@ -27,15 +27,21 @@ import static mindustry.Vars.*;
 /** Run from the repository root with the v160.8 server jar and RuinMap on the classpath. */
 public final class RuinMapIO implements ApplicationListener {
     private final Fi output;
-    private RuinMapIO(String file) { output = new Fi(Path.of(file).toAbsolutePath().toFile()); }
+    private final Path batteries;
+
+    private RuinMapIO(String file, Path batteries) {
+        output = new Fi(Path.of(file).toAbsolutePath().toFile());
+        this.batteries = batteries;
+    }
 
     public static void main(String[] args) {
-        if (args.length != 1) throw new IllegalArgumentException("RuinMapIO <output.msav>");
+        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("RuinMapIO output.msav [batteries.json]");
+        Path batteries = Path.of(args.length > 1 ? args[1] : "tools/lost-ring-batteries.json");
         headless = true;
         loadLocales = false;
         platform = new Platform() {};
         net = new Net(null);
-        new HeadlessApplication(new RuinMapIO(args[0]), error -> {
+        new HeadlessApplication(new RuinMapIO(args[0], batteries), error -> {
             error.printStackTrace();
             System.exit(1);
         });
@@ -137,7 +143,7 @@ public final class RuinMapIO implements ApplicationListener {
             checkAssets(count);
             world.beginMapLoad();
             world.resize(RuinMap.W, RuinMap.H).fill();
-            RuinMap.build();
+            RuinMap.build(batteries);
             for (int y = 0; y <= 2; y++) for (int x = 0; x <= 5; x++) {
                 var t = world.tile(x, y);
                 require(t.build == null, "Occupied processor bay at " + x + "," + y);

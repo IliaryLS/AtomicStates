@@ -22,6 +22,7 @@ import static mindustry.Vars.*;
  * Mindustry desktop v160.8. Run RuinPreview map.msav output [name,x,y,pixelsPerTile ...].
  * Writes a panorama and 1920x1080 details from the original map.
  * Editor saves stay in an isolated client directory under output.
+ * Pass -Druin.ticks=2000 to fill the physical supply lines before capturing.
  */
 public class RuinPreview extends ClientLauncher {
     record View(String name, float x, float y, float pixels) {}
@@ -153,6 +154,14 @@ public class RuinPreview extends ClientLauncher {
         renderer.drawWeather = false;
         Core.settings.put("bloom", false);
         Core.settings.put("animatedwater", false);
+        int ticks = Integer.getInteger("ruin.ticks", 0);
+        if (ticks > 0) {
+            arc.util.Time.setDeltaProvider(() -> 1f);
+            logic.play();
+            for (int i = 0; i < ticks; i++) logic.update();
+            if (!state.rules.objectiveFlags.contains("lr-stock")) throw new AssertionError("Supply startup failed");
+            System.out.println("CAPTURE running game at tick " + state.tick);
+        }
         int w = world.width(), h = world.height();
         // Exclude the client's three-tile dark margin on all sides, even near corners.
         int innerWidth = w - 6, innerHeight = h - 6;

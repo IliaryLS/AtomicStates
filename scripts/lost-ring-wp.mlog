@@ -36,8 +36,21 @@ op add back @counter 1
 jump check_core always 0 0
 set south alive
 
-# 仅主机控制敌机场。前区已失守且本区仍在，才允许起飞。
 jump report equal @client 1
+# 开局时同队各核心共用一份有限库存。标记随存档保留，重载和失核不补货。
+getflag stocked "lr-stock"
+jump airports equal stocked 1
+fetch core depot @crux 0 0
+jump airports strictEqual depot null
+setprop @graphite depot 2200
+setprop @metaglass depot 1200
+setprop @phase-fabric depot 1550
+setprop @surge-alloy depot 300
+setprop @silicon depot 1800
+setflag "lr-stock" 1
+
+# 仅主机控制敌机场。前区已失守且本区仍在，才允许起飞。
+airports:
 getblock building factory 426 54
 op lessThan ready arsenal terminal
 op add back @counter 1

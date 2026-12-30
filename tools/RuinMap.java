@@ -7,13 +7,17 @@ import mindustry.content.Items;
 import mindustry.game.Rules;
 import mindustry.game.Team;
 import mindustry.gen.Building;
-import mindustry.type.Item;
+import arc.util.serialization.JsonReader;
+import arc.util.serialization.JsonValue;
+import java.util.ArrayList;
+import java.util.List;
+import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
+import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.type.ItemStack;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.power.PowerNode;
-import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
 import mindustry.world.blocks.units.UnitFactory.UnitFactoryBuild;
 import static mindustry.Vars.*;
 import static mindustry.content.Blocks.*;
@@ -26,7 +30,7 @@ public final class RuinMap {
     static final String description = """
         [#dfdfc9]水淹没了城，环线却还在送电。[]
         从西端旧车场出发，沿断环向东夺取八座敌核。桥头正面遭到封锁时，沿岸找找旧检修道。
-        [#ffca72]琥珀色[]的接线台接通地热井，[#92d7dd]浅蓝色[]的卸货口通向弹库。断带后当心余弹，断电后也要防着已装填的最后一轮。
+        [#ffca72]琥珀色[]的接线台接通地热井，[#92d7dd]浅蓝色[]的检修台能截断敌核送往前线的弹带。断带后当心余弹，断电后也要防着已装填的最后一轮。
         前六站拔核后在原址重建核心，逐站前推建造区。航站会在前哨失守后起飞迎击。摧毁终站南北两核，并肃清沿途余核。
         [lightgray]原子物态 · 进攻 / 1008×96 / 标准单位建造速度 / 无计时波次[]""";
 
@@ -49,7 +53,7 @@ public final class RuinMap {
         return b;
     }
 
-    static void build() throws Exception {
+    static void build(Path layout) throws Exception {
         paver = dp("weathered-paving");
         deck = dp("weathered-deck");
         mossy = dp("overgrown-plaza");
@@ -64,7 +68,8 @@ public final class RuinMap {
         r.waves = r.waveTimer = r.coreCapture = false;
         r.polygonCoreProtection = true;
         r.enemyCoreBuildRadius = 57 * tilesize;
-        r.teams.get(Team.crux).cheat = false;
+        r.allowCoreUnloaders = true;
+        r.teams.get(Team.crux).cheat = r.teams.get(Team.crux).fillItems = false;
         r.teams.get(Team.crux).unitBuildSpeedMultiplier = 0.42f;
         r.loadout = Seq.with(ItemStack.with(Items.copper, 850, Items.lead, 650, Items.graphite, 120,
             Items.silicon, 160, Items.metaglass, 60));
@@ -91,6 +96,7 @@ public final class RuinMap {
         throne(954, 31, Team.crux, coreNucleus);
         landmarks();
         defenses();
+        batteries(layout);
         var wp = (LogicBuild)place(6, 1, worldProcessor, Team.sharded, 0);
         wp.updateCode(Files.readString(Path.of("scripts/lost-ring-wp.mlog")).replace("\r", ""), false, null);
     }
@@ -219,7 +225,7 @@ public final class RuinMap {
         int f = s.front, y = s.y;
         for (int v = 0; v < H; v++) {
             if (Math.abs(v - y) < (index == 7 ? 21 : 8)) continue;
-            int bank = f + 19 + (int)(4 * Math.sin(v * .13));
+            int bank = canal(s, v);
             for (int x = bank; x <= bank + 4; x++)
                 paint(x, v, deepwater).setBlock(v < 10 || v >= H - 10 ? stoneWall : air);
         }
@@ -379,7 +385,7 @@ public final class RuinMap {
                 else paint(x,y,Math.abs(dy) < radius-2 ? deepwater : water);
             }
         }
-        // Projecting gun decks support the two magazine-fed batteries over the lock.
+        // Projecting gun decks support the two batteries over the lock.
         for (int sign : new int[]{-1,1}) {
             pad(923, 48 + sign * 8, 8, 4, deck);
             for (int x = 918; x <= 928; x++) inlay(x, 48 + sign * 4, ivory);
@@ -469,31 +475,83 @@ public final class RuinMap {
         factory.currentPlan = 0;
         factory.enabled = false;
         wire(relay, factory);
-        ((UnloaderBuild)enemy(x + 2, y, unloader)).sortItem = Items.silicon;
-        enemy(x + 4, y, vault).items.add(Items.silicon, 600);
     }
 
-    // A vault and one filtered unloader supply both barrels. The longer of the
-    // two routes keeps its physical queue after a hit on the bank.
-    static void magazine(int f, int y, int side, Block gun, Item item, Building relay) {
-        int x = f + 4, bank = side > 0 ? 80 : 15;
+    static int canal(Site s, int v) {
+        return s.front + 19 + (int)(4 * Math.sin(v * .13));
+    }
+
+    // Leave the canal open. The pathfinder must find a legal crossing itself.
+    static void supplyPier(Site s, int side) {
+        int x = s.front + 4, y = s.y, bank = side > 0 ? 80 : 15;
+        int bend = s.x - 1;
+        for (int v = bank; Math.abs(v - y) > 10; v -= side) {
+            for (int u = bend - 1; u <= bend + 1; u++) paint(u, v, u == bend ? darkPanel3 : deck);
+        }
+        for (int u = x + 6; u <= bend; u++) {
+            if (Math.abs(u - canal(s, bank) - 2) <= 1) {
+                for (int dy = -1; dy <= 1; dy++) paint(u, bank + dy, deepwater);
+                continue;
+            }
+            paint(u, bank, darkPanel3);
+            for (int dy : new int[]{-1, 1}) paint(u, bank + dy, deck);
+        }
         pad(x, bank, 6, 6, darkPanel3);
         for (int dx : new int[]{-3, 3}) for (int dy = -3; dy <= 3; dy++)
             inlay(x + dx, bank + dy, cyan);
-        enemy(x, bank + side * 2, vault).items.add(item, 750);
-        ((UnloaderBuild)enemy(x, bank, unloader)).sortItem = item;
-        int rotation = side > 0 ? 3 : 1;
-        for (int v = bank - side; (v - y) * side >= -5; v -= side) {
-            if (Math.abs(v - y) > 12) {
-                for (int dx = -1; dx <= 1; dx++) paint(x + dx, v, dx == 0 ? darkPanel3 : deck);
+        for (int v = bank - side; Math.abs(v - y) > 12; v -= side)
+            for (int dx = -1; dx <= 1; dx++) paint(x + dx, v, dx == 0 ? darkPanel3 : deck);
+    }
+
+    static Building configured(JsonValue entry, Class<? extends Block> type) {
+        Block block = content.block(entry.getString(0));
+        if (entry.size != 3 || !type.isInstance(block))
+            throw new IllegalArgumentException("Expected " + type.getSimpleName() + " at " + entry);
+        return enemy(entry.getInt(1), entry.getInt(2), block);
+    }
+
+    static void batteries(Path layout) throws Exception {
+        var config = new JsonReader().parse(Files.readString(layout));
+        if (!config.isArray() || config.size == 0) throw new IllegalArgumentException("Empty battery list " + layout);
+        // Place every obstacle first, including later batteries and their power nodes.
+        record Battery(String name, Building store, mindustry.type.Item item, List<Building> guns, Tile[] via) {}
+        var groups = new ArrayList<Battery>();
+        for (var entry : config) {
+            String label = entry.getString("name");
+            var source = entry.require("core");
+            var store = world.build(source.getInt(0), source.getInt(1));
+            if (!(store instanceof CoreBuild) || store.team != Team.crux)
+                throw new IllegalArgumentException(label + " missing enemy core");
+            var item = content.item(entry.getString("ammo"));
+            var guns = new ArrayList<Building>();
+            for (var pos : entry.require("guns")) {
+                var gun = configured(pos, ItemTurret.class);
+                if (gun.block.hasPower && gun.block.consumesPower) {
+                    var power = entry.require("power");
+                    var node = world.build(power.getInt(0), power.getInt(1));
+                    if (node == null || !(node.block instanceof PowerNode))
+                        throw new IllegalArgumentException(label + " missing relay");
+                    wire(node, gun);
+                }
+                guns.add(gun);
             }
-            if (Math.abs(v - y) == 5) {
-                if (v == y + side * 5) enemy(x, v, router);
-                else enemy(x, v, titaniumConveyor);
-                for (int u = x - 1; u > f + gun.size / 2; u--) enemy(u, v, titaniumConveyor);
-                var turret = enemy(f, v, gun);
-                if (gun.hasPower && gun.consumesPower) wire(relay, turret);
-            } else place(x, v, titaniumConveyor, Team.crux, rotation);
+            var stops = entry.get("via");
+            Tile[] via = new Tile[stops == null ? 0 : stops.size];
+            for (int i = 0; i < via.length; i++) {
+                var point = stops.get(i);
+                via[i] = world.tile(point.getInt(0), point.getInt(1));
+                if (via[i] == null) throw new IllegalArgumentException(label + " checkpoint off map");
+            }
+            groups.add(new Battery(label, store, item, guns, via));
+        }
+        for (var group : groups) {
+            var line = AmmoRouter.route(group.store, group.item, group.guns, null, group.via);
+            System.out.printf("%s: %s x%d from (%d,%d), belts=%d splits=%d bridges=%d%n", group.name, group.item.name,
+                group.guns.size(), line.outlet().x, line.outlet().y, line.belts().size(), line.splits().size(), line.bridges().size());
+        }
+        for (int[] p : new int[][]{{3,426,54},{5,690,38},{6,826,58}}) {
+            Site s = sites[p[0]];
+            AmmoRouter.route(world.build(s.x, s.y), Items.silicon, List.of(world.build(p[1], p[2])));
         }
     }
 
@@ -515,10 +573,7 @@ public final class RuinMap {
             barricade(f - 5, y, 10, i == 1 ? copperWallLarge : i <= 3 ? titaniumWallLarge : thoriumWallLarge);
             if (i == 1 || i == 3) {
                 for (int dy : new int[]{-8, -3, 2, 7}) wire(hub, enemy(f, y + dy, lancer));
-            } else if (i == 2) magazine(f, y, -1, salvo, Items.graphite, hub);
-            else if (i == 4) magazine(f, y, -1, cyclone, Items.metaglass, hub);
-            else if (i == 5) magazine(f, y, 1, dp("starweave"), Items.phaseFabric, hub);
-            else magazine(f, y, -1, spectre, Items.thorium, hub);
+            } else supplyPier(sites[i], i == 5 ? 1 : -1);
             if (i >= 2) wire(hub, enemy(f + 1, y, forceProjector));
             wire(hub, enemy(f + 6, y - 8, parallax));
             if (i >= 3) {
@@ -526,23 +581,10 @@ public final class RuinMap {
                 wire(hub, enemy(f + 10, y - 6, segment));
                 barricade(sites[i].x - 7, y, 6, i == 3 ? titaniumWallLarge : plastaniumWallLarge);
             }
-            if (i == 3) {
-                runway(hub, 426, 54, 1);
-                // The isolated gun has its own stock after the runway loses power.
-                enemy(f + 4, y - 4, ripple);
-                ((UnloaderBuild)enemy(f + 6, y - 4, unloader)).sortItem = Items.graphite;
-                enemy(f + 7, y - 4, container).items.add(Items.graphite, 140);
-            }
+            if (i == 3) runway(hub, 426, 54, 1);
             if (i == 4) for (int dy : new int[]{-9, 8}) wire(hub, enemy(f, y + dy, lancer));
             if (i == 5) runway(hub, 690, 38, -1);
-            if (i == 6) {
-                runway(hub, 826, 58, 1);
-                // The railgun covers the central span. Its reach stops short of the previous core.
-                Building rear = world.build(f + 32, y + 11);
-                wire(rear, enemy(f + 24, y, foreshadow));
-                ((UnloaderBuild)enemy(f + 27, y, unloader)).sortItem = Items.surgeAlloy;
-                enemy(f + 28, y, container).items.add(Items.surgeAlloy, 200);
-            }
+            if (i == 6) runway(hub, 826, 58, 1);
         }
         for (int side : new int[]{1, -1}) {
             int y = 48 + 17 * side, f = 918;
@@ -554,11 +596,6 @@ public final class RuinMap {
             wire(hub, enemy(f + 10, y - side * 9, segment));
             wire(hub, enemy(f + 7, y - side * 10, mendProjector));
             for (int dy : new int[]{-6, 5}) wire(hub, enemy(f, y + dy, lancer));
-            // A locally stocked starweave covers the channel between the two bridges.
-            var heavy = enemy(f + 1, y - side * 11, dp("starweave"));
-            wire(hub, heavy);
-            ((UnloaderBuild)enemy(f + 3, y - side * 11, unloader)).sortItem = Items.phaseFabric;
-            enemy(f + 4, y - side * 11, container).items.add(Items.phaseFabric, 300);
         }
     }
 }
