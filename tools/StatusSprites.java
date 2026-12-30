@@ -6,9 +6,9 @@ import javax.imageio.ImageIO;
 
 /** Rebuild the two status icons and their effect masks with java tools/StatusSprites.java [directory]. */
 public class StatusSprites {
-    static final int violet = 0xb67dff, lilac = 0xe1c9ff, purple = 0x8055c5;
-    static final int ice = 0x6ecdec, frost = 0xc3f5ff;
-    static final int amber = 0xffb360;
+    static final int lilac = 0xcfafff, violet = 0xac88ec, purple = 0x7a55b9;
+    static final int frost = 0xc6f4ff, ice = 0x8bd7ef, blue = 0x79c1e2, shadow = 0x5a95c8;
+    static final int white = 0xffffff;
     final BufferedImage image;
 
     StatusSprites(int size) {
@@ -34,46 +34,52 @@ public class StatusSprites {
         }
     }
 
-    // Two opposed hooks. Rotate only the silhouette so the upper arm stays lighter.
+    // Keep the open channel of the spiral legible after the editor outlines it.
     static StatusSprites daze() {
         var s = new StatusSprites(32);
-        s.polygon(violet, 9,7, 23,7, 29,13, 29,15, 26,15, 24,13, 9,13);
-        s.polygon(lilac, 3,9, 9,3, 10,3, 10,17, 9,17, 3,11);
-        int[] upper = s.image.getRGB(0, 0, 32, 32, null, 0, 32);
-        for (int i = 0; i < upper.length; i++) {
-            if (upper[i] == 0) continue;
-            int color = upper[i] == (0xff000000 | violet) ? purple : lilac;
-            s.image.setRGB(31 - i % 32, 31 - i / 32, 0xff000000 | color);
-        }
+        s.polygon(violet, 3,11, 11,3, 21,3, 29,11, 29,18, 23,24, 16,24, 11,19, 11,15,
+                15,11, 19,11, 20,12, 16,16, 16,17, 18,19, 20,19, 24,15, 24,13,
+                19,8, 13,8, 8,13, 8,20, 13,25, 13,27, 11,29, 10,29, 3,22);
+        s.polygon(lilac, 3,11, 11,3, 21,3, 26,8, 13,8, 10,11);
+        s.polygon(purple, 3,16, 6,19, 8,19, 8,20, 13,25, 13,27, 11,29, 10,29, 3,22);
+        s.polygon(purple, 11,17, 14,17, 18,21, 21,21, 29,13, 29,18, 23,24, 16,24, 11,19);
         return s;
     }
 
-    // The gap cuts through the shield. Only the exposed rim is still hot.
+    // Offset the two facets along the fracture and chip the lower left corner.
     static StatusSprites embrittled() {
         var s = new StatusSprites(32);
-        s.polygon(ice, 3,7, 7,3, 16,3, 16,9, 11,14, 16,19, 11,24, 3,16);
-        s.polygon(frost, 3,7, 7,3, 16,3, 16,7, 9,7, 3,13);
-        s.polygon(ice, 17,14, 21,10, 21,4, 26,4, 29,7, 29,18, 18,29, 16,29, 13,26, 21,18);
-        s.polygon(amber, 17,14, 21,10, 21,4, 24,4, 24,11, 21,14, 25,18, 15,28, 13,26, 21,18);
+        s.polygon(ice, 5,12, 14,3, 16,3, 22,9, 15,16, 14,16, 14,12, 7,19, 5,19);
+        s.polygon(shadow, 10,23, 18,15, 18,19, 26,11, 27,11, 27,20, 18,29, 16,29);
+        s.polygon(frost, 5,12, 14,3, 16,3, 20,7, 15,7, 10,12);
+        s.polygon(blue, 10,23, 18,15, 18,19, 26,11, 27,11, 27,16, 21,22,
+                16,22, 13,25, 12,25);
+        s.polygon(ice, 3,26, 3,24, 5,22, 9,26, 6,29);
+        s.polygon(shadow, 3,26, 9,26, 6,29);
         return s;
     }
 
+    // The unit sits at the empty center of this orbit. Spin the mask about that pivot.
     static StatusSprites turn() {
-        var s = new StatusSprites(16);
-        s.polygon(0xffffff, 1,10, 6,5, 9,5, 9,1, 10,1, 15,6, 15,8, 10,13, 9,13, 9,9, 7,9, 1,15);
+        var s = new StatusSprites(32);
+        s.polygon(white, 18,2, 22,2, 27,7, 27,10, 22,5, 18,5);
+        s.polygon(white, 11,3, 13,1, 15,1, 17,3, 14,6);
         return s;
     }
 
     static StatusSprites splinter() {
         var s = new StatusSprites(16);
-        s.polygon(0xffffff, 2,8, 9,1, 14,1, 14,4, 10,8, 10,10, 5,15, 2,15);
+        s.polygon(white, 2,7, 8,1, 14,1, 14,6, 5,15, 2,15);
         return s;
     }
 
+    // Two short fracture marks outside the unit silhouette.
     static StatusSprites crack() {
         var s = new StatusSprites(32);
-        s.polygon(0xffffff, 21,1, 24,1, 24,5, 15,14, 21,20, 10,31, 8,31, 8,28, 16,20, 10,14, 21,3);
-        s.polygon(0xffffff, 15,15, 21,15, 26,10, 26,12, 21,17, 15,17);
+        s.polygon(white, 3,10, 3,7, 7,3, 7,6);
+        s.polygon(white, 9,4, 11,2, 13,4, 11,6);
+        s.polygon(white, 25,29, 25,26, 29,22, 29,25);
+        s.polygon(white, 19,28, 21,26, 23,28, 21,30);
         return s;
     }
 
