@@ -71,10 +71,12 @@ public class WarpGateCheck implements ApplicationListener {
         boundaries();
         blockedUnit();
         transferBuilding();
-        wrongTeam();
-        interruptPower();
+        rejectedLink(gate, gate, Team.crux, 80);
+        interruptPower(gate, UnitTypes.dagger, 100);
+        timing(gate, 120);
         exitPower();
         mobileCores();
+        heavyGate();
         System.out.println("PASS warp gate");
         System.exit(0);
     }
@@ -103,14 +105,18 @@ public class WarpGateCheck implements ApplicationListener {
         check(gate != null, "missing dp-warp-gate");
     }
 
-    static PayloadDriverBuild place(int x, int y, Team owner) {
-        world.tile(x, y).setBlock(gate, owner, 0);
+    static PayloadDriverBuild place(PayloadMassDriver type, int x, int y, Team owner) {
+        world.tile(x, y).setBlock(type, owner, 0);
         return (PayloadDriverBuild)world.build(x, y);
     }
 
     static void pair(int x, int y, int destX, int destY, Team owner) {
-        source = place(x, y, team);
-        exit = place(destX, destY, owner);
+        pair(gate, gate, x, y, destX, destY, owner);
+    }
+
+    static void pair(PayloadMassDriver from, PayloadMassDriver to, int x, int y, int destX, int destY, Team owner) {
+        source = place(from, x, y, team);
+        exit = place(to, destX, destY, owner);
         source.configured(null, exit.pos());
         check(source.link == exit.pos(), "link not configured");
         source.power.status = exit.power.status = 1f;
@@ -142,7 +148,7 @@ public class WarpGateCheck implements ApplicationListener {
 
     static void received(Unit unit) {
         check(source.payload == null && exit.payload == null && unit.isAdded() && !unit.dead, "unit exit");
-        check(unit.x > exit.x && unit.within(exit, 4 * tilesize), "unit output position");
+        check(unit.x > exit.x && unit.within(exit, (exit.block.size / 2 + 2) * tilesize), "unit output position");
         check(unit.team == team && unit.health == 81 && unit.hasEffect(StatusEffects.overdrive), "unit state");
         unit.remove();
     }
@@ -162,7 +168,7 @@ public class WarpGateCheck implements ApplicationListener {
     }
 
     static void blockedUnit() {
-        var wall = world.tile(exit.tileX() + 3, exit.tileY());
+        var wall = world.tile(exit.tileX() + exit.block.size / 2 + 1, exit.tileY());
         wall.setBlock(Blocks.copperWall, team);
         var unit = put(UnitTypes.dagger);
         ticks(400);
@@ -194,19 +200,19 @@ public class WarpGateCheck implements ApplicationListener {
         System.out.println("PASS straight shot with vault, contents intact on receiving payload conveyor");
     }
 
-    static void wrongTeam() {
-        pair(10, 80, 975, 80, Team.crux);
+    static void rejectedLink(PayloadMassDriver from, PayloadMassDriver to, Team owner, int y) {
+        pair(from, to, 10, y, 975, y, owner);
         var unit = put(UnitTypes.dagger);
         ticks(400);
-        check(exit.payload == null && unit.x < world.unitWidth() / 2, "enemy received unit");
-        System.out.println("PASS enemy endpoint rejected");
+        check(exit.payload == null && unit.x < world.unitWidth() / 2, "invalid endpoint received unit");
+        System.out.printf("PASS rejected %s to %s (%s)%n", from, to, owner);
     }
 
-    static void interruptPower() {
-        pair(10, 100, 975, 100, team);
-        var unit = put(UnitTypes.dagger);
+    static void interruptPower(PayloadMassDriver type, UnitType payload, int y) {
+        pair(type, type, 10, y, 975, y, team);
+        var unit = put(payload);
         for (int i = 0; i < 200 && source.charge < 20; i++) ticks(1);
-        check(source.charge >= 20 && source.charge < gate.chargeTime, "initial charge");
+        check(source.charge >= 20 && source.charge < type.chargeTime, "initial charge");
         source.power.status = 0;
         ticks(300);
         check(source.payload instanceof UnitPayload p && p.unit == unit && exit.payload == null && !unit.isAdded(),
@@ -214,7 +220,57 @@ public class WarpGateCheck implements ApplicationListener {
         source.power.status = 1;
         ticks(400);
         received(unit);
-        System.out.println("PASS power loss during charge, resumed once after restoration");
+        System.out.printf("PASS %s power loss during charge, resumed %s once after restoration%n", type, payload);
+    }
+
+    static void timing(PayloadMassDriver type, int y) {
+        check(type.rotateSpeed == 12f && type.chargeTime == 45f && type.reload == 120f, type + " timing");
+        pair(type, type, 10, y, 100, y, team);
+        // Both turrets start north and turn 90 degrees to face each other.
+        source.turretRotation = exit.turretRotation = 90f;
+        var unit = put(UnitTypes.dagger);
+        int senderTurns = 0, receiverTurns = 0, firstCharge = 0, sent = 0;
+        for (int tick = 1; tick <= 200 && source.payload != null; tick++) {
+            float from = source.turretRotation, to = exit.turretRotation;
+            ticks(1);
+            if (source.turretRotation != from) senderTurns++;
+            if (exit.turretRotation != to) receiverTurns++;
+            if (firstCharge == 0 && source.charge > 0) firstCharge = tick;
+            if (source.payload == null) sent = tick;
+        }
+        check(senderTurns == 8 && receiverTurns == 8, type + " quarter turn");
+        check(firstCharge > 0 && sent - firstCharge + 1 == 45 && exit.payload != null, type + " charge");
+        ticks(120);
+        received(unit);
+        System.out.printf("PASS %s 90-degree turns %d/%d updates, charge ticks %d..%d, reload %.0f%n",
+            type, senderTurns, receiverTurns, firstCharge, sent, type.reload);
+    }
+
+    static void heavyGate() {
+        var heavy = (PayloadMassDriver)content.block("dp-heavy-warp-gate");
+        check(heavy != null && heavy.size == 9 && heavy.maxPayloadSize == 9, "heavy gate size");
+        check(!heavy.canOverdrive && heavy.consPower != null && heavy.consPower.usage == 240f, "heavy gate power");
+        check(heavy.range == gate.range && heavy.reload == gate.reload && heavy.chargeTime == gate.chargeTime,
+            "heavy gate range and timing");
+        pair(heavy, heavy, 10, 280, 975, 760, team);
+        blockedUnit();
+        interruptPower(heavy, UnitTypes.eclipse, 300);
+        timing(heavy, 380);
+        rejectedLink(gate, heavy, team, 320);
+        rejectedLink(heavy, gate, team, 340);
+
+        pair(heavy, heavy, 10, 360, 975, 360, team);
+        var oversize = new BuildPayload(content.block("dp-unlimited-assembler"), team);
+        check(oversize.size() > 9 * tilesize && !source.acceptPayload(source, oversize), "oversize building accepted");
+        var load = new BuildPayload(Blocks.tetrativeReconstructor, team);
+        check(load.size() == 9 * tilesize && source.acceptPayload(source, load), "9-tile payload rejected");
+        source.handlePayload(source, load);
+        ticks(400);
+        check(source.payload == null && exit.payload == load, "heavy building not held at exit");
+        var next = place(heavy, exit.tileX() + heavy.size, exit.tileY(), team);
+        ticks(90);
+        check(exit.payload == null && next.payload == load, "heavy building not forwarded");
+        System.out.println("PASS 9-tile building handoff and forwarding, oversized building rejected");
     }
 
     // While carried, an MCV is absent from the same per-type cache used by mlog fetch unitCount.
