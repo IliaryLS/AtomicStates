@@ -132,7 +132,10 @@ public final class HarborCheck implements ApplicationListener {
                 check(value != null && value.obj() != null, "Unresolved token " + tokens.group());
             }
         }
-        check(processors == 91, "World processor count " + processors);
+        check(processors == 92, "World processor count " + processors);
+        check(world.build(4, 12) instanceof LogicBuild hud && hud.enabled && hud.links.isEmpty()
+            && hud.code.contains("set base 2470000") && hud.code.contains("set max.team 13")
+            && hud.code.contains("set gap.from 7") && hud.code.contains("set gap.to 9"), "MCV display teams");
         if (mode.isEmpty()) mode = map.plainName().contains("世处版") ? "wp" : "direct";
         health("saved rules");
         int before = dpTiles();

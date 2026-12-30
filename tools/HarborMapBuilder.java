@@ -1590,12 +1590,16 @@ public class HarborMapBuilder extends ClientLauncher {
             placeHarborWp(slot, 14, Team.sharded, keypad, panel);
         }
 
-        // TWO MCV WPs
+        // Two independent MCV banks and one local display for both ranges.
         String mcvSrc = readScript("mcv-core-wp.mlog");
         world.tile(2, 12).setBlock(Blocks.worldCell, Team.sharded, 0);
         placeWp(1, 12, Team.sharded, patchTeamRange(mcvSrc, 1, 6, false), List.of(
             link("cell1", world.tile(2, 12))
         ));
+        String hud = patchTeamRange(readScript("mcv-display-wp.mlog"), 1, 13, false)
+            .replace("set gap.from 0", "set gap.from 7")
+            .replace("set gap.to 0", "set gap.to 9");
+        placeWp(4, 12, Team.sharded, hud, List.of());
         world.tile(7, 12).setBlock(Blocks.worldCell, Team.sharded, 0);
         placeWp(6, 12, Team.sharded, patchTeamRange(mcvSrc, 10, 13, true), List.of(
             link("cell1", world.tile(7, 12))
