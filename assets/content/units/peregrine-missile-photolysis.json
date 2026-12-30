@@ -17,7 +17,7 @@
   "useUnitCap": false,
   "hoverable": false,
   "hittable": true,
-  "targetable": false,
+  "targetable": true,
   "targetPriority": -1,
   "singleTarget": true,
   "targetAir": true,
