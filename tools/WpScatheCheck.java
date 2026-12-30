@@ -15,6 +15,8 @@ import mindustry.gen.Unit;
 import mindustry.io.SaveIO;
 import mindustry.logic.LAccess;
 import mindustry.logic.LExecutor;
+import mindustry.type.Item;
+import mindustry.world.Block;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 
@@ -25,8 +27,8 @@ import static mindustry.Vars.*;
 
 /**
  * Mindustry v160.8, JDK 17+. Run from the repository root.
- * java -Dfile.encoding=UTF-8 -cp <server-release.jar> tools/WpScatheCheck.java
- * Reads the tracked Radiation Sickness map. Only the in-memory copy is changed.
+ * java -Dfile.encoding=UTF-8 -cp <server-release.jar> tools/WpScatheCheck.java [MAP]
+ * Reads Radiation Sickness by default. Only the in-memory copy is changed.
  */
 public class WpScatheCheck implements ApplicationListener {
     private final List<String> code = new ArrayList<>();
@@ -37,7 +39,7 @@ public class WpScatheCheck implements ApplicationListener {
     private LExecutor ex;
 
     public static void main(String[] args) throws Exception {
-        var probe = new WpScatheCheck();
+        var probe = new WpScatheCheck(args);
         platform = new Platform(){};
         net = new mindustry.net.Net(platform.getNet());
         new HeadlessApplication(probe, error -> {
@@ -46,9 +48,9 @@ public class WpScatheCheck implements ApplicationListener {
         });
     }
 
-    WpScatheCheck() throws Exception {
+    WpScatheCheck(String[] args) throws Exception {
         source = Files.readString(Path.of("scripts/scathe-antimissile-wp.mlog"));
-        map = Path.of("maps/\u8f90\u5c04\u75c5-\u539f\u5b50\u7269\u60014\u961fPvP.msav").toAbsolutePath();
+        map = Path.of(args.length == 0 ? "maps/辐射病-原子物态4队PvP.msav" : args[0]).toAbsolutePath();
         for (String line : source.lines().map(String::strip).toList()) {
             if (line.isEmpty() || line.startsWith("#")) continue;
             if (line.endsWith(":")) labels.put(line.substring(0, line.length()-1), code.size());
@@ -72,43 +74,50 @@ public class WpScatheCheck implements ApplicationListener {
         netServer = new NetServer();
         SaveIO.load(new Fi(map.toFile()));
         logicVars.update();
+        launcher = content.block("dp-peregrine");
+        if (launcher == null) launcher = Blocks.scathe;
+        else missiles.addAll(List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis", "dp-peregrine-missile-fractal"));
+        for (String type : missiles) check(content.unit(type) != null, "missing " + type);
+        world.tile(0, 1).setBlock(Blocks.worldProcessor, Team.sharded);
         processor = (LogicBuild)world.tile(0, 1).build;
         processor.enabled = true;
         Time.delta = 1;
         gun = scathe(60, 60);
         clear();
         load(source);
-        System.out.println("PASS compiled " + code.size() + " instructions, range " + gun.range()/8);
+        System.out.println("PASS compiled " + code.size() + " instructions, " + launcher + " range " + gun.range()/8);
         testTraffic();
         testTargets();
+        testPartialAmmo();
         testControl();
         testFirstShot();
         testCapacity();
         System.exit(0);
     }
 
-    final List<String> missiles = List.of("scathe-missile", "scathe-missile-phase",
-            "scathe-missile-surge", "dp-meridian-missile-oblivion");
+    Block launcher;
+    final List<String> missiles = new ArrayList<>(List.of("scathe-missile", "scathe-missile-phase",
+            "scathe-missile-surge", "dp-meridian-missile-oblivion"));
     TurretBuild gun;
     int shots, stops, first, fetched;
     Unit aimed;
 
     TurretBuild scathe(int x, int y) {
         var tile = world.tile(x, y);
-        tile.setBlock(Blocks.scathe, Team.get(6));
+        tile.setBlock(launcher, Team.get(6));
         var result = (TurretBuild)tile.build;
         result.liquids.add(Liquids.oil, 90);
         result.efficiency = 1;
         ammo(result, Items.titanium);
-        check(result.hasAmmo(), "titanium fixture");
         return result;
     }
 
-    void ammo(TurretBuild turret, mindustry.type.Item item) {
+    void ammo(TurretBuild turret, Item item) {
         turret.ammo.clear();
         turret.totalAmmo = 0;
-        for (int i = 0; i < 35; i++) turret.handleItem(turret, item);
+        for (int i = 0; i < 35 && turret.acceptItem(turret, item); i++) turret.handleItem(turret, item);
         turret.updateConsumption();
+        check(turret.hasAmmo() && turret.getAmmoContent() == item, "cannot load " + item);
     }
 
     void load(String program) {
@@ -148,7 +157,7 @@ public class WpScatheCheck implements ApplicationListener {
                 mutate = null;
             }
             String op = code.get(pc);
-            if (op.startsWith("control shootp ")) {
+            if (op.startsWith("control shootp ") && op.endsWith(" 1 0 0")) {
                 shots++;
                 if (first == 0) first = steps;
                 aimed = (Unit)ex.optionalVar("target").obj();
@@ -158,6 +167,7 @@ public class WpScatheCheck implements ApplicationListener {
             ex.runOnce();
         }
         check(mutate == null, "missed mid-scan mutation");
+        check(ex.optionalVar("launcher").obj() == launcher, "wrong interceptor block");
         return steps;
     }
 
@@ -213,10 +223,11 @@ public class WpScatheCheck implements ApplicationListener {
             if (i == 0) System.out.printf("PASS removal in %d steps, stop timer 120 -> 119%n", empty);
         }
         add(0, 6, 62);
-        add(1, 2, 196);
+        add(1, 2, 90).x = gun.x + gun.range() + tilesize;
         round();
         check(shots == 0 && stops == 0, "friendly or out of range");
-        Unit edge = add(0, 3, 195);
+        Unit edge = add(0, 3, 90);
+        edge.x = gun.x + gun.range();
         round();
         check(aimed == edge, "exact range");
         add(0, 2, 130);
@@ -229,35 +240,104 @@ public class WpScatheCheck implements ApplicationListener {
         check(aimed == nearer, "second same-type candidate");
         clear();
         round();
-        for (int i = 0; i < 32; i++) add(i%4, 2, 140-i);
+        for (int i = 0; i < 32; i++) add(i % missiles.size(), 2, 140-i);
         steps = round();
         check(aimed != null && aimed.x == 109*8, "dense missiles");
         System.out.printf("PASS dense 32 missiles %d steps, shootp at %d%n", steps, first);
         clear();
         round();
         Unit moved = add(1, 2, 80);
-        round(() -> moved.x = 220*8);
+        round(() -> moved.x = gun.x + gun.range() + tilesize);
         check(shots == 0 && stops == 0, "moved after selection");
         moved.x = 80*8;
         round(() -> moved.team = gun.team);
         check(shots == 0 && stops == 0, "changed team");
         clear();
         System.out.println("PASS range, friendly, movement and team change");
+        // Team 6 fills bits 35..41 (7 bits per team). A 32-bit mask silently loses its upper bits.
+        var high = add(missiles.size() - 1, 6, 90);
+        round();
+        check(shots == 0 && ex.optionalVar("mask").num() == (1L << (35 + missiles.size() - 1)),
+            "sixth-team missile mask");
+        high.remove();
+        System.out.println("PASS high team bits");
+    }
+
+    void testPartialAmmo() {
+        var turret = (mindustry.world.blocks.defense.turrets.ItemTurret)launcher;
+        boolean single = launcher == content.block("dp-peregrine") && turret.maxAmmo == 25;
+        int points = single ? 1 : 2;
+        check(turret.ammoPerShot == (single ? 13 : 25) && !turret.predictTarget &&
+            gun.sense(LAccess.ammoCapacity) == turret.maxAmmo, "interceptor assumptions");
+        add(0, 2, 90);
+        gun.ammo.clear();
+        gun.totalAmmo = 0;
+        for (int n = 1; n <= 13; n++) {
+            check(gun.acceptItem(gun, Items.titanium), "refused titanium " + n);
+            gun.handleItem(gun, Items.titanium);
+            gun.updateConsumption();
+            round();
+            check(shots == (n == 13 ? 1 : 0), "titanium threshold at " + n);
+        }
+        System.out.println("PASS titanium threshold 13 items, capacity " + turret.maxAmmo);
+        if (single) {
+            ammo(gun, Items.titanium);
+            check(gun.totalAmmo == 25 && !gun.acceptItem(gun, Items.titanium), "single-round capacity");
+            gun.useAmmo();
+            gun.updateConsumption();
+            round();
+            check(gun.totalAmmo == 12 && stops == 1 && !gun.logicShooting, "single-round stop");
+            gun.handleItem(gun, Items.titanium);
+            gun.updateConsumption();
+            round();
+            check(shots == 1 && gun.logicShooting, "one titanium must restore tracking");
+            System.out.println("PASS full stock -> 12 titanium -> 13 titanium");
+        }
+        clear();
+        round();
+        gun.update();
+        add(0, 2, 90);
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium", "dp-doralia")) {
+            var other = content.item(id);
+            if (other == null || !turret.ammoTypes.containsKey(other)) continue;
+            for (int n : new int[]{0, 12, 13}) {
+                gun.ammo.clear();
+                gun.totalAmmo = 0;
+                for (int i = 0; i < n; i++) gun.handleItem(gun, other);
+                gun.updateConsumption();
+                // Simulate a feeder immediately before the scan, ahead of the turret update.
+                gun.handleItem(gun, Items.titanium);
+                check(gun.getAmmoContent() == Items.titanium && gun.sense(LAccess.ammo) == (n + 1) * points,
+                    "partially loaded fixture " + id);
+                round();
+                check(shots == 0 && !gun.logicShooting, "partial titanium triggered " + id + " n=" + n);
+                if (n == 13) check(gun.getAmmoContent() == other, "usable round not selected");
+            }
+            System.out.println("PASS partial titanium over 0, 12, 13 " + id);
+        }
+        clear();
+        ammo(gun, Items.titanium);
+        gun.update();
+        round();
     }
 
     void testControl() {
         add(0, 2, 90);
         round();
         check(shots == 1, "ammo fixture");
-        ammo(gun, content.item("dp-einsteinium"));
-        check(gun.getAmmoContent() == content.item("dp-einsteinium"), "non-titanium fixture");
-        round();
-        check(stops == 1 && !gun.logicShooting, "ammo changed");
-        round();
-        check(stops == 0 && shots == 0, "non-titanium");
-        ammo(gun, Items.titanium);
-        round();
-        check(shots == 1, "titanium restored");
+        for (String id : List.of("dp-crystal-thorium", "dp-einsteinium", "dp-doralia")) {
+            var other = content.item(id);
+            if (other == null || !((mindustry.world.blocks.defense.turrets.ItemTurret)launcher).ammoTypes.containsKey(other)) continue;
+            check(other != null, "missing " + id);
+            round(() -> ammo(gun, other));
+            check(stops == 1 && shots == 0 && !gun.logicShooting, "ammo changed mid-scan " + id);
+            round();
+            check(stops == 0 && shots == 0, "unexpected command for " + id);
+            ammo(gun, Items.titanium);
+            round();
+            check(shots == 1, "interceptor ammo restored");
+            System.out.println("PASS " + Items.titanium + " -> " + id + " -> " + Items.titanium);
+        }
         gun.liquids.clear();
         gun.updateConsumption();
         round();
@@ -313,15 +393,18 @@ public class WpScatheCheck implements ApplicationListener {
 
     void testFirstShot() {
         // Let LogicBuild itself schedule instructions. Keep missiles stationary.
-        gun.control(LAccess.shoot, 0, 0, 0, 0);
-        gun.update();
         int coldRate = processor.ipt;
         for (int n : new int[]{0, 256}) {
+            // A tick can end between shootp and the claim write. Reset firing
+            // even if the preceding test did not own a completed claim.
+            gun.control(LAccess.shoot, 0, 0, 0, 0);
+            gun.update();
+            check(!gun.logicShooting, "inherited shoot command");
             load(source);
             processor.ipt = coldRate;
             processor.accumulator = 0;
             ex.counter.numval = 0;
-            add(0, 2, 90);
+            add(missiles.size() - 1, 2, 90);
             for (int i = 0; i < n; i++) UnitTypes.dagger.spawn(Team.get(2), 640+i%8, 640+i/8);
             state.teams.updateTeamStats();
             int ticks = 0;
@@ -331,7 +414,7 @@ public class WpScatheCheck implements ApplicationListener {
                 processor.update();
                 ticks++;
             }
-            check(gun.logicShooting && ticks <= 4, "missed scheduled shootp " + ticks);
+            check(gun.logicShooting && ticks > 0 && ticks <= 4, "missed scheduled shootp " + ticks);
             System.out.printf("PASS one missile + %d daggers: first shootp within %d LogicBuild updates (initial ipt %d)%n", n, ticks, coldRate);
             clear();
             round();
