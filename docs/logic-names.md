@@ -26,7 +26,6 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Entangle Conveyor | `@dp-entangle-conveyor` |
 | Entangle Vault | `@dp-entangle-vault` |
 | Heat Exchanger | `@dp-heat-exchanger` |
-| Heavy Warp Gate | `@dp-heavy-warp-gate` |
 | Highpress Tank | `@dp-highpress-tank` |
 | Infinite Heat Exchanger | `@dp-infinite-heat-exchanger` |
 | Infinite Heat Releaser | `@dp-infinite-heat-releaser` |
