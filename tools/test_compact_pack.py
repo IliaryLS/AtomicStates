@@ -25,7 +25,7 @@ def region(data):
 
 
 def fixture(entries):
-    raw = assemble.HEADER + region(b"metadata") + region(assemble._encode(entries))
+    raw = assemble.HEADER + region(b"\x00\x00") + region(assemble._encode(entries))
     return zlib.compress(raw + b"".join(region(bytes([i]) * 20) for i in range(5)))
 
 

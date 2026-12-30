@@ -178,8 +178,8 @@ def configure_statuses(target):
     flood_path.write_bytes((json.dumps(flood, ensure_ascii=False, indent=2) + "\n").encode())
 
 
-def sprite_key(data):
-    return "unit_" + base64.b32encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+def sprite_key(data, kind="unit"):
+    return kind + "_" + base64.b32encode(hashlib.sha256(data).digest()).decode().rstrip("=")
 
 
 def rewrite_unit(target, cache, name, updater, exact_cache=True):
