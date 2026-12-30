@@ -73,6 +73,7 @@ public class WarpGateCheck implements ApplicationListener {
         transferBuilding();
         rejectedLink(gate, gate, Team.crux, 80);
         interruptPower(gate, UnitTypes.dagger, 100);
+        timing(gate, 120);
         exitPower();
         mobileCores();
         heavyGate();
@@ -222,6 +223,29 @@ public class WarpGateCheck implements ApplicationListener {
         System.out.printf("PASS %s power loss during charge, resumed %s once after restoration%n", type, payload);
     }
 
+    static void timing(PayloadMassDriver type, int y) {
+        check(type.rotateSpeed == 12f && type.chargeTime == 45f && type.reload == 120f, type + " timing");
+        pair(type, type, 10, y, 100, y, team);
+        // Both turrets start north and turn 90 degrees to face each other.
+        source.turretRotation = exit.turretRotation = 90f;
+        var unit = put(UnitTypes.dagger);
+        int senderTurns = 0, receiverTurns = 0, firstCharge = 0, sent = 0;
+        for (int tick = 1; tick <= 200 && source.payload != null; tick++) {
+            float from = source.turretRotation, to = exit.turretRotation;
+            ticks(1);
+            if (source.turretRotation != from) senderTurns++;
+            if (exit.turretRotation != to) receiverTurns++;
+            if (firstCharge == 0 && source.charge > 0) firstCharge = tick;
+            if (source.payload == null) sent = tick;
+        }
+        check(senderTurns == 8 && receiverTurns == 8, type + " quarter turn");
+        check(firstCharge > 0 && sent - firstCharge + 1 == 45 && exit.payload != null, type + " charge");
+        ticks(120);
+        received(unit);
+        System.out.printf("PASS %s 90-degree turns %d/%d updates, charge ticks %d..%d, reload %.0f%n",
+            type, senderTurns, receiverTurns, firstCharge, sent, type.reload);
+    }
+
     static void heavyGate() {
         var heavy = (PayloadMassDriver)content.block("dp-heavy-warp-gate");
         check(heavy != null && heavy.size == 9 && heavy.maxPayloadSize == 9, "heavy gate size");
@@ -231,6 +255,7 @@ public class WarpGateCheck implements ApplicationListener {
         pair(heavy, heavy, 10, 280, 975, 760, team);
         blockedUnit();
         interruptPower(heavy, UnitTypes.eclipse, 300);
+        timing(heavy, 380);
         rejectedLink(gate, heavy, team, 320);
         rejectedLink(heavy, gate, team, 340);
 
