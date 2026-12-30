@@ -397,6 +397,8 @@ class FirstStrikeCheck extends FirstStrike {
                 switch(test){
                     case "campaign" -> campaign(Integer.parseInt(args[2]),Integer.parseInt(args[3]));
                     case "guard" -> guard();
+                    case "defense" -> DefenseChecks.defense();
+                    case "battery1","battery3","battery4","battery6" -> DefenseChecks.battery(Integer.parseInt(test.substring(7)));
                     case "geo" -> geo();
                     case "crossSave" -> crossSave();
                     case "treaty" -> treaty();

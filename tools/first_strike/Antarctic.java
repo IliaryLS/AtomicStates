@@ -67,8 +67,8 @@ final class Antarctic extends FirstStrike {
                 " 0 0 0\nsetmarker drawLayer "+m+" 25 0 0\n");
         }
         void column(int x,int y,String caption,String... rows){
-            label(x,y,4.6,"[#ffda9a]"+caption);
-            for(String row:rows)label(x,y-=5,3.1,row);
+            label(x,y,5.2,"[#ffda9a]"+caption);
+            for(String row:rows)label(x,y-=5,3.9,row);
         }
         String done(){return s+"stop\n";}
     }
@@ -84,9 +84,10 @@ final class Antarctic extends FirstStrike {
             "进攻井用手动接管或自写逻辑。","开火后保持准星，直到命中。");
         key.label(317,62,3.1,"[#ffb6c1]浓缩钍     [#99dfff]钛");
         key.column(375,98,"03  航线与射程","两侧蓝箭头连接同一纬度。","向对岸目标瞄准，近路自动生效。","来弹越界后有 2 秒进场时间。",
-            "巡弋常规射程 225 格。","经纬需 12 热量及液态多诺莉安。");
+            "巡弋常规射程 225 格。","经纬需 12 热量及液态多诺莉安。",
+            "寂灭被炮火击毁仍会引爆。","正面迎击可集中四座钛井。");
         key.column(425,98,"04  休止符","[#ffb6c1]浓缩钍  × 13","重型爆破，避开己方阵地。","每 15 秒检查补发。");
-        key.column(470,98,"05  光解","[#99dfff]銰  × 13","沿途激光，适合远距离打击。","每 10 秒检查补发。");
+        key.column(470,98,"05  光解","[#99dfff]銰  × 13","前盾可反射，偏转能穿盾。","激光五倍破盾，每 10 秒检查补发。");
         key.column(539,98,"06  共同裁军","各国拆除经纬和非钛巡弋。","打开本国核心正北紧贴的开关。","真人全签，停火 30 秒。","空国响应后，再守约 60 秒。","撤签或重建进攻井会中断。");
         key.column(291,56,"地区产出","[#ffb6c1]♦ 浓缩钍   [#81e6ff]♦ 多诺晶、銰与相织布","每 10 秒结算，普通地区也有物资。","标准钻头的矿物自动入核。");
         key.label(351,45,4.3,"[#ffda9a]偏转  /  反导演示");

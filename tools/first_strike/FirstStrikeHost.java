@@ -13,7 +13,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static long started;
     static ItemTurretBuild shield,opening;
     static Building district;
-    static boolean held,peace,coast,crossed,flown;
+    static boolean held,peace,coast,crossed,flown,defense;
     static int released,stable,lastGuard;
     static Unit tracked;
     static int firstShot,secondShot,finish;
@@ -23,6 +23,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static void listen(int port)throws Exception{
         peace=argv.length>3&&argv[3].equals("peace");
         coast=argv.length>3&&argv[3].equals("coast");
+        defense=argv.length>3&&argv[3].equals("defense");
         logic.reset();
         load();
         netServer.init();
@@ -110,6 +111,42 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             System.exit(0);
         }
     }
+    static DefenseChecks.Battery battery;
+    static void airDefense(){
+        int elapsed=frame-both;
+        if(elapsed==120){
+            battery=new DefenseChecks.Battery(4);
+            tracked=DefenseChecks.Battery.approach();
+        }
+        if(elapsed>=120&&elapsed<620){
+            battery.feed();
+            check(DefenseChecks.flashes()==0,"Unexpected airburst in the defended pass");
+        }
+        if(elapsed==620){
+            check(!tracked.isAdded()&&battery.wall.isValid()&&battery.fired()==4,"First round broke through");
+            System.out.printf("HOST defended %.1f tiles from target, four Counterpoints%n",tracked.dst(battery.wall)/8);
+            tracked=DefenseChecks.Battery.approach();
+        }
+        if(elapsed==840){
+            check(tracked.isAdded()&&tracked.x>400*8,"Missing second round");
+            tracked.damage(50000);
+        }
+        if(elapsed==850)check(!tracked.isAdded()&&DefenseChecks.flashes()==1,"No conventional airburst");
+        if(elapsed==870){
+            // Keep the light missile's sweeping laser out of this shield-only test.
+            tracked=DefenseChecks.fixed("dp-peregrine-missile-photolysis");
+            tracked.mounts[1].reload=100;
+            DefenseChecks.incoming(0);
+        }
+        if(elapsed==930){
+            var bomb=tracked.type.weapons.first().bullet;
+            check(!tracked.isAdded()&&!Groups.bullet.contains(b->b.type==bomb),"Photolysis left a delayed bomb");
+        }
+        if(elapsed>=1140){
+            System.out.println("PASS HOST four interceptors, one conventional airburst, no Photolysis bomb");
+            System.exit(0);
+        }
+    }
     static void tick(){
         Time.delta=1;
         logic.update();
@@ -123,11 +160,12 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             both=frame;
             System.out.printf("HOST second join %d delay=%d%n",frame,both-first);
             if(coast){opening=well(3);shield=well(11);}
-            else if(!peace)duel();
+            else if(!peace&&!defense)duel();
         }
         if(both>=0&&coast)crossing();
         if(peace&&num(1,503)==2&&well(16).isControlled())lastGuard=frame;
-        if(both>=0&&!peace&&!coast&&winner==null)combat();
+        if(both>=0&&defense)airDefense();
+        else if(both>=0&&!peace&&!coast&&winner==null)combat();
         if(winner!=null&&frame-finish>210){
             check(both-first>120,"Expected staggered join");
             if(peace){
@@ -140,7 +178,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             }
             System.exit(0);
         }
-        if(winner==null&&both>0&&frame-both>360&&Groups.player.size()<2&&!(coast&&released!=0))
+        if(winner==null&&both>0&&frame-both>360&&Groups.player.size()<2&&!(coast&&released!=0)&&!(defense&&frame-both>=930))
             throw new AssertionError("Peer disconnected before completion");
         if((System.nanoTime()-started)>300_000_000_000L)throw new AssertionError("Match timeout");
     }

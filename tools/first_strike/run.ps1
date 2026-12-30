@@ -7,10 +7,10 @@ param(
     [string]$MapPath,
     [string]$LegacyMap,
     [string]$RunDir,
-    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,guard,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
+    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,guard,defense,battery1,battery3,battery4,battery6,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
     [switch]$Desktop,
-    [ValidateSet('combat','peace','coast')][string[]]$Network = @(),
-    [ValidateRange(1024,65532)][int]$Port = 36280,
+    [ValidateSet('combat','peace','coast','defense')][string[]]$Network = @(),
+    [ValidateRange(1024,65531)][int]$Port = 36280,
     [ValidateRange(1,16)][int[]]$Rounds = @(),
     [ValidateRange(5,90)][int]$Minutes = 42
 )
@@ -33,6 +33,27 @@ $options = @("-Djava.io.tmpdir=$work/temp","-Dfirststrike.data=$work",'-Dfile.en
 $previous = @{}
 foreach ($key in 'TEMP','TMP','SDL_AUDIODRIVER','ALSOFT_DRIVERS') {
     $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+
+# Pending balance PRs are scoped to the generated map. Never patch the checkout.
+function New-FirstStrikeAssets {
+    Copy-Item -LiteralPath "$repository/assets" -Destination "$work/assets" -Recurse
+    $ceiling = $env:GIT_CEILING_DIRECTORIES
+    try {
+        # git apply must resolve paths in the copy even below a parent repository.
+        $env:GIT_CEILING_DIRECTORIES = Split-Path -Parent $work
+        foreach ($name in '263-59a23c8.patch','276-44c9138.patch') {
+            $patch = Join-Path $PSScriptRoot $name
+            & git -C $work -c core.autocrlf=false apply --no-index --check --reverse $patch 2>$null
+            if ($LASTEXITCODE -eq 0) { continue }
+            & git -C $work -c core.autocrlf=false apply --no-index $patch
+            if ($LASTEXITCODE -ne 0) { throw "Reconcile upstream balance changes in $name" }
+            & git -C $work -c core.autocrlf=false apply --no-index --check --reverse $patch
+            if ($LASTEXITCODE -ne 0) { throw "Unapplied map overlay $name" }
+        }
+    } finally {
+        $env:GIT_CEILING_DIRECTORIES = $ceiling
+    }
 }
 
 function Invoke-FirstStrikeJava([string]$Name, [string[]]$Arguments) {
@@ -96,6 +117,7 @@ try {
     & $compiler -encoding UTF-8 -cp "$client;$arc" -d "$work/classes" @sources
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
     if (!$MapPath) {
+        New-FirstStrikeAssets
         $sample = "$work/first-strike.msav"
         Invoke-FirstStrikeJava 'build' @('FirstStrike','build',$sample)
     }

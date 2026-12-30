@@ -14,7 +14,7 @@ public class FirstStrikePeer extends ClientLauncher {
     static Fi dir;
     static String seat;
     static int port,delay;
-    static boolean peace,coast;
+    static boolean peace,coast,defense;
     static int gx=301,gy=368,tx=FirstStrikeHost.tx,ty=FirstStrikeHost.ty;
     boolean travelled,incoming;
     double seenAt;
@@ -26,11 +26,41 @@ public class FirstStrikePeer extends ClientLauncher {
     double dual=-1;
     int handled,ballots,disarmedFrames;
     boolean sawDisarmament,guardDuty;
+    final java.util.Set<Integer> heavyIds=new java.util.HashSet<>(), flashIds=new java.util.HashSet<>();
+    boolean sawTi,sawLight;
+    double lightTick;
+    void airDefense(){
+        for(var u:Groups.unit){
+            if(u.team.id==5&&u.type.name.equals("dp-peregrine-missile-counterpoint")){
+                if(!u.isMissile())throw new AssertionError("Old Counterpoint entity on "+seat);
+                sawTi=true;
+            }
+            if(u.team.id!=16)continue;
+            switch(u.type.name){
+                case "dp-meridian-missile-oblivion" -> heavyIds.add(u.id);
+                case "dp-meridian-oblivion-flash" -> {
+                    if(heavyIds.size()!=2||!sawTi)throw new AssertionError("Burst during interception on "+seat);
+                    flashIds.add(u.id);
+                }
+                case "dp-peregrine-missile-photolysis" -> {
+                    if(!u.type.targetable)throw new AssertionError("Old Photolysis on "+seat);
+                    lightTick=state.tick;
+                    sawLight=true;
+                }
+            }
+        }
+        if(sawLight&&state.tick-lightTick>110){
+            if(flashIds.size()!=1||heavyIds.size()!=2||successful<90)
+                throw new AssertionError("Rounds="+heavyIds+" flashes="+flashIds+" mission="+successful);
+            System.out.println("PASS PEER "+seat+" saw Counterpoint, two heavy rounds, one airburst and targetable Photolysis");
+            System.exit(0);
+        }
+    }
     @Override public void add(ApplicationListener module){
         // Drive only the local player's normal control fields, before the ordinary client sync.
         if(module instanceof NetClient)super.add(new ApplicationListener(){
             @Override public void update(){
-                if(dual<0||peace||state.gameOver||!state.isGame()||player.dead())return;
+                if(dual<0||peace||defense||state.gameOver||!state.isGame()||player.dead())return;
                 if(!seat.equals("Alpha")){
                     if(coast&&!travelled){
                         if(player.unit().x/8<200)travelled=true;
@@ -60,6 +90,7 @@ public class FirstStrikePeer extends ClientLauncher {
         delay=Integer.parseInt(args[3]);
         peace=args.length>4&&args[4].equals("peace");
         coast=args.length>4&&args[4].equals("coast");
+        defense=args.length>4&&args[4].equals("defense");
         if(coast){gx=86;gy=389;tx=602;ty=412;}
         System.setProperty("mindustry.data.dir",dir.child("home").absolutePath());
         var cfg=new SdlConfig();
@@ -110,6 +141,7 @@ public class FirstStrikePeer extends ClientLauncher {
                     together++;
                     if(dual<0)dual=state.tick;
                 }
+                if(defense&&together>0)airDefense();
                 if(peace && together>90 && !state.gameOver){
                     var sw=seat.equals("Alpha")?world.build(308,285):world.build(658,203);
                     if(sw!=null && !sw.enabled && together%60==45 && sw.team==player.team()){

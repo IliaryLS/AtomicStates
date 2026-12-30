@@ -89,14 +89,20 @@ public class FirstStrike implements ApplicationListener {
         if(argv[0].equals("host"))FirstStrikeHost.tick();
     }
 
-    /** Load the checked-out pack in a fixed order, then append the one map-specific CP. */
+    /** Read the isolated pack prepared by run.ps1, then append the map-specific CP. */
     static void assets() throws Exception{
         var list=new Seq<DataAsset>();
         for(var kind:DataAssetType.all){
-            Path dir=Path.of("assets",kind.folder);
+            Path dir=Path.of(System.getProperty("firststrike.data"),"assets",kind.folder);
             if(!Files.exists(dir))continue;
             try(var paths=Files.walk(dir)){
-                for(var p:paths.filter(Files::isRegularFile).sorted().toList()){
+                // Keep large Vorbis files last so their setup packets remain in
+                // the outer DEFLATE window. All encoded audio stays byte-identical.
+                Comparator<Path> order=Comparator.naturalOrder();
+                if(kind==DataAssetType.sound)order=Comparator
+                    .comparing((Path p)->p.toString().endsWith(".ogg"))
+                    .thenComparingLong(p->p.toFile().length()).thenComparing(order);
+                for(var p:paths.filter(Files::isRegularFile).sorted(order).toList()){
                     var f=new Fi(p.toFile());
                     if(!kind.extensions.contains(f.extension()))continue;
                     if(kind==DataAssetType.content){
