@@ -1,0 +1,379 @@
+{
+  "type": "ItemTurret",
+  "category": "turret",
+  "databaseTag": "turret",
+  "credit": "DP-原子物态",
+  "buildVisibility": "shown",
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "envEnabled": 3,
+  "size": 4,
+  "health": 3820,
+  "requirements": [
+    {
+      "item": "lead",
+      "amount": 1250
+    },
+    {
+      "item": "graphite",
+      "amount": 225
+    },
+    {
+      "item": "titanium",
+      "amount": 325
+    },
+    {
+      "item": "plastanium",
+      "amount": 750
+    }
+  ],
+  "buildTime": 3210,
+  "itemCapacity": 75,
+  "liquidCapacity": 100,
+  "consumes": {
+    "liquid": {
+      "liquid": "oil",
+      "amount": 0.2
+    }
+  },
+  "coolant": {
+    "type": "ConsumeLiquid",
+    "liquid": "water",
+    "amount": 0.25,
+    "optional": true,
+    "booster": true
+  },
+  "coolantMultiplier": 15,
+  "ammoPerShot": 13,
+  "maxAmmo": 25,
+  "targetAir": false,
+  "targetGround": false,
+  "targetUnderBlocks": false,
+  "predictTarget": false,
+  "targetBlocks": false,
+  "range": 1800,
+  "trackingRange": 5550,
+  "placeOverlapRange": 20,
+  "fogRadius": 68,
+  "fogRadiusMultiplier": 0.4,
+  "reload": 30000,
+  "rotateSpeed": 1,
+  "shootCone": 1,
+  "shootY": -1,
+  "newTargetInterval": 40,
+  "minWarmup": 0.94,
+  "shootWarmupSpeed": 0.03,
+  "elevation": 2,
+  "recoil": 0.8,
+  "recoilTime": 600,
+  "shake": 8,
+  "cooldownTime": 80,
+  "heatColor": "778a98",
+  "shootSound": "shootScathe",
+  "coolEffect": "placeBlock",
+  "ammoTypes": {
+    "titanium": {
+      "shootEffect": "none",
+      "smokeEffect": "none",
+      "spawnUnit": "dp-peregrine-missile-counterpoint",
+      "ammoMultiplier": 1,
+      "showStats": true,
+      "targetBlocks": false,
+      "reloadMultiplier": 25,
+      "rangeChange": -120,
+      "extraRangeMargin": 1080,
+      "type": "BasicBulletType"
+    },
+    "dp-einsteinium": {
+      "shootSound": "dp-as-peregrine-eject",
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 20, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 23, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 20, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
+      "spawnUnit": "dp-peregrine-missile-photolysis",
+      "minRangeChange": 40,
+      "rangeChange": 210,
+      "reloadMultiplier": 2,
+      "ammoMultiplier": 1,
+      "type": "BasicBulletType"
+    },
+    "dp-crystal-thorium": {
+      "shootSound": "dp-as-peregrine-eject",
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 30, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 36, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 30, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
+      "spawnBullets": [
+        {
+          "spawnUnit": "dp-peregrine-missile-requiem"
+        }
+      ],
+      "type": "ArtilleryBulletType",
+      "width": 0,
+      "height": 0,
+      "trailEffect": "none",
+      "speed": 7,
+      "lifetime": 51.93,
+      "damage": 0,
+      "reloadMultiplier": 1.25,
+      "despawnEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "WaveEffect",
+            "sizeFrom": 24,
+            "sizeTo": 6,
+            "sides": 4,
+            "rotation": 45,
+            "strokeFrom": 1.5,
+            "strokeTo": 0,
+            "lifetime": 160,
+            "colorFrom": "ffb6c1",
+            "colorTo": "ffb6c1"
+          },
+          {
+            "type": "WaveEffect",
+            "sizeFrom": 3,
+            "sizeTo": 3,
+            "sides": 4,
+            "strokeFrom": 1.4,
+            "strokeTo": 0.1,
+            "lifetime": 160,
+            "colorFrom": "ffffff",
+            "colorTo": "ffb6c1"
+          }
+        ]
+      },
+      "ammoMultiplier": 1
+    },
+    "dp-doralia": {
+      "shootSound": "dp-as-peregrine-eject",
+      "smokeEffect": "none",
+      "shootEffect": {
+        "type": "MultiEffect",
+        "effects": [
+          {
+            "type": "ParticleEffect", "baseRotation": 135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 24, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": 180, "offsetX": 11.75,
+            "particles": 10, "cone": 12, "length": 15, "interp": "pow2Out",
+            "sizeFrom": 1.25, "sizeTo": 2.6, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 28, "lightOpacity": 0, "layer": 81
+          },
+          {
+            "type": "ParticleEffect", "baseRotation": -135, "offsetX": 13.45,
+            "particles": 8, "cone": 14, "length": 13, "interp": "pow2Out",
+            "sizeFrom": 1.1, "sizeTo": 2.35, "colorFrom": "d5efff8c", "colorTo": "a4c9df00",
+            "widthFrom": 1.65, "widthTo": 1.2, "heightFrom": 0.7, "heightTo": 1,
+            "lifetime": 24, "lightOpacity": 0, "layer": 81
+          }
+        ]
+      },
+      "spawnUnit": "dp-peregrine-missile-fractal",
+      "minRangeChange": 40,
+      "rangeChange": 0,
+      "reloadMultiplier": 1.5625,
+      "ammoMultiplier": 1,
+      "type": "BasicBulletType"
+    }
+  },
+  "generateIcons": false,
+  "drawer": {
+    "type": "DrawTurret",
+    "parts": [
+      {
+        "type": "RegionPart",
+        "name": "dp-peregrine-door-l",
+        "outline": false,
+        "progress": "warmup",
+        "moveX": -2.5,
+        "layerOffset": 0.03
+      },
+      {
+        "type": "RegionPart",
+        "name": "dp-peregrine-door-r",
+        "outline": false,
+        "progress": "warmup",
+        "moveX": 2.5,
+        "layerOffset": 0.03
+      }
+    ],
+    "ammoParts": {
+      "dp-crystal-thorium": [
+        {
+          "type": "RegionPart",
+          "name": "dp-peregrine-missile-requiem",
+          "outline": false,
+          "progress": {
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01
+        }
+      ],
+      "dp-einsteinium": [
+        {
+          "type": "RegionPart",
+          "name": "dp-peregrine-missile-photolysis",
+          "outline": false,
+          "progress": {
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01,
+          "children": [
+            {
+              "type": "ShapePart",
+              "sides": 6,
+              "hollow": true,
+              "color": "96d1e7",
+              "radius": 0,
+              "stroke": 0,
+              "rotateSpeed": 3,
+              "y": 2,
+              "progress": {
+                "type": "warmup",
+                "ops": [
+                  {"op": "compress", "start": 0, "end": 0.9},
+                  {"op": "mul", "amount": 0.32},
+                  {"op": "add", "amount": 0.68},
+                  {
+                    "op": "mul",
+                    "other": {
+                      "type": "reload",
+                      "ops": [
+                        {"op": "curve", "interp": "pow2In"},
+                        {"op": "inv"}
+                      ]
+                    }
+                  }
+                ]
+              },
+              "layerOffset": 0.02,
+              "radiusTo": 1.58,
+              "strokeTo": 0.48
+            }
+          ]
+        }
+      ],
+      "titanium": [
+        {
+          "type": "RegionPart",
+          "name": "dp-peregrine-missile-counterpoint",
+          "outline": false,
+          "progress": {
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01
+        }
+      ],
+      "dp-doralia": [
+        {
+          "type": "RegionPart",
+          "name": "dp-peregrine-missile-fractal",
+          "outline": false,
+          "progress": {
+            "type": "reload",
+            "ops": [{"op": "curve", "interp": "pow2In"}]
+          },
+          "color": "ffffffff",
+          "colorTo": "ffffff00",
+          "mixColor": "ffffff00",
+          "mixColorTo": "ffd37fff",
+          "moves": [
+            {
+              "progress": {"type": "warmup", "ops": [{"op": "compress", "start": 0, "end": 0.9}]},
+              "y": -1
+            }
+          ],
+          "layerOffset": 0.01
+        }
+      ]
+    }
+  },
+  "fullOverride": "dp-peregrine-full"
+}

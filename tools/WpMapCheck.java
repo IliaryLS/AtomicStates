@@ -59,6 +59,7 @@ public class WpMapCheck implements ApplicationListener {
         "entangle-logistics-3", "entangle-logistics-5",
         "entangle-operator-1", "entangle-operator-2", "entangle-operator-3", "entangle-operator-5");
     private static final Set<String> ENTANGLE = Set.of("entangle-logistics", "entangle-operator");
+    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis", "dp-peregrine-missile-fractal");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
         "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
@@ -150,7 +151,8 @@ public class WpMapCheck implements ApplicationListener {
         if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
         if (code.contains("@dp-operator-synthesizer") && code.contains("op rand salt ")) return "entangle-operator";
-        if (code.contains("@scathe-missile") && code.contains("@titanium")) return "scathe-antimissile";
+        if (code.contains("@titanium") && (code.contains("@scathe-missile") ||
+                PEREGRINE_MISSILES.stream().anyMatch(id -> code.contains("@" + id)))) return "scathe-antimissile";
         // Mining also references doralia.team and the activated crystal.
         if (code.contains("@status-dp-lilium-dwell") && code.contains("@dp-ore-doralia-trace")) return "doralia-mining";
         if (code.contains("@dp-bulbil") && code.contains("@dp-entangle-operator")) return "plantago-logistics";
@@ -195,8 +197,14 @@ public class WpMapCheck implements ApplicationListener {
             if (name.equals("mcv-core") && raw.contains("set manage.gameover 1"))
                 System.out.println("  MCV manages last-core protection");
             var ref = normalize(source);
+            // The interceptor deliberately tests these symbols for null on legacy maps.
+            boolean legacyInterceptor = name.equals("scathe-antimissile") && content.block("dp-peregrine") == null
+                && PEREGRINE_MISSILES.stream().allMatch(id -> content.unit(id) == null)
+                && raw.contains("set launcher @scathe") && raw.contains("strictEqual @dp-peregrine null");
             var tokens = DP.matcher(raw.replaceAll("\"[^\"]*\"", ""));
             while (tokens.find()) {
+                if (legacyInterceptor && (tokens.group().equals("@dp-peregrine") ||
+                        PEREGRINE_MISSILES.contains(tokens.group().substring(1)))) continue;
                 var value = logicVars.get(tokens.group(), true);
                 if (value == null || value.obj() == null) missing.add(tokens.group());
             }
@@ -391,14 +399,18 @@ public class WpMapCheck implements ApplicationListener {
         // and run the real processor scheduler without other targeting logic.
         for (var unit : Groups.unit.copy()) unit.remove();
         var tile = world.tile(60, 60);
-        tile.setBlock(Blocks.scathe, Team.sharded);
+        var launcher = content.block("dp-peregrine");
+        tile.setBlock(launcher == null ? Blocks.scathe : launcher, Team.sharded);
         var gun = (TurretBuild)tile.build;
         gun.liquids.add(Liquids.oil, 90);
-        for (int i = 0; i < 35; i++) gun.handleItem(gun, Items.titanium);
+        var ammo = Items.titanium;
+        for (int i = 0; i < 35 && gun.acceptItem(gun, ammo); i++) gun.handleItem(gun, ammo);
         gun.updateConsumption();
-        require(gun.hasAmmo(), "missing titanium ammo");
-        for (var type : List.of("scathe-missile", "scathe-missile-phase",
-                "scathe-missile-surge", "dp-meridian-missile-oblivion")) {
+        require(gun.hasAmmo() && gun.getAmmoContent() == ammo, "missing interceptor ammo " + ammo);
+        var threats = new ArrayList<>(List.of("scathe-missile", "scathe-missile-phase",
+                "scathe-missile-surge", "dp-meridian-missile-oblivion"));
+        if (launcher != null) threats.addAll(PEREGRINE_MISSILES);
+        for (var type : threats) {
             require(content.unit(type) != null, "missing missile " + type);
             var missile = content.unit(type).spawn(Team.crux, gun.x + 30 * tilesize, gun.y);
             awaitShooting(wp, gun, true);
