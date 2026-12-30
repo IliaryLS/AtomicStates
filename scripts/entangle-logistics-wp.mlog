@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.15)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.16)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
 #   - One processor per participating team. The building owner is the only
@@ -13,9 +13,13 @@
 #   - Rank by selected item, lowest stock, then distance. A blank Unloader
 #     on an ordinary Vault samples each item before mirroring.
 #   - For Core routes check both endpoint switches and reserve 30 operators.
+#   - Server and solo own inventory, fuel and subscriptions. A joining
+#     client can resume a saved PC in the middle of the host pass, so the
+#     commit and registration waits also check the current role on wake.
 #   - Visuals:
 #       * Soft rotating 4-sided ShapeMarker diamonds on Anchors & Vaults (Layer 35)
-#       * Low-opacity Hell Orange -> Quantum Purple wave + translucent LineMarker
+#       * Host draws actual transfers. Clients show demand, outgoing stacks
+#         and a local pulse on observed cargo growth, never predicted transfers.
 # ==============================================================================
 # Stage 0: Global Tuning Knobs
 setrate 1000
@@ -89,6 +93,7 @@ op add totB vCount aCount
 jump frame_wait lessThanEq totB 0
 # Only a dedicated world-cell is allowed to remember sample deliveries.
 set ledger null
+jump stage2_init equal @client 1
 jump stage2_init strictEqual cell2 null
 jump stage2_init equal cell2 cell1
 sensor ledgerType cell2 @type
@@ -148,6 +153,7 @@ index_unfiltered:
 set anyWild 1
 jump cs_next always 0 0
 index_done:
+jump v_draw equal @client 1
 # Drop subscriptions when no enabled blank gate remains. A disabled vault
 # itself just pauses, matching explicit deliveries and ordinary logistics.
 jump v_draw strictEqual ledger null
@@ -159,6 +165,15 @@ read previous ledger tag
 select tracked equal wildGate null null vault
 select tracked greaterThan vCap vaultSize null tracked
 jump v_draw strictEqual tracked previous
+# Reserve a complete two-word subscription reset even at reduced delta.
+# An unclaimed slot can be registered on first delivery instead.
+jump v_draw strictEqual previous null
+wait 0.0005
+jump frame_wait equal @client 1
+sensor ownerTeam ledger @team
+jump frame_wait notEqual ownerTeam ti
+sensor ownerTeam @this @team
+jump frame_wait notEqual ownerTeam ti
 write tracked ledger tag
 op add tag tag 1
 write 0 ledger tag
@@ -168,6 +183,29 @@ op add vmid vBase vi
 sensor vOps vault @dp-entangle-operator
 # A blank gate also waits for a sample to be picked up.
 select tint equal hungry 1 %ffcf62ff %b67dffb8
+jump v_fuel notEqual @client 1
+# Observe one ordinary Vault for two scans, then move on. No marker/variable
+# broadcast and no fabricated origin for incoming local or remote cargo.
+jump v_fuel notEqual vCap vaultSize
+jump v_fuel equal requested 0
+sensor localCargo vault @totalItems
+op sub localCargo localCargo vOps
+jump v_watch strictEqual wildGate null
+jump v_watch lessThan localCargo receiveThreshold
+set tint %b67dffb8
+v_watch:
+op idiv watchIndex frameCnt 2
+op min watchSpan vCount 96
+op mod watchIndex watchIndex watchSpan
+jump v_fuel notEqual vi watchIndex
+jump v_remember notEqual vault watched
+jump v_remember lessThanEq localCargo lastCargo
+effect wave vx vy 2.4 %b67dff9c
+set tint %b67dffb8
+v_remember:
+set watched vault
+set lastCargo localCargo
+v_fuel:
 select reserve greaterThan vCap vaultSize coreOpReserve 0
 select tint lessThanEq vOps reserve %ff5252ff tint
 select tint equal requested 0 %868c99ab tint
@@ -207,6 +245,17 @@ setmarker color amid %ff8a47b8 0 0
 setmarker rotation amid rotNeg 0 0
 a2v_draw_skip:
 sensor aCap anc @itemCapacity
+jump a2v_host notEqual @client 1
+jump a2v_next greaterThanEq ai 96
+jump a2v_next notEqual aCap anchorSize
+sensor localItem anc @firstItem
+jump a2v_next strictEqual localItem null
+jump a2v_next strictEqual localItem @dp-entangle-operator
+sensor localStack anc localItem
+jump a2v_next lessThanEq localStack sendThreshold
+setmarker color amid %ffcf62ff 0 0
+jump a2v_next always 0 0
+a2v_host:
 jump ordinary_anchor equal aCap anchorSize
 jump a2v_next lessThan aCap anchorSize
 # One view of team stock, irrespective of the number of attached senders.
@@ -330,7 +379,8 @@ jump a2v_resume greaterThanEq ai 96
 setmarker color amid %ffcf62ff 0 0
 jump a2v_resume always 0 0
 a2v_deliver:
-wait 0
+wait 0.016
+jump frame_wait equal @client 1
 set bestItem retItem
 set port anc
 jump commit_route always 0 0
@@ -350,6 +400,7 @@ jump a2v_loop always 0 0
 # Rank by current stock, then nearest squared distance. All map distances
 # fit below 10^10. Scores including the sentinel are exact in a double.
 stage2c_core_pull:
+jump frame_wait equal @client 1
 jump dispatch_done lessThanEq vCount 0
 jump dispatch_done strictEqual stockPort null
 sensor coreOps stockPort @dp-entangle-operator
@@ -368,6 +419,7 @@ sensor capacity cell1 @memoryCapacity
 jump scratch_done lessThan capacity 512
 sensor removed cell1 @dead
 jump scratch_done notEqual removed 0
+jump frame_wait equal @client 1
 write @this cell1 511
 read checkOwner cell1 511
 jump scratch_done notEqual checkOwner @this
@@ -499,6 +551,7 @@ sensor cAvail stockPort candIt
 jump c2v_wnext lessThan cAvail 1
 jump direct_eval strictEqual spool null
 jump direct_eval greaterThan totalItemCnt 31
+jump frame_wait equal @client 1
 write candIt spool cacheEnd
 op add cacheEnd cacheEnd 1
 jump c2v_wnext always 0 0
@@ -639,17 +692,21 @@ op sub parent pos 1
 op idiv parent parent 2
 read above spool parent
 jump heap_store lessThanEq above rank
+jump frame_wait equal @client 1
 write above spool pos
 set pos parent
 jump heap_up always 0 0
 heap_store:
+jump frame_wait equal @client 1
 write rank spool pos
 jump heap_refs strictEqual ledger null
 sensor ownerTeam ledger @team
 jump heap_refs notEqual ownerTeam ti
 op add tag slot 416
+jump frame_wait equal @client 1
 write vi ledger tag
 heap_refs:
+jump frame_wait equal @client 1
 op mul addr slot 4
 op add addr addr 96
 write bestGate spool addr
@@ -729,10 +786,12 @@ set left right
 set child other
 heap_pick:
 jump heap_end lessThanEq tail child
+jump frame_wait equal @client 1
 write child spool pos
 set pos left
 jump heap_down always 0 0
 heap_end:
+jump frame_wait equal @client 1
 write tail spool pos
 op mod slot winner 128
 set bestIndex 208
@@ -753,12 +812,13 @@ read port spool addr
 # pop, sample state and all four absolute writes even with adjacent switches.
 c2v_apply:
 jump heap_commit greaterThan burst 0
-wait 0
+wait 0.016
 set burst 2
 heap_commit:
 op sub burst burst 1
 set bestCap vaultSize
 commit_route:
+jump frame_wait equal @client 1
 set commitTick @tick
 # Mode 2 sources must still be ordinary, mode 3 sources still merged.
 sensor liveCap port @itemCapacity
@@ -840,6 +900,7 @@ op sub freeCoreOps coreOps coreOpReserve
 op min xfer xfer freeCoreOps
 op sub coreOps coreOps xfer
 amount_ready:
+jump frame_wait equal @client 1
 jump request_invalid lessThan xfer 1
 op sub newAvail avail xfer
 op sub newOps bestOps xfer
@@ -886,7 +947,9 @@ sensor removed ledger @dead
 jump probe_done notEqual removed 0
 op mul probeAddr probeIndex 2
 read tracked ledger probeAddr
+jump probe_slot strictEqual tracked null
 jump probe_done notEqual tracked probeVault
+probe_slot:
 # v160.8 exposes IDs 0..19. Keep the four extra DP goods separate,
 # and never alias hidden items whose reported ID resolves to other content.
 sensor itemId probeItem @id
@@ -906,7 +969,10 @@ lookup item canonical itemId
 jump probe_done notEqual canonical probeItem
 probe_bit:
 op add probeAddr probeAddr 1
+set word 0
+jump probe_empty strictEqual tracked null
 read word ledger probeAddr
+probe_empty:
 op shl one 1 itemId
 op shl full one 26
 op and subscribed word full
@@ -922,9 +988,14 @@ set probeLimit 200
 probe_done:
 set @counter probeReturn
 finish_delivery:
+jump frame_wait equal @client 1
 jump finish_tint equal markSample 0
 sensor ownerTeam ledger @team
 jump finish_tint notEqual ownerTeam ti
+jump have_tag notEqual tracked null
+op sub tag probeAddr 1
+write probeVault ledger tag
+have_tag:
 write nextWord ledger probeAddr
 finish_tint:
 jump finish_done greaterThanEq bestIndex 96

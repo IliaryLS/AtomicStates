@@ -5,6 +5,7 @@ import mindustry.game.MapObjectives.TextMarker;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mindustry.world.blocks.logic.MessageBlock.MessageBuild;
 import mindustry.world.blocks.payloads.PayloadSource.PayloadSourceBuild;
 import mindustry.world.blocks.payloads.UnitPayload;
 import mindustry.world.blocks.sandbox.ItemSource.ItemSourceBuild;
@@ -14,8 +15,10 @@ import mindustry.world.blocks.units.UnitAssembler.UnitAssemblerBuild;
 
 import static mindustry.Vars.*;
 
-/** The two southern workshops. The logistics controller owns its own world cell. */
+/** The two southern workshops. The logistics controller has a private work cell and sample ledger. */
 class LogisticsDock extends District {
+    static final String orderPlaque = "[#cb9aff]B3   申请收货[]\n清空右侧装卸器的铜筛选，每种货先试送 1 件。"
+        + "\n从接收仓取走那 1 件铅，等下一批铅送来。\n单种库存低于 100 时才补，最多补到 200。";
     static final int[] bays = {112, 119, 126, 135, 142, 149};
     static final String[] inputs = {"crawler", "flare", "retusa", "risso", "mono", "nova"};
     static final String[] outputs = {"mygalix", "glint", "cyanonorm", "wake", "plantago", "prelude"};
@@ -46,7 +49,7 @@ class LogisticsDock extends District {
         }
         plaque(298, 123, "[#ffad73]B1   双路发货[]\n左侧物品源选铜，右侧选铅。\n同一种货攒到 31 件才发，最多暂存 60 件。\n看上方的发送节点，哪一路先发走了？");
         put(304, 118, "world-cell");
-        processor(303, 118, "scripts/entangle-logistics-wp.mlog", 304, 118);
+        controllers();
 
         put(315, 131, "dp-operator-synthesizer");
         put(314, 128, "logic-processor");
@@ -61,7 +64,13 @@ class LogisticsDock extends District {
         put(317, 129, "battery");
         put(318, 129, "solar-panel");
         plaque(315, 126, "[#cb9aff]B2   算子发生器[]\n上方送来相织布。紧贴发生器的处理器提供算力。\n接收仓每收 1 件货就花 1 个算子。\n这里用本地算子，核心不参与演示。");
-        plaque(320, 129, "[#cb9aff]B3   申请收货[]\n点接收仓右边的装卸器，取消铜的选择。\n空选会镜像全部货物，看看铅是否也送到了。\n单种库存低于 100 时才补，最多补到 200。");
+        plaque(320, 129, orderPlaque);
+    }
+
+    static void controllers() {
+        put(305, 118, "world-cell");
+        processor(303, 118, "scripts/entangle-logistics-wp.mlog", 304, 118, 305, 118);
+        processor(306, 118, "scripts/entangle-operator-wp.mlog");
     }
 
     static void feedUnit(int x, int y, int rotation, String name) {
@@ -129,10 +138,17 @@ class LogisticsDock extends District {
 
     static void verify() {
         var controller = (LogicBuild)world.build(303, 118);
-        var cell = world.build(304, 118);
-        check(cell.block == Blocks.worldCell && cell.team == Team.sharded && cell.team == controller.team
-            && controller.links.size == 1 && controller.links.first().x == 304 && controller.links.first().y == 118,
-            "logistics cell must be private");
+        var operator = (LogicBuild)world.build(306, 118);
+        check(controller.team == Team.sharded && controller.links.size == 2 && controller.enabled
+            && operator.team == controller.team && operator.links.isEmpty() && operator.enabled, "B controllers");
+        for (int i = 1; i <= 2; i++) {
+            var cell = world.build(303 + i, 118);
+            check(cell.block == Blocks.worldCell && cell.team == controller.team
+                && controller.optionalLink("cell" + i) == cell, "B logistics cell" + i);
+            check(Groups.build.count(b -> b instanceof LogicBuild p && p.links.contains(link ->
+                link.x == cell.tileX() && link.y == cell.tileY())) == 1, "B shared cell" + i);
+        }
+        check(((MessageBuild)world.build(320, 129)).message.toString().equals(orderPlaque), "B3 plaque");
         var anchor = world.build(298, 131).items;
         var vault = world.build(317, 131).items;
         var unloader = (UnloaderBuild)world.build(319, 131);
@@ -150,30 +166,37 @@ class LogisticsDock extends District {
         }
         ticks(650);
         System.out.println("B cold anchor " + anchor + " vault " + vault + " markers " + state.markers.size());
-        check(ships() == 0 && anchor.total() == 0 && vault.get(op) >= 62 && vault.get(op) == vault.total()
+        check(ships() == 0 && anchor.total() == 0 && vault.get(op) >= 63 && vault.get(op) == vault.total()
             && core.get(op) == 0 && unloader.sortItem == Items.copper, "B cold start");
         var observer = UnitTypes.alpha.create(Team.sharded);
         observer.set(310 * tilesize, 127 * tilesize);
         observer.add();
         logicVars.get("@clientUnit", true).setconst(observer);
-        // Stop the generator during the two measured batches to isolate the cost.
+        // Pause local generation to measure the two batches and the sample separately.
         var generator = world.build(315, 131);
         generator.enabled = false;
         anchor.set(Items.copper, 30);
-        anchor.set(Items.lead, 31);
+        anchor.set(Items.lead, 32);
         ticks(45);
         label(1, "铜 30");
         int fuel = vault.get(op);
-        check(anchor.total() == 61 && vault.get(Items.lead) == 0, "B premature dispatch");
+        check(anchor.total() == 62 && vault.get(Items.lead) == 0, "B premature dispatch");
         anchor.add(Items.copper, 1);
         ticks(45);
-        check(vault.get(Items.copper) == 31 && anchor.get(Items.lead) == 31, "B selected cargo");
+        check(vault.get(Items.copper) == 31 && anchor.get(Items.lead) == 32, "B selected cargo");
         unloader.sortItem = null;
         ticks(45);
-        check(vault.get(Items.lead) == 31 && anchor.total() == 0, "B mirror");
+        check(vault.get(Items.lead) == 1 && anchor.get(Items.lead) == 31, "B single lead sample");
+        ticks(45);
+        check(vault.get(Items.lead) == 1 && vault.get(op) == fuel - 32, "B repeated sample");
+        vault.remove(Items.lead, 1);
+        ticks(45);
+        check(vault.get(Items.lead) == 31 && anchor.total() == 0, "B bulk shipment after pickup");
         label(2, "铅 31");
-        check(vault.get(op) == fuel - 62, "B operator cost");
+        check(vault.get(op) == fuel - 63, "B operator cost");
+        System.out.println("B selected 31 Cu, held 1 Pb, collected sample, delivered 31 Pb, spent 63 operators");
         generator.enabled = true;
+        vault.remove(Items.copper, 31);
         ((ItemSourceBuild)world.build(295, 123)).outputItem = Items.copper;
         ((ItemSourceBuild)world.build(301, 123)).outputItem = Items.lead;
 
@@ -198,7 +221,14 @@ class LogisticsDock extends District {
             ((ItemSourceBuild)world.build(x + 2, 135)).outputItem = Items.titanium;
         }
         ((ItemSourceBuild)world.build(140, 126)).outputItem = Items.silicon;
-        ticks(1000);
+        int elapsed = 0;
+        while (!vault.has(Items.copper) && elapsed < 600) {
+            ticks(5);
+            elapsed += 5;
+        }
+        check(vault.get(Items.copper) == 1, "B copper still needs its own sample " + anchor + " -> " + vault);
+        vault.remove(Items.copper, 1);
+        ticks(1000 - elapsed);
         check(vault.get(Items.lead) > 31 && vault.get(Items.copper) > 31 && core.get(op) == 0, "B belts");
         for (int i = 0; i < bays.length; i++) {
             var p = world.build(bays[i], 133).getPayload();
@@ -227,5 +257,34 @@ class LogisticsDock extends District {
         check(pilot.unit() == trial && trial.y <= 5 * tilesize && trial.isAdded(), "E south channel obstructed");
         System.out.println("E trial controlled down to y=" + trial.y / tilesize + " over " + voyage + " simulated ticks");
         System.out.println("B mirror " + vault + " E six upgrade bays, flight and trial launch checked");
+        sharedStock();
+    }
+
+    // Two ports on different Cores still address one team's item module.
+    static void sharedStock() {
+        var stock = Team.sharded.core().items;
+        put(325, 118, "core-shard");
+        put(331, 118, "core-shard");
+        var source = put(327, 118, "dp-entangle-anchor");
+        var sink = put(333, 118, "dp-entangle-vault");
+        ((UnloaderBuild)put(333, 120, "unloader")).sortItem = Items.silicon;
+        var op = content.item("dp-entangle-operator");
+        // Isolate these ports from the active teaching line.
+        world.build(298, 131).enabled = false;
+        world.build(317, 131).enabled = false;
+        ticks(12);
+        check(source.items == stock && sink.items == stock, "B ports not merged with team stock");
+        stock.set(Items.silicon, 64);
+        stock.set(op, 128);
+        ticks(120);
+        check(stock.get(Items.silicon) == 64 && stock.get(op) == 128, "B shared stock recirculated");
+        System.out.println("B distinct cores, shared stock unchanged at 64 silicon / 128 operators");
+        // The same attached sender must actually work for an ordinary receiver.
+        var receiver = put(325, 121, "dp-entangle-vault");
+        ((UnloaderBuild)put(327, 121, "unloader")).sortItem = Items.silicon;
+        receiver.items.set(op, 64);
+        ticks(120);
+        check(receiver.items != stock && receiver.items.get(Items.silicon) == 64 && receiver.items.get(op) == 0
+            && stock.get(Items.silicon) == 0 && stock.get(op) == 64, "B merged sender to ordinary receiver");
     }
 }

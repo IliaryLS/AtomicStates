@@ -16,13 +16,13 @@
 
 ## 全量联调版
 
-V3.2 内嵌 1,012 项资源。试射岬为 8×8 的神曲留出完整占地，维护台能够在空位恢复炮台和相邻电源。B 区保留[单内存元物流 v0.12](https://github.com/IliaryLS/AtomicStates/blob/9516973/scripts/entangle-logistics-wp.mlog)，配套的通用物流 v0.15 另需第二个内存元和独立算子世处。
+V3.2 内嵌 1,012 项资源。试射岬为 8×8 的神曲留出完整占地，维护台能够在空位恢复炮台和相邻电源。B 区采用[标准纠缠物流](../../scripts/entangle-logistics-wp.mlog)，配有两个专用世界内存元和[独立算子世处](../../scripts/entangle-operator-wp.mlog)。
 
 早期版本整合了 [B1 徽标](https://github.com/IliaryLS/AtomicStates/pull/68)、[MCV 修复](https://github.com/IliaryLS/AtomicStates/pull/75)、[车前草系和采掘](https://github.com/IliaryLS/AtomicStates/pull/77)与[热量调整](https://github.com/IliaryLS/AtomicStates/pull/80)。换热器在 10 热时每帧产出 0.5 临界蒸汽，400 热时达到上限。释热器的造价为 75 钢化玻璃、60 钛、35 相织布和 13 万象合金。教程仍从收核、过桥和手投 24 钍开始。
 
 本版还包含[地幔钻机调整](https://github.com/IliaryLS/AtomicStates/pull/83)和[多诺晶、浓缩钍新贴图](https://github.com/IliaryLS/AtomicStates/pull/85)。旧站井口仍产 18 矿渣/秒。将钻机完全铺在热岩或岩浆岩上，产量分别为 42 和 54 矿渣/秒。
 
-全图共 40 座世处。彼岸花现在每 30 秒自行释放一架珠芽，旧的 (263,90) 位置留空。更新旧图时移除该处的 `plantago-logistics-wp.mlog`，避免重复放机或扣除纠缠算子。
+全图共 41 座世处。彼岸花现在每 30 秒自行释放一架珠芽，旧的 (263,90) 位置留空。更新旧图时移除该处的 `plantago-logistics-wp.mlog`，避免重复放机或扣除纠缠算子。
 
 两座无链接世处使用[车前草系 #77 的脚本](https://github.com/IliaryLS/AtomicStates/tree/2698280ff55ac51104e8d75f262bcf70ae2d5c76/scripts)。(262,90) 直接装入 `doralia-mining-wp.mlog`。(261,90) 装入 `doralia-ecology-wp.mlog` 时，在 `sensor seed.type seed.u @type` 前插入以下判断，让双舱的十秒实验独立管理四个样本。
 
@@ -49,7 +49,7 @@ F_lab_check:
 
 - 维护台会恢复本区预置设备、管带、供料和默认配置，清空实验物料。可拆的实验管带留给玩家排查，等主动复位才补回。
 - 旧站的换热器和传输机、辐照台的合金墙、地幔井的脉冲导管会重新留空。只清除指定位置上符合教学要求的建筑。相同队伍在原位补建的同型号也算预置件。
-- 七只样品箱只清理单一指定产物，靠近核心或混有其他物品时跳过。B 区收发端只清理铜、铅和纠缠算子，混有其他货物时保留整仓。复位前请先取出要保留的实验材料。
+- 七只样品箱只清理单一指定产物，靠近核心或混有其他物品时跳过。B 区只清理独立收发端的铜、铅和纠缠算子。贴核共享库存或混有其他货物时保留整仓。复位前请先取出要保留的实验材料。
 - 核心、共享库存、MCV 收放区和自由堆场不在复位清单内。复位不重置玩家的剧情记录。
 
 ## 00 把核心开到北岸
@@ -173,7 +173,7 @@ F_lab_check:
 | 区域和实景 | 从哪里开始 | 看什么 |
 | --- | --- | --- |
 | [A 热能工程](heat.png) | 西厅 (108,189) 和 (108,179) 两个物品源都选钍，等离心机升温 | 上排直送 15 热，下排北、东、南各 5 热。东厅用无穷换热器把热存入临界蒸汽。拨动 (141,185) 释热，关闭后再蓄汽 |
-| [B 纠缠物流](logistics.png) | (295,123) 选铜，(301,123) 选铅。先保留东侧装卸器的铜筛选，再清空 (319,131) 的筛选 | 每种货独立攒到 31 才能发。空选后观察铅也能入库。每收一件花一个算子，本地用相织布制取。单种库存低于 100 才请求补货 |
+| [B 纠缠物流](logistics.png) | (295,123) 选铜，(301,123) 选铅。等铜到仓，清空 (319,131) 装卸器的筛选，再从 (317,131) 接收仓取走试送的 1 件铅 | 同种货攒到 31 才发。空选时每种货先试送 1 件，取走后才成批补给。单种低于 100 时最多补到 200。这里每收 1 件花 1 个本地产出的算子 |
 | [C 材料防御](materials.png) | (342,207) 选沙，(342,204) 选多诺晶。看右侧水箱。再给 (341,197) 接临界蒸汽 | 谐振转化室回收水，共振晶塔生成晶体。东架 (360,207) 选钍启动雷达，(364,195) 选銰让复合墙展开屏障。换错液可改回，排液口会清管，罐中可能留有旧液 |
 | [D 试射岬](range.png) | (344,273) 开关启动神曲，预热时再按可取消。缩小视野看东侧 52 格的红靶 | 观察激光和后续弹道。每次只打一轮，扣弹后停火。靶心是地面标定点，计数记发射轮数，不统计命中和伤害 |
 | [E 机库](hangar.png)与[船坞](launch.png) | 北排六个机位选钛。第二条是星辉改浮光。东南的 (140,126) 选硅，观察浮光逐级升为掠影、天衡 | 成品停在挡墙前。船厂展示潮界配方。按 (128,120) 单独放下一艘潮痕，去 (120,89) 接管后向南出海。全队共用一艘，损失后可再申请 |
@@ -183,6 +183,8 @@ F_lab_check:
 
 ## 地图维护与复验
 
+- B 区物流世处在 (303,118)，只链接 (304,118) 的 `cell1` 和 (305,118) 的 `cell2`。前者供核心出货排序，后者记录各仓按物品试送和取用的状态。(306,118) 的算子世处无链接。两座世处都属于黄队。B 区维护台另用 (309,119) 的内存元。
+- 练习贴核收发时，同队的多个核心共用库存。让货物经过一个贴核端和一个独立端。两个贴核端之间不互送。
 - (262,87) 的 [MCV 世处](../../scripts/mcv-core-wp.mlog) 链接 (263,87) 世界内存元，(264,87) 留空。教程专用程序由 `TutorialStationCheck.tutorialMcv()` 拼合。仅扫描 1 队，保留末核保护，锁定 (238,94) 的重生核心，桥上速度交给长桥世处。驾驶时须瞄准三格内才能展开，避免在界面上长按时意外展开。[救援逻辑](../../scripts/tutorial-mcv-recovery.mlog) 在主循环末尾执行，检查核心数、车辆和空位后决定是否恢复。
 - [喻晓暮世处](../../scripts/tutorial-story-wp.mlog) 在 (262,89)，无链接。沿用 [#55 的副官界面](https://github.com/IliaryLS/AtomicStates/pull/55)，用本图坐标替换单一目的地。开局前 1800 tick 首次在南堤连接时，若桥口核心仍在且没有其他过场，则在本机播放两句开场。主动回正镜头后释放控制，超时、换机或死亡也会退出。标记从 5400000 加十倍地块序号起算。末两项为建筑纹理与边框。开场连线约 2.5 秒，常规连线约 5 秒，使用原图提示音、框体淡入和头像纵向展开。长桥上不显示头像或引导线。
 - 剧情分支按地点和状态选取，保存本机已读记录。`scene` 是当前片段，`beat` 是该段的句序，`seen` 负责避免重复弹窗。`knewReef`、`logged`、`penStory` 与 `caution` 分别记录屋顶、北线、海图和隔离舱的关键句是否完整显示。点按快进同样有效。地点经过时对白还没打完，不会提前解锁对应的回忆。`en`、`en_US`、`en_GB` 使用英文，其他语言使用中文。设备移动后需一同修改条件、指引坐标和对应房间的读数世处。
@@ -195,20 +197,36 @@ F_lab_check:
 - [读数世处](../../scripts/tutorial-station-wp.mlog) 在 (254,160)，按地图坐标读取热源和三只指定容器。搬动设备后要一起修改读取点、距离中心与文字位置。标记编号从 9000000 加四倍地块序号起算。四组编号与 [#54 副官](https://github.com/IliaryLS/AtomicStates/issues/54) 的预留范围分开。
 - 在编辑器里把修改后的脚本导入对应世处，另存时包含资源。单独修改仓库的 `.mlog` 文件不会改变地图里的程序。
 
-使用 JDK 17 和 v160.8 的 `server-release.jar`。从仓库根目录运行。测试只在内存里补设备和配置物料。
+使用 JDK 17 和原版 `server-release.jar`（#217 复测使用 v160.7）。从仓库根目录运行。测试只在内存里补设备和配置物料。
 
 ```powershell
 $jar = 'server-release.jar'
 $out = 'dist/tutorial-check'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/TutorialMcvCheck.java
-java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
 $labs = Get-ChildItem tools/tutorial -Filter '*.java' | Where-Object { $_.Name -notin 'TutorialDistricts.java','MaintenanceExport.java','StoryExport.java' }
-javac -encoding UTF-8 -cp $jar -d $out $labs.FullName
+javac -encoding UTF-8 -cp $jar -d $out tools/TutorialStationCheck.java tools/TutorialMcvCheck.java tools/TutorialStoryCheck.java $labs.FullName
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck "maps/退潮以后.msav" "$out/game-$([DateTime]::Now.Ticks)"
 foreach ($room in 'FlightCheck','HeatMaterials','LogisticsDock','Range','Isolation','ResetCheck','MaintenanceCheck') {
     java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "maps/退潮以后.msav" $room
     if ($LASTEXITCODE) { throw $room }
 }
+```
+
+复现 #217 局部升级时，用 v160.7 原版服务端运行[迁移工具](../../tools/tutorial/TutorialLogisticsUpgrade.java)。工具只接受 `b93ff80` 的正式教程原件，按 SHA-256 核对，拒绝覆盖已有文件。它检查新增两格是否空闲，通过游戏序列化逻辑与链接，只改写 B 区物流、第二个内存元、算子、B3 留言、B 区维护台程序、双语副官和 MCV 共七格。地形、规则、资源和其余建筑保留原始数据。以下命令沿用上面编译好的目录，另存副本后回读。
+
+```powershell
+git archive --format=zip --output="$out/tutorial-base.zip" b93ff80 -- "maps/退潮以后.msav"
+Expand-Archive -LiteralPath "$out/tutorial-base.zip" -DestinationPath "$out/base"
+$candidate = "$out/ready.msav"
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck "$out/base/maps/退潮以后.msav" TutorialLogisticsUpgrade $candidate
+if ($LASTEXITCODE) { throw "TutorialLogisticsUpgrade" }
+foreach ($room in 'LogisticsDock','MaintenanceCheck') {
+    java "-Dfile.encoding=UTF-8" -cp "$jar;$out" DistrictCheck $candidate $room
+    if ($LASTEXITCODE) { throw $room }
+}
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStoryCheck $candidate scripts/tutorial-story-wp.mlog
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialStationCheck $candidate "$out/upgrade-game"
+java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialMcvCheck $candidate "$out/upgrade-mcv"
 ```
 
 [六区生成器](../../tools/tutorial/TutorialDistricts.java) 只接受尚未摆放六区设备的旧底图。复现本次布局可从 `d802ac2` 单独取出该图。在独立空目录里保存输出，不要覆盖正在编辑的版本。下例另需 v160.8 桌面版。预览只在另存和回读后才开启设备。
@@ -245,9 +263,9 @@ java "-Dfile.encoding=UTF-8" -cp "$jar;$out" TutorialMcvCheck "maps/退潮以后
 
 v160.8 编辑器另存时会省略默认关闭的无限资源和波次。沙盒预设会重开两项。发布前用 [tutorial_rules.py](../../tools/tutorial_rules.py) 生成新副本并对该副本运行检查。例如 `python tools/tutorial_rules.py "另存的退潮以后.msav" "验收副本.msav"`。仅接受本图的 v13 格式，输出路径必须尚不存在。
 
-[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、[十四座教学世处与源码](../../scripts/README.md)的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。v160.8 无头端已通过。桌面端另做了编辑器读入、另存、重新载入和实际渲染。早期的首次投钍版保留 721 项内嵌资源、地板和矿层。北岸两块装饰墙让位给仓库，重新生成的维护清单保护 749 处设施。
+[复验程序](../../tools/TutorialStationCheck.java) 检查空地、出海航道、[教学世处与源码](../../scripts/README.md)的一致性、冷机、供料、两路产汽、熔融、反向断热和首批出料。本轮 #217 用 v160.7 无头端复测。此前版本通过 v160.8 无头端检查，并在桌面端做过编辑器读入、另存、重新载入和实际渲染。早期的首次投钍版保留 721 项内嵌资源、地板和矿层。北岸两块装饰墙让位给仓库，重新生成的维护清单保护 749 处设施。
 
-成图复测中，热台稳定后测得 15 与 5/5/5。物流先送 31 铜，清空筛选后再送 31 铅，两批共扣 62 个算子。神曲连续两轮均向东发射，预热取消未计数。六个专精机位和天衡进阶线均有成品，重复申请只放下一艘潮痕。两舱同开时对照样本都是 100，首秒同化约 98.3、凋零 44，同格旁观晶种保持 100。
+成图复测中，热台稳定后测得 15 与 5/5/5。B 区先送 31 铜，清空筛选后试送 1 铅。样品留仓时不再发送，取走后再送 31 铅，共扣 63 个算子。两个核心各贴一个收发端，共享库存中的 64 硅和 128 算子在 120 tick 内保持不变。神曲连续两轮均向东发射，预热取消未计数。六个专精机位和天衡进阶线均有成品，重复申请只放下一艘潮痕。两舱同开时对照样本都是 100，首秒同化约 98.3、凋零 44，同格旁观晶种保持 100。
 
 长桥复验用七名模拟玩家和一台 AI 同场。两名北行玩家同时限速，另测左右海路、重新汇入、南返、换机、保留加速与已有自定义移速。桌面端沿桥持续北飞的五屏分别显示 144、150、150、150、169 tick。另测两侧绕行、中途离开、原地超时与重新上桥。
 

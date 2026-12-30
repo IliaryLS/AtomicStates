@@ -3,7 +3,7 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Run from the repo root. Pass --windows to rebuild just the collector and the two heat converters. */
+/** Pass --windows for the collector and heat releaser. The exchanger uses hand-drawn sprites. */
 public class HeatSprites {
     static final int hole = -1, well = 0x2e2f34;
     static final int shadow = 0x4a4b53, grey = 0x6e7080, steel = 0x989aa4, silver = 0xb0bac0;
@@ -191,56 +191,6 @@ public class HeatSprites {
         glass.save("solar-collector-glass");
     }
 
-    static void exchanger() throws IOException {
-        String name="infinite-heat-exchanger";
-        var base=new Layer(64);
-        var top=new Layer(64);
-        var water=new Layer(64);
-        var steam=new Layer(64);
-        var rotor=new Layer(64);
-        var heat=new Layer(64);
-        base.rect(0,0,64,64,well);
-        top.casting(0,0,64,64,0,15,shadow,grey,steel);
-        top.center(32,12,grey);
-
-        // Hot faces stop at the edge of the diagonal tubes.
-        for (int q=0; q<4; q++) {
-            top.turn=rotor.turn=q;
-            top.face(q<2?steel:shadow, 44,32, 58,18, 64,18, 64,46, 58,46);
-            top.face(q<2?peach:red, 51,32, 61,22, 64,22, 64,42, 61,42);
-            top.face(rose, 57,32, 64,25, 64,39);
-            rotor.face(steel, 35,32, 35,24, 39,20, 30,20, 30,23, 32,25, 32,32);
-        }
-        heat.face(white, 47,32, 59,20, 64,20, 64,44, 59,44);
-        heat.radiate(9);
-
-        // Water in the NE, steam in the SW. The rim is raised and the inner lip recessed.
-        for (int q=0; q<2; q++) {
-            top.turn=q==0?3:1;
-            var liquid=q==0?water:steam;
-            liquid.turn=top.turn;
-            top.face(q==0?shadow:steel, 36,21, 50,7, 57,14, 43,28);
-            top.face(q==0?steel:shadow, 36,21, 50,7, 54,11, 40,25);
-            top.face(grey, 41,20, 50,11, 53,14, 44,23);
-            top.cut(0,0,36,36,15,grey);
-            top.casting(4,4,32,32,10,4,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
-            top.casting(8,8,28,28,7,3,q==0?blue:ice,grey,shadow);
-            top.cut(10,10,26,26,5,hole);
-            liquid.cut(10,10,26,26,5,white);
-        }
-        top.turn=0;
-        top.casting(17,17,47,47,10,5,shadow,grey,steel);
-        top.center(11,6,hole);
-        top.casting(28,28,36,36,2,1,grey,steel,silver);
-        base.save(name+"-bottom");
-        top.save(name);
-        water.save(name+"-water");
-        steam.save(name+"-steam");
-        heat.save(name+"-heat");
-        rotor.save(name+"-rotor");
-        new Layer(64).over(base,rotor,top).save(name+"-full");
-    }
-
     static void releaser() throws IOException {
         String name="infinite-heat-releaser";
         var bed=new Layer(32);
@@ -373,7 +323,6 @@ public class HeatSprites {
         int output=windows ? 1 : 0;
         dir=new File(args.length>output ? args[output] : "assets/sprites");
         dir.mkdirs();
-        exchanger();
         releaser();
         solarGlass();
         if (windows) return;
