@@ -21,7 +21,7 @@
   "warmupSpeed": 0.001,
   "warmupRate": 0.015,
   "heatOutput": 15.0,
-  "ambientSound": "loopFlux",
+  "ambientSound": "loopHum",
   "ambientSoundVolume": 0.06,
   "fullOverride": "dp-emagnetic-concentrator-full",
   "craftEffect": "absorb",

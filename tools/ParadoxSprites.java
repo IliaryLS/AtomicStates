@@ -5,134 +5,150 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
 /**
- * Three-tile power plant. Run java tools/ParadoxSprites.java from the repo root.
- * The three interrupted rings share a pivot between the four central pixels.
- * Without arguments writes game assets only. Pass --preview to also export
- * nearest-neighbour inspection sheets into dist/paradox-preview.
+ * Build the seven 96 px reactor sprites. The collapse uses separate artwork in ParadoxLight.
+ * Run java tools/ParadoxSprites.java [--preview] from the repository root.
+ * An explicit directory instead of --preview writes just the seven PNGs there.
  */
 public final class ParadoxSprites {
-    static final int N=96, C=N/2, clear=-1;
-    static final int pit=0x16151f, shadow=0x2d2d3a, dark=0x474957, iron=0x5d6071,
-        steel=0x797e90, grey=0x9ca2b1, silver=0xc2cad4;
-    // The four colours in entangle-operator.png, dark to light.
-    static final int deep=0x2b1354, iris=0x6c33c2, violet=0xb67dff, white=0xf0dcff;
+    static final int N = 96, C = N / 2, clear = -1;
+    static final int pit = 0x383749, recess = 0x545666, grey = 0x6e7080,
+        steel = 0x989aa4, silver = 0xb0bac0;
+    static final int deep = 0x60478b, plum = 0x5b4192, iris = 0x9269d4, violet = 0xb288f7;
 
-    // Coordinates run from -48 to 47. Reflect around the pixel boundary.
-    static int abs(int i){ return i<0 ? -1-i : i; }
-
-    static boolean oct(int a,int b,int r,int h){
-        return a<r && b<r && a+b<h;
+    // Pixel centres on either side of the common pivot are -1 and 0.
+    static int abs(int i) { return i < 0 ? -1 - i : i; }
+    static boolean oct(int a, int b, int r, int bevel) {
+        return a < r && b < r && a + b < bevel;
     }
 
-    // Single steel sill on each side of the well.
-    static int base(int x,int y){
-        int a=abs(x), b=abs(y), m=Math.max(a,b);
-        if(a+b>=89)return clear;
-        if(oct(a,b,38,54)){
-            if(outer(x,y)!=clear)return 0x28253a;
-            if(middle(x,y)!=clear || inner(x,y)!=clear)return 0x241c33;
-            return pit;
+    interface Mask { boolean at(int x, int y); }
+    interface Pixel { int at(int x, int y); }
+
+    // Three broad steps in the well. Only the moving lights break their continuity.
+    static int base(int x, int y) {
+        int a = abs(x), b = abs(y), u = Math.max(a, b), v = Math.min(a, b);
+        if (!oct(a, b, 48, 89)) return clear;
+        if (oct(a, b, 18, 25)) return pit;
+        if (oct(a, b, 26, 37)) return 0x514d65;
+        if (oct(a, b, 35, 49)) return 0x403d51;
+        if (oct(a, b, 40, 56)) return x > y ? recess : grey;
+        if (v < 7 && u >= 42 && u - v >= 38) return x > y ? 0x9980ca : 0x705ea3;
+        return x > y ? silver : steel;
+    }
+
+    static boolean window(int x, int y) {
+        int a = abs(x), b = abs(y);
+        return Math.abs(a - b) < 11 && a + b >= 55 && a + b < 71;
+    }
+
+    static int top(int x, int y) {
+        int a = abs(x), b = abs(y), h = a + b, d = Math.abs(a - b);
+        // The central shadow must fit inside the smallest animated silhouette.
+        if (oct(a, b, 9, 13)) return 0;
+        if (oct(a, b, 12, 17)) return deep;
+        if (h >= 89) return clear;
+        if (d < 16 && h >= 42 && h < 80) {
+            if (h < 48 || h >= 71) return x > y ? steel : grey;
+            if (h < 55) return x > y ? silver : steel;
+            // Project the upper-right light about the centre of each diagonal window.
+            int along = x >= 0 && y < 0 ? 1 : x < 0 && y >= 0 ? -1 : 0;
+            int offset = x - y - 63 * along;
+            if (window(x, y)) return offset >= 4 ? violet : offset < -4 ? plum : iris;
+            return offset >= 7 ? silver : offset < -7 ? grey : steel;
         }
-        if(m<40)return shadow;
-        if(m>=45)return a>b ? iron : y<0 ? grey : shadow;
-        return b>a && y<0 ? iron : dark;
+        if (h >= 80) return x > y ? silver : steel;
+        if (d < 24 && h >= 48) return x > y ? grey : recess;
+        return clear;
     }
 
-    // Keep the three tracks legible when they turn past one another.
-    static int outer(int x,int y){
-        int a=abs(x), b=abs(y);
-        if(!oct(a,b,35,49) || oct(a,b,28,39) || Math.min(a,b)<5)return clear;
-        return iris;
+    static boolean outer(int x, int y) {
+        int a = abs(x), b = abs(y);
+        return oct(a, b, 34, 48) && !oct(a, b, 29, 41) && Math.min(a, b) >= 5;
     }
 
-    static int middle(int x,int y){
-        int a=abs(x), b=abs(y);
-        if(!oct(a,b,25,35) || oct(a,b,20,28) || Math.abs(a-b)<6)return clear;
-        return violet;
+    static boolean middle(int x, int y) {
+        int a = abs(x), b = abs(y);
+        return oct(a, b, 25, 35) && !oct(a, b, 20, 28) && Math.abs(a - b) >= 6;
     }
 
-    static int inner(int x,int y){
-        int a=abs(x), b=abs(y);
-        if(!oct(a,b,17,24) || oct(a,b,14,20) || Math.min(a,b)<3)return clear;
-        return white;
+    static boolean inner(int x, int y) {
+        int a = abs(x), b = abs(y);
+        return oct(a, b, 17, 24) && !oct(a, b, 14, 20) && Math.min(a, b) >= 3;
     }
 
-    // Fixed masses overhang the outer track. Light hits the north bevel
-    // of each housing and the upper edge of its raised plate.
-    static boolean plate(int a,int b){
-        return Math.abs(a-b)<8 && a+b>=59 && a+b<78;
+    static BufferedImage make(Pixel f) {
+        var img = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        for (int y=-C;y<C;y++) for (int x=-C;x<C;x++) {
+            int rgb = f.at(x, y);
+            if (rgb != clear) img.setRGB(x+C, y+C, 0xff000000 | rgb);
+        }
+        return img;
     }
 
-    static int top(int x,int y){
-        int a=abs(x), b=abs(y), n=Math.min(a,b), h=a+b;
-        boolean up=y<0;
-        if(oct(a,b,10,14))return 0;
-        if(oct(a,b,12,17))return deep;
-        if(n<15 || h<48 || h>=89)return clear;
-        if(h<51 || n<17)return shadow;
-        if(plate(a,b))return (up?h>=73:h<64)?iris:deep;
-        if(Math.abs(a-b)<8 && h>=55 && h<83 && (up?h<59:h>=78))return dark;
-        if(h>=83 || Math.max(a,b)>=45)return up?silver:dark;
-        if(h<55 || n<21)return up?iron:grey;
-        return up?grey:steel;
-    }
-
-    // Only the light rotates. Bake falloff around each track once, at sprite generation time.
-    static BufferedImage lamp(Pixel mask,int rim,int hot,double spread,int phase){
-        var img=new BufferedImage(N,N,BufferedImage.TYPE_INT_ARGB);
-        int reach=(int)Math.ceil(spread*2.5);
-        for(int y=-C;y<C;y++)for(int x=-C;x<C;x++){
-            int a=abs(x), b=abs(y);
-            if(oct(a,b,10,14))continue;
-            int d=reach*reach;
-            for(int v=-reach;v<=reach;v++)for(int u=-reach;u<=reach;u++){
-                if(u*u+v*v<d && mask.at(x+u,y+v)!=clear)d=u*u+v*v;
+    // Local falloff only. A wide additive wash would bridge the gaps between the rings.
+    static BufferedImage lamp(Mask m, int hot, int rim, int strength, double spread, int phase) {
+        var img = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        int reach = (int)Math.ceil(spread * 2);
+        for (int y=-C;y<C;y++) for (int x=-C;x<C;x++) {
+            if (oct(abs(x), abs(y), 9, 13)) continue;
+            int d = reach * reach;
+            for (int j=-reach;j<=reach;j++) for (int i=-reach;i<=reach;i++) {
+                int r = i*i + j*j;
+                if (r < d && m.at(x+i, y+j)) d = r;
             }
-            double pulse=phase==0?1:0.72+0.28*Math.sin(4*Math.atan2(y+0.5,x+0.5)+phase);
-            double light=d==0?pulse:0.52*pulse*Math.exp(-d/(spread*spread));
-            int alpha=(int)Math.round(light*15)*17;
-            if(alpha>0)img.setRGB(x+C,y+C,(alpha<<24)|(d==0?hot:rim));
+            int alpha = d == 0 ? strength : (int)Math.round(8 * Math.exp(-d/(spread*spread))) * 13;
+            if (phase != 0 && alpha > 0) {
+                double turn = 4 * Math.atan2(y + .5, x + .5) + phase;
+                alpha = (int)Math.round(alpha * (0.86 + 0.14 * Math.sin(turn)));
+            }
+            if (alpha > 0) img.setRGB(x+C, y+C, (alpha << 24) | (d == 0 ? hot : rim));
         }
         return img;
     }
 
-    interface Pixel { int at(int x,int y); }
+    static int add(int rgb, int lamp) {
+        int out = 0xff000000;
+        for (int s=0;s<24;s+=8) {
+            int v = (rgb>>s & 255) + (lamp>>s & 255) * (lamp>>>24) / 255;
+            out |= Math.min(v, 255) << s;
+        }
+        return out;
+    }
 
-    static BufferedImage make(Pixel f){
-        var img=new BufferedImage(N,N,BufferedImage.TYPE_INT_ARGB);
-        for(int y=0;y<N;y++)for(int x=0;x<N;x++){
-            int rgb=f.at(x-C,y-C);
-            if(rgb!=clear)img.setRGB(x,y,0xff000000|rgb);
+    static BufferedImage join(BufferedImage base, BufferedImage outer, BufferedImage middle,
+                              BufferedImage inner, BufferedImage top, BufferedImage glow) {
+        var img = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        for (int y=0;y<N;y++) for (int x=0;x<N;x++) {
+            int c = base.getRGB(x, y);
+            if (c == 0) continue;
+            int cover = top.getRGB(x, y);
+            if (cover != 0) c = cover;
+            else c = add(add(add(c, outer.getRGB(x, y)), middle.getRGB(x, y)), inner.getRGB(x, y));
+            // The static menu icon shows the neutral (20 px) diameter.
+            boolean shadow = oct(abs(x-C), abs(y-C), 10, 14);
+            img.setRGB(x, y, shadow ? 0xff000000 : add(c, glow.getRGB(x, y)));
         }
         return img;
     }
 
-    static int sum(int a,int b){
-        int rgb=0;
-        for(int i=0;i<24;i+=8){
-            int value=((a>>i)&255)+((b>>i)&255)*(b>>>24)/255;
-            rgb|=Math.min(value,255)<<i;
-        }
-        return 0xff000000|rgb;
+    static void save(Path dir, String suffix, BufferedImage img) throws IOException {
+        var file = dir.resolve("paradox-reactor"+suffix+".png");
+        if (!ImageIO.write(img, "png", file.toFile())) throw new IOException("PNG writer unavailable");
     }
 
-    static BufferedImage join(BufferedImage base,BufferedImage outer,BufferedImage middle,
-                              BufferedImage inner,BufferedImage top,BufferedImage glow){
-        var img=new BufferedImage(N,N,BufferedImage.TYPE_INT_ARGB);
-        for(int y=0;y<N;y++)for(int x=0;x<N;x++){
-            int c=base.getRGB(x,y);
-            if(c==0)continue;
-            int cover=top.getRGB(x,y);
-            if(cover!=0)c=cover;
-            else c=sum(sum(sum(c,outer.getRGB(x,y)),middle.getRGB(x,y)),inner.getRGB(x,y));
-            int lamp=glow.getRGB(x,y);
-            img.setRGB(x,y,(lamp>>>24)==255?lamp:sum(c,lamp));
+    static BufferedImage[] layers() {
+        var base = make(ParadoxSprites::base);
+        var top = make(ParadoxSprites::top);
+        var outer = lamp(ParadoxSprites::outer, 0x661ecc, 0x5422be, 208, 2.1, 1);
+        var middle = lamp(ParadoxSprites::middle, 0x994ff1, 0x7737de, 214, 1.9, -2);
+        var inner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
+        var glow = lamp(ParadoxSprites::window, 0x6732a8, 0x6c33c2, 120, 2.0, 0);
+        var rim = lamp((x, y) -> oct(abs(x), abs(y), 12, 17), 0x9b66ff, 0x6c33c2, 192, 1.7, 0);
+        for (int y=0;y<N;y++) for (int x=0;x<N;x++) {
+            if (rim.getRGB(x, y) != 0) glow.setRGB(x, y, rim.getRGB(x, y));
         }
-        return img;
-    }
-
-    static void save(String suffix,BufferedImage img)throws IOException{
-        ImageIO.write(img,"png",Path.of("assets/sprites/paradox-reactor"+suffix+".png").toFile());
+        var full = join(base, outer, middle, inner, top, glow);
+        return new BufferedImage[]{base, outer, middle, inner, top, glow, full};
     }
 
     static BufferedImage rotate(BufferedImage img,double degrees){
@@ -170,25 +186,12 @@ public final class ParadoxSprites {
         ImageIO.write(sheet,"png",path.resolve("ring-check.png").toFile());
     }
 
-    public static void main(String[] args)throws IOException{
-        var base=make(ParadoxSprites::base);
-        var outer=lamp(ParadoxSprites::outer,0x5926cc,iris,4.5,2);
-        var middle=lamp(ParadoxSprites::middle,iris,violet,4,-1);
-        var inner=lamp(ParadoxSprites::inner,violet,white,3.5,1);
-        var top=make(ParadoxSprites::top);
-        var glow=lamp((x,y)->plate(abs(x),abs(y))?violet:clear,iris,violet,5.5,0);
-        var rim=lamp((x,y)->oct(abs(x),abs(y),12,17)&&!oct(abs(x),abs(y),10,14)?violet:clear,
-            iris,violet,3,0);
-        for(int y=0;y<N;y++)for(int x=0;x<N;x++)
-            if(rim.getRGB(x,y)!=0)glow.setRGB(x,y,rim.getRGB(x,y));
-        var full=join(base,outer,middle,inner,top,glow);
-        save("",base);
-        save("-outer",outer);
-        save("-middle",middle);
-        save("-inner",inner);
-        save("-top",top);
-        save("-glow",glow);
-        save("-full",full);
-        if(args.length==1 && args[0].equals("--preview"))preview(base,outer,middle,inner,top,glow);
+    public static void main(String[] args) throws IOException {
+        boolean show = args.length == 1 && args[0].equals("--preview");
+        var dir = Files.createDirectories(Path.of(args.length == 0 || show ? "assets/sprites" : args[0]));
+        var imgs = layers();
+        String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full"};
+        for (int i=0;i<suffix.length;i++) save(dir, suffix[i], imgs[i]);
+        if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5]);
     }
 }
