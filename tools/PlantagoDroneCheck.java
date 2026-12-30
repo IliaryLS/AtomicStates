@@ -11,6 +11,7 @@ import mindustry.ai.types.RepairAI;
 import mindustry.content.*;
 import mindustry.core.*;
 import mindustry.entities.abilities.UnitSpawnAbility;
+import mindustry.entities.effect.MultiEffect;
 import mindustry.entities.effect.ParticleEffect;
 import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.gen.*;
@@ -179,9 +180,12 @@ public class PlantagoDroneCheck extends GlintGameplay {
         check(bud instanceof TimedKillc && !bud.type.createWreck && !bud.type.createScorch &&
             bud.type.crashDamageMultiplier == 0 && bud.type.deathShake == 0 && bud.type.deathSoundVolume == 0 &&
             !bud.mounts[0].weapon.shootOnDeath, "destructive expiry");
-        check(bud.type.deathExplosionEffect instanceof ParticleEffect petals &&
-            petals.region.equals("dp-plantago-petal") && petals.particles == 2 && petals.lifetime <= 30 &&
-            petals.lightOpacity == 0 && petals.colorTo.a == 0, "unexpected drone retirement effect");
+        check(bud.type.deathExplosionEffect instanceof MultiEffect burst && burst.effects.length == 2 &&
+            burst.effects[0] instanceof ParticleEffect petals && burst.effects[1] instanceof ParticleEffect curls &&
+            petals.region.equals("dp-plantago-petal") && curls.region.equals("dp-plantago-petal-curled") &&
+            petals.particles == 4 && curls.particles == 2 && petals.spin * curls.spin < 0 &&
+            !petals.randLength && !curls.randLength && petals.lifetime <= 45 && curls.lifetime <= 45,
+            "unexpected drone retirement effect");
         return bud;
     }
 
