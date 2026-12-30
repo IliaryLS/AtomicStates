@@ -6,6 +6,7 @@
   "buildVisibility": "shown",
   "shownPlanets": ["serpulo"],
   "size": 1,
+  "hasShadow": false,
   "health": 20,
   "canOverdrive": false,
   "itemCapacity": 8,
