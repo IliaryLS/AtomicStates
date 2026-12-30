@@ -21,7 +21,7 @@ import static mindustry.Vars.*;
 public class BoilerRotationCheck extends P1EditorRoundTrip {
     static final int side = 128;
     static final String[] directions = {"右", "上", "左", "下"};
-    static final String[] states = {"放置预览", "待机", "升温", "满载", "满载炉体", "独立热区"};
+    static final String[] states = {"放置预览", "待机", "升温", "满载", "底座", "顶部", "顶部亮层", "热区"};
 
     public static void main(String[] args) {
         ids = new String[]{"combustion-boiler"};
@@ -40,7 +40,7 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
     @Override void verify(String stage) {
         super.verify(stage);
         if (stage.equals("IMPORT")) {
-            new GlyphLayout(Fonts.def, "燃烧锅炉右上左下放置预览待机升温满载炉体独立热区");
+            new GlyphLayout(Fonts.def, "燃烧锅炉右上左下" + String.join("", states));
         }
         if (!stage.equals("REIMPORT")) return;
         state.set(GameState.State.playing);
@@ -73,7 +73,7 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
             var build = (HeaterGeneratorBuild)tile.build;
             var plan = new BuildPlan(tile.x, tile.y, rot, boiler);
             for (int col = 0; col < states.length; col++) {
-                int x = 232 + 166 * col;
+                int x = 165 + 145 * col;
                 if (rot == 0) label(states[col], x, 675, "ffd37f");
                 Draw.flush();
                 Draw.reset();
@@ -86,10 +86,8 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
                     build.warmup = Math.min(1f, (col - 1) * .5f);
                     build.heat = boiler.heatOutput * build.warmup;
                     build.totalTime = 38f;
-                    if (col == 4) {
-                        for (int i = 0; i < 3; i++) layers[i].draw(build);
-                    } else if (col == 5) {
-                        layers[3].draw(build);
+                    if (col >= 4) {
+                        layers[col - 4].draw(build);
                     } else {
                         build.draw();
                     }
@@ -99,26 +97,27 @@ public class BoilerRotationCheck extends P1EditorRoundTrip {
                 pixels[rot][col] = ScreenUtils.getFrameBufferPixels(x - 64, y - 64, side, side, false);
             }
         }
-        ScreenUtils.saveScreenshot(dir.child("boiler-rotation.png"), 0, 0, 1152, 720);
+        ScreenUtils.saveScreenshot(dir.child("boiler-rotation.png"), 0, 0, 1280, 720);
         for (int rot = 0; rot < 4; rot++) {
             var frames = pixels[rot];
-            if (!Arrays.equals(frames[0], frames[1]) || !Arrays.equals(frames[0], pixels[0][0]))
+            if (!Arrays.equals(frames[0], frames[1]) || Arrays.equals(frames[0], pixels[(rot + 3) % 4][0]))
                 throw new AssertionError("preview/idle " + rot);
             if (Arrays.equals(frames[1], frames[2]) || Arrays.equals(frames[2], frames[3]))
                 throw new AssertionError("warmup " + rot);
             if (!Arrays.equals(frames[4], pixels[0][4]) || Arrays.equals(frames[4], frames[1]))
-                throw new AssertionError("fixed housing " + rot);
-            if (Arrays.equals(frames[3], frames[4])) throw new AssertionError("missing heat " + rot);
-            // The framebuffer starts at the bottom left. Verify each exact 90-degree turn.
-            var previous = pixels[(rot + 3) % 4][5];
-            var current = frames[5];
-            if (Arrays.equals(previous, current)) throw new AssertionError("fixed heat " + rot);
-            for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
-                int a = (y * side + x) * 4, b = (x * side + side - 1 - y) * 4;
-                for (int c = 0; c < 3; c++) if (previous[a + c] != current[b + c])
-                    throw new AssertionError("heat rotation " + rot + " at " + x + "," + y);
+                throw new AssertionError("fixed base " + rot);
+            // Check the three moving layers separately. The framebuffer starts at the bottom left.
+            for (int col = 5; col < states.length; col++) {
+                var previous = pixels[(rot + 3) % 4][col];
+                var current = frames[col];
+                if (Arrays.equals(previous, current)) throw new AssertionError("fixed " + states[col] + " " + rot);
+                for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {
+                    int a = (y * side + x) * 4, b = (x * side + side - 1 - y) * 4;
+                    for (int c = 0; c < 3; c++) if (previous[a + c] != current[b + c])
+                        throw new AssertionError(states[col] + " rotation " + rot + " at " + x + "," + y);
+                }
             }
-            System.out.println("PASS rotation " + rot + " fixed preview/idle/housing, exact 90 degree heat turn");
+            System.out.println("PASS rotation " + rot + " preview matches idle, fixed base, both tops and heat turn 90 degrees");
         }
     }
 }
