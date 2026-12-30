@@ -17,6 +17,7 @@ import mindustry.logic.LExecutor;
 import mindustry.net.Net;
 import mindustry.world.Tile;
 import mindustry.world.blocks.distribution.ItemBridge.ItemBridgeBuild;
+import mindustry.world.blocks.distribution.Sorter.SorterBuild;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import mindustry.world.blocks.power.PowerNode;
 import mindustry.world.blocks.storage.Unloader.UnloaderBuild;
@@ -68,7 +69,7 @@ public final class RuinClusters implements ApplicationListener {
 
     static void export(Path path) throws Exception {
         try (var out = Files.newBufferedWriter(path)) {
-            out.write("x\ty\tfloor\tblock\trotation\tresource\tbuildable\twater\n");
+            out.write("x\ty\tfloor\tblock\trotation\tresource\tbuildable\twater\tslots\tinsulated\n");
             for (Tile t : world.tiles) {
                 if (!(t.x >= 363 && t.x < 472 || t.x >= 762 && t.x < 870)) continue;
                 var drop = t.drop();
@@ -76,7 +77,10 @@ public final class RuinClusters implements ApplicationListener {
                 out.write(t.x + "\t" + t.y + "\t" + floor.name + "\t" + t.block().name + "\t"
                     + (t.build == null ? 0 : t.build.rotation) + "\t" + (drop == null ? "-" : drop.name)
                     + "\t" + (floor.placeableOn && !floor.isLiquid && !floor.solid)
-                    + "\t" + (floor.liquidDrop == mindustry.content.Liquids.water) + "\n");
+                    + "\t" + (floor.liquidDrop == mindustry.content.Liquids.water) + "\t"
+                    + (t.block() instanceof PowerNode node && t.build != null && t.build.tile == t
+                       && t.team() == Team.crux ? node.maxNodes - t.build.power.links.size : -1)
+                    + "\t" + t.block().insulated + "\n");
             }
         }
     }
@@ -97,8 +101,11 @@ public final class RuinClusters implements ApplicationListener {
         var tile = world.tile(x, y);
         tile.setBlock(block, Team.crux, entry.getInt("rotation"));
         if (tile.build instanceof UnloaderBuild u) {
-            u.sortItem = content.item(entry.getString("filter"));
-            require(u.sortItem != null, "Missing unloader filter");
+            u.sortItem = entry.has("filter") ? content.item(entry.getString("filter")) : null;
+            require(!entry.has("filter") || u.sortItem != null, "Unknown unloader filter");
+        } else if (tile.build instanceof SorterBuild sorter) {
+            sorter.sortItem = content.item(entry.getString("filter"));
+            require(sorter.sortItem != null, "Missing sorter filter");
         }
         if (entry.has("link")) {
             var p = entry.require("link");
@@ -143,7 +150,13 @@ public final class RuinClusters implements ApplicationListener {
             .replace("setprop @silicon depot 1800", "setprop @silicon depot 2760"), false, null);
         for (var i : wp.executor.instructions) require(!(i instanceof LExecutor.NoopI), "Broken mission script");
         var tags = new StringMap();
-        tags.put("name", input.name() + " [#f9c27a]试排[]");
+        String label = switch (plan.getString("supply_mode", "hybrid")) {
+            case "factory" -> "厂间共享试排";
+            case "belt" -> "带式试排";
+            case "hybrid" -> "试排";
+            default -> throw new IllegalArgumentException("Unknown supply mode");
+        };
+        tags.put("name", input.name() + " [#f9c27a]" + label + "[]");
         tags.put("author", input.author());
         tags.put("description", "MBO · 航站贴炮，铸炮厂就近冶炼。\n" + input.description());
         tags.put("genfilters", "[]");
