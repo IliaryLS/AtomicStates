@@ -1,0 +1,936 @@
+{
+  "placements": [
+    {
+      "block": "multi-press",
+      "x": 379,
+      "y": 40,
+      "rotation": 0,
+      "config": null,
+      "size": 3
+    },
+    {
+      "block": "unloader",
+      "x": 412,
+      "y": 40,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 5
+      },
+      "size": 1,
+      "filter": "coal"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 411,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 410,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 409,
+      "y": 40,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -3,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        406,
+        40
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 406,
+      "y": 40,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 405,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 404,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 403,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 402,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 401,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 400,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 399,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 398,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 397,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 396,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 395,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 394,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 393,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 392,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 391,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 390,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 389,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 388,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 387,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 386,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 385,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 384,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 383,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 382,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 381,
+      "y": 40,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "water-extractor",
+      "x": 378,
+      "y": 42,
+      "rotation": 0,
+      "config": null,
+      "size": 2
+    },
+    {
+      "block": "surge-smelter",
+      "x": 803,
+      "y": 45,
+      "rotation": 0,
+      "config": null,
+      "size": 3
+    },
+    {
+      "block": "unloader",
+      "x": 810,
+      "y": 44,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 0
+      },
+      "size": 1,
+      "filter": "copper"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 809,
+      "y": 44,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 808,
+      "y": 44,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -3,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        805,
+        44
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 805,
+      "y": 44,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "unloader",
+      "x": 810,
+      "y": 46,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 1
+      },
+      "size": 1,
+      "filter": "lead"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 809,
+      "y": 46,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 808,
+      "y": 46,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -3,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        805,
+        46
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 805,
+      "y": 46,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "unloader",
+      "x": 811,
+      "y": 48,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 6
+      },
+      "size": 1,
+      "filter": "titanium"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 810,
+      "y": 48,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 809,
+      "y": 48,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 808,
+      "y": 48,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -3,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        805,
+        48
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 805,
+      "y": 48,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 48,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 47,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "unloader",
+      "x": 813,
+      "y": 42,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 9
+      },
+      "size": 1,
+      "filter": "silicon"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 813,
+      "y": 41,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 812,
+      "y": 41,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -2,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        810,
+        41
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 810,
+      "y": 41,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 809,
+      "y": 41,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 808,
+      "y": 41,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -3,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        805,
+        41
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 805,
+      "y": 41,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 41,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 42,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 43,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "surge-smelter",
+      "x": 817,
+      "y": 41,
+      "rotation": 0,
+      "config": null,
+      "size": 3
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 816,
+      "y": 39,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 816,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 815,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 814,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 813,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 812,
+      "y": 38,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          -2,
+          0
+        ]
+      },
+      "size": 1,
+      "link": [
+        810,
+        38
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 810,
+      "y": 38,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 809,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 808,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 807,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 806,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 805,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 804,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 803,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 802,
+      "y": 38,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 38,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 39,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 40,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 41,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 42,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 801,
+      "y": 43,
+      "rotation": 1,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "unloader",
+      "x": 815,
+      "y": 42,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 0
+      },
+      "size": 1,
+      "filter": "copper"
+    },
+    {
+      "block": "unloader",
+      "x": 816,
+      "y": 43,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 1
+      },
+      "size": 1,
+      "filter": "lead"
+    },
+    {
+      "block": "unloader",
+      "x": 816,
+      "y": 45,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 6
+      },
+      "size": 1,
+      "filter": "titanium"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 817,
+      "y": 45,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 818,
+      "y": 45,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 818,
+      "y": 44,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 818,
+      "y": 43,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "unloader",
+      "x": 815,
+      "y": 48,
+      "rotation": 0,
+      "config": {
+        "__content__": "item",
+        "id": 9
+      },
+      "size": 1,
+      "filter": "silicon"
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 815,
+      "y": 49,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 816,
+      "y": 49,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 817,
+      "y": 49,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 818,
+      "y": 49,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 819,
+      "y": 49,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 819,
+      "y": 48,
+      "rotation": 0,
+      "config": {
+        "__point__": [
+          0,
+          -2
+        ]
+      },
+      "size": 1,
+      "link": [
+        819,
+        46
+      ]
+    },
+    {
+      "block": "bridge-conveyor",
+      "x": 819,
+      "y": 46,
+      "rotation": 0,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 819,
+      "y": 45,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 819,
+      "y": 44,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 819,
+      "y": 43,
+      "rotation": 3,
+      "config": null,
+      "size": 1
+    },
+    {
+      "block": "titanium-conveyor",
+      "x": 819,
+      "y": 42,
+      "rotation": 2,
+      "config": null,
+      "size": 1
+    }
+  ],
+  "power": [
+    [
+      383,
+      41,
+      379,
+      40
+    ],
+    [
+      383,
+      41,
+      378,
+      42
+    ],
+    [
+      795,
+      50,
+      803,
+      45
+    ],
+    [
+      819,
+      56,
+      817,
+      41
+    ]
+  ],
+  "stock": {
+    "coal": 660,
+    "copper": 960,
+    "lead": 1280,
+    "titanium": 640
+  }
+}

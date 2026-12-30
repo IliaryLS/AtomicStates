@@ -158,7 +158,21 @@ public class RuinPreview extends ClientLauncher {
         if (ticks > 0) {
             arc.util.Time.setDeltaProvider(() -> 1f);
             logic.play();
-            for (int i = 0; i < ticks; i++) logic.update();
+            // A fixed simulation delta doesn't set SdlGraphics.getDeltaTime(),
+            // which Logic.update() reads separately to advance the scenario clock.
+            var frameTime = Core.graphics.getClass().getDeclaredField("deltaTime");
+            frameTime.setAccessible(true);
+            float frameBackup = frameTime.getFloat(Core.graphics);
+            frameTime.setFloat(Core.graphics, 1f / 60f);
+            try {
+                for (int i = 0; i < ticks; i++) {
+                    arc.util.Time.delta = 1f;
+                    logic.update();
+                }
+            } finally {
+                frameTime.setFloat(Core.graphics, frameBackup);
+            }
+            if (Math.abs(state.tick - ticks) > .01) throw new AssertionError("Clock drift " + state.tick);
             if (!state.rules.objectiveFlags.contains("lr-stock")) throw new AssertionError("Supply startup failed");
             System.out.println("CAPTURE running game at tick " + state.tick);
         }
