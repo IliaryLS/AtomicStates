@@ -20,7 +20,7 @@
   "glowColor": "984cffff",
   "glowAlpha": 0.78,
   "consumes": {
-    "power": 0.05
+    "power": 0.08333333333333333
   },
   "loadEffect": "none",
   "unloadEffect": "none",
@@ -75,10 +75,7 @@
     }
   },
   "requirements": [
-    {"item": "titanium", "amount": 2},
-    {"item": "silicon", "amount": 2},
-    {"item": "dp-myriad-alloy", "amount": 1},
-    {"item": "dp-entangle-operator", "amount": 4}
+    {"item": "dp-entangle-operator", "amount": 10}
   ],
   "hideDetails": false
 }
