@@ -65,7 +65,20 @@ public class SundialSprites {
         return (x, y) -> x + y + 1 >= start && x + y + 1 < end && Math.abs(x - y) <= halfWidth;
     }
 
+    // Screen-space x - y at the centre of a turned strip. Increasing x - y faces the light.
+    static int lightAxis(int quarter, int diagonal) {
+        return quarter == 1 ? size - diagonal : quarter == 3 ? diagonal - size : 0;
+    }
+
     interface Paint { int at(int x, int y); }
+
+    // Broad, uninterrupted facets on small diagonal parts, without a second edge along a fork.
+    static Paint facets(int axis, int halfFace, int dark, int face, int light) {
+        return (x, y) -> {
+            int distance = x - y - axis;
+            return distance > halfFace ? light : distance < -halfFace ? dark : face;
+        };
+    }
 
     static class Layer {
         final BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
@@ -114,33 +127,35 @@ public class SundialSprites {
 
     static Layer base() {
         Layer l = new Layer();
-        l.metal(ringFace(64, 7), 6);
+        l.fill(ringFace(64, 7), (x, y) -> x > y ? silver : grey);
         l.put(ringFace(58, 12), grey);
         l.put(ringFace(52, 15), recess);
-        l.put(ringFace(46, 16), steel);
-        l.bevel(ringFace(41, 13), 4, silver, grey, grey);
-        l.put(ringFace(37, 11), recess);
+        // Extend the rail under the corner seats. A butt joint here exposes the dark bed.
+        l.put(ringFace(46, 14), steel);
+        l.bevel(ringFace(40, 11), 4, silver, grey, grey);
+        l.put(ringFace(36, 10), recess);
 
         Mask tick = box(58, 2, 70, 6);
         Mask arrow = box(46, 2, 52, 8).and((x, y) -> x - y >= 44);
         Mask marks = tick.or(arrow).or((x, y) -> arrow.at(size - 1 - x, y)).four();
-        l.fill(marks, (x, y) -> y < 10 || x >= 118 ? gold : brass);
+        l.fill(marks, (x, y) -> x > y ? gold : brass);
         l.put(oct(56, 6, 72, 22, 3).four(), steel);
-        l.put(box(60, 10, 68, 22).four(), brass);
+        l.put(box(60, 10, 68, 20).four(), brass);
 
         // This scale appears through the gaps between the moving parts.
         Mask scale = ringFace(29, 9).sub(ringFace(26, 8))
-            .or(box(61, 27, 67, 36).four()).or(strip(79, 90, 2).four());
-        l.fill(scale, (x, y) -> x < y - 12 ? bronze : brass);
+            .or(box(61, 28, 67, 36).four()).or(strip(79, 90, 2).four());
+        l.put(scale, brass);
 
         Mask corner = oct(4, 4, 36, 36, 6).and((x, y) -> x + y + 1 <= 51);
-        Mask slots = box(17, 0, 23, 12).or(box(0, 17, 12, 23));
-        Mask inset = strip(25, 45, 4);
+        Mask slots = box(17, 0, 23, 10).or(box(0, 17, 10, 23));
+        Mask inset = strip(27, 44, 4);
         for (int i = 0; i < 4; i++) {
-            l.bevel(corner.turn(i), 4, bronze, i == 3 ? bronze : brass, i == 3 ? brass : gold);
-            l.fill(slots.turn(i), (x, y) -> x > 118 || y < 10 ? silver : grey);
-            int split = i == 1 ? 93 : i == 3 ? -93 : -1;
-            l.fill(inset.turn(i), (x, y) -> x - y < split ? steel : grey);
+            l.bevel(corner.turn(i), 4, bronze, brass, gold);
+            l.fill(slots.turn(i), (x, y) -> x > y ? silver : grey);
+            // A recessed steel slot catches light on its lower-left side.
+            int axis = lightAxis(i, 35);
+            l.fill(inset.turn(i), (x, y) -> x - y < axis ? steel : grey);
         }
         return l;
     }
@@ -148,18 +163,17 @@ public class SundialSprites {
     // TL, TR, BR, BL. Each wing moves 14 source pixels along both axes at full warmup.
     static Layer wing(int i) {
         Mask shell = oct(28, 28, 51, 51, 7).and((x, y) -> x + y < 91).turn(i);
-        Mask cap = strip(62, 70, 4).turn(i);
-        Mask fork = strip(73, 87, 10).sub(strip(78, 100, 4)).turn(i);
+        Mask cap = strip(62, 71, 4).turn(i);
+        Mask fork = strip(74, 87, 9).sub(strip(80, 100, 3)).turn(i);
         Layer l = new Layer(shell.or(cap));
         l.put(l.body.outline(), ink);
         l.metal(shell, 3);
-        l.fill(fork, (x, y) -> {
-            if (!fork.at(x + 2, y - 1)) return gold;
-            if (!fork.at(x - 1, y + 2)) return bronze;
-            return brass;
-        });
-        int axis = i == 1 ? 62 : i == 3 ? -62 : 0;
-        l.fill(cap, (x, y) -> x - y >= axis + 2 ? gold : x - y <= axis - 3 ? bronze : brass);
+        // Keep the middle face flat where the rotor crosses the wing shoulders.
+        int plane = lightAxis(i, 77);
+        l.put(shell.and((x, y) -> Math.abs(x - y - plane) < 8), steel);
+        int halfFace = i % 2 == 0 ? 6 : 3;
+        l.fill(fork, facets(lightAxis(i, 80), halfFace, bronze, brass, gold));
+        l.fill(cap, facets(lightAxis(i, 66), 1, bronze, brass, gold));
         return l;
     }
 
@@ -175,13 +189,10 @@ public class SundialSprites {
         l.put(l.body.outline(), ink);
         l.metal(arms, 4);
 
-        // The brass inlays meet their end caps directly. Only the moving silhouette is outlined.
-        Mask litEdges = box(65, 25, 67, 42).or(box(86, 61, 103, 63));
-        l.put(box(61, 25, 67, 42).four(), brass);
-        l.put(litEdges, gold);
-        l.put(litEdges.turn(2), bronze);
-        l.fill(bosses, (x, y) -> x > y ? gold : bronze);
-        l.put(bosses.and(box(59, 24, 69, 28).four()), brass);
+        // Match the lit side of each pair of rods and let their ends overlap the caps and hub.
+        Mask rods = box(61, 25, 67, 42).four();
+        l.bevel(rods, 2, bronze, brass, gold);
+        l.bevel(bosses, 2, bronze, brass, gold);
 
         l.metal(hub, 4);
         Mask rim = ringFace(17, 5);
@@ -191,9 +202,10 @@ public class SundialSprites {
             return brass;
         });
         l.put(ringFace(11, 3), recess);
-        l.fill(box(62, 49, 66, 60).four(), (x, y) -> x > y ? gold : brass);
-        l.bevel(diamond(10), 3, blue, ice, glint);
-        l.put(diamond(5), glint);
+        // Only bridge the opening. Repainting the outer band would notch the rim.
+        l.put(box(62, 53, 66, 60).four(), brass);
+        l.fill(diamond(10), facets(0, 7, blue, ice, glint));
+        l.put(diamond(4), glint);
         return l;
     }
 
