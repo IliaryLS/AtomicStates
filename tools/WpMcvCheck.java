@@ -664,6 +664,20 @@ public class WpMcvCheck implements ApplicationListener {
             check(v("tile.x").num()==goal.x && car.x==(cx-3.25f)*8 && car.y==cy*8,
                 "near aim stays put at range limit "+type);
             edge.setBlock(conveyor,Team.get(2));
+            // The preview just saw an empty footprint. A late arrival must
+            // veto setblock, keep this hold and leave the shared pool alone.
+            var newcomer=mindustry.content.UnitTypes.dagger.spawn(ti,cx*tilesize,cy*tilesize);
+            state.teams.updateTeamStats();
+            deploy();
+            var key=new LVar("deploy key");
+            key.setnum(v("deploy.slot").num());
+            var lock=new LVar("lock");
+            cell.read(key,lock);
+            check(lock.obj()==car && newcomer.isValid() && newcomer.vel.isZero() && car.isValid() &&
+                read(50)==11 && goal.block()==titaniumConveyor && edge.block()==conveyor,
+                "late ally preserves hold, carrier, tiles and stock "+type);
+            newcomer.remove();
+            state.teams.updateTeamStats();
             int steps=deploy();
             check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0,
                 "replace own and late enemy conveyors "+type+" steps="+steps);
