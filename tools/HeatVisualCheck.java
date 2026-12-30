@@ -2,7 +2,9 @@ import arc.Core;
 import arc.backend.sdl.SdlApplication;
 import arc.backend.sdl.SdlConfig;
 import arc.files.Fi;
+import arc.files.ZipFi;
 import arc.graphics.Gl;
+import arc.graphics.Pixmap;
 import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.Draw;
 import arc.graphics.gl.FrameBuffer;
@@ -70,7 +72,7 @@ public class HeatVisualCheck extends ClientLauncher {
         Gl.clear(Gl.colorBufferBit);
         Time.time=frame;
         Block smelter = verify("phase-quench-smelter", "", "-bottom", "-liquid", "-doralian", "-glow", "-full");
-        Block exchanger = verify("infinite-heat-exchanger", "", "-bottom", "-water", "-steam", "-rotor", "-heat", "-full");
+        Block exchanger = verify("infinite-heat-exchanger", "", "-bottom1", "-bottom2", "-heat", "-full");
         for (int i=0; i<2; i++) {
             var tile=world.tile(10+i*6,10);
             tile.setBlock(smelter,Team.sharded);
@@ -139,6 +141,56 @@ public class HeatVisualCheck extends ClientLauncher {
                 var warm = ScreenUtils.getFrameBufferPixels(964+rot*88-32,y-32,64,64,false);
                 int green = (32*64+32)*4+1;
                 P1Gameplay.check((warm[green]&255) > (placed[green]&255), "Arrow did not glow at y="+y+" rot="+rot);
+            }
+        }
+    }
+
+    static void captureExchanger() {
+        Gl.clear(Gl.colorBufferBit);
+        var block = verify("infinite-heat-exchanger", "", "-bottom1", "-bottom2", "-heat", "-full");
+        var tile = world.tile(24, 20);
+        tile.setBlock(block, Team.sharded);
+        var b = (HeatCrafterBuild)tile.build;
+        var steam = content.liquid("dp-steam-water");
+        var samples = new byte[8][];
+        Time.time = 0;
+        // Cold: empty, water, steam, both. Hot: the same fill, with heat from each side.
+        for (int i=0; i<8; i++) {
+            int x=144+288*(i%4), y=i<4 ? 432 : 144;
+            center(b.x,b.y,x,y,16);
+            b.liquids.set(Liquids.water, i==0 || i==2 ? 0 : block.liquidCapacity);
+            b.liquids.set(steam, i<2 ? 0 : block.liquidCapacity);
+            java.util.Arrays.fill(b.sideHeat,0);
+            if (i>=4) b.heat=b.sideHeat[i-4]=10;
+            b.draw();
+            Draw.flush();
+            samples[i]=ScreenUtils.getFrameBufferPixels(x-128,y-128,256,256,true);
+        }
+        ScreenUtils.saveScreenshot(dir.child("exchanger.png"),0,0,1152,576);
+        // Count only the original openings. The atlas also softens the surrounding metal.
+        var shell = new Pixmap(new ZipFi(new Fi(zip)).child("sprites").child("infinite-heat-exchanger.png"));
+        int water=0, vapor=0;
+        for (int y=0; y<64; y++) for (int x=0; x<64; x++) {
+            int p=((4*y+2)*256+4*x+2)*4;
+            boolean middle=x>=22 && x<42 && y>=22 && y<42;
+            // Water must stay outside the central 20 px steam pane, including its rim.
+            for (int c=p; c<p+3; c++) {
+                P1Gameplay.check(samples[0][c]==samples[middle?1:2][c], "liquid leaked between panes");
+                P1Gameplay.check(samples[3][c]==samples[middle?2:1][c], "liquid mix changed a pane");
+            }
+            if (shell.getA(x,y)==0) {
+                if (samples[0][p+2]!=samples[1][p+2]) water++;
+                if (samples[0][p+2]!=samples[2][p+2]) vapor++;
+            }
+        }
+        shell.dispose();
+        P1Gameplay.check(water==342 && vapor==273, "water/steam pixels "+water+"/"+vapor);
+        int[][] vents={{50,32},{32,13},{13,31},{31,50}};
+        for (int side=0; side<4; side++) {
+            int p=((4*vents[side][1]+2)*256+4*vents[side][0]+2)*4;
+            for (int i=0; i<4; i++) {
+                int red=(samples[4+i][p]&255)-(samples[3][p]&255);
+                P1Gameplay.check(i==side ? red>32 : red==0, "wrong heat vent "+side+" for input "+i);
             }
         }
     }
@@ -317,6 +369,7 @@ public class HeatVisualCheck extends ClientLauncher {
             capture(0);
             capture(7);
             capture(21);
+            captureExchanger();
             captureReleaser();
             captureSteamRouter();
             target.end();
