@@ -1,5 +1,6 @@
 import arc.*;
 import arc.backend.headless.HeadlessApplication;
+import arc.math.Angles;
 import arc.util.Time;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -97,6 +98,8 @@ public class OblivionCheck extends GlintGameplay {
         });
         fromLauncher(launcher);
         checkShield();
+        checkCounterpoint(0, 3);
+        checkCounterpoint(45, 2);
         for (float delta : new float[]{0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 3.5f}) {
             for (Block block : new Block[]{Blocks.titaniumWall, Blocks.vault, Blocks.conveyor, Blocks.powerNode, Blocks.conduit}) {
                 collision(block, delta, block == Blocks.titaniumWall && delta == 1f);
@@ -277,18 +280,44 @@ public class OblivionCheck extends GlintGameplay {
         System.out.printf("PASS launcher flight %d ticks%n", frame);
     }
 
+    // Fix the heading so successive shots hit the same sector, or the same outer gap.
+    void checkCounterpoint(int angle, int absorbed) {
+        var target = launch(1f);
+        target.controller(new NoAI());
+        target.vel.setZero();
+        var interceptor = type("peregrine-missile-counterpoint");
+        check(!interceptor.targetGround && interceptor.homingDelay == 0, "Counterpoint guidance");
+        for (int shot = 1; shot <= absorbed + 1; shot++) {
+            var incoming = interceptor.spawn(red, target.x + Angles.trnsx(angle, 330), target.y + Angles.trnsy(angle, 330));
+            incoming.rotation = angle + 180;
+            check(incoming.isMissile(), "Counterpoint must be absorbable");
+            for (int i = 0; i < 60; i++) tick();
+            String label = "Counterpoint angle=" + angle + " shot=" + shot;
+            if (shot <= absorbed) {
+                check(!incoming.isAdded() && target.isAdded() && target.health == missile.health, label + " shield");
+            } else {
+                check(!target.isAdded(), label + " interception");
+            }
+            check(coreHit == 0 && shockHit == 0 && pulses == 0 && !Groups.unit.contains(u -> u.type == flash),
+                label + " unexpected detonation");
+        }
+        System.out.println("PASS Counterpoint angle=" + angle + " absorbed=" + absorbed);
+    }
+
     void checkShield() {
         var u = launch(1f);
         var plane = UnitTypes.flare.spawn(red, u.x + 100, u.y);
         plane.controller(new NoAI());
         float startX = plane.x, startY = plane.y;
-        int arcs = 0;
+        int inner = 0, outer = 0;
         for (var a : u.abilities) if (a instanceof ShieldArcAbility shield) {
             check(!shield.pushUnits && shield.max == 800, "arc settings");
-            arcs++;
+            if (shield.radius == 15 && shield.missileUnitMultiplier == 0.22f) inner++;
+            if (shield.radius == 100 && shield.missileUnitMultiplier == 2f) outer++;
         }
+        check(inner == 3 && outer == 3, "arc layout and missile cost");
         tick();
-        check(arcs == 6 && witness.within(center + 80, center + 16, 0.01f), "unit pushed by shield");
+        check(witness.within(center + 80, center + 16, 0.01f), "unit pushed by shield");
         var incoming = new BasicBulletType(4, 25);
         var b = incoming.create(witness, red, u.x + 155, u.y, 180);
         for (int i = 0; i < 16 && b.isAdded(); i++) tick();

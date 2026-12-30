@@ -1,5 +1,5 @@
 {
-  "type": "flying",
+  "type": "missile",
   "controller": "MissileAI",
   "credit": "ILI先发制人CP",
   "shownPlanets": [
@@ -37,7 +37,7 @@
   "fogRadius": 2,
   "dpsEstimate": 424,
   "lifetime": 180,
-  "homingDelay": 10,
+  "homingDelay": 0,
   "missileAccelTime": 0,
   "speed": 9.8,
   "rotateSpeed": 8.5,
