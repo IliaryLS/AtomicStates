@@ -1,0 +1,42 @@
+{
+  "fullOverride": "dp-combustion-boiler-full",
+  "size": 2.0,
+  "type": "HeatProducer",
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {"type": "DrawRegion", "suffix": "", "buildingRotate": true},
+      {"type": "DrawRegion", "suffix": "-top1", "buildingRotate": true},
+      {"type": "DrawGlowRegion", "suffix": "-top0", "rotate": true, "blending": "normal", "color": "ffffffff", "alpha": 1.0, "glowIntensity": 0.0},
+      {"type": "DrawGlowRegion", "suffix": "-heat", "rotate": true, "color": "ffffffff", "alpha": 0.48, "glowIntensity": 0.12}
+    ]
+  },
+  "craftTime": 80,
+  "heatOutput": 6,
+  "rotate": true,
+  "rotateDraw": true,
+  "consumes": {
+    "items": {
+      "items": [
+        {"item": "coal", "amount": 1}
+      ]
+    }
+  },
+  "requirements": [
+    {
+      "item": "copper",
+      "amount": 60.0
+    },
+    {
+      "item": "metaglass",
+      "amount": 20.0
+    },
+    {
+      "item": "silicon",
+      "amount": 35.0
+    }
+  ],
+  "category": "crafting",
+  "hideDetails": false
+}

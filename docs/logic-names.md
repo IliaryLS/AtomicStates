@@ -13,6 +13,7 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Atomic Transmutator | `@dp-atomic-transmutator` |
 | AtomicStates | `@dp-AtomicStates` |
 | Canticle | `@dp-canticle` |
+| Combustion Boiler | `@dp-combustion-boiler` |
 | Copper Junction | `@dp-copper-junction` |
 | Core Detector | `@dp-core-detector` |
 | Core Marine | `@dp-core-marine` |
@@ -54,7 +55,6 @@ For example, `Spc Thorium Reactor` maps to `@dp-spc-thorium-reactor`. Status eff
 | Spcific Reconstructor | `@dp-spcific-reconstructor` |
 | Starweave | `@dp-starweave` |
 | Station Radar | `@dp-station-radar` |
-| Steam Producer | `@dp-steam-producer` |
 | Steam Router | `@dp-steam-router` |
 | Stirling Generator | `@dp-stirling-generator` |
 | Sundial | `@dp-sundial` |
