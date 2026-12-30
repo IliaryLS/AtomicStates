@@ -105,7 +105,6 @@ public class SundialSprites {
         }
 
         void metal(Mask m, int n) { bevel(m, n, grey, steel, silver); }
-        void gild(Mask m, int n) { bevel(m, n, bronze, brass, gold); }
 
         void save(Path dir, String suffix) throws IOException {
             Path file = dir.resolve("sundial" + suffix + ".png");
@@ -126,8 +125,8 @@ public class SundialSprites {
         Mask arrow = box(46, 2, 52, 8).and((x, y) -> x - y >= 44);
         Mask marks = tick.or(arrow).or((x, y) -> arrow.at(size - 1 - x, y)).four();
         l.fill(marks, (x, y) -> y < 10 || x >= 118 ? gold : brass);
-        l.metal(oct(56, 6, 72, 22, 3).four(), 3);
-        l.gild(box(60, 10, 68, 22).four(), 2);
+        l.put(oct(56, 6, 72, 22, 3).four(), steel);
+        l.put(box(60, 10, 68, 22).four(), brass);
 
         // This scale appears through the gaps between the moving parts.
         Mask scale = ringFace(29, 9).sub(ringFace(26, 8))
@@ -135,11 +134,9 @@ public class SundialSprites {
         l.fill(scale, (x, y) -> x < y - 12 ? bronze : brass);
 
         Mask corner = oct(4, 4, 36, 36, 6).and((x, y) -> x + y + 1 <= 51);
-        Mask lip = oct(2, 2, 38, 38, 7).and((x, y) -> x + y + 1 <= 54);
         Mask slots = box(17, 0, 23, 12).or(box(0, 17, 12, 23));
         Mask inset = strip(25, 45, 4);
         for (int i = 0; i < 4; i++) {
-            l.put(lip.turn(i), grey);
             l.bevel(corner.turn(i), 4, bronze, i == 3 ? bronze : brass, i == 3 ? brass : gold);
             l.fill(slots.turn(i), (x, y) -> x > 118 || y < 10 ? silver : grey);
             int split = i == 1 ? 93 : i == 3 ? -93 : -1;
@@ -156,7 +153,6 @@ public class SundialSprites {
         Layer l = new Layer(shell.or(cap));
         l.put(l.body.outline(), ink);
         l.metal(shell, 3);
-        l.put(fork.shift(-2, 2).and(shell), grey);
         l.fill(fork, (x, y) -> {
             if (!fork.at(x + 2, y - 1)) return gold;
             if (!fork.at(x - 1, y + 2)) return bronze;
@@ -178,22 +174,23 @@ public class SundialSprites {
         Layer l = new Layer(hub.or(arms).or(bosses));
         l.put(l.body.outline(), ink);
         l.metal(arms, 4);
-        l.put(box(60, 24, 68, 43).four().and(arms), grey);
-        l.gild(box(61, 25, 67, 42).four(), 2);
-        l.put(oct(58, 17, 70, 29, 1).four().and(arms), grey);
-        l.gild(bosses, 2);
-        l.metal(hub, 4);
-        l.put(ringFace(19, 6), ink);
-        l.put(ringFace(13, 4), recess);
 
-        Mask rim = ringFace(17, 5), hole = ringFace(11, 3);
-        l.fill(rim.sub(hole), (x, y) -> {
+        // The brass inlays meet their end caps directly. Only the moving silhouette is outlined.
+        Mask litEdges = box(65, 25, 67, 42).or(box(86, 61, 103, 63));
+        l.put(box(61, 25, 67, 42).four(), brass);
+        l.put(litEdges, gold);
+        l.put(litEdges.turn(2), bronze);
+        l.fill(bosses, (x, y) -> x > y ? gold : bronze);
+        l.put(bosses.and(box(59, 24, 69, 28).four()), brass);
+
+        l.metal(hub, 4);
+        Mask rim = ringFace(17, 5);
+        l.fill(rim, (x, y) -> {
             if (!rim.at(x + 3, y - 3)) return gold;
             if (!rim.at(x - 3, y + 3)) return bronze;
-            if (hole.at(x + 1, y - 1)) return gold;
-            if (hole.at(x - 1, y + 1)) return bronze;
             return brass;
         });
+        l.put(ringFace(11, 3), recess);
         l.fill(box(62, 49, 66, 60).four(), (x, y) -> x > y ? gold : brass);
         l.bevel(diamond(10), 3, blue, ice, glint);
         l.put(diamond(5), glint);
