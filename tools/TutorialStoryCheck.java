@@ -603,11 +603,14 @@ public class TutorialStoryCheck implements ApplicationListener {
         filter.sortItem=null;
         advance(30);
         a.expect(46);
-        bin.set(Items.lead,31);
+        bin.set(Items.lead,1);
         b.enter(310,127);
         advance(30);
         a.expect(45);
         b.expect(45);
+        if (!a.complete()) a.clickText();
+        if (!b.complete()) b.clickText();
+        check(a.text().contains("拿走") && b.text().contains("sample"), "explain wildcard pickup");
         check(a.readEnding().contains("隔离舱") && b.readEnding().contains("quarantine"),"cargo callback");
         a.enter(378,108);
         b.enter(414,108);
