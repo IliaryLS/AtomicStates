@@ -1,0 +1,58 @@
+{
+  "credit": "DP-原子物态",
+  "alwaysUnlocked": true,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "color": "b67dff",
+  "speedMultiplier": -1,
+  "applyExtend": false,
+  "parentizeApplyEffect": true,
+  "applyEffect": {
+    "type": "RadialEffect",
+    "amount": 2,
+    "rotationSpacing": 180,
+    "rotationOffset": 33,
+    "effect": {
+      "type": "ParticleEffect",
+      "region": "dp-daze-turn",
+      "particles": 1,
+      "cone": 0,
+      "length": 0,
+      "lifetime": 24,
+      "sizeFrom": 10.4,
+      "sizeTo": 7.2,
+      "spin": 7,
+      "interp": "pow2Out",
+      "sizeInterp": "pow2In",
+      "colorFrom": "d9baffff",
+      "colorTo": "945bfc00",
+      "colorInterp": "pow2In",
+      "followParent": true,
+      "lightOpacity": 0
+    }
+  },
+  "effectChance": 0.027,
+  "parentizeEffect": true,
+  "effect": {
+    "type": "ParticleEffect",
+    "region": "dp-daze-turn",
+    "particles": 1,
+    "cone": 180,
+    "length": 0,
+    "lifetime": 23,
+    "sizeFrom": 6.8,
+    "sizeTo": 9.5,
+    "spin": -6,
+    "interp": "pow2Out",
+    "sizeInterp": "pow2Out",
+    "colorFrom": "c99cffe0",
+    "colorTo": "9768e500",
+    "colorInterp": "linear",
+    "followParent": true,
+    "lightOpacity": 0,
+    "baseLength": 3.3,
+    "offset": 70
+  }
+}
