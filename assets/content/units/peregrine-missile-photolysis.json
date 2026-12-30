@@ -17,7 +17,7 @@
   "useUnitCap": false,
   "hoverable": false,
   "hittable": true,
-  "targetable": false,
+  "targetable": true,
   "targetPriority": -1,
   "singleTarget": true,
   "targetAir": true,
@@ -141,6 +141,17 @@
       "maxTargets": 3,
       "hitBuildings": false,
       "healEffect": "healBlock"
+    },
+    {
+      "type": "ShieldArcAbility",
+      "radius": 20,
+      "width": 8,
+      "angle": 160,
+      "max": 240,
+      "chanceDeflect": 0.8,
+      "whenShooting": false,
+      "pushUnits": false,
+      "missileUnitMultiplier": -1
     }
   ],
   "weapons": [
