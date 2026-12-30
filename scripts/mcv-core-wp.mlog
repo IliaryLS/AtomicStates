@@ -1,4 +1,4 @@
-# Atomic States MCV mobile cores v2.6 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.7 (Mindustry 160.8)
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
 # keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
@@ -416,16 +416,43 @@ jump next_mcv_unit lessThan y0 0
 jump next_mcv_unit greaterThan xm @mapw
 jump next_mcv_unit greaterThan ym @maph
 op mul Crush.damage dual crush.damage(/tiles*ms)
+# Offset the cost of the occupancy check during preview only.
+setrate 81
 deploy_scan:
 set x.check x0
 set y.check y0
 set available 1
 deploy_tile_loop:
+set crush.retry 0
+crush_probe:
+set crush.tick @tick
 getblock block b x.check y.check
 jump deploy_test_tile equal committing 1
 # Crushing is a separate damage pulse, only during preview.
 sensor size.b b @size
 jump deploy_test_tile greaterThan size.b crush.size.limit
+# An explosion is a broadcast even with effects off. For nonpiercing radius
+# one, v160.8 tileDamage checks only the origin, never the ray endpoints.
+# Keep all non-air pulses. Query the same team trees and hitSize-
+# expanded circle as Damage.damage, including teams outside the MCV range.
+query circle unit null x.check y.check 1 0
+sensor crush.count @queries @size
+read crush.unit @queries 0
+sensor crush.team crush.unit @team
+op equal crush.friendly crush.team i.team
+jump crush_occupied notEqual b @air
+jump crush_occupied greaterThan crush.count crush.friendly
+# Skip only a fresh empty or single-friendly result. Keep the same probe
+# cadence under continuous contact. Retry once on a tick boundary, then
+# fall back to the original pulse if even the retry could not finish.
+jump deploy_test_tile equal crush.tick @tick
+crush_retry:
+jump crush_emit notEqual crush.retry 0
+set crush.retry 1
+jump crush_probe always 0 0
+crush_occupied:
+jump crush_retry notEqual crush.tick @tick
+crush_emit:
 explosion i.team x.check y.check 1 Crush.damage crushAir? crushGround? false 0
 deploy_test_tile:
 sensor solid.b b @solid
@@ -457,6 +484,7 @@ set x.check x0
 op add y.check y.check 1
 jump deploy_tile_loop lessThan y.check ym
 jump deploy_commit equal committing 1
+setrate normal.ipt
 jump next_mcv_unit equal available 0
 jump deploy_prompt equal fire.enable 0
 jump next_mcv_unit equal displaymod 1

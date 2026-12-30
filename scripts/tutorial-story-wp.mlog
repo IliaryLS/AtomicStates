@@ -870,15 +870,15 @@ jump speak always 0 0
 select line equal english 1 "Slag comes from the west well.\nUse this inlet to test." "还差矿渣。西边有口井，\n想先试炉就从这儿加。"
 jump speak always 0 0
 # 44
-select line equal english 1 "There's the copper.\nClear the filter. Any lead?" "铜到了。清空装卸器的筛选，\n瞧瞧铅能不能过来。"
+select line equal english 1 "Copper's in. Clear the filter.\nWatch for one lead sample." "铜到了。清空装卸器的筛选，\n等一件铅送到东仓。"
 jump speak always 0 0
 # 45
-select line equal english 1 "There's the lead too.\nA blank filter lets it all in." "铅也到了吧？\n筛选留空，什么都能进来。"
+select line equal english 1 "One sample per item.\nTake the lead to get a batch." "空选时每种货先试送一件。\n拿走那件铅，才会成批送来。"
 jump speak always 0 0
 select line equal english 1 "Keep the quarantine lab\noff this line, please." "隔离舱那边可别接上来啊。"
 jump speak always 0 0
 # 46
-select line equal english 1 "Copper left, lead right.\nEach ships once it hits 31." "西边左铜右铅。\n哪种先攒到 31，就先送哪种。"
+select line equal english 1 "Stack 31 copper or lead.\nTake a sample for more." "西边左铜右铅，攒到 31 才发。\n从东仓拿走样品，再等下一批。"
 jump speak always 0 0
 # 47
 select line equal english 1 "Turn the arrow north." "导管转一下，箭头朝北。"
