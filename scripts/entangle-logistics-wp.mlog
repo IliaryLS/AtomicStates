@@ -1,5 +1,5 @@
 # ==============================================================================
-# Atomic States - Quantum Entanglement Logistics (World Processor v0.16)
+# Atomic States - Quantum Entanglement Logistics (World Processor v0.17)
 #   - Optional: link a private, same-team 512-slot world-cell as cell1 for
 #     96 sorted core refills per team (4 without it). Never share MCV storage.
 #   - One processor per participating team. The building owner is the only
@@ -13,13 +13,13 @@
 #   - Rank by selected item, lowest stock, then distance. A blank Unloader
 #     on an ordinary Vault samples each item before mirroring.
 #   - For Core routes check both endpoint switches and reserve 30 operators.
-#   - Server and solo own inventory, fuel and subscriptions. A joining
+#   - Server and solo own trades, fuel and subscriptions. A joining
 #     client can resume a saved PC in the middle of the host pass, so the
 #     commit and registration waits also check the current role on wake.
 #   - Visuals:
 #       * Soft rotating 4-sided ShapeMarker diamonds on Anchors & Vaults (Layer 35)
 #       * Host draws actual transfers. Clients show demand, outgoing stacks
-#         and a local pulse on observed cargo growth, never predicted transfers.
+#         and a local pulse for confirmed deliveries, never predicted transfers.
 # ==============================================================================
 # Stage 0: Global Tuning Knobs
 setrate 1000
@@ -27,11 +27,6 @@ setrate 1000
 jump missing_dp strictEqual @dp-entangle-anchor null
 jump missing_dp strictEqual @dp-entangle-vault null
 jump missing_dp strictEqual @dp-entangle-operator null
-jump init always 0 0
-missing_dp:
-stop
-init:
-set loopDelay 0.05
 set sendThreshold 30
 set receiveThreshold 100
 set coreOpReserve 30
@@ -39,6 +34,9 @@ set coreOpReserve 30
 set anchorSize 60
 set vaultSize 200
 set frameCnt 0
+set sentSeq 0
+set staged 0
+set txDue 0
 set linkHead 0
 set linkTail 0
 # Extra non-operator DP items for Wildcard (@unloader=null) & mixed-item scans
@@ -61,6 +59,8 @@ frame_start:
 # Refresh ownership at every pass, including after save/load.
 sensor ti @this @team
 jump frame_wait lessThanEq ti 0
+jump receive equal @client 1
+draw_frame:
 op mod sweepIdx frameCnt 96
 op mul rotPos frameCnt 3
 op mod rotPos rotPos 360
@@ -105,13 +105,7 @@ jump stage2_init lessThan ledgerSize 512
 sensor removed cell2 @dead
 jump stage2_init notEqual removed 0
 set ledger cell2
-jump stage2_init always 0 0
 # Index demand and draw status. Rebuilt vaults never inherit active requests.
-vault_off:
-jump v_maint_next greaterThanEq vi 96
-op add vmid vBase vi
-setmarker remove vmid 0 0 0
-jump v_maint_next always 0 0
 stage2_init:
 set demandMask 0
 set anyWild 0
@@ -119,7 +113,6 @@ set anyWild 0
 set scanMode 1
 set stockPort null
 set portCount 0
-jump stage2b_anchors lessThanEq vCount 0
 set vi 0
 v_maint_loop:
 jump stage2b_anchors greaterThanEq vi vCount
@@ -166,8 +159,8 @@ select tracked equal wildGate null null vault
 select tracked greaterThan vCap vaultSize null tracked
 jump v_draw strictEqual tracked previous
 # Reserve a complete two-word subscription reset even at reduced delta.
-# An unclaimed slot can be registered on first delivery instead.
-jump v_draw strictEqual previous null
+# Empty world-cell entries can be zero or null. Claim only on delivery.
+jump v_draw equal previous null
 wait 0.0005
 jump frame_wait equal @client 1
 sensor ownerTeam ledger @team
@@ -183,40 +176,16 @@ op add vmid vBase vi
 sensor vOps vault @dp-entangle-operator
 # A blank gate also waits for a sample to be picked up.
 select tint equal hungry 1 %ffcf62ff %b67dffb8
-jump v_fuel notEqual @client 1
-# Observe one ordinary Vault for two scans, then move on. No marker/variable
-# broadcast and no fabricated origin for incoming local or remote cargo.
-jump v_fuel notEqual vCap vaultSize
-jump v_fuel equal requested 0
-sensor localCargo vault @totalItems
-op sub localCargo localCargo vOps
-jump v_watch strictEqual wildGate null
-jump v_watch lessThan localCargo receiveThreshold
-set tint %b67dffb8
-v_watch:
-op idiv watchIndex frameCnt 2
-op min watchSpan vCount 96
-op mod watchIndex watchIndex watchSpan
-jump v_fuel notEqual vi watchIndex
-jump v_remember notEqual vault watched
-jump v_remember lessThanEq localCargo lastCargo
-effect wave vx vy 2.4 %b67dff9c
-set tint %b67dffb8
-v_remember:
-set watched vault
-set lastCargo localCargo
-v_fuel:
 select reserve greaterThan vCap vaultSize coreOpReserve 0
 select tint lessThanEq vOps reserve %ff5252ff tint
 select tint equal requested 0 %868c99ab tint
-makemarker shape vmid vx vy false
-setmarker pos vmid vx vy 0
-setmarker shape vmid 4 0 0
-setmarker radius vmid 4.6 0 0
-setmarker stroke vmid 1.05 0 0
-setmarker drawLayer vmid 35 0 0
-setmarker color vmid tint 0 0
-setmarker rotation vmid rotPos 0 0
+op add drawReturn @counter 1
+jump draw_diamond always 0 0
+jump v_maint_next always 0 0
+vault_off:
+jump v_maint_next greaterThanEq vi 96
+op add vmid vBase vi
+setmarker remove vmid 0 0 0
 v_maint_next:
 op add vi vi 1
 jump v_maint_loop always 0 0
@@ -235,14 +204,12 @@ sensor ax anc @x
 sensor ay anc @y
 jump a2v_draw_skip greaterThanEq ai 96
 op add amid aBase ai
-makemarker shape amid ax ay false
-setmarker pos amid ax ay 0
-setmarker shape amid 4 0 0
-setmarker radius amid 2.2 0 0
-setmarker stroke amid 1.05 0 0
-setmarker drawLayer amid 35 0 0
-setmarker color amid %ff8a47b8 0 0
-setmarker rotation amid rotNeg 0 0
+set vmid amid
+set vx ax
+set vy ay
+set tint %ff8a47b8
+op add drawReturn @counter 1
+jump draw_diamond always 0 0
 a2v_draw_skip:
 sensor aCap anc @itemCapacity
 jump a2v_host notEqual @client 1
@@ -409,6 +376,7 @@ sensor totalGoods stockPort @totalItems
 jump dispatch_done lessThanEq totalGoods coreOps
 # Optional private scratch. Never share this cell with the MCV processor.
 set spool null
+set queued 0
 set cacheEnd 480
 jump scratch_done strictEqual cell1 null
 sensor scratchType cell1 @type
@@ -424,7 +392,6 @@ write @this cell1 511
 read checkOwner cell1 511
 jump scratch_done notEqual checkOwner @this
 set spool cell1
-set queued 0
 scratch_done:
 set scanMode 3
 # A single unrestricted sender can be reused without rescanning its filters
@@ -462,37 +429,22 @@ set wildGate null
 set blocked 0
 op floor bx vx 0
 op floor by vy 0
-# Always inspect the entire perimeter for explicit requests and switches.
-op add by2 by 2
-getblock building adj bx by2
+# Preserve gate order (top, bottom, right, left), two tiles per side.
+# 0x84b721ed from the low nibble. Each tile is (x+1) | ((y+1) << 2).
+op sub bx bx 1
+op sub by by 1
+set edges 2226594285
+scan_edge:
+op and ex edges 3
+op shr edges edges 2
+op and ey edges 3
+op shr edges edges 2
+op add ex ex bx
+op add ey ey by
+getblock building adj ex ey
 op add resumeGate @counter 1
 jump cs_chk notEqual adj null
-op add bx1 bx 1
-op add by1 by 1
-op add bx2 bx 2
-op sub bxm bx 1
-op sub bym by 1
-getblock building adj bx1 by2
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bx bym
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bx1 bym
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bx2 by
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bx2 by1
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bxm by
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
-getblock building adj bxm by1
-op add resumeGate @counter 1
-jump cs_chk notEqual adj null
+jump scan_edge notEqual edges 0
 jump as_match_gate equal scanMode 2
 jump index_done equal scanMode 1
 jump switch_checked equal scanMode 4
@@ -608,7 +560,6 @@ jump c2v_score notEqual bestGate wildGate
 op add bestStock bestStock 100
 c2v_score:
 op mul score bestStock 10000000000
-jump c2v_vnext greaterThanEq score worst
 op add score score offerD2
 jump c2v_vnext greaterThanEq score worst
 jump heap_insert notEqual spool null
@@ -718,9 +669,11 @@ op add addr addr 1
 write offerPort spool addr
 jump c2v_vnext always 0 0
 c2v_ready:
+# Rotate the reported positions in large refill heaps. Allocation is unchanged.
+op add stride queued 3
+op idiv stride stride 4
+op min stride stride 4
 set burst 0
-jump heap_pop notEqual spool null
-jump dispatch_done equal key0 noBid
 c2v_pop:
 jump heap_pop notEqual spool null
 op min winner key0 key1
@@ -808,8 +761,8 @@ op add addr addr 1
 read bestV spool addr
 op add addr addr 1
 read port spool addr
-# Two orders per fresh tick leave room for both perimeters, the next heap
-# pop, sample state and all four absolute writes even with adjacent switches.
+# Try at most two core orders per burst. If scanning spills, the commitTick
+# guard revalidates; a receipt flush yields only after all settlement writes.
 c2v_apply:
 jump heap_commit greaterThan burst 0
 wait 0.016
@@ -929,8 +882,7 @@ jump link_effect always 0 0
 jump a2v_resume equal scanMode 2
 jump c2v_pop always 0 0
 # ------------------------------------------------------------------------------
-dispatch_done:
-jump frame_wait always 0 0
+
 # Wildcard protocol shared by direct and core transfers. Each vault has
 # a building tag and an exactly representable word (26 probe + 26 active
 # bits). Upper slots 416..511 carry the vault index through the refill heap.
@@ -947,30 +899,18 @@ sensor removed ledger @dead
 jump probe_done notEqual removed 0
 op mul probeAddr probeIndex 2
 read tracked ledger probeAddr
-jump probe_slot strictEqual tracked null
+jump probe_slot equal tracked null
 jump probe_done notEqual tracked probeVault
 probe_slot:
 # v160.8 exposes IDs 0..19. Keep the four extra DP goods separate,
 # and never alias hidden items whose reported ID resolves to other content.
-sensor itemId probeItem @id
-jump probe_builtin greaterThanEq itemId 0
-set itemId 22
-jump probe_bit strictEqual probeItem @dp-crystal-thorium
-set itemId 23
-jump probe_bit strictEqual probeItem @dp-doralia
-set itemId 24
-jump probe_bit strictEqual probeItem @dp-einsteinium
-set itemId 25
-jump probe_done notEqual probeItem @dp-myriad-alloy
-jump probe_bit always 0 0
-probe_builtin:
-jump probe_done greaterThanEq itemId 22
-lookup item canonical itemId
-jump probe_done notEqual canonical probeItem
+op add itemReturn @counter 1
+jump cargo_id always 0 0
+jump probe_done lessThan itemId 0
 probe_bit:
 op add probeAddr probeAddr 1
 set word 0
-jump probe_empty strictEqual tracked null
+jump probe_empty equal tracked null
 read word ledger probeAddr
 probe_empty:
 op shl one 1 itemId
@@ -1002,6 +942,58 @@ jump finish_done greaterThanEq bestIndex 96
 op add vmid vBase bestIndex
 setmarker color vmid %b67dffb8 0 0
 finish_done:
+jump receipt_done equal @client 1
+# At capacity shed display updates only. Never block or replay a host order.
+jump receipt_done greaterThanEq staged 4
+jump report_order equal scanMode 2
+jump report_order lessThanEq stride 1
+op add phase queued frameCnt
+op mod phase phase stride
+jump receipt_done notEqual phase 0
+report_order:
+set probeItem bestItem
+op add itemReturn @counter 1
+jump cargo_id always 0 0
+jump receipt_done lessThan itemId 0
+jump source_receipt notEqual bestCap vaultSize
+set side bestV
+set qty newCur
+set fee newOps
+jump stage_one always 0 0
+source_receipt:
+jump receipt_done equal scanMode 3
+jump receipt_done greaterThanEq staged 4
+set side port
+set qty newAvail
+set fee 255
+# Each absolute receipt fits 53 bits. [seq:10][x:11][y:11][item:5][stock:8][fuel:8].
+# 255 is an ordinary sender. Shared inventory already follows the Core snapshot.
+stage_one:
+sensor sx side @x
+sensor sy side @y
+op max farEdge sx sy
+jump receipt_done greaterThanEq farEdge 2048
+op add sentSeq sentSeq 1
+op and sentSeq sentSeq 1023
+op shl word sentSeq 11
+op or word word sx
+op shl word word 11
+op or word word sy
+op shl word word 5
+op or word word itemId
+op shl word word 8
+op or word word qty
+op shl word word 8
+op or word word fee
+select mail0 equal staged 0 word mail0
+select mail1 equal staged 1 word mail1
+select mail2 equal staged 2 word mail2
+select mail3 equal staged 3 word mail3
+op add staged staged 1
+jump source_receipt notEqual fee 255
+receipt_done:
+op add txReturn @counter 1
+jump flush greaterThanEq staged 4
 set @counter postReturn
 # Shared cargo lookup for anchor fallback and wildcard scanning.
 lookup_cargo:
@@ -1112,6 +1104,97 @@ jump edge_done notEqual pTeam ti
 sensor pEnabled neighbor @enabled
 jump port_exit notEqual pEnabled 1
 jump edge_done always 0 0
+missing_dp:
+stop
+cargo_id:
+sensor itemId probeItem @id
+jump probe_builtin greaterThanEq itemId 0
+set itemId 22
+jump id_ok strictEqual probeItem @dp-crystal-thorium
+set itemId 23
+jump id_ok strictEqual probeItem @dp-doralia
+set itemId 24
+jump id_ok strictEqual probeItem @dp-einsteinium
+select itemId strictEqual probeItem @dp-myriad-alloy 25 -1
+jump id_ok always 0 0
+probe_builtin:
+jump bad_id greaterThanEq itemId 22
+lookup item canonical itemId
+jump id_ok strictEqual canonical probeItem
+bad_id:
+set itemId -1
+id_ok:
+set @counter itemReturn
+draw_diamond:
+select radius equal scanMode 1 4.6 2.2
+select spin equal scanMode 1 rotPos rotNeg
+makemarker shape vmid vx vy false
+setmarker pos vmid vx vy 0
+setmarker shape vmid 4 0 0
+setmarker radius vmid radius 0 0
+setmarker stroke vmid 1.05 0 0
+setmarker drawLayer vmid 35 0 0
+setmarker color vmid tint 0 0
+setmarker rotation vmid spin 0 0
+set @counter drawReturn
+# Drain once per client pass. Absolute post-trade values tolerate gaps.
+receive:
+set rx mail0
+set mail0 0
+op add resumeRx @counter 1
+jump decode notEqual rx 0
+set rx mail1
+set mail1 0
+op add resumeRx @counter 1
+jump decode notEqual rx 0
+set rx mail2
+set mail2 0
+op add resumeRx @counter 1
+jump decode notEqual rx 0
+set rx mail3
+set mail3 0
+op add resumeRx @counter 1
+jump decode notEqual rx 0
+jump draw_frame always 0 0
+decode:
+op shr seq rx 43
+op sub distance seq sentSeq
+op and distance distance 1023
+jump rx_end equal distance 0
+jump rx_end greaterThanEq distance 512
+set sentSeq seq
+op shr rxX rx 32
+op and rxX rxX 2047
+op shr rxY rx 21
+op and rxY rxY 2047
+getblock building dst rxX rxY
+sensor ownerTeam dst @team
+jump rx_end notEqual ownerTeam ti
+op and paid rx 255
+select kind equal paid 255 @dp-entangle-anchor @dp-entangle-vault
+sensor actual dst @type
+jump rx_end notEqual actual kind
+select limit equal paid 255 anchorSize vaultSize
+sensor capacity dst @itemCapacity
+jump rx_end notEqual capacity limit
+op shr qty rx 8
+op and qty qty 255
+op shr ii rx 16
+op and ii ii 31
+jump rx_lookup lessThan ii 22
+op sub ii ii 22
+op add ii ii @itemCount
+rx_lookup:
+op add resumeItem @counter 1
+jump lookup_cargo always 0 0
+jump rx_end strictEqual candIt null
+jump rx_end notEqual @client 1
+setprop candIt dst qty
+jump rx_end equal paid 255
+setprop @dp-entangle-operator dst paid
+effect wave rxX rxY 2.4 %b67dff9c
+rx_end:
+set @counter resumeRx
 # Link markers use (ax, ay) -> (bestVx, bestVy) in all three directions.
 link_effect:
 op add mid lineBase linkHead
@@ -1132,7 +1215,35 @@ set @counter resumeLink
 # ------------------------------------------------------------------------------
 # Frame Tail: Link Line TTL Sweep + Frame Pacing
 # ------------------------------------------------------------------------------
+# No heartbeat. Send up to four self-contained words per 8 simulation ticks.
+# A joining client inherits sentSeq, so saved slots cannot reissue old cargo.
+flush:
+jump tx_end lessThan @tick txDue
+wait 0.0005
+jump frame_wait equal @client 1
+op add txDue @tick 8
+sync mail0
+jump batch_sent lessThan staged 2
+sync mail1
+jump batch_sent lessThan staged 3
+sync mail2
+jump batch_sent lessThan staged 4
+sync mail3
+batch_sent:
+# Do not serialize an old sparse slot across a sequence wrap on late join.
+set mail0 0
+set mail1 0
+set mail2 0
+set mail3 0
+set staged 0
+tx_end:
+set @counter txReturn
+dispatch_done:
 frame_wait:
+jump sweep_lines equal @client 1
+op add txReturn @counter 1
+jump flush greaterThan staged 0
+sweep_lines:
 op mod linkSweep frameCnt 16
 jump link_ttl_skip notEqual linkSweep 0
 jump link_ttl_skip equal linkTail linkHead
@@ -1142,5 +1253,5 @@ op add linkTail linkTail 1
 op mod linkTail linkTail 12
 link_ttl_skip:
 op add frameCnt frameCnt 1
-wait loopDelay
+wait 0.05
 jump frame_start always 0 0
