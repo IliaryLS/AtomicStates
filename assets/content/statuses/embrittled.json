@@ -1,0 +1,79 @@
+{
+  "credit": "DP-原子物态",
+  "alwaysUnlocked": true,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "color": "6ecdec",
+  "healthMultiplier": 0.6,
+  "applyExtend": false,
+  "parentizeApplyEffect": true,
+  "applyEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect",
+        "region": "dp-embrittled-crack",
+        "particles": 1,
+        "cone": 0,
+        "length": 0,
+        "sizeFrom": 6.3,
+        "sizeTo": 10.6,
+        "lifetime": 14,
+        "colorFrom": "fff0b8ff",
+        "colorTo": "ffab5200",
+        "interp": "pow2Out",
+        "colorInterp": "pow2In",
+        "followParent": true,
+        "lightOpacity": 0,
+        "sizeInterp": "pow2Out"
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 3,
+        "rotationSpacing": 120,
+        "rotationOffset": 20,
+        "effect": {
+          "type": "ParticleEffect",
+          "region": "dp-embrittled-shard",
+          "particles": 1,
+          "cone": 43,
+          "randLength": false,
+          "baseLength": 5.5,
+          "length": 6.9,
+          "sizeFrom": 1.82,
+          "sizeTo": 0,
+          "spin": 6,
+          "lifetime": 20,
+          "colorFrom": "c1f0ffff",
+          "colorTo": "59acec00",
+          "interp": "pow2Out",
+          "sizeInterp": "pow2In",
+          "lightOpacity": 0,
+          "colorInterp": "pow2In"
+        }
+      }
+    ]
+  },
+  "effectChance": 0.038,
+  "effect": {
+    "type": "ParticleEffect",
+    "region": "dp-embrittled-shard",
+    "particles": 1,
+    "cone": 180,
+    "randLength": false,
+    "baseLength": 4.2,
+    "length": 5.2,
+    "sizeFrom": 1.46,
+    "sizeTo": 0.2,
+    "spin": -3,
+    "lifetime": 24,
+    "colorFrom": "abe4fcf0",
+    "colorTo": "66bcf200",
+    "interp": "pow2Out",
+    "sizeInterp": "pow2In",
+    "lightOpacity": 0,
+    "colorInterp": "pow2In"
+  }
+}
