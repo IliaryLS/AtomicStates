@@ -1,9 +1,12 @@
-# Atomic States - Entangle Operator Synthesizer (World Processor v1.0)
+# Atomic States - Entangle Operator Synthesizer (World Processor v1.1)
 # One unlinked copy per participating team. Only the owner is served.
-# Install alongside the separate v0.14 logistics processor. Remove v0.13
+# Install alongside the separate v0.16 logistics processor. Remove v0.13
 # combined processors before enabling this script to prevent double payouts.
 # Passive generation uses logarithmic compute and overdrive. Adjacent cells
 # keep the v0.13 public target, seed, answer and 61-slot table unchanged.
+# The server (or solo host) owns issuance and payment. A client renders
+# the localized board only. Recheck @client after waits because a joining
+# peer can resume the serialized counter partway through an active round.
 setrate 1000
 # Avoid a null filter in fetch build when the DP is missing.
 jump missing_dp strictEqual @dp-operator-synthesizer null
@@ -19,6 +22,7 @@ set blockReward 8
 set frameCnt 0
 
 frame_start:
+op mul remaining loopDelay 60
 # Refresh ownership at every pass, including after save/load.
 sensor ti @this @team
 jump frame_wait lessThanEq ti 0
@@ -71,6 +75,7 @@ jump p_next notEqual ateam ti
 sensor atype adj @type
 jump p_msg equal atype @message
 jump p_msg equal atype @world-message
+jump p_next equal @client 1
 jump p_cell equal atype @memory-cell
 set pWeight 2
 jump p_add_proc equal atype @micro-processor
@@ -81,6 +86,7 @@ jump p_add_proc equal atype @hyper-processor
 set pWeight 60
 jump p_next notEqual atype @dp-quantum-processor
 p_add_proc:
+jump p_next equal @client 1
 control enabled adj 0 0 0 0
 op add rawCompute rawCompute pWeight
 jump p_next always 0 0
@@ -92,6 +98,7 @@ printflush adj
 jump p_next always 0 0
 # --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
 p_cell:
+jump p_next equal @client 1
 # A shared cell has exactly one owner. Check any earlier sides (S,W,N,E)
 # in that order so two synthesizers cannot keep restoring different jobs.
 op idiv side pi 3
@@ -169,14 +176,14 @@ read initFlag adj 63
 jump cell_init_tbl notEqual initFlag 36
 read target adj 0
 read shownSeed adj 1
-jump cell_restore notEqual target expected
-jump cell_restore notEqual shownSeed seed
+jump repair_cell notEqual target expected
+jump repair_cell notEqual shownSeed seed
 read submitted adj 2
 jump p_next equal submitted 0
 # Verify against the issued pair, never the contents of the public table.
-jump cell_restore lessThan submitted 1
+jump repair_cell lessThan submitted 1
 op floor integral submitted 0
-jump cell_restore notEqual integral submitted
+jump repair_cell notEqual integral submitted
 op mod k submitted 61
 op add ht k seed
 op mul ht ht k
@@ -184,25 +191,21 @@ op mul hv ht 37
 op add hv hv 11
 op mod hv hv 61
 op add hv hv 1
-jump cell_restore notEqual hv expected
+jump repair_cell notEqual hv expected
 set pay 1
 jump cell_commit always 0 0
+repair_cell:
+# Repair a malformed submission without paying or drawing a new job.
+set pay -1
+jump cell_commit always 0 0
 cell_init_tbl:
-set tbi 0
-tbl_loop:
-op mul tv tbi 37
-op add tv tv 11
-op mod tv tv 61
-op add tv tv 1
-op add tidx tbi 3
-write tv adj tidx
-op add tbi tbi 1
-jump tbl_loop lessThan tbi 61
 set pay 0
 cell_commit:
-# Yield BEFORE drawing. At 1000 IPT this wait reserves at least 120 steps
-# even at reduced delta. The random-to-zero section has no jumps or yields.
-wait 0.002
+# Wait once, then recheck ownership on wake. At 1000 IPT reserve >=600
+# steps for the entire initial table and job, >=120 on later visits.
+select reserve equal pay 0 0.010 0.002
+wait reserve
+jump frame_wait equal @client 1
 sensor removed syn @dead
 jump syn_next notEqual removed 0
 sensor ownerTeam syn @team
@@ -217,7 +220,8 @@ sensor ownerTeam adj @team
 jump p_next notEqual ownerTeam ti
 sensor selfTeam @this @team
 jump frame_wait notEqual selfTeam ti
-jump cell_issue equal pay 0
+jump cell_restore lessThan pay 0
+jump prepare_table equal pay 0
 # Reject a submission that changed while waiting for the next tick.
 read target adj 0
 read shownSeed adj 1
@@ -230,6 +234,18 @@ op min curOps curOps synCap
 setprop @dp-entangle-operator syn curOps
 effect spark sx sy 0 %b67dffb0
 effect wave sx sy 2.8 %b67dffa8
+jump cell_issue always 0 0
+prepare_table:
+set tbi 0
+tbl_loop:
+op mul tv tbi 37
+op add tv tv 11
+op mod tv tv 61
+op add tv tv 1
+op add tidx tbi 3
+write tv adj tidx
+op add tbi tbi 1
+jump tbl_loop lessThan tbi 61
 cell_issue:
 # Step past the last seed so old miners can detect consecutive challenges.
 op mod seed seed 60
@@ -254,6 +270,7 @@ op mul deltaPair deltaPair scale
 op add bank bank deltaPair
 write bank @this bankName
 cell_restore:
+jump frame_wait equal @client 1
 write expected adj 0
 write seed adj 1
 write 0 adj 2
@@ -266,6 +283,7 @@ op add pi pi 1
 jump perim_loop always 0 0
 # --- Apply Track A Logarithmic Compute Production ---
 perim_done:
+jump syn_next equal @client 1
 jump syn_next lessThanEq synEff 0
 jump syn_next lessThanEq rawCompute 0
 op add c1 rawCompute 1
@@ -287,6 +305,17 @@ jump p_no_extra greaterThanEq ph rem
 op add grant grant 1
 p_no_extra:
 jump syn_next lessThanEq grant 0
+sensor curOps syn @dp-entangle-operator
+jump syn_next greaterThanEq curOps synCap
+# Charge the short commit wait against the normal three-tick frame delay.
+set passiveAt @tick
+wait 0.0005
+jump frame_wait equal @client 1
+op sub elapsed @tick passiveAt
+op max elapsed elapsed 0
+op sub remaining remaining elapsed
+sensor selfTeam @this @team
+jump frame_wait notEqual selfTeam ti
 sensor removed syn @dead
 jump syn_next notEqual removed 0
 sensor ownerTeam syn @team
@@ -305,5 +334,7 @@ jump syn_loop always 0 0
 
 frame_wait:
 op add frameCnt frameCnt 1
-wait loopDelay
+jump frame_start lessThanEq remaining 0
+op div delay remaining 60
+wait delay
 jump frame_start always 0 0

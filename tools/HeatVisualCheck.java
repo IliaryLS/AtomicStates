@@ -15,6 +15,7 @@ import mindustry.entities.units.BuildPlan;
 import mindustry.game.Team;
 import mindustry.world.Block;
 import mindustry.world.blocks.heat.HeatConductor.HeatConductorBuild;
+import mindustry.world.blocks.heat.HeatProducer;
 import mindustry.world.blocks.heat.HeatProducer.HeatProducerBuild;
 import mindustry.world.blocks.production.HeatCrafter.HeatCrafterBuild;
 import mindustry.world.blocks.production.Separator.SeparatorBuild;
@@ -138,6 +139,49 @@ public class HeatVisualCheck extends ClientLauncher {
                 var warm = ScreenUtils.getFrameBufferPixels(964+rot*88-32,y-32,64,64,false);
                 int green = (32*64+32)*4+1;
                 P1Gameplay.check((warm[green]&255) > (placed[green]&255), "Arrow did not glow at y="+y+" rot="+rot);
+            }
+        }
+    }
+
+    static void captureSteamRouter() {
+        Gl.clear(Gl.colorBufferBit);
+        var block = (HeatProducer)verify("steam-router", "", "-bottom", "-heat", "-full");
+        var tile = world.tile(40, 40);
+        tile.setBlock(block, Team.sharded);
+        var b = (HeatProducerBuild)tile.build;
+        b.liquids.set(Liquids.water, block.liquidCapacity * .75f);
+
+        // Heat reacts in one tick. Warmup can still be full when all steam has run out.
+        float[] load = {0, .25f, 1, 0};
+        byte[][] samples = new byte[load.length][];
+        float prevZ = Draw.z();
+        for (int i = 0; i < load.length; i++) {
+            b.heat = block.heatOutput * load[i];
+            b.warmup = (i == 1 || i == 3) ? 1f : 0f;
+            int x = 80 + 160 * i;
+            center(b.x, b.y, x, 80, 16);
+            Draw.z(30f);
+            Draw.sort(true);
+            b.draw();
+            Draw.flush();
+            Draw.sort(false);
+            samples[i] = ScreenUtils.getFrameBufferPixels(x - 64, 16, 128, 128, true);
+        }
+        Draw.z(prevZ);
+        ScreenUtils.saveScreenshot(dir.child("steam-router.png"), 0, 0, 640, 160);
+        P1Gameplay.check(java.util.Arrays.equals(samples[0], samples[3]), "steam router residual glow");
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+            int p = ((4*y + 2)*128 + 4*x + 2)*4;
+            // The four outer plates are 4 px deep. Skip the antialiased edge.
+            int dx = Math.min(x, 31-x), dy = Math.min(y, 31-y);
+            if ((dx >= 5 && dy >= 5) || (dx < 6 && dy < 6)) {
+                for (int c = p; c < p + 3; c++)
+                    P1Gameplay.check(samples[0][c] == samples[2][c], "heat on router interior or corners");
+            }
+            if ((x == 15 && dy == 1) || (y == 15 && dx == 1)) {
+                int cold = samples[0][p]&255, low = samples[1][p]&255, hot = samples[2][p]&255;
+                P1Gameplay.check(cold < low && low < hot, "steam router heat did not follow output");
+                P1Gameplay.check((samples[2][p+2]&255) > 240, "steam router heat should be white");
             }
         }
     }
@@ -274,6 +318,7 @@ public class HeatVisualCheck extends ClientLauncher {
             capture(7);
             capture(21);
             captureReleaser();
+            captureSteamRouter();
             target.end();
             target.dispose();
             System.exit(0);

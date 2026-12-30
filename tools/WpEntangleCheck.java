@@ -47,7 +47,7 @@ public class WpEntangleCheck implements ApplicationListener {
         new HeadlessApplication(new WpEntangleCheck(), e -> { e.printStackTrace(); System.exit(1); });
     }
 
-    private static String loadScript(Path path) throws Exception {
+    static String loadScript(Path path) throws Exception {
         // Resolve labels before loading the exact candidate, irrespective of the embedded version.
         var lines = new ArrayList<String>();
         var labels = new HashMap<String, Integer>();

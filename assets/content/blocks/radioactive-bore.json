@@ -7,7 +7,7 @@
   "pulseIntensity": 0.08,
   "drillMultipliers": {
     "dp-doralia": 0.3,
-    "dp-crystal-thorium": 0.5
+    "dp-crystal-thorium": 0.3
   },
   "blockedItems": [
     "beryllium",
