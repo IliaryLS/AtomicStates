@@ -132,10 +132,10 @@ jump unit greaterThan y 495
 jump unit lessThan offset 200
 jump width always 0 0
 launch:
-# One exact integer per strategic round. Two six-digit tile positions and a
-# 13-bit clock fit below 2^53. The longest lifetime on this map is 7850 ticks.
-# The clock is present until transit. A negative sign denotes a local shot
-# with the normal lifetime, or a round currently held in the entry lane.
+# Pack a 13-bit clock, origin (x*560+y) and aim (x*1000+y) below 2^53.
+# A negative sign denotes a local shot or a round held in the entry lane.
+# Only Oblivion needs the clock after the crossing. Origin + 500000 denotes
+# an inbound Oblivion (origin zero once committed to the final heading).
 sensor route u @flag
 op abs packet route 0
 jump acquire equal packet 0
@@ -171,7 +171,7 @@ sensor gx source @x
 sensor gy source @y
 op floor gx gx 0
 op floor gy gy 0
-op mul origin gx 1000
+op mul origin gx 560
 op add origin origin gy
 sensor tx source @shootX
 sensor ty source @shootY
@@ -203,6 +203,20 @@ op sub age @tick born
 op add age age 8193
 op mod age age 8192
 op mod packet packet 1000000000000
+jump outbound notEqual type @dp-meridian-missile-oblivion
+# On v160.8 a save restores age but not the weapon warmup that normally
+# inhibits the death shot for the final ten ticks. Preserve immunity to the
+# ordinary disarmed status. Apply only the map's own safety catch at expiry.
+# Account for the scan and the next unit update before disarm takes effect.
+jump incoming lessThan age 7838
+status false @status-dp-first-strike-safe u 0.5
+jump unit always 0 0
+incoming:
+jump outbound lessThan packet 500000000000
+jump unit lessThan route 0
+op sub packet packet 500000000000
+jump guidance always 0 0
+outbound:
 jump latitude greaterThan route 0
 # Only wrapped shots receive the 120 ticks for the inward flight.
 set ttl 470
@@ -301,8 +315,8 @@ guidance:
 # toward the saved waypoint. Its engine, fuze, interception and life stay native.
 jump unit lessThan packet 1000000
 op idiv origin packet 1000000
-op idiv gx origin 1000
-op mod gy origin 1000
+op idiv gx origin 560
+op mod gy origin 560
 getblock building gun gx gy
 sensor live gun @shootX
 jump unit notEqual live 0
@@ -327,6 +341,16 @@ op mul vx scale dx
 op mul vy scale dy
 jump adjust always 0 0
 brake:
+jump slow notEqual type @dp-meridian-missile-oblivion
+# Oblivion needs contact. Continue through the cursor even when its target
+# has vanished. Keep the clock but drop the waypoint to prevent a second lap.
+op abs clock route 0
+op idiv clock clock 1000000000000
+op mul clock clock 1000000000000
+op add clock clock 500000000000
+setprop @flag u clock
+jump unit always 0 0
+slow:
 set vx 0
 set vy 0
 adjust:
@@ -371,6 +395,10 @@ op mul span span sign
 op sub outer place span
 setprop @x u outer
 op max ticket packet 1
+jump attach notEqual type @dp-meridian-missile-oblivion
+op abs ticket route 0
+op add ticket ticket 500000000000
+attach:
 setprop @flag u ticket
 jump unit lessThanEq duration 0
 jump unit greaterThanEq held maxSlots

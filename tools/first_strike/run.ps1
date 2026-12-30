@@ -4,12 +4,12 @@
 param(
     [Parameter(Mandatory)][string]$ClientJar,
     [Parameter(Mandatory)][string]$ArcHeadless,
-    [string]$MapPath,
-    [string]$LegacyMap,
+    [ValidateNotNullOrEmpty()][string]$MapPath,
+    [ValidateNotNullOrEmpty()][string]$LegacyMap,
     [string]$RunDir,
-    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,guard,defense,battery1,battery3,battery4,battery6,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
+    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,heavyTravel,heavySave,lightTravel,lightSave,lostTarget,lateSave,guard,defense,battery1,battery3,battery4,battery6,beam0,beam1,beam2,beam4,screen1,screen3,resupply,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
     [switch]$Desktop,
-    [ValidateSet('combat','peace','coast','defense')][string[]]$Network = @(),
+    [ValidateSet('combat','peace','coast','defense','expiry')][string[]]$Network = @(),
     [ValidateRange(1024,65531)][int]$Port = 36280,
     [ValidateRange(1,16)][int[]]$Rounds = @(),
     [ValidateRange(5,90)][int]$Minutes = 42
@@ -121,6 +121,7 @@ try {
         $sample = "$work/first-strike.msav"
         Invoke-FirstStrikeJava 'build' @('FirstStrike','build',$sample)
     }
+    Write-Output "Testing $sample ($((Get-FileHash -LiteralPath $sample).Hash))"
     if ($Cases) { Invoke-FirstStrikeJava 'checks' @('FirstStrike',$Cases,$sample) }
     if ($LegacyMap) { Invoke-FirstStrikeJava 'legacy' @('FirstStrike','legacy',$sample,$legacy) }
     if ($Desktop) {

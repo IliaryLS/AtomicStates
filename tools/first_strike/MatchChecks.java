@@ -9,6 +9,8 @@ import mindustry.gen.*;
 import mindustry.entities.units.BuildPlan;
 import mindustry.world.Build;
 import mindustry.logic.LAccess;
+import mindustry.logic.LVar;
+import mindustry.world.blocks.logic.MemoryBlock.MemoryBuild;
 import mindustry.world.blocks.defense.turrets.ItemTurret.ItemTurretBuild;
 import static mindustry.Vars.*;
 
@@ -22,8 +24,10 @@ final class MatchChecks extends FirstStrikeCheck {
         step(60*180);
         check(num(1,504)==0 && num(1,501)==0 && val(370,5,"taken")==0,"Empty server advanced");
         check(well(2).totalAmmo==0&&well(2).reloadCounter==0,"Standby weapon");
+        check(ScenarioChecks.trainingShots()==0,"Interceptors sent to a connecting player");
         human(16);
         step(60*48);
+        check(ScenarioChecks.trainingShots()>0,"Training did not resume");
         check(num(1,505)==1 && num(1,506)==16 && val(370,5,"taken")>0,"AI expansion");
         var ai=scout(2);
         check(ai!=null&&ai.senseObject(LAccess.controller)==proc(369,4),"No bot control");
@@ -227,6 +231,70 @@ final class MatchChecks extends FirstStrikeCheck {
         int goal=num(3,68);
         check(goal>0&&num(1,399+goal)==0,"One isolated battery cannot pin its own expedition forever");
         System.out.printf("FRONT new goal=%s%n",globe.regions.get(goal-1).name());
+    }
+
+    static void setCell(int id,int addr,double number){
+        var key=new LVar("address");
+        var value=new LVar("input");
+        key.setnum(addr);
+        value.setnum(number);
+        ((MemoryBuild)world.build(368+id,3)).write(key,value);
+    }
+
+    static void lateGame(){
+        // Two stranded industrial sites. No fresh ore, one paid scout and a recent launch.
+        human(16);
+        for(int id=2;id<16;id++)for(var core:Team.get(id).cores().copy())core.tile.setAir();
+        place(106,229,b("dp-meridian"),1);
+        place(123,247,b("dp-meridian"),1);
+        var country=Team.get(1);
+        // Do not carry a half-executed opening order into the late-game fixture.
+        var orders=proc(369,4);
+        orders.enabled=false;
+        step(100);
+        var u=scout(1);
+        check(num(1,506)==2&&country.cores().size==3&&u!=null,"Late duel fixture");
+        var base=country.core();
+        base.items.set(it("dp-doralia"),0);
+        setCell(1,504,125000);
+        setCell(3,181,state.tick);
+        setCell(3,61,0);
+        u.set(base.x,base.y+4*8);
+        u.vel.setZero();
+        orders.enabled=true;
+        step(300);
+        System.out.printf("REGROUP clock=%d distance=%.1f order=%d%n",num(1,504),u.dst(base)/8,num(3,61));
+        check(num(1,504)<126000&&num(3,61)==0&&u.within(base,10*8),"Scout left before the late deployment window");
+        step(4300);
+        System.out.printf("RESUPPLY age=%d owned=%d ore=%d unit=%.1f/%.1f order=%d%n",num(1,504),
+            country.cores().size,base.items.get(it("dp-doralia")),u.x/8,u.y/8,num(3,61));
+        check(country.cores().size>3&&base.items.get(it("dp-doralia"))>0,"Late AI failed to secure crystal income");
+    }
+
+    static void screening(int count){
+        human(16);
+        for(int id=2;id<16;id++)for(var core:Team.get(id).cores().copy())core.tile.setAir();
+        world.tile(405,187).setBlock(Blocks.coreShard,Team.get(16));
+        step(90);
+        var defenses=new ArrayList<ItemTurretBuild>();
+        defenses.add(well(16));
+        if(count>=3){
+            defenses.add((ItemTurretBuild)place(646,190,b("dp-peregrine"),16));
+            defenses.add((ItemTurretBuild)place(673,190,b("dp-peregrine"),16));
+        }
+        for(var g:defenses){
+            g.liquids.set(Liquids.oil,100);
+            g.handleStack(Items.titanium,g.acceptStack(Items.titanium,25,g),g);
+            g.reloadCounter=10800;
+        }
+        var gun=(ItemTurretBuild)place(520,240,b("dp-meridian"),1);
+        gun.setProp(it("dp-crystal-thorium"),75);
+        gun.liquids.set(content.liquid("dp-liquid-doralian"),100);
+        gun.reloadCounter=3960;
+        step(120);
+        int selected=num(4,21);
+        System.out.printf("SCREENS n=%d selected=%d defenders=%d%n",count,selected,defenses.size());
+        check(selected==(count==1?658200:405187),"Misjudged Oblivion interception risk");
     }
 
     static void nativeVictory(){

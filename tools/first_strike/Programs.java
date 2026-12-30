@@ -198,7 +198,7 @@ final class Programs extends FirstStrike {
         list.add(new Source(372,4,"treaty",SERVER+replace(file("treaty"),"__AIRBORNE__",airborne.toString()),3));
         list.add(new Source(373,4,"briefing",briefing(),2));
         list.add(new Source(374,4,"overlay",overlay(),2));
-        list.add(new Source(375,4,"demonstration",SERVER+file("demonstration"),0));
+        list.add(new Source(375,4,"demonstration",SERVER+file("demonstration"),1));
         list.add(new Source(376,4,"antarctic",Antarctic.tutorial(),0));
         list.add(new Source(377,4,"coast",Antarctic.arrows(),0));
         list.add(new Source(377,3,"commission",SERVER+Endgame.construct(),3));

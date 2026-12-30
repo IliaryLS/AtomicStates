@@ -14,7 +14,7 @@ public class FirstStrikePeer extends ClientLauncher {
     static Fi dir;
     static String seat;
     static int port,delay;
-    static boolean peace,coast,defense;
+    static boolean peace,coast,defense,expiry;
     static int gx=301,gy=368,tx=FirstStrikeHost.tx,ty=FirstStrikeHost.ty;
     boolean travelled,incoming;
     double seenAt;
@@ -29,6 +29,18 @@ public class FirstStrikePeer extends ClientLauncher {
     final java.util.Set<Integer> heavyIds=new java.util.HashSet<>(), flashIds=new java.util.HashSet<>();
     boolean sawTi,sawLight;
     double lightTick;
+    void expiryTest(){
+        var wall=world.build(FirstStrikeHost.witnessX,FirstStrikeHost.witnessY);
+        if(wall==null||wall.health!=wall.maxHealth||DefenseChecks.flashes()!=0)
+            throw new AssertionError("Unexpected explosion on "+seat);
+        if(Groups.unit.contains(u->u.team.id==16&&u.type.name.equals("dp-meridian-missile-oblivion"))){
+            seenAt=state.tick;
+        }else if(seenAt>0&&state.tick-seenAt>120){
+            if(successful<90)throw new AssertionError("Missed restored world on "+seat);
+            System.out.printf("PASS PEER %s saw restored Oblivion end at %.0f without blast or wall damage%n",seat,seenAt);
+            System.exit(0);
+        }
+    }
     void airDefense(){
         for(var u:Groups.unit){
             if(u.team.id==5&&u.type.name.equals("dp-peregrine-missile-counterpoint")){
@@ -60,7 +72,7 @@ public class FirstStrikePeer extends ClientLauncher {
         // Drive only the local player's normal control fields, before the ordinary client sync.
         if(module instanceof NetClient)super.add(new ApplicationListener(){
             @Override public void update(){
-                if(dual<0||peace||defense||state.gameOver||!state.isGame()||player.dead())return;
+                if(dual<0||peace||defense||expiry||state.gameOver||!state.isGame()||player.dead())return;
                 if(!seat.equals("Alpha")){
                     if(coast&&!travelled){
                         if(player.unit().x/8<200)travelled=true;
@@ -91,6 +103,7 @@ public class FirstStrikePeer extends ClientLauncher {
         peace=args.length>4&&args[4].equals("peace");
         coast=args.length>4&&args[4].equals("coast");
         defense=args.length>4&&args[4].equals("defense");
+        expiry=args.length>4&&args[4].equals("expiry");
         if(coast){gx=86;gy=389;tx=602;ty=412;}
         System.setProperty("mindustry.data.dir",dir.child("home").absolutePath());
         var cfg=new SdlConfig();
@@ -142,6 +155,7 @@ public class FirstStrikePeer extends ClientLauncher {
                     if(dual<0)dual=state.tick;
                 }
                 if(defense&&together>0)airDefense();
+                if(expiry&&together>0)expiryTest();
                 if(peace && together>90 && !state.gameOver){
                     var sw=seat.equals("Alpha")?world.build(308,285):world.build(658,203);
                     if(sw!=null && !sw.enabled && together%60==45 && sw.team==player.team()){

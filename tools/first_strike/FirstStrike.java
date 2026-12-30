@@ -124,6 +124,10 @@ public class FirstStrike implements ApplicationListener {
                 }
             }
         }
+        // This local status cannot substitute for the game's disarmed effect,
+        // to which Oblivion is immune. The globe processor uses it only at expiry.
+        String safety="first-strike-safe.json";
+        list.add(new ContentAsset(safety,mindustry.ctype.ContentType.status,Files.readString(DIR.resolve(safety))));
         var patch=new PatchAsset(Files.readString(DIR.resolve(PATCH)));
         patch.setPath(PATCH);
         list.add(patch);

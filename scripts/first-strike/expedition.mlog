@@ -67,11 +67,14 @@ op sub elapsed @tick lastShot
 jump continue greaterThan elapsed 9600
 fetch coreCount owned t 0 0
 jump continue lessThanEq owned 1
-# A heavy battery can keep firing into the same screen without securing a forward
-# base. In a late duel, try another route while the battery is reloading.
+# At 25 minutes a lone Meridian in a duel needs a forward base.
+# From minute 35 this also applies to a three-way siege or to multiple
+# launchers that can be starved of ore while local guns keep firing.
 jump regroup lessThan age 90000
-jump regroup greaterThan countries 2
+jump regroup greaterThan countries 3
 jump regroup greaterThanEq owned 7
+jump continue greaterThanEq age 126000
+jump regroup greaterThan countries 2
 fetch buildCount batteries t 0 @dp-meridian
 jump regroup notEqual batteries 1
 continue:

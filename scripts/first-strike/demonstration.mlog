@@ -2,6 +2,22 @@
 # Each range command uses a real titanium well, matching the player version.
 setrate 90
 loop:
+# v160.8 can send a turret's new DP interceptor to a peer that is still
+# downloading content. Keep the three launch clocks independent. Hold only
+# the training wells on an empty server and for 15 s after the first arrival.
+read online cell1 502
+jump watch greaterThan online 0
+set armAt 0
+jump standby always 0 0
+watch:
+jump ready greaterThan armAt 0
+op add armAt @tick 900
+ready:
+jump active greaterThanEq @tick armAt
+standby:
+wait 0.2
+jump loop always 0 0
+active:
 fetch unit south 227 0 @dp-peregrine-missile-requiem
 op idiv cycle @tick 600
 op mod shift cycle 3

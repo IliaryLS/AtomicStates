@@ -396,6 +396,20 @@ class FirstStrikeCheck extends FirstStrike {
                 load();
                 switch(test){
                     case "campaign" -> campaign(Integer.parseInt(args[2]),Integer.parseInt(args[3]));
+                    case "screen1" -> MatchChecks.screening(1);
+                    case "screen3" -> MatchChecks.screening(3);
+                    case "resupply" -> MatchChecks.lateGame();
+                    case "heavyTravel" -> DefenseChecks.crossWarhead(true,false,false);
+                    case "heavySave" -> DefenseChecks.crossWarhead(true,true,false);
+                    case "lightTravel" -> DefenseChecks.crossWarhead(false,false,false);
+                    case "lightSave" -> DefenseChecks.crossWarhead(false,true,false);
+                    case "lostTarget" -> {
+                        DefenseChecks.crossWarhead(true,false,true);
+                        logic.reset();load();
+                        DefenseChecks.crossWarhead(true,true,true);
+                    }
+                    case "lateSave" -> DefenseChecks.lateSave();
+                    case "beam0","beam1","beam2","beam4" -> DefenseChecks.beamField(Integer.parseInt(test.substring(4)));
                     case "guard" -> guard();
                     case "defense" -> DefenseChecks.defense();
                     case "battery1","battery3","battery4","battery6" -> DefenseChecks.battery(Integer.parseInt(test.substring(7)));

@@ -195,7 +195,9 @@ sensor capital target @type
 jump shields notEqual capital @core-nucleus
 op sub rank rank 225
 shields:
-# Pick an exposed target over repeatedly wasting a heavy round on the same battery.
+# One Counterpoint can stop a Requiem. Oblivion absorbs it instead.
+# Prefer an open approach. Three overlapping guards can stop a flank shot.
+set coverageCount 0
 fetch buildCount depots foe 0 @dp-peregrine
 screen:
 op sub depots depots 1
@@ -213,6 +215,9 @@ op sub qx qx x
 op sub qy qy y
 op len coverage qx qy
 jump screen greaterThan coverage 68
+op add coverageCount coverageCount 1
+op add rank rank 25
+jump screen lessThan coverageCount 3
 op add rank rank 1300
 jump screen always 0 0
 compare:

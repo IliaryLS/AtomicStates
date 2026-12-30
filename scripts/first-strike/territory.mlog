@@ -104,13 +104,17 @@ jump soon lessThan age 28800
 op mul rest rest 2
 op add rest rest 1500
 op min rest rest 10800
-# In a two-country siege, a single heavy site needs several forward posts.
-# Do not leave the same paid scout idle through an entire enemy reload.
+# Match the 25/35-minute windows in expedition.mlog. The core count 'bases'
+# is from before the claim, so six here already means seven held districts.
 jump soon lessThan age 90000
 read rivals cell1 506
+jump soon greaterThan rivals 3
+jump soon greaterThanEq bases 6
+jump forward greaterThanEq age 126000
 jump soon greaterThan rivals 2
 fetch buildCount batteries claimant 0 @dp-meridian
 jump soon notEqual batteries 1
+forward:
 op min rest rest 1500
 soon:
 op add due age rest

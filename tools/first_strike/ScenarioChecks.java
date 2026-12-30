@@ -113,15 +113,24 @@ final class ScenarioChecks extends FirstStrikeCheck {
         check(Math.abs(state.tick-before)<=1,"Save clock");
         verifyAssets();
     }
+    static int trainingShots(){
+        int shots=0;
+        for(int[] p:new int[][]{{322,23},{329,23},{336,23},{414,72},{479,72}})
+            shots+=((ItemTurretBuild)world.build(p[0],p[1])).totalShots;
+        return shots;
+    }
     static void demonstration(boolean reload){
+        human(2);
         int[] xs={351,425,468},ys={36,42,42},teams={227,226,226},fired={0,0,0};
         String[] types={"requiem","requiem","photolysis"};
         int[] last={-1,-1,-1},first={-1,-1,-1},shots={0,0,0};
         int south=0,north=0,photo=0;
         for(int i=0;i<60*105;i++){
             step(1);
+            if(i==899)check(trainingShots()==0,"Early training volley during join window");
             if(reload && i==60*36){
                 roundTrip();
+                if(Groups.player.isEmpty())human(2);
                 Arrays.fill(last,-1);
                 for(int j=0;j<3;j++)fired[j]=(int)val(374+j,5,"launches");
                 System.out.println("DEMO restored launches "+Arrays.toString(fired));

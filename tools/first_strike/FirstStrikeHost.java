@@ -13,7 +13,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static long started;
     static ItemTurretBuild shield,opening;
     static Building district;
-    static boolean held,peace,coast,crossed,flown,defense;
+    static boolean held,peace,coast,crossed,flown,defense,expiry;
     static int released,stable,lastGuard;
     static Unit tracked;
     static int firstShot,secondShot,finish;
@@ -24,8 +24,10 @@ final class FirstStrikeHost extends FirstStrikeCheck {
         peace=argv.length>3&&argv[3].equals("peace");
         coast=argv.length>3&&argv[3].equals("coast");
         defense=argv.length>3&&argv[3].equals("defense");
+        expiry=argv.length>3&&argv[3].equals("expiry");
         logic.reset();
         load();
+        if(expiry)loadFlight();
         netServer.init();
         netServer.assigner=(p,others)->Team.get(p.name.startsWith("Beta")?(coast?11:16):peace?6:coast?3:2);
         Events.on(GameOverEvent.class,e->{
@@ -38,6 +40,34 @@ final class FirstStrikeHost extends FirstStrikeCheck {
         net.host(port);
         started=System.nanoTime();
         System.out.println("HOST ready 127.0.0.1 "+port);
+    }
+    // Keep this round stationary to measure only the terminal fuse and the
+    // replication of the witness wall. Both players join the restored world.
+    static final int witnessX=DefenseChecks.x/8,witnessY=DefenseChecks.y/8+10;
+    static void loadFlight(){
+        step(25);
+        place(witnessX,witnessY,Blocks.copperWall,5);
+        int id=DefenseChecks.fixed("dp-meridian-missile-oblivion").id;
+        step(5000);
+        ScenarioChecks.roundTrip();
+        tracked=Groups.unit.getByID(id);
+        check(tracked!=null&&((TimedKillc)tracked).time()==5000,"Flight lost on save");
+        tracked.controller(new mindustry.ai.types.NoAI());
+        tracked.vel.setZero();
+        district=world.build(witnessX,witnessY);
+    }
+    static void expiryTest(){
+        check(district.isValid()&&district.health==district.maxHealth&&DefenseChecks.flashes()==0,"Unexpected blast");
+        if(tracked.isAdded()){
+            if(tracked.disarmed&&released==0)released=(int)((TimedKillc)tracked).time();
+            return;
+        }
+        check(both-first>120&&released>=7839&&released<7850&&((TimedKillc)tracked).time()==7850,"Missed expiry window");
+        if(finish==0)finish=frame;
+        if(frame-finish>300){
+            System.out.printf("PASS HOST restored at 5000, safety=%d, expired at 7850 with intact wall%n",released);
+            System.exit(0);
+        }
     }
     static void duel(){
         // Prepare a two-country endgame at a real marked district. No other defence can mask
@@ -139,8 +169,8 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             DefenseChecks.incoming(0);
         }
         if(elapsed==930){
-            var bomb=tracked.type.weapons.first().bullet;
-            check(!tracked.isAdded()&&!Groups.bullet.contains(b->b.type==bomb),"Photolysis left a delayed bomb");
+            check(!tracked.isAdded(),"Photolysis still in flight");
+            check(DefenseChecks.bombs(tracked)==0,"Photolysis left a delayed bomb");
         }
         if(elapsed>=1140){
             System.out.println("PASS HOST four interceptors, one conventional airburst, no Photolysis bomb");
@@ -160,8 +190,9 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             both=frame;
             System.out.printf("HOST second join %d delay=%d%n",frame,both-first);
             if(coast){opening=well(3);shield=well(11);}
-            else if(!peace&&!defense)duel();
+            else if(!peace&&!defense&&!expiry)duel();
         }
+        if(expiry){expiryTest();return;}
         if(both>=0&&coast)crossing();
         if(peace&&num(1,503)==2&&well(16).isControlled())lastGuard=frame;
         if(both>=0&&defense)airDefense();
