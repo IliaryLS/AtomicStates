@@ -122,7 +122,7 @@ public class TutorialStationCheck implements ApplicationListener {
 
     static boolean onlyLogisticsMarkers() {
         int offset = Team.sharded.id * 256;
-        return state.markers.size() == 2 && state.markers.has(9100 + offset) && state.markers.has(9164 + offset);
+        return state.markers.size() == 2 && state.markers.has(9100 + offset) && state.markers.has(9196 + offset);
     }
 
     static void checkScript(int x, int y, String path) {
@@ -134,17 +134,6 @@ public class TutorialStationCheck implements ApplicationListener {
             var parts = script.split("# ELECTIVE_SUPPLY");
             check(parts.length == 2 && code.startsWith(parts[0]) && code.endsWith(parts[1].stripLeading())
                 && !code.contains("# ELECTIVE_SUPPLY"), "embedded supply template");
-        } else if (path.equals("entangle-logistics-wp") && !code.equals(script)) {
-            // This island retains the single-cell v0.12 program from 9516973. The
-            // standard v0.15 installation needs a second cell and a separate operator.
-            try {
-                var digest = java.security.MessageDigest.getInstance("SHA-256");
-                var actual = java.util.HexFormat.of().formatHex(digest.digest(code.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                check(actual.equals("dfb80db59ef84943d85c3458fe2215e32f20a0cf41e8a8403f055746d7287599")
-                    && processor.links.size == 1 && world.tile(304, 118).block() == Blocks.worldCell, "tutorial single-cell logistics");
-            } catch (java.security.NoSuchAlgorithmException ex) {
-                throw new AssertionError(ex);
-            }
         } else {
             check(code.equals(script), "embedded " + path);
         }
@@ -281,12 +270,28 @@ public class TutorialStationCheck implements ApplicationListener {
         checkScript(261, 89, "tutorial-supply-wp");
         checkScript(143, 185, "tutorial-heat-materials");
         checkScript(303, 118, "entangle-logistics-wp");
+        checkScript(306, 118, "entangle-operator-wp");
         checkScript(128, 119, "tutorial-harbor-wp");
         checkScript(344, 272, "tutorial-range-wp");
         checkScript(387, 100, "tutorial-isolation-wp");
         checkScript(423, 100, "tutorial-isolation-wp");
         checkScript(219, 171, "tutorial-signs-wp");
         ticks(3); // resolve named links after loading the map
+        var cargo = (LogicBuild)world.build(303, 118);
+        var operator = (LogicBuild)world.build(306, 118);
+        check(cargo.team == Team.sharded && cargo.enabled && cargo.links.size == 2
+            && operator.team == cargo.team && operator.enabled && operator.links.isEmpty(), "B controllers");
+        for (int i = 1; i <= 2; i++) {
+            var cell = world.build(303 + i, 118);
+            check(cell != null && cell.block == Blocks.worldCell && cell.team == cargo.team
+                && cargo.optionalLink("cell" + i) == cell, "B cell" + i);
+        }
+        var hud = (LogicBuild)world.build(262, 88);
+        var displayCode = new Fi("scripts/mcv-display-wp.mlog").readString("UTF-8")
+            .replace("set max.team 6", "set max.team 1").replace("set near.only 0", "set near.only 1");
+        check(hud != null && hud.links.isEmpty() && hud.enabled && hud.executor.initialized()
+            && hud.code.replace("\r", "").strip().equals(displayCode.replace("\r", "").strip()),
+            "MCV tutorial display");
         var mcv = (LogicBuild)world.build(262, 87);
         check(mcv.links.size == 1 && mcv.optionalLink("cell1") == world.build(263, 87)
             && world.tile(263, 87).block() == Blocks.worldCell && world.tile(264, 87).block() == Blocks.air,

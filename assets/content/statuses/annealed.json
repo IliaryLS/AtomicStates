@@ -6,7 +6,6 @@
   "buildSpeedMultiplier": 0.2,
   "speedMultiplier": 0.8,
   "opposites": [
-    "freezing",
     "wet"
   ],
   "affinities": [

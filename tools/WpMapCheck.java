@@ -53,12 +53,13 @@ import static mindustry.Vars.*;
 public class WpMapCheck implements ApplicationListener {
     private static final String IMPACT = "as-radiation-impact-v1";
     private static final String FLAG = "as-radiation-outbreak-v1";
-    private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
+    private static final Set<String> SUITE = Set.of("mcv-core", "mcv-display", "scathe-antimissile",
         "doralia-ecology", "doralia-mining",
         "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
         "entangle-logistics-3", "entangle-logistics-5",
         "entangle-operator-1", "entangle-operator-2", "entangle-operator-3", "entangle-operator-5");
     private static final Set<String> ENTANGLE = Set.of("entangle-logistics", "entangle-operator");
+    private static final List<String> PEREGRINE_MISSILES = List.of("dp-peregrine-missile-requiem", "dp-peregrine-missile-photolysis", "dp-peregrine-missile-fractal");
     private static final Map<String, String> MINER_PROGRESS = Map.of(
         "doralia-ecology", "as.base", "doralia-mining", "last.sample");
     private static final int[] PLAYERS = {1, 2, 3, 5};
@@ -112,9 +113,13 @@ public class WpMapCheck implements ApplicationListener {
                         && mcv.code.lines().map(String::strip).filter(s -> s.startsWith("set keep.last "))
                             .toList().equals(List.of("set keep.last 0")),
                         "Mechanical Advance requires keep.last 0 at (25,8)");
+                    require(world.build(29, 8) instanceof LogicBuild hud && hud.enabled && hud.links.isEmpty()
+                        && "mcv-display".equals(identify(hud.code)) && hud.code.contains("set keep.last 0"),
+                        "Mechanical Advance display must also allow final packing");
                     System.out.println("PASS Mechanical Advance embedded keep.last 0");
                 } else if (argv[1].equals("--mcv-mobile")) {
-                    for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
+                    for (var b : Groups.build) if (b instanceof LogicBuild l &&
+                        ("mcv-core".equals(identify(l.code)) || "mcv-display".equals(identify(l.code)))) {
                         require(l.code.contains("set keep.last 1"), "missing last-core setting");
                         l.updateCode(l.code.replace("set keep.last 1", "set keep.last 0"), false, null);
                     }
@@ -147,10 +152,12 @@ public class WpMapCheck implements ApplicationListener {
     }
 
     private static String identify(String code) {
+        if (code.contains("@dp-aleph") && code.contains("set base 2470000")) return "mcv-display";
         if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
         if (code.contains("@dp-operator-synthesizer") && code.contains("op rand salt ")) return "entangle-operator";
-        if (code.contains("@scathe-missile") && code.contains("@titanium")) return "scathe-antimissile";
+        if (code.contains("@titanium") && (code.contains("@scathe-missile") ||
+                PEREGRINE_MISSILES.stream().anyMatch(id -> code.contains("@" + id)))) return "scathe-antimissile";
         // Mining also references doralia.team and the activated crystal.
         if (code.contains("@status-dp-lilium-dwell") && code.contains("@dp-ore-doralia-trace")) return "doralia-mining";
         if (code.contains("@dp-bulbil") && code.contains("@dp-entangle-operator")) return "plantago-logistics";
@@ -195,8 +202,14 @@ public class WpMapCheck implements ApplicationListener {
             if (name.equals("mcv-core") && raw.contains("set manage.gameover 1"))
                 System.out.println("  MCV manages last-core protection");
             var ref = normalize(source);
+            // The interceptor deliberately tests these symbols for null on legacy maps.
+            boolean legacyInterceptor = name.equals("scathe-antimissile") && content.block("dp-peregrine") == null
+                && PEREGRINE_MISSILES.stream().allMatch(id -> content.unit(id) == null)
+                && raw.contains("set launcher @scathe") && raw.contains("strictEqual @dp-peregrine null");
             var tokens = DP.matcher(raw.replaceAll("\"[^\"]*\"", ""));
             while (tokens.find()) {
+                if (legacyInterceptor && (tokens.group().equals("@dp-peregrine") ||
+                        PEREGRINE_MISSILES.contains(tokens.group().substring(1)))) continue;
                 var value = logicVars.get(tokens.group(), true);
                 if (value == null || value.obj() == null) missing.add(tokens.group());
             }
@@ -391,14 +404,18 @@ public class WpMapCheck implements ApplicationListener {
         // and run the real processor scheduler without other targeting logic.
         for (var unit : Groups.unit.copy()) unit.remove();
         var tile = world.tile(60, 60);
-        tile.setBlock(Blocks.scathe, Team.sharded);
+        var launcher = content.block("dp-peregrine");
+        tile.setBlock(launcher == null ? Blocks.scathe : launcher, Team.sharded);
         var gun = (TurretBuild)tile.build;
         gun.liquids.add(Liquids.oil, 90);
-        for (int i = 0; i < 35; i++) gun.handleItem(gun, Items.titanium);
+        var ammo = Items.titanium;
+        for (int i = 0; i < 35 && gun.acceptItem(gun, ammo); i++) gun.handleItem(gun, ammo);
         gun.updateConsumption();
-        require(gun.hasAmmo(), "missing titanium ammo");
-        for (var type : List.of("scathe-missile", "scathe-missile-phase",
-                "scathe-missile-surge", "dp-meridian-missile-oblivion")) {
+        require(gun.hasAmmo() && gun.getAmmoContent() == ammo, "missing interceptor ammo " + ammo);
+        var threats = new ArrayList<>(List.of("scathe-missile", "scathe-missile-phase",
+                "scathe-missile-surge", "dp-meridian-missile-oblivion"));
+        if (launcher != null) threats.addAll(PEREGRINE_MISSILES);
+        for (var type : threats) {
             require(content.unit(type) != null, "missing missile " + type);
             var missile = content.unit(type).spawn(Team.crux, gun.x + 30 * tilesize, gun.y);
             awaitShooting(wp, gun, true);
@@ -619,7 +636,8 @@ public class WpMapCheck implements ApplicationListener {
         player.add();
         for (int i=0; i<120; i++) tick();
         require(!state.gameOver && state.rules.canGameOver, "invalid start");
-        if (Groups.build.contains(b -> b instanceof LogicBuild l && l.code.contains("set keep.last 1"))) {
+        if (Groups.build.contains(b -> b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))
+            && l.code.contains("set keep.last 1"))) {
             for (int i=0; i<240; i++) {
                 shoot(player,x,y);
                 tick();
@@ -780,6 +798,9 @@ public class WpMapCheck implements ApplicationListener {
         var mining = processors.get("doralia-mining");
         require(mining == world.build(2,2) && mining.team.id == 1 && mining.links.isEmpty(), "mining processor");
         require(world.tile(2,0).block() == Blocks.air, "MCV staging tile obstructed");
+        var hud = processors.get("mcv-display");
+        require(hud == world.build(5,0) && hud.team.id == 1 && hud.enabled && hud.links.isEmpty(),
+            "MCV display needs one unlinked processor in the wall");
         int cells = 0;
         for (var tile : world.tiles) if (tile.block() == Blocks.worldCell) cells++;
         require(cells == 9, "unexpected world cell count " + cells);

@@ -1,4 +1,7 @@
-# Atomic States MCV mobile cores v2.6 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.9 (Mindustry 160.8)
+# Pair with one unlinked mcv-display-wp. The driver HUD never runs here.
+# Preserve the old pulse cadence. Diagnostic samples replace visual instructions
+# one-for-one because a shorter pass changes contact damage at a moving edge.
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
 # keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
@@ -12,7 +15,7 @@ set normal.ipt 50
 set fire.enable 0
 set distant.m 3
 set crush.damage(/tiles*s) 500
-set crush.size.limit 1
+set crush.size.limit 0
 set crushAir? 0
 set crushGround? 1
 set MCV.speed.mul 0.85
@@ -24,7 +27,7 @@ set protected 0
 set frame 0
 set time.marked @time
 set dual 0
-set CD.effect 0
+set probe.next 0
 set refill.ticks 30
 set ready.cell null
 op add cachex @thisx 2
@@ -111,7 +114,7 @@ sensor y core @y
 sensor size core @size
 fetch coreCount c.core i.team 0 0
 jump pack_available greaterThan c.core keep.last
-effect lightBlock x y size %ff4242bb
+set denied.core core
 jump next_player always 0 0
 pack_available:
 op add target.slot pack.slot 1
@@ -137,9 +140,9 @@ write frame cell1 seen.slot
 op sub progress @time starttime
 op div progress progress 500
 jump pack_preflight greaterThanEq progress 1
-op sub size.display 1 progress
-op mul size.display size size.display
-effect placeBlock x y size.display %ffffaa50
+set packing.core core
+set packing.owner player
+set packing.progress progress
 jump next_player always 0 0
 
 pack_preflight:
@@ -323,7 +326,7 @@ write 0 cell1 wake.slot
 pack_abort:
 setprop @health MCV 0
 pack_denied:
-effect lightBlock x y size %ff4242bb
+set denied.core core
 pack_done:
 setrate normal.ipt
 # Discard leftover commit budget. A second scan in this tick would still
@@ -403,12 +406,14 @@ jump deploy_denied notEqual tile.y locked.y
 jump deploy_denied notEqual displaymod locked.mode
 jump deploy_scan always 0 0
 deploy_preview:
+# Per-block cap only. Keep the full footprint, radius and time-scaled damage.
 set available 0
-op div radius size 2
-op sub x0 x.effect radius
-op sub y0 y.effect radius
-op ceil x0 x0 0
-op ceil y0 y0 0
+op sub crush.size.limit size 2
+# The integer anchor extends 1, 1, 2 tiles to the lower left for sizes 3, 4, 5.
+op sub span.minus.one size 1
+op idiv radius span.minus.one 2
+op sub x0 tile.x radius
+op sub y0 tile.y radius
 op add xm x0 size
 op add ym y0 size
 jump next_mcv_unit lessThan x0 0
@@ -416,16 +421,43 @@ jump next_mcv_unit lessThan y0 0
 jump next_mcv_unit greaterThan xm @mapw
 jump next_mcv_unit greaterThan ym @maph
 op mul Crush.damage dual crush.damage(/tiles*ms)
+# Offset the cost of the occupancy check during preview only.
+setrate 81
 deploy_scan:
 set x.check x0
 set y.check y0
 set available 1
 deploy_tile_loop:
+set crush.retry 0
+crush_probe:
+set crush.tick @tick
 getblock block b x.check y.check
 jump deploy_test_tile equal committing 1
 # Crushing is a separate damage pulse, only during preview.
 sensor size.b b @size
 jump deploy_test_tile greaterThan size.b crush.size.limit
+# An explosion is a broadcast even with effects off. For nonpiercing radius
+# one, v160.8 tileDamage checks only the origin, never the ray endpoints.
+# Keep all non-air pulses. Query the same team trees and hitSize-
+# expanded circle as Damage.damage, including teams outside the MCV range.
+query circle unit null x.check y.check 1 0
+sensor crush.count @queries @size
+read crush.unit @queries 0
+sensor crush.team crush.unit @team
+op equal crush.friendly crush.team i.team
+jump crush_occupied notEqual b @air
+jump crush_occupied greaterThan crush.count crush.friendly
+# Skip only a fresh empty or single-friendly result. Keep the same probe
+# cadence under continuous contact. Retry once on a tick boundary, then
+# fall back to the original pulse if even the retry could not finish.
+jump deploy_test_tile equal crush.tick @tick
+crush_retry:
+jump crush_emit notEqual crush.retry 0
+set crush.retry 1
+jump crush_probe always 0 0
+crush_occupied:
+jump crush_retry notEqual crush.tick @tick
+crush_emit:
 explosion i.team x.check y.check 1 Crush.damage crushAir? crushGround? false 0
 deploy_test_tile:
 sensor solid.b b @solid
@@ -442,14 +474,14 @@ jump deploy_mark_blocked equal ground @molten-slag
 jump deploy_mark_blocked equal ground @arkycite-floor
 jump deploy_tile_next equal committing 1
 jump deploy_tile_next notEqual displaymod 0
-jump deploy_tile_next greaterThan CD.effect @time
-effect lightBlock x.check y.check 1 %54ff241b
+jump deploy_tile_next greaterThan probe.next @time
+op add probe.clear probe.clear 1
 jump deploy_tile_next always 0 0
 deploy_mark_blocked:
 set available 0
 jump deploy_denied equal committing 1
-jump deploy_tile_next greaterThan CD.effect @time
-effect lightBlock x.check y.check 1 %ff42421b
+jump deploy_tile_next greaterThan probe.next @time
+op add probe.blocked probe.blocked 1
 deploy_tile_next:
 op add x.check x.check 1
 jump deploy_tile_loop lessThan x.check xm
@@ -457,13 +489,14 @@ set x.check x0
 op add y.check y.check 1
 jump deploy_tile_loop lessThan y.check ym
 jump deploy_commit equal committing 1
+setrate normal.ipt
 jump next_mcv_unit equal available 0
 jump deploy_prompt equal fire.enable 0
 jump next_mcv_unit equal displaymod 1
 deploy_prompt:
-jump deploy_hold greaterThan CD.effect @time
-effect placeBlock x.effect y.effect size %ffaaff
-op add CD.effect @time 500
+jump deploy_hold greaterThan probe.next @time
+set probe.last MCV
+op add probe.next @time 500
 deploy_hold:
 sensor deploy MCV @shooting
 jump next_mcv_unit notEqual deploy 1
@@ -499,10 +532,9 @@ write frame cell1 seen.slot
 # reverse the next aim and restart the hold even with a stationary cursor.
 op sub progress @time starttime
 op div progress progress 1000
-jump deploy_preflight greaterThanEq progress 1
-op mul size.display progress size
-effect placeBlock x.effect y.effect size.display %ffaaff
-jump next_mcv_unit always 0 0
+set deploying.unit MCV
+set deploying.progress progress
+jump clear_landing always 0 0
 deploy_preflight:
 setrate 1000
 wait 0
@@ -539,6 +571,110 @@ jump deploy_denied notEqual current.owner owner
 getblock block pad cachex cachey
 jump deploy_denied notEqual pad @air
 jump deploy_denied notEqual commit.tick @tick
+# Reuse the same clearance pass while charging and immediately before placement.
+# Query takes a lower left corner and checks the full unit hitbox. A direct
+# setblock bypasses the usual build collision test. Never shove the driver.
+clear_landing:
+jump deploy_done equal @client 1
+op div clear.half size 2
+op sub clear.left x.effect clear.half
+op sub clear.bottom y.effect clear.half
+set clear.blocked 0
+query rect unit i.team clear.left clear.bottom size size
+sensor clear.count @queries @size
+set clear.index 0
+clear_loop:
+jump clear_end greaterThanEq clear.index clear.count
+read clear.unit @queries clear.index
+op add clear.index clear.index 1
+jump clear_loop strictEqual clear.unit null
+jump clear_loop equal clear.unit MCV
+clear_check:
+set clear.tick @tick
+sensor clear.air clear.unit @flying
+jump clear_loop equal clear.air 1
+sensor clear.dead clear.unit @dead
+jump clear_loop equal clear.dead 1
+sensor clear.team clear.unit @team
+jump clear_loop notEqual clear.team i.team
+set clear.blocked 1
+# A late arrival vetoes placement immediately. Keep the original hold and
+# let the next preview move the unit, never extend the atomic commit.
+jump clear_control equal committing 0
+jump deploy_denied notEqual commit.tick @tick
+write MCV cell1 deploy.slot
+jump deploy_done always 0 0
+clear_control:
+sensor clear.ctrl clear.unit @controlled
+jump clear_loop equal clear.ctrl @ctrlPlayer
+sensor clear.type clear.unit @type
+jump clear_loop equal clear.type shard.unit
+jump clear_loop equal clear.type foundation.unit
+jump clear_loop equal clear.type nucleus.unit
+# Give the next slice enough room to sample and write a normal component
+# together. No changes to position, controller or tangential velocity.
+setrate 250
+sensor clear.x clear.unit @x
+sensor clear.y clear.unit @y
+op sub clear.dx clear.x x.effect
+op sub clear.dy clear.y y.effect
+op abs clear.ax clear.dx 0
+op abs clear.ay clear.dy 0
+op greaterThanEq clear.horizontal clear.ax clear.ay
+select clear.offset equal clear.horizontal 1 clear.dx clear.dy
+select clear.sign lessThan clear.offset 0 -1 1
+op max clear.dist clear.ax clear.ay
+sensor clear.width clear.unit @size
+op mul clear.radius clear.width 0.5
+op add clear.limit clear.half clear.radius
+op sub clear.depth clear.limit clear.dist
+jump clear_loop lessThanEq clear.depth 0
+# Check the exit tile. Never accelerate into a solid wall, off the map or
+# directly onto a floor the landing check treats as unsafe.
+op add clear.step clear.half 0.5
+op mul clear.step clear.step clear.sign
+op add clear.exitX x.effect clear.step
+op add clear.exitY y.effect clear.step
+select clear.exitX equal clear.horizontal 1 clear.exitX clear.x
+select clear.exitY equal clear.horizontal 1 clear.y clear.exitY
+op round clear.exitX clear.exitX 0
+op round clear.exitY clear.exitY 0
+getblock block clear.block clear.exitX clear.exitY
+jump clear_loop strictEqual clear.block null
+sensor clear.solid clear.block @solid
+jump clear_loop notEqual clear.solid 0
+getblock floor clear.floor clear.exitX clear.exitY
+jump clear_loop strictEqual clear.floor null
+jump clear_loop equal clear.floor @space
+jump clear_loop equal clear.floor @empty
+jump clear_loop equal clear.floor @deep-water
+jump clear_loop equal clear.floor @deep-tainted-water
+jump clear_loop equal clear.floor @tar
+jump clear_loop equal clear.floor @pooled-cryofluid
+jump clear_loop equal clear.floor @molten-slag
+jump clear_loop equal clear.floor @arkycite-floor
+# Taper near the edge and leave faster outgoing units alone. Tiles/second.
+op mul clear.speed clear.depth 5
+op add clear.speed clear.speed 4
+op min clear.speed clear.speed 12
+select clear.axis equal clear.horizontal 1 @velocityX @velocityY
+sensor clear.vel clear.unit clear.axis
+op mul clear.normal clear.vel clear.sign
+jump clear_loop greaterThanEq clear.normal clear.speed
+op mul clear.speed clear.speed clear.sign
+sensor clear.pressed MCV @shooting
+jump deploy_done notEqual clear.pressed 1
+jump deploy_done equal @client 1
+jump clear_check notEqual clear.tick @tick
+setprop clear.axis clear.unit clear.speed
+jump clear_loop always 0 0
+clear_end:
+jump clear_place equal committing 1
+jump deploy_done equal clear.blocked 1
+jump deploy_preflight greaterThanEq progress 1
+jump deploy_done always 0 0
+clear_place:
+jump deploy_denied notEqual commit.tick @tick
 setblock block deploy.typ tile.x tile.y i.team 0
 getblock building core tile.x tile.y
 jump deploy_denied strictEqual core null
@@ -560,7 +696,7 @@ setprop @health MCV 0
 set refill.deploy 1
 jump refill_begin always 0 0
 deploy_denied:
-effect lightBlock x.effect y.effect size %ff4242bb
+set denied.unit MCV
 deploy_done:
 setrate normal.ipt
 next_mcv_unit:

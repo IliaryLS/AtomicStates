@@ -7,12 +7,21 @@
   "shownPlanets": ["serpulo"],
   "size": 1,
   "health": 20,
+  "hasShadow": false,
   "canOverdrive": false,
   "itemCapacity": 8,
   "speed": 0.25,
   "baseEfficiency": 0,
   "recharge": 1,
   "outputRouter": true,
+  "hasPower": true,
+  "consumesPower": true,
+  "conductivePower": true,
+  "glowColor": "984cffff",
+  "glowAlpha": 0.78,
+  "consumes": {
+    "power": 0.08333333333333333
+  },
   "loadEffect": "none",
   "unloadEffect": "none",
   "destroyEffect": {
@@ -66,10 +75,7 @@
     }
   },
   "requirements": [
-    {"item": "titanium", "amount": 2},
-    {"item": "silicon", "amount": 2},
-    {"item": "dp-myriad-alloy", "amount": 1},
-    {"item": "dp-entangle-operator", "amount": 4}
+    {"item": "dp-entangle-operator", "amount": 10}
   ],
   "hideDetails": false
 }
