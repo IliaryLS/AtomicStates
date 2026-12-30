@@ -75,7 +75,10 @@ public class OblivionCheck extends GlintGameplay {
         ray = clock.spawnBullets.first().fragBullet;
         pulse = clock.fragBullet.intervalBullet;
         check(pulse instanceof EmpBulletType emp && emp.chainEffect == Fx.none && emp.radius == 595f, "radiation");
-        var visual = flash.weapons.first().bullet;
+        var blast = flash.weapons.first();
+        check(blast.shootSoundVolume == 3f && blast.soundPitchMin == 1f && blast.soundPitchMax == 1f,
+            "Oblivion blast volume or pitch");
+        var visual = blast.bullet;
         var timer = visual.fragBullet;
         check(visual.lifetime == clock.lifetime && timer.lifetime == clock.fragBullet.lifetime,
             "radiation display must follow the damage window");
