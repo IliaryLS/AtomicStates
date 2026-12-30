@@ -16,7 +16,6 @@ LAYERS = {
     "operator-synthesizer": [("", "-top")],
     "doralian-melter": [("-bottom2", "")],
     "phase-quench-smelter": [("-liquid", ""), ("-doralian", "")],
-    "infinite-heat-exchanger": [("-water", ""), ("-steam", "")],
     "infinite-heat-releaser": [("-water", ""), ("-steam", "")],
 }
 

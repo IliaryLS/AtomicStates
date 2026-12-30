@@ -321,19 +321,47 @@ public class PlantagoRender extends ClientLauncher {
             e.effect instanceof ParticleEffect p &&
             p.region.startsWith("dp-plantago-petal")))
             throw new AssertionError("Incomplete crash fade");
-        var bud = ally("dp-bulbil", w/2, y, 90);
-        var timer = (mindustry.gen.TimedKillc)bud;
-        timer.time(timer.lifetime()-1);
-        tickScene();
-        var retirement = (ParticleEffect)bud.type.deathExplosionEffect;
-        checkPetal(retirement);
-        if (bud.isAdded() || !Groups.effect.contains(e -> e.effect == retirement))
-            throw new AssertionError("Missing timed petal release");
-        for (int i = 0; i <= retirement.lifetime; i++) tickScene();
-        if (Groups.effect.contains(e -> e.effect == retirement))
-            throw new AssertionError("Bulbil petals did not expire");
-        System.out.println("PASS simultaneous crashes at tick " + impact + ", fade and Bulbil retirement");
+        bulbilPetals(capture, bg);
+        System.out.println("PASS simultaneous crashes at tick " + impact + ", fade, Bulbil kill and expiry");
         Groups.clear();
+    }
+
+    // Left: lethal hit. Right: natural expiry in the same tick.
+    static void bulbilPetals(boolean capture, Color bg) {
+        Groups.clear();
+        float w = 144, y = w*height/(2*width);
+        frame(w, bg);
+        var shot = ally("dp-bulbil", w/3, y, 90);
+        var expired = ally("dp-bulbil", 2*w/3, y, 90);
+        if (capture) {
+            drawScene();
+            save("bulbil-before", 960, 448);
+        }
+        var burst = (MultiEffect)shot.type.deathExplosionEffect;
+        for (var layer : burst.effects) checkPetal((ParticleEffect)layer);
+        var timer = (mindustry.gen.TimedKillc)expired;
+        timer.time(timer.lifetime()-1);
+        shot.damage(shot.maxHealth * 2);
+        tickScene();
+        if (shot.isAdded() || expired.isAdded()) throw new AssertionError("Delayed Bulbil removal");
+        for (var layer : burst.effects) {
+            if (Groups.effect.count(e -> e.effect == layer && e.x < w/2) != 1 ||
+                Groups.effect.count(e -> e.effect == layer && e.x > w/2) != 1)
+                throw new AssertionError("Missing or duplicate Bulbil petal layer " + layer);
+        }
+        for (int tick = 0; tick < 46; tick++) {
+            if (capture || tick == 14) {
+                frame(w, bg);
+                drawScene();
+                if (tick == 14) save("bulbil-petals", 960, 448);
+                if (capture) save(String.format("bulbil-petal-%03d", tick), 960, 448);
+            }
+            tickScene();
+        }
+        for (var layer : burst.effects) {
+            if (Groups.effect.contains(e -> e.effect == layer))
+                throw new AssertionError("Bulbil petals did not expire");
+        }
     }
 
     static void checkSmoke(ParticleEffect p) {
