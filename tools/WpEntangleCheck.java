@@ -100,6 +100,11 @@ public class WpEntangleCheck implements ApplicationListener {
         salt = exec.optionalVar("salt");
         check(salt != null, "missing per-challenge salt");
         testPassiveGeneration();
+        // Clear the perimeter fixture's jobs before the independent legacy tests.
+        operator.updateCode(operatorSource,false,null);
+        exec=operator.executor;
+        salt=exec.optionalVar("salt");
+        saltDraws=0;
         testMining();
         testNativeMining(operator);
         embedded.forEach((build,owner) -> check(build.isValid() && build.team==owner,
@@ -485,8 +490,47 @@ public class WpEntangleCheck implements ApplicationListener {
         for (int i=0; i<120; i++) runFrame();
         check(!micro.enabled && syn.items.get(fuel)==43,"wrong passive output or processor state");
         micro.tile.setAir();
+        syn.items.set(fuel,0);
+        testPerimeter(syn);
         syn.tile.setAir();
         System.out.println("PASS operator passive generation, phase supply and processor control");
+    }
+
+    void testPerimeter(mindustry.gen.Building syn) {
+        // A lone contact after any number of empty tiles must be found exactly once.
+        int[][] offsets={{-1,2},{0,2},{1,2},{2,1},{2,0},{2,-1},
+                         {1,-2},{0,-2},{-1,-2},{-2,-1},{-2,0},{-2,1}};
+        for (var d: offsets) {
+            var tile=world.tile(syn.tileX()+d[0],syn.tileY()+d[1]);
+            tile.setBlock(Blocks.microProcessor,team);
+            runFrame();
+            check(!tile.build.enabled && exec.optionalVar("rawCompute").numi()==2,
+                "missed or duplicate contact at " + tile);
+            tile.setAir();
+        }
+
+        // A fully occupied ring must issue and pay in the same clockwise order.
+        var fuel=content.item("dp-entangle-operator");
+        syn.items.set(fuel,0);
+        var ring=new ArrayList<MemoryBuild>();
+        for (var d: offsets) {
+            var tile=world.tile(syn.tileX()+d[0],syn.tileY()+d[1]);
+            tile.setBlock(Blocks.memoryCell,team);
+            ring.add((MemoryBuild)tile.build);
+        }
+        for (var cell:ring) {
+            runFrame();
+            check(pending(cell).seed()==1, "wrong issue order at " + cell.tile);
+        }
+        for (var cell:ring) write(cell,2,pending(cell).solve(cell));
+        int paid=0;
+        for (var cell:ring) {
+            runFrame();
+            paid+=8;
+            check(syn.items.get(fuel)==paid && pending(cell).seed()==2, "wrong payment order at " + cell.tile);
+        }
+        for (var cell:ring) cell.tile.setAir();
+        System.out.println("PASS isolated contacts and 12 clockwise legacy payouts");
     }
 
     void testMining() {

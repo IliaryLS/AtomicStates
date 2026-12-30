@@ -31,15 +31,16 @@ import static mindustry.content.Items.*;
  * Headless, in memory only. Switch native client/server roles without sockets.
  * Replays the relevant MCV inventory and tile RPCs in a headless fixture.
  *
- * Scope of the authority check (v0.16 / v1.2.1, 1000 IPT, normal efficiency):
+ * Scope of the authority check (v0.16 / v1.3, 1000 IPT, normal efficiency):
  * WaitI yields before each settlement. While its clock accumulates delta/60,
  * LogicBuild accumulates delta*1000 steps. On wake a fresh @client test
  * precedes the whole commit, so a tick snapshot cannot split its writes.
  *   0.016 s: >=960 steps. Each Core order costs <=368 including visuals,
  *     both perimeters and sampling. One intervening 96-entry heap pop costs
  *     <=132. Two orders plus wait/setup fit. A direct order has its own wait.
- *   0.016 s: >=960 steps for a batch of up to 32 passive grants. The wake,
- *     role and timing checks, 32 payouts and exit cost 1 + 6 + 32*28 + 1 = 904.
+ *   Passive grants use 0.016 s (>=960 steps) for 1..32 recipients and
+ *     0.032 s (>=1920 steps) for 33..64. Wake, checks, payouts and exit
+ *     cost 1 + 6 + n*28 + 1, at most 904 or 1800 steps before the frame tail.
  *   0.0005 s: >=30 steps for a 9-step sample reset.
  *   0.010 s: >=600 steps for <=546 on table initialization (61 x 8 loop).
  *   0.002 s: >=120 steps for <=66 on a payment or repair without the loop.
@@ -108,7 +109,7 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
                 logistics.executor.instructions.length, issuer.executor.instructions.length);
             detached();
             mining();
-            passiveBatch();
+            for(int n:new int[]{32,33,64})passiveBatch(n);
             System.out.println("PASS "+joins+" native processor reloads, no client settlement or new RPCs");
             System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
@@ -371,10 +372,10 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         System.out.println("PASS legacy answers held across shutdown and phase loss, paid once on recovery, withdrawal and resubmission");
     }
 
-    void passiveBatch(){
-        var sites=new Building[32];
+    void passiveBatch(int n){
+        var sites=new Building[n];
         for(int i=0;i<sites.length;i++){
-            int x=115+i%6*10, y=110+i/6*10;
+            int x=115+i%8*7, y=110+i/8*7;
             for(int dx=-2;dx<=4;dx++)for(int dy=-2;dy<=2;dy++)free(x+dx,y+dy);
             world.tile(x,y).setBlock(content.block("dp-operator-synthesizer"),owner);
             var syn=sites[i]=world.build(x,y);
@@ -386,23 +387,35 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         state.teams.updateTeamStats();
         issuer.updateCode(operator,false,null);
         issuer.accumulator=0;
-        int wake=operator.lines().toList().indexOf("wait 0.016");
+        int wake=operator.lines().toList().indexOf("wait guard");
         check(wake>=0,"missing passive batch wait");
         for(int i=0;i<20 && issuer.executor.counter.numi()!=wake;i++)step(issuer);
-        check(issuer.executor.counter.numi()==wake && issuer.executor.optionalVar("pending").numi()==sites.length,
-            "expected a full pending batch");
-        for(var syn:sites)check(syn.items.get(fuel)==0,"paid before the wait");
-        join(issuer); // Replay the waiting PC as a client and then restore the host.
+        int updates=n<=32?1:2, budget=960*updates;
+        // With delta=1, the longer wait can be saved both halfway through and just before payment.
+        for(int stage=1;stage<=updates;stage++){
+            if(stage>1)step(issuer);
+            check(issuer.executor.counter.numi()==wake && issuer.executor.optionalVar("pending").numi()==n,
+                "expected "+n+" grants waiting at stage "+stage);
+            float available=issuer.accumulator;
+            join(issuer);
+            check(issuer.executor.instructions[wake] instanceof LExecutor.WaitI wait &&
+                wait.value.num()==0.016*updates && Math.abs(wait.curTime-stage/60f)<1e-6 &&
+                issuer.accumulator==available,"wrong wait or lost progress after rejoining batch of "+n);
+        }
+        for(int i=0;i<n;i++){
+            check(issuer.executor.optionalVar("buf"+i).obj()==sites[i],"lost batch reference "+i);
+            check(sites[i].items.get(fuel)==0,"paid before the wait");
+        }
         byte[] queued=save(issuer);
         double queuedTick=state.tick;
-        settleBatch(32);
+        settleBatch(n,budget);
         for(var syn:sites)checkGrant(syn);
 
         state.tick=queuedTick;
         restore(issuer,queued,wake);
         for(var syn:sites)syn.items.set(fuel,0);
         issuer.changeTeam(Team.crux);
-        settleBatch(0);
+        settleBatch(0,budget);
         issuer.changeTeam(owner);
 
         state.tick=queuedTick;
@@ -416,13 +429,17 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         sites[16].efficiency=0;
         sites[23].changeTeam(Team.crux);
         sites[31].tile.setAir();
-        settleBatch(26);
+        settleBatch(n-6,budget);
         for(int i=0;i<sites.length;i++)switch(i){
             case 0,5,16,23,31 -> check(sites[i].items.get(fuel)==0,"invalid grant at site "+i);
             case 11 -> check(sites[i].items.get(fuel)==100,"overfilled recipient");
             default -> checkGrant(sites[i]);
         }
-        System.out.println("PASS mid-batch join, 32 grants, shutdown, phase loss, cap, zero efficiency, capture and removal");
+        System.out.println("PASS mid-batch join, "+n+" grants, shutdown, phase loss, cap, zero efficiency, capture and removal");
+        for(var syn:sites){
+            world.tile(syn.tileX()+2,syn.tileY()).setAir();
+            syn.tile.setAir();
+        }
     }
 
     void checkGrant(Building syn){
@@ -431,14 +448,14 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         check(actual==3 || actual==4,"missed or duplicate grant at "+syn.tile+" amount="+actual);
     }
 
-    void settleBatch(int expected){
+    void settleBatch(int expected,int budget){
         int pc=issuer.executor.counter.numi(), packets=local.sent;
         var code=issuer.executor.instructions;
-        check(code[pc] instanceof LExecutor.WaitI wait && wait.curTime>=0.016 && issuer.accumulator>=960,
+        check(code[pc] instanceof LExecutor.WaitI wait && wait.curTime>=wait.value.num() && issuer.accumulator>=budget,
             "lost wait time or instruction budget on reload");
         // Use only the guaranteed budget. Count even idempotent writes and
         // require the round to finish in a single native update.
-        issuer.accumulator=960;
+        issuer.accumulator=budget;
         int frame=issuer.executor.optionalVar("frameCnt").numi();
         var original=code.clone();
         int[] count={0,0};
@@ -452,9 +469,9 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         }
         try{step(issuer);}
         finally{System.arraycopy(original,0,code,0,code.length);}
-        check(count[0]<=960 && count[1]==expected && issuer.executor.optionalVar("frameCnt").numi()==frame+1,
+        check(count[0]<=budget && count[1]==expected && issuer.executor.optionalVar("frameCnt").numi()==frame+1,
             "split or repeated passive batch: steps="+count[0]+" writes="+count[1]);
         check(local.sent==packets,"unexpected batch packets");
-        System.out.println("PASS "+count[1]+" grants in "+count[0]+"/960 steps including frame tail");
+        System.out.println("PASS "+count[1]+" grants in "+count[0]+"/"+budget+" steps including frame tail");
     }
 }

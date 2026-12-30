@@ -27,7 +27,7 @@ public class WpOperatorScaleCheck implements ApplicationListener {
     static final Team team = Team.get(6);
     static final int seconds = 120, supply = 10;
     static String fixture, source;
-    final Building[] machines = new Building[33];
+    final Building[] machines = new Building[65];
     LogicBuild issuer;
     Item operator;
     int count, delta = 1;
@@ -58,7 +58,7 @@ public class WpOperatorScaleCheck implements ApplicationListener {
     }
 
     void run() throws java.io.IOException {
-        Core.settings.setDataDirectory(Core.files.local("dist/scale236/home-" + System.nanoTime()));
+        Core.settings.setDataDirectory(Core.files.local("dist/scale13/home-" + System.nanoTime()));
         headless = true;
         loadLocales = false;
         loadSettings();
@@ -85,7 +85,9 @@ public class WpOperatorScaleCheck implements ApplicationListener {
         Time.setDeltaProvider(() -> delta);
         operator = content.item("dp-entangle-operator");
         check(operator != null && content.block("dp-operator-synthesizer") != null, "map needs Atomic States patches");
-        for (int x = 30; x < 165; x++) for (int y = 35; y < 120; y++) {
+        // Eight columns, nine rows. Leave clear space around the last machine at (40,156).
+        check(world.width() >= 165 && world.height() >= 170, "map too small for the scale grid");
+        for (int x = 30; x < 165; x++) for (int y = 35; y < 170; y++) {
             var t = world.tile(x, y);
             t.setBlock(air);
             t.setFloor(stone.asFloor());
@@ -116,19 +118,37 @@ public class WpOperatorScaleCheck implements ApplicationListener {
             check(measure(17, step, Layout.uniform) >= sixteen * 0.98, "throughput cliff at 17");
             measure(18, step, Layout.uniform);
             measure(24, step, Layout.uniform);
-            int batch = measure(32, step, Layout.uniform);
-            int second = measure(33, step, Layout.uniform);
-            // At delta=3 a second wait can add three ticks. Record the drop, allow 25% here only.
-            check(second >= batch * (step == 3 ? 0.75 : 0.98), "throughput cliff at second grant batch");
+            for (int limit : new int[]{32,64}) {
+                int before = measure(limit, step, Layout.uniform);
+                int after = measure(limit + 1, step, Layout.uniform);
+                check(after >= before * 0.98, "throughput cliff after " + limit + " at delta=" + step);
+                if (step == 3) {
+                    // These two full batches both reach ~1205/s. Guard against slowing both sides.
+                    check(before >= 1100 * seconds, "full batch below 1100 items/s at " + limit);
+                    // The extra machine stays on the map. Removing its fabric must remove its grant.
+                    int dry = measure(limit + 1, step, Layout.uniform, 0, limit);
+                    check(dry >= before * 0.98, "idle machine slowed a batch of " + limit);
+                    check(measure(limit, step, Layout.uniform) >= before * 0.98, "lost output after removal");
+                }
+            }
         }
-        System.out.println("PASS operator expansion, phase consumption, mixed speeds and reduced update rates");
+        // Only 20 grants in a 33-machine scan. Moving all idle machines to the front must
+        // not force a second wait. The two layouts each produce about 753 items/s at delta=3.
+        int first = measure(33, 3, Layout.uniform, 0, 20);
+        int last = measure(33, 3, Layout.uniform, 13, 33);
+        check(Math.min(first, last) >= 700 * seconds, "sparse batch below 700 items/s");
+        check(Math.abs(first - last) <= first * 0.02, "sparse throughput depends on scan order");
+        int mixed = measure(33, 3, Layout.alternating, 0, 32);
+        check(measure(33, 3, Layout.alternating) >= mixed * 0.98, "mixed throughput fell on resupply");
+        System.out.println("PASS operator expansion, batch boundaries, sparse feed, phase use and mixed speeds");
         System.exit(0);
     }
 
     enum Layout {
-        uniform, mixed, boosted;
+        uniform, mixed, boosted, alternating;
         float speed(int i) {
             if (this == uniform) return 2.75f;
+            if (this == alternating) return i % 2 == 0 ? 2.75f : 1f;
             if (i > 0) return 1f;
             return this == boosted ? 5f : 2.75f;
         }
@@ -155,9 +175,14 @@ public class WpOperatorScaleCheck implements ApplicationListener {
     int frames() { return issuer.executor.optionalVar("frameCnt").numi(); }
 
     int measure(int n, int step, Layout layout) {
+        return measure(n, step, layout, 0, n);
+    }
+
+    int measure(int n, int step, Layout layout, int from, int to) {
         delta = step;
         resize(n);
-        int[] items = new int[n], fabric = new int[n];
+        int[] items = new int[n], fabric = new int[n], feed = new int[n];
+        Arrays.fill(feed, from, to, supply);
         for (int i = 0; i < n; i++) {
             var b = machines[i];
             world.build(b.tileX()+2, b.tileY()).enabled = layout.speed(i) > 1;
@@ -173,7 +198,7 @@ public class WpOperatorScaleCheck implements ApplicationListener {
                 start = frames();
                 clock = state.tick;
             }
-            for (int i = 0; i < n; i++) machines[i].items.set(phaseFabric, supply);
+            for (int i = 0; i < n; i++) machines[i].items.set(phaseFabric, feed[i]);
             projector.items.set(booster, layout == Layout.boosted ? 1 : 0);
             projector.liquids.set(mindustry.content.Liquids.water, layout == Layout.boosted ? 5f : 0f);
             Time.delta = delta;
@@ -183,22 +208,26 @@ public class WpOperatorScaleCheck implements ApplicationListener {
                 var b = machines[i];
                 if (t >= 0) {
                     items[i] += b.items.get(operator);
-                    fabric[i] += supply - b.items.get(phaseFabric);
+                    fabric[i] += feed[i] - b.items.get(phaseFabric);
                 }
                 b.items.set(operator, 0);
             }
         }
         int rounds = frames() - start, total = Arrays.stream(items).sum();
-        System.out.printf(Locale.ROOT, "%s n=%d delta=%d speed=%.2f/%.2f rounds/s=%.3f first/s=%.3f last/s=%.3f total/s=%.3f fabric=%d/%d%n",
+        System.out.printf(Locale.ROOT, "%s n=%d delta=%d speed=%.2f/%.2f rounds/s=%.3f first/s=%.3f last/s=%.3f total/s=%.3f fabric=%d/%d fed=[%d,%d)%n",
             layout, n, step, machines[0].timeScale(), machines[n-1].timeScale(), rounds/(double)seconds,
-            items[0]/(double)seconds, items[n-1]/(double)seconds, total/(double)seconds, fabric[0], fabric[n-1]);
+            items[0]/(double)seconds, items[n-1]/(double)seconds, total/(double)seconds, fabric[0], fabric[n-1], from, to);
         check(state.tick - clock == seconds * 60 && !state.gameOver, "simulation stalled");
+        check(issuer.executor.optionalVar("synCount").numi() == n, "wrong machine count after resize");
         check(rounds > 0 && (n > 12 || rounds == 20 * seconds), "unexpected rounds in 120s: " + rounds);
-        // The slowest large fixture is 33 at delta=3 (~829/s) versus ~1057/s at delta=1.
-        if (n > 12) check(total >= 800 * seconds, "large-team throughput below 800 items/s");
+        if (n > 12 && to - from == n) check(total >= 800 * seconds, "large-team throughput below 800 items/s");
         for (int i = 0; i < n; i++) {
             float scale = layout.speed(i);
             check(Math.abs(machines[i].timeScale() - scale) < 0.01, "wrong speed at " + i);
+            if (feed[i] == 0) {
+                check(items[i] == 0 && fabric[i] == 0, "unfed machine got a grant or fabric at " + i);
+                continue;
+            }
             // A craft takes 120 ticks. Allow 2% for overdrive pulses (e.g. 296 vs 300 at 5x).
             double expectedFabric = seconds * 60 / (Math.ceil(120 / (scale * step)) * step);
             check(Math.abs(fabric[i] - expectedFabric) <= expectedFabric * 0.02,

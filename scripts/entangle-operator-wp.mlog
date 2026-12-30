@@ -1,4 +1,4 @@
-# Atomic States - Entangle Operator Synthesizer (World Processor v1.2.1)
+# Atomic States - Entangle Operator Synthesizer (World Processor v1.3)
 # One unlinked copy per participating team. Only the owner is served.
 # Install alongside the separate v0.16 logistics processor. Remove v0.13
 # combined processors before enabling this script to prevent double payouts.
@@ -36,7 +36,7 @@ jump frame_wait lessThanEq ti 0
 op mod msgMod frameCnt 40
 fetch buildCount synCount ti 0 @dp-operator-synthesizer
 # Stable perimeter order, even if a synthesizer is full, unpowered or already paid.
-# Limit a grant group to 32. Never issue stock retroactively.
+# Limit a grant group to 64. Never issue stock retroactively.
 set pending 0
 set miner -1
 set si 0
@@ -62,36 +62,60 @@ op sub ym2 sy 2
 op add yp2 sy 2
 set pi 0
 perim_loop:
-# Two instructions per contact, followed by the exit at pi = 12.
-op mul offset pi 2
+# Four instructions per contact. Empty tiles fall through and clear prevAdj.
+# Occupied tiles keep the original pi for cell ownership. pi=12 exits the table.
+op mul offset pi 4
 op add @counter @counter offset
 getblock building adj xm1 yp2
-jump p_check always 0 0
+set pi 0
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj sx yp2
-jump p_check always 0 0
+set pi 1
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xp1 yp2
-jump p_check always 0 0
+set pi 2
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xp2 yp1
-jump p_check always 0 0
+set pi 3
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xp2 sy
-jump p_check always 0 0
+set pi 4
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xp2 ym1
-jump p_check always 0 0
+set pi 5
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xp1 ym2
-jump p_check always 0 0
+set pi 6
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj sx ym2
-jump p_check always 0 0
+set pi 7
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xm1 ym2
-jump p_check always 0 0
+set pi 8
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xm2 ym1
-jump p_check always 0 0
+set pi 9
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xm2 sy
-jump p_check always 0 0
+set pi 10
+jump p_check notEqual adj null
+set prevAdj null
 getblock building adj xm2 yp1
-jump p_check always 0 0
+set pi 11
+jump p_check notEqual adj null
+set prevAdj null
 jump perim_done always 0 0
 p_check:
-jump p_next_clear strictEqual adj null
 jump p_next equal adj prevAdj
 set prevAdj adj
 sensor ateam adj @team
@@ -309,8 +333,6 @@ write seed adj 1
 write 0 adj 2
 set powDone 1
 jump p_next always 0 0
-p_next_clear:
-set prevAdj null
 p_next:
 op add pi pi 1
 jump perim_loop always 0 0
@@ -340,7 +362,7 @@ p_no_extra:
 jump syn_next lessThanEq grant 0
 sensor curOps syn @dp-entangle-operator
 jump syn_next greaterThanEq curOps synCap
-# Each of the two dispatch tables has 32 rows of exactly three instructions.
+# Each of the two dispatch tables has 64 rows of exactly three instructions.
 # Pair the live building reference with its grant. Never refetch by list index.
 op mul skip pending 3
 op add @counter @counter skip
@@ -440,18 +462,115 @@ jump queued always 0 0
 set buf31 syn
 set pay31 grant
 jump queued always 0 0
+set buf32 syn
+set pay32 grant
+jump queued always 0 0
+set buf33 syn
+set pay33 grant
+jump queued always 0 0
+set buf34 syn
+set pay34 grant
+jump queued always 0 0
+set buf35 syn
+set pay35 grant
+jump queued always 0 0
+set buf36 syn
+set pay36 grant
+jump queued always 0 0
+set buf37 syn
+set pay37 grant
+jump queued always 0 0
+set buf38 syn
+set pay38 grant
+jump queued always 0 0
+set buf39 syn
+set pay39 grant
+jump queued always 0 0
+set buf40 syn
+set pay40 grant
+jump queued always 0 0
+set buf41 syn
+set pay41 grant
+jump queued always 0 0
+set buf42 syn
+set pay42 grant
+jump queued always 0 0
+set buf43 syn
+set pay43 grant
+jump queued always 0 0
+set buf44 syn
+set pay44 grant
+jump queued always 0 0
+set buf45 syn
+set pay45 grant
+jump queued always 0 0
+set buf46 syn
+set pay46 grant
+jump queued always 0 0
+set buf47 syn
+set pay47 grant
+jump queued always 0 0
+set buf48 syn
+set pay48 grant
+jump queued always 0 0
+set buf49 syn
+set pay49 grant
+jump queued always 0 0
+set buf50 syn
+set pay50 grant
+jump queued always 0 0
+set buf51 syn
+set pay51 grant
+jump queued always 0 0
+set buf52 syn
+set pay52 grant
+jump queued always 0 0
+set buf53 syn
+set pay53 grant
+jump queued always 0 0
+set buf54 syn
+set pay54 grant
+jump queued always 0 0
+set buf55 syn
+set pay55 grant
+jump queued always 0 0
+set buf56 syn
+set pay56 grant
+jump queued always 0 0
+set buf57 syn
+set pay57 grant
+jump queued always 0 0
+set buf58 syn
+set pay58 grant
+jump queued always 0 0
+set buf59 syn
+set pay59 grant
+jump queued always 0 0
+set buf60 syn
+set pay60 grant
+jump queued always 0 0
+set buf61 syn
+set pay61 grant
+jump queued always 0 0
+set buf62 syn
+set pay62 grant
+jump queued always 0 0
+set buf63 syn
+set pay63 grant
+jump queued always 0 0
 queued:
 op add pending pending 1
 syn_next:
 op add si si 1
-jump syn_loop lessThan pending 32
+jump syn_loop lessThan pending 64
 
 # Flush a partial batch at the end of the pass, even for a single machine.
 flush_check:
 jump frame_wait equal pending 0
 set passiveAt @tick
-# Reserve 960 steps at 1000 IPT. Recheck authority, then pay in this update.
-wait 0.016
+# Reserve 960 steps for <=32, 1920 for 33..64 at 1000 IPT. Recheck authority, then pay in this update.
+select guard greaterThan pending 32 0.032 0.016
+wait guard
 jump frame_wait equal @client 1
 op sub elapsed @tick passiveAt
 op max elapsed elapsed 0
@@ -559,6 +678,102 @@ set credit pay30
 jump issue always 0 0
 set recipient buf31
 set credit pay31
+jump issue always 0 0
+set recipient buf32
+set credit pay32
+jump issue always 0 0
+set recipient buf33
+set credit pay33
+jump issue always 0 0
+set recipient buf34
+set credit pay34
+jump issue always 0 0
+set recipient buf35
+set credit pay35
+jump issue always 0 0
+set recipient buf36
+set credit pay36
+jump issue always 0 0
+set recipient buf37
+set credit pay37
+jump issue always 0 0
+set recipient buf38
+set credit pay38
+jump issue always 0 0
+set recipient buf39
+set credit pay39
+jump issue always 0 0
+set recipient buf40
+set credit pay40
+jump issue always 0 0
+set recipient buf41
+set credit pay41
+jump issue always 0 0
+set recipient buf42
+set credit pay42
+jump issue always 0 0
+set recipient buf43
+set credit pay43
+jump issue always 0 0
+set recipient buf44
+set credit pay44
+jump issue always 0 0
+set recipient buf45
+set credit pay45
+jump issue always 0 0
+set recipient buf46
+set credit pay46
+jump issue always 0 0
+set recipient buf47
+set credit pay47
+jump issue always 0 0
+set recipient buf48
+set credit pay48
+jump issue always 0 0
+set recipient buf49
+set credit pay49
+jump issue always 0 0
+set recipient buf50
+set credit pay50
+jump issue always 0 0
+set recipient buf51
+set credit pay51
+jump issue always 0 0
+set recipient buf52
+set credit pay52
+jump issue always 0 0
+set recipient buf53
+set credit pay53
+jump issue always 0 0
+set recipient buf54
+set credit pay54
+jump issue always 0 0
+set recipient buf55
+set credit pay55
+jump issue always 0 0
+set recipient buf56
+set credit pay56
+jump issue always 0 0
+set recipient buf57
+set credit pay57
+jump issue always 0 0
+set recipient buf58
+set credit pay58
+jump issue always 0 0
+set recipient buf59
+set credit pay59
+jump issue always 0 0
+set recipient buf60
+set credit pay60
+jump issue always 0 0
+set recipient buf61
+set credit pay61
+jump issue always 0 0
+set recipient buf62
+set credit pay62
+jump issue always 0 0
+set recipient buf63
+set credit pay63
 jump issue always 0 0
 
 # Enabled and fabric can change before the next efficiency update.
