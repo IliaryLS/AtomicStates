@@ -31,14 +31,16 @@ import static mindustry.content.Items.*;
  * Headless, in memory only. Switch native client/server roles without sockets.
  * Replays the relevant MCV inventory and tile RPCs in a headless fixture.
  *
- * Scope of the authority check (v0.16 / v1.1, 1000 IPT, normal efficiency):
+ * Scope of the authority check (v0.16 / v1.2, 1000 IPT, normal efficiency):
  * WaitI yields before each settlement. While its clock accumulates delta/60,
  * LogicBuild accumulates delta*1000 steps. On wake a fresh @client test
  * precedes the whole commit, so a tick snapshot cannot split its writes.
  *   0.016 s: >=960 steps. Each Core order costs <=368 including visuals,
  *     both perimeters and sampling. One intervening 96-entry heap pop costs
  *     <=132. Two orders plus wait/setup fit. A direct order has its own wait.
- *   0.0005 s: >=30 steps for a 9-step sample reset or 18-step passive grant.
+ *   0.016 s: >=960 steps for a batch of up to 32 passive grants. The wake,
+ *     role and timing checks, 32 payouts and exit cost 1 + 6 + 32*28 + 1 = 904.
+ *   0.0005 s: >=30 steps for a 9-step sample reset.
  *   0.010 s: >=600 steps for <=542 on table initialization (61 x 8 loop).
  *   0.002 s: >=120 steps for <=62 on a payment or repair without the loop.
  *
@@ -106,6 +108,7 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
                 logistics.executor.instructions.length, issuer.executor.instructions.length);
             detached();
             mining();
+            passiveBatch();
             System.out.println("PASS "+joins+" native processor reloads, no client settlement or new RPCs");
             System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
@@ -321,5 +324,93 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         }
         check(synth.build.items.get(fuel)==43 && Math.abs(ticks-360)<=1,"unexpected passive pacing in "+ticks+" ticks");
         System.out.println("PASS local board, host-only jobs, repairs, payment and 43 passive grants in "+ticks+" ticks");
+        synth.setAir();
+    }
+
+    void passiveBatch(){
+        var sites=new Building[32];
+        for(int i=0;i<sites.length;i++){
+            int x=115+i%6*10, y=110+i/6*10;
+            for(int dx=-2;dx<=4;dx++)for(int dy=-2;dy<=2;dy++)free(x+dx,y+dy);
+            world.tile(x,y).setBlock(content.block("dp-operator-synthesizer"),owner);
+            var syn=sites[i]=world.build(x,y);
+            syn.items.set(phaseFabric,50);
+            syn.efficiency=1;
+            syn.applyBoost(2.75f,600);
+            world.tile(x+2,y).setBlock(content.block("dp-quantum-processor"),owner);
+        }
+        state.teams.updateTeamStats();
+        issuer.updateCode(operator,false,null);
+        issuer.accumulator=0;
+        int wake=operator.lines().toList().indexOf("wait 0.016");
+        check(wake>=0,"missing passive batch wait");
+        for(int i=0;i<20 && issuer.executor.counter.numi()!=wake;i++)step(issuer);
+        check(issuer.executor.counter.numi()==wake && issuer.executor.optionalVar("pending").numi()==sites.length,
+            "expected a full pending batch");
+        for(var syn:sites)check(syn.items.get(fuel)==0,"paid before the wait");
+        join(issuer); // Replay the waiting PC as a client and then restore the host.
+        byte[] queued=save(issuer);
+        double queuedTick=state.tick;
+        settleBatch(32);
+        for(var syn:sites)checkGrant(syn);
+
+        state.tick=queuedTick;
+        restore(issuer,queued,wake);
+        for(var syn:sites)syn.items.set(fuel,0);
+        issuer.changeTeam(Team.crux);
+        settleBatch(0);
+        issuer.changeTeam(owner);
+
+        state.tick=queuedTick;
+        restore(issuer,queued,wake);
+        // Spread rejections across the batch so aborting at the first failure
+        // would also skip recipients that are still eligible.
+        // Leave stale positive efficiency readings on shutdown and loss of phase fabric.
+        sites[0].enabled=false;
+        sites[5].items.set(phaseFabric,0);
+        sites[11].items.set(fuel,100);
+        sites[16].efficiency=0;
+        sites[23].changeTeam(Team.crux);
+        sites[31].tile.setAir();
+        settleBatch(26);
+        for(int i=0;i<sites.length;i++)switch(i){
+            case 0,5,16,23,31 -> check(sites[i].items.get(fuel)==0,"invalid grant at site "+i);
+            case 11 -> check(sites[i].items.get(fuel)==100,"overfilled recipient");
+            default -> checkGrant(sites[i]);
+        }
+        System.out.println("PASS mid-batch join, 32 grants, shutdown, phase loss, cap, zero efficiency, capture and removal");
+    }
+
+    void checkGrant(Building syn){
+        // One quantum processor at 2.75x supplies 452 operators over 120 rounds.
+        int actual=syn.items.get(fuel);
+        check(actual==3 || actual==4,"missed or duplicate grant at "+syn.tile+" amount="+actual);
+    }
+
+    void settleBatch(int expected){
+        int pc=issuer.executor.counter.numi(), packets=local.sent;
+        var code=issuer.executor.instructions;
+        check(code[pc] instanceof LExecutor.WaitI wait && wait.curTime>=0.016 && issuer.accumulator>=960,
+            "lost wait time or instruction budget on reload");
+        // Use only the guaranteed budget. Count even idempotent writes and
+        // require the round to finish in a single native update.
+        issuer.accumulator=960;
+        int frame=issuer.executor.optionalVar("frameCnt").numi();
+        var original=code.clone();
+        int[] count={0,0};
+        for(int i=0;i<code.length;i++){
+            var op=original[i];
+            code[i]=exec->{
+                count[0]++;
+                if(op instanceof LExecutor.SetPropI)count[1]++;
+                op.run(exec);
+            };
+        }
+        try{step(issuer);}
+        finally{System.arraycopy(original,0,code,0,code.length);}
+        check(count[0]<=960 && count[1]==expected && issuer.executor.optionalVar("frameCnt").numi()==frame+1,
+            "split or repeated passive batch: steps="+count[0]+" writes="+count[1]);
+        check(local.sent==packets,"unexpected batch packets");
+        System.out.println("PASS "+count[1]+" grants in "+count[0]+"/960 steps including frame tail");
     }
 }

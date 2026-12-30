@@ -1,4 +1,4 @@
-# Atomic States - Entangle Operator Synthesizer (World Processor v1.1)
+# Atomic States - Entangle Operator Synthesizer (World Processor v1.2)
 # One unlinked copy per participating team. Only the owner is served.
 # Install alongside the separate v0.16 logistics processor. Remove v0.13
 # combined processors before enabling this script to prevent double payouts.
@@ -23,16 +23,25 @@ set frameCnt 0
 
 frame_start:
 op mul remaining loopDelay 60
+jump on_time lessThanEq sleepUntil 0
+op sub lateBy @tick sleepUntil
+op min lateBy lateBy 1
+op max lateBy lateBy 0
+op sub remaining remaining lateBy
+on_time:
+set sleepUntil 0
 # Refresh ownership at every pass, including after save/load.
 sensor ti @this @team
 jump frame_wait lessThanEq ti 0
 op mod msgMod frameCnt 40
 fetch buildCount synCount ti 0 @dp-operator-synthesizer
 # Stable perimeter order, even if a synthesizer is full, unpowered or already paid.
+# Limit a grant group to 32. Never issue stock retroactively.
+set pending 0
 set miner -1
 set si 0
 syn_loop:
-jump frame_wait greaterThanEq si synCount
+jump flush_check greaterThanEq si synCount
 fetch build syn ti si @dp-operator-synthesizer
 jump syn_next equal syn null
 sensor synCap syn @itemCapacity
@@ -42,31 +51,46 @@ sensor sy syn @y
 set rawCompute 0
 set prevAdj null
 set powDone 0
+# Reuse eight edge coordinates. Same 12 contacts and order as v1.1.
+op sub xm1 sx 1
+op add xp1 sx 1
+op sub xm2 sx 2
+op add xp2 sx 2
+op sub ym1 sy 1
+op add yp1 sy 1
+op sub ym2 sy 2
+op add yp2 sy 2
 set pi 0
 perim_loop:
-jump perim_done greaterThanEq pi 12
-jump p_top lessThan pi 3
-jump p_right lessThan pi 6
-jump p_bot lessThan pi 9
-# Left edge: pi = 9..11 -> dx = -2, dy = -1..1
-set dx -2
-op sub dy pi 10
+# Two instructions per contact, followed by the exit at pi = 12.
+op mul offset pi 2
+op add @counter @counter offset
+getblock building adj xm1 yp2
 jump p_check always 0 0
-p_top:
-op sub dx pi 1
-set dy 2
+getblock building adj sx yp2
 jump p_check always 0 0
-p_right:
-set dx 2
-op sub dy 4 pi
+getblock building adj xp1 yp2
 jump p_check always 0 0
-p_bot:
-op sub dx 7 pi
-set dy -2
+getblock building adj xp2 yp1
+jump p_check always 0 0
+getblock building adj xp2 sy
+jump p_check always 0 0
+getblock building adj xp2 ym1
+jump p_check always 0 0
+getblock building adj xp1 ym2
+jump p_check always 0 0
+getblock building adj sx ym2
+jump p_check always 0 0
+getblock building adj xm1 ym2
+jump p_check always 0 0
+getblock building adj xm2 ym1
+jump p_check always 0 0
+getblock building adj xm2 sy
+jump p_check always 0 0
+getblock building adj xm2 yp1
+jump p_check always 0 0
+jump perim_done always 0 0
 p_check:
-op add tx sx dx
-op add ty sy dy
-getblock building adj tx ty
 jump p_next_clear strictEqual adj null
 jump p_next equal adj prevAdj
 set prevAdj adj
@@ -98,6 +122,8 @@ printflush adj
 jump p_next always 0 0
 # --- Track B: 61-slot Mini-Blockchain PoW on touching @memory-cell ---
 p_cell:
+sensor tx adj @x
+sensor ty adj @y
 jump p_next equal @client 1
 # A shared cell has exactly one owner. Check any earlier sides (S,W,N,E)
 # in that order so two synthesizers cannot keep restoring different jobs.
@@ -307,34 +333,259 @@ p_no_extra:
 jump syn_next lessThanEq grant 0
 sensor curOps syn @dp-entangle-operator
 jump syn_next greaterThanEq curOps synCap
-# Charge the short commit wait against the normal three-tick frame delay.
+# Each of the two dispatch tables has 32 rows of exactly three instructions.
+# Pair the live building reference with its grant. Never refetch by list index.
+op mul skip pending 3
+op add @counter @counter skip
+set buf0 syn
+set pay0 grant
+jump queued always 0 0
+set buf1 syn
+set pay1 grant
+jump queued always 0 0
+set buf2 syn
+set pay2 grant
+jump queued always 0 0
+set buf3 syn
+set pay3 grant
+jump queued always 0 0
+set buf4 syn
+set pay4 grant
+jump queued always 0 0
+set buf5 syn
+set pay5 grant
+jump queued always 0 0
+set buf6 syn
+set pay6 grant
+jump queued always 0 0
+set buf7 syn
+set pay7 grant
+jump queued always 0 0
+set buf8 syn
+set pay8 grant
+jump queued always 0 0
+set buf9 syn
+set pay9 grant
+jump queued always 0 0
+set buf10 syn
+set pay10 grant
+jump queued always 0 0
+set buf11 syn
+set pay11 grant
+jump queued always 0 0
+set buf12 syn
+set pay12 grant
+jump queued always 0 0
+set buf13 syn
+set pay13 grant
+jump queued always 0 0
+set buf14 syn
+set pay14 grant
+jump queued always 0 0
+set buf15 syn
+set pay15 grant
+jump queued always 0 0
+set buf16 syn
+set pay16 grant
+jump queued always 0 0
+set buf17 syn
+set pay17 grant
+jump queued always 0 0
+set buf18 syn
+set pay18 grant
+jump queued always 0 0
+set buf19 syn
+set pay19 grant
+jump queued always 0 0
+set buf20 syn
+set pay20 grant
+jump queued always 0 0
+set buf21 syn
+set pay21 grant
+jump queued always 0 0
+set buf22 syn
+set pay22 grant
+jump queued always 0 0
+set buf23 syn
+set pay23 grant
+jump queued always 0 0
+set buf24 syn
+set pay24 grant
+jump queued always 0 0
+set buf25 syn
+set pay25 grant
+jump queued always 0 0
+set buf26 syn
+set pay26 grant
+jump queued always 0 0
+set buf27 syn
+set pay27 grant
+jump queued always 0 0
+set buf28 syn
+set pay28 grant
+jump queued always 0 0
+set buf29 syn
+set pay29 grant
+jump queued always 0 0
+set buf30 syn
+set pay30 grant
+jump queued always 0 0
+set buf31 syn
+set pay31 grant
+jump queued always 0 0
+queued:
+op add pending pending 1
+syn_next:
+op add si si 1
+jump syn_loop lessThan pending 32
+
+# Flush a partial batch at the end of the pass, even for a single machine.
+flush_check:
+jump frame_wait equal pending 0
 set passiveAt @tick
-wait 0.0005
+# Reserve 960 steps at 1000 IPT. Recheck authority, then pay in this update.
+wait 0.016
 jump frame_wait equal @client 1
 op sub elapsed @tick passiveAt
 op max elapsed elapsed 0
 op sub remaining remaining elapsed
 sensor selfTeam @this @team
 jump frame_wait notEqual selfTeam ti
-sensor removed syn @dead
-jump syn_next notEqual removed 0
-sensor ownerTeam syn @team
-jump syn_next notEqual ownerTeam ti
-sensor synEff syn @efficiency
-jump syn_next lessThanEq synEff 0
-sensor curOps syn @dp-entangle-operator
-jump syn_next greaterThanEq curOps synCap
-op add curOps curOps grant
-op min curOps curOps synCap
-setprop @dp-entangle-operator syn curOps
-effect spark sx sy 0 %b67dff96
-syn_next:
-op add si si 1
-jump syn_loop always 0 0
+
+# Pop in reverse order. One rejected recipient must not lose the rest.
+next:
+op sub pending pending 1
+op mul skip pending 3
+op add @counter @counter skip
+set recipient buf0
+set credit pay0
+jump issue always 0 0
+set recipient buf1
+set credit pay1
+jump issue always 0 0
+set recipient buf2
+set credit pay2
+jump issue always 0 0
+set recipient buf3
+set credit pay3
+jump issue always 0 0
+set recipient buf4
+set credit pay4
+jump issue always 0 0
+set recipient buf5
+set credit pay5
+jump issue always 0 0
+set recipient buf6
+set credit pay6
+jump issue always 0 0
+set recipient buf7
+set credit pay7
+jump issue always 0 0
+set recipient buf8
+set credit pay8
+jump issue always 0 0
+set recipient buf9
+set credit pay9
+jump issue always 0 0
+set recipient buf10
+set credit pay10
+jump issue always 0 0
+set recipient buf11
+set credit pay11
+jump issue always 0 0
+set recipient buf12
+set credit pay12
+jump issue always 0 0
+set recipient buf13
+set credit pay13
+jump issue always 0 0
+set recipient buf14
+set credit pay14
+jump issue always 0 0
+set recipient buf15
+set credit pay15
+jump issue always 0 0
+set recipient buf16
+set credit pay16
+jump issue always 0 0
+set recipient buf17
+set credit pay17
+jump issue always 0 0
+set recipient buf18
+set credit pay18
+jump issue always 0 0
+set recipient buf19
+set credit pay19
+jump issue always 0 0
+set recipient buf20
+set credit pay20
+jump issue always 0 0
+set recipient buf21
+set credit pay21
+jump issue always 0 0
+set recipient buf22
+set credit pay22
+jump issue always 0 0
+set recipient buf23
+set credit pay23
+jump issue always 0 0
+set recipient buf24
+set credit pay24
+jump issue always 0 0
+set recipient buf25
+set credit pay25
+jump issue always 0 0
+set recipient buf26
+set credit pay26
+jump issue always 0 0
+set recipient buf27
+set credit pay27
+jump issue always 0 0
+set recipient buf28
+set credit pay28
+jump issue always 0 0
+set recipient buf29
+set credit pay29
+jump issue always 0 0
+set recipient buf30
+set credit pay30
+jump issue always 0 0
+set recipient buf31
+set credit pay31
+jump issue always 0 0
+
+# Enabled and fabric can change before the next efficiency update.
+issue:
+sensor removed recipient @dead
+jump discard notEqual removed 0
+sensor ownerTeam recipient @team
+jump discard notEqual ownerTeam ti
+sensor live recipient @enabled
+jump discard notEqual live 1
+sensor fabric recipient @phase-fabric
+jump discard lessThanEq fabric 0
+sensor expectedType recipient @type
+jump discard notEqual expectedType @dp-operator-synthesizer
+sensor synEff recipient @efficiency
+jump discard lessThanEq synEff 0
+sensor curOps recipient @dp-entangle-operator
+sensor cap recipient @itemCapacity
+jump discard greaterThanEq curOps cap
+op add curOps curOps credit
+op min curOps curOps cap
+setprop @dp-entangle-operator recipient curOps
+sensor rx recipient @x
+sensor ry recipient @y
+effect spark rx ry 0 %b67dff96
+discard:
+jump next greaterThan pending 0
+jump syn_loop lessThan si synCount
 
 frame_wait:
 op add frameCnt frameCnt 1
 jump frame_start lessThanEq remaining 0
+# Carry at most one tick of wait overshoot. Never bank any item entitlement.
+op add sleepUntil @tick remaining
 op div delay remaining 60
 wait delay
 jump frame_start always 0 0
