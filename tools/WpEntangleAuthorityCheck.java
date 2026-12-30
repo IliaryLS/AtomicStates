@@ -31,7 +31,7 @@ import static mindustry.content.Items.*;
  * Headless, in memory only. Switch native client/server roles without sockets.
  * Replays the relevant MCV inventory and tile RPCs in a headless fixture.
  *
- * Scope of the authority check (v0.16 / v1.2, 1000 IPT, normal efficiency):
+ * Scope of the authority check (v0.16 / v1.2.1, 1000 IPT, normal efficiency):
  * WaitI yields before each settlement. While its clock accumulates delta/60,
  * LogicBuild accumulates delta*1000 steps. On wake a fresh @client test
  * precedes the whole commit, so a tick snapshot cannot split its writes.
@@ -41,8 +41,8 @@ import static mindustry.content.Items.*;
  *   0.016 s: >=960 steps for a batch of up to 32 passive grants. The wake,
  *     role and timing checks, 32 payouts and exit cost 1 + 6 + 32*28 + 1 = 904.
  *   0.0005 s: >=30 steps for a 9-step sample reset.
- *   0.010 s: >=600 steps for <=542 on table initialization (61 x 8 loop).
- *   0.002 s: >=120 steps for <=62 on a payment or repair without the loop.
+ *   0.010 s: >=600 steps for <=546 on table initialization (61 x 8 loop).
+ *   0.002 s: >=120 steps for <=66 on a payment or repair without the loop.
  *
  * A join exactly after a guard outside settlement can still finish a local
  * sort write (cell1 or cell2[416..511], up to four heap references) or one
@@ -306,11 +306,7 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         WpEntangleCheck.write(memory,2,-1);
         hostPass(issuer);
         check(WpEntangleCheck.read(memory,2)==0,"host did not repair");
-        for(int k=1;k<=61;k++)
-            if(WpEntangleCheck.read(memory,3+((k+(int)WpEntangleCheck.read(memory,1))*k)%61)==WpEntangleCheck.read(memory,0)){
-                WpEntangleCheck.write(memory,2,k);
-                break;
-            }
+        WpEntangleCheck.write(memory,2,WpEntangleCheck.pending(memory).solve(memory));
         int previous=synth.build.items.get(fuel);
         hostPass(issuer);
         check(WpEntangleCheck.read(memory,2)==0 && synth.build.items.get(fuel)>=previous+8,"lost payment");
@@ -324,7 +320,55 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         }
         check(synth.build.items.get(fuel)==43 && Math.abs(ticks-360)<=1,"unexpected passive pacing in "+ticks+" ticks");
         System.out.println("PASS local board, host-only jobs, repairs, payment and 43 passive grants in "+ticks+" ticks");
+        cpu.setAir(); // Isolate the eight-item payment from passive grants.
+        bank.setBlock(memoryCell,owner);
+        legacySettlement(synth.build,(MemoryBuild)bank.build);
+        bank.setAir();
         synth.setAir();
+    }
+
+    void legacySettlement(Building syn,MemoryBuild cell){
+        int wake=operator.lines().toList().indexOf("wait reserve");
+        check(wake>=0,"missing mining settlement wait");
+        for(int i=0;i<12;i++)step(issuer); // Drain the last passive round and populate the new cell.
+        int packets=local.sent;
+        var failed=new ArrayList<String>();
+        for(String scenario:List.of("shutdown","phase loss","withdrawal","normal")){
+            var job=WpEntangleCheck.pending(cell);
+            int answer=job.solve(cell), before=syn.items.get(fuel);
+            WpEntangleCheck.write(cell,2,answer);
+            for(int i=0;i<20 && issuer.executor.counter.numi()!=wake;i++)step(issuer);
+            check(issuer.executor.counter.numi()==wake && issuer.executor.optionalVar("pay").numi()==1 &&
+                issuer.executor.instructions[wake] instanceof LExecutor.WaitI wait && wait.curTime>=0.002 &&
+                syn.items.get(fuel)==before,"expected a valid unpaid answer at the native wait");
+            // Only the issuer ticks. The synthesizer still reports its previous efficiency.
+            switch(scenario){
+                case "shutdown" -> syn.enabled=false;
+                case "phase loss" -> syn.items.set(phaseFabric,0);
+                case "withdrawal" -> WpEntangleCheck.write(cell,2,0);
+            }
+            check(syn.efficiency>0,"expected stale positive efficiency");
+            if(!scenario.equals("normal")){
+                int submitted=scenario.equals("withdrawal")?0:answer;
+                for(int i=0;i<12;i++){
+                    step(issuer);
+                    if(syn.items.get(fuel)!=before || WpEntangleCheck.read(cell,0)!=job.target() ||
+                       WpEntangleCheck.read(cell,1)!=job.seed() || WpEntangleCheck.read(cell,2)!=submitted){
+                        failed.add(scenario+" at tick "+(i+1)+", paid="+(syn.items.get(fuel)-before));
+                        break;
+                    }
+                }
+                syn.enabled=true;
+                syn.items.set(phaseFabric,50);
+            }
+            if(scenario.equals("withdrawal"))continue;
+            for(int i=0;i<15;i++)step(issuer);
+            check(syn.items.get(fuel)==before+8 && WpEntangleCheck.pending(cell).seed()!=job.seed(),
+                scenario+" failed to pay once and advance the job");
+        }
+        check(failed.isEmpty(),"mining settlement changed while blocked: "+failed);
+        check(local.sent==packets,"unexpected mining packets");
+        System.out.println("PASS legacy answers held across shutdown and phase loss, paid once on recovery, withdrawal and resubmission");
     }
 
     void passiveBatch(){

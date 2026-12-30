@@ -593,6 +593,29 @@ public class WpEntangleCheck implements ApplicationListener {
         for (int i=0; i<64; i++)
             check(read(foreign,i)==(i==2 ? 17 : 0), "wrote foreign cell slot " + i);
         System.out.println("PASS shared synthesizer, one reward per pass and foreign cell untouched");
+
+        // A cancelled payment must still count the remaining cell on this perimeter.
+        // Otherwise the following synthesizer will load the right-hand cell's job.
+        var later=placeMiner(82);
+        var third=world.build(82,70);
+        runFrame();
+        var held=pending(center);
+        var neighbor=pending(right);
+        var independent=pending(later);
+        check(neighbor.seed()!=independent.seed(), "need distinct jobs to expose a shifted index");
+        int answer=held.solve(center);
+        write(center,2,answer);
+        write(later,2,independent.solve(later));
+        runFrame(() -> syn.enabled=false);
+        check(syn.items.get(fuel)==before+16 && read(center,2)==answer && pending(right).equals(neighbor),
+            "pausing the first miner disturbed another cell");
+        check(third.items.get(fuel)==8 && pending(later).seed()!=independent.seed(),
+            "skipping the rest of a paused perimeter shifted the next miner's job");
+        syn.enabled=true;
+        runFrame();
+        check(syn.items.get(fuel)==before+24 && pending(center).seed()!=held.seed() &&
+            pending(right).equals(neighbor) && third.items.get(fuel)==8, "wrong job after resuming");
+        System.out.println("PASS paused shared synthesizer keeps subsequent miner slots aligned");
     }
 
     void testNativeMining(LogicBuild processor) {
