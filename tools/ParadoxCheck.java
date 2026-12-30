@@ -16,6 +16,7 @@ import mindustry.entities.effect.ParticleEffect;
 import mindustry.entities.part.DrawPart;
 import mindustry.entities.part.HaloPart;
 import mindustry.entities.part.RegionPart;
+import mindustry.entities.part.ShapePart;
 import mindustry.game.Team;
 import mindustry.game.Teams;
 import mindustry.gen.*;
@@ -144,14 +145,46 @@ public class ParadoxCheck extends Logic {
         System.out.println("PASS paradox reactor");
     }
 
+    // ShapePart uses the circumradius. Project onto an octagon face to measure sprite diameter.
+    static void checkSingularity(ShapePart core) {
+        check(!core.circle && !core.hollow && core.sides == 8 && core.rotation == 22.5f, "core shape");
+        check(core.x == 0 && core.y == 0 && core.moveX == 0 && core.moveY == 0, "core must stay centred");
+        var params = new DrawPart.PartParams();
+        float saved = Time.time;
+        try {
+            for (float heat : new float[]{0, 0.12f, 0.5f, 1}) {
+                params.warmup = heat;
+                float low = Float.MAX_VALUE, high = 0;
+                for (int tick = 0; tick < 3600; tick++) {
+                    Time.time = tick;
+                    float p = core.progress.getClamp(params, core.clampProgress);
+                    float radius = Mathf.lerp(core.radius, core.radiusTo, p);
+                    float width = 8 * radius * Mathf.cosDeg(22.5f);
+                    low = Math.min(low, width);
+                    high = Math.max(high, width);
+                }
+                check(low >= 18 && high <= 22.1f, "core eclipsed its rim");
+                if (heat <= 0.12f) check(low == high && Math.abs(low - 20) < 0.1f, "idle core moved");
+                else if (heat == 1) check(high - low > 3, "core does not pulse at full power");
+                else check(high - low > 1 && high - low < 2, "core pulse must follow warmup");
+            }
+        } finally {
+            Time.time = saved;
+        }
+    }
+
     // The headless atlas does not flag missing textures in effects and parts.
     void checkLights(Fi sprites) {
-        int forward = 0, reverse = 0, inward = 0;
+        int forward = 0, reverse = 0, inward = 0, cores = 0;
         for (var layer : ((DrawMulti)reactor.drawer).drawers) {
             if (layer instanceof DrawBlockParts lines) {
                 var params = new DrawPart.PartParams();
                 float saved = Time.time;
                 for (var part : lines.parts) {
+                    if (part instanceof ShapePart core) {
+                        checkSingularity(core);
+                        cores++;
+                    }
                     if (!(part instanceof HaloPart ray)) continue;
                     check(ray.tri && ray.haloRadius > ray.haloRadiusTo && ray.radius == 0 && ray.triLength == 0,
                         "inward streak geometry");
@@ -173,6 +206,7 @@ public class ParadoxCheck extends Logic {
             if (glow.rotateSpeed > 0) forward++;
             if (glow.rotateSpeed < 0) reverse++;
         }
+        check(cores == 1, "expected a single central singularity");
         check(inward == 8, "missing compression streaks");
         check(forward == 2 && reverse == 1, "counter-rotating light tracks");
         var field = reactor.destroyBullet;

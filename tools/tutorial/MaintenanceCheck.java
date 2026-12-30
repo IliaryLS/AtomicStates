@@ -113,6 +113,7 @@ class MaintenanceCheck extends District {
         remove(pilot,186,201);
         remove(pilot,119,139);
         remove(pilot,319,131);
+        remove(pilot,320,129);
         remove(pilot,195,237);
         remove(pilot,344,273);
         remove(pilot,256+2,178);
@@ -127,6 +128,8 @@ class MaintenanceCheck extends District {
         check(world.build(186,201).config()==content.liquid("dp-steam-water"),"liquid source");
         check(world.build(119,139).config()==UnitTypes.flare,"payload source");
         check(world.build(319,131).config()==Items.copper,"unloader");
+        check(((MessageBuild)world.build(320,129)).message.toString().equals(LogisticsDock.orderPlaque),
+            "B3 sample instructions missing after repair");
         check(((MessageBuild)world.build(195,237)).message.toString().equals(text),"message text");
         check(!world.build(344,273).enabled && !world.build(258,178).enabled,"switch default");
         check(world.build(350,276)==null && world.tile(354,280).block()==Blocks.copperWall,"overwrote foreign tile");
@@ -187,6 +190,21 @@ class MaintenanceCheck extends District {
         check(world.build(293,196).config()==null,"source not cleared");
         check(world.tile(138,263).block()==Blocks.copperWall && world.tile(324,115).block()==Blocks.titaniumWall,"free zone");
         check(bag.get(Items.copper)==100 && team.cores().size==2,"core state changed");
+        // A merged endpoint can contain only demo items. A reset must still leave it attached.
+        var anchor=world.build(298,131);
+        var vault=world.build(317,131);
+        put(298,133,"core-shard");
+        put(317,134,"core-shard");
+        ticks(12);
+        check(anchor.items==bag && vault.items==bag, "B endpoints did not merge");
+        bag.clear();
+        bag.set(Items.copper,25);
+        request(6,false);
+        ticks(35);
+        request(6,true);
+        ticks(560);
+        check(worker(6,"req")==3 && world.build(298,131)==anchor && world.build(317,131)==vault
+            && anchor.items==bag && vault.items==bag && bag.get(Items.copper)==25, "B reset detached a shared endpoint");
         System.out.println("PASS per-room reset, all 12 requests, supply defaults, teaching gaps, cargo, core and free yard");
     }
 }
