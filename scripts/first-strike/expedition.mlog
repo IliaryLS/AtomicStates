@@ -1,0 +1,216 @@
+# Each unoccupied country directs one identifiable Flare. A takeover releases
+# only our own order; a pilot's unit and a player's separate logic are never rebound.
+setrate 260
+pass:
+read active cell1 502
+read phase cell1 503
+jump pause equal active 0
+jump pause greaterThanEq phase 2
+read n cell1 500
+read age cell1 504
+set t 1
+side:
+fetch core home t 0 0
+jump next strictEqual home null
+op add order t 60
+op add replenish t 80
+op add limit t 100
+fetch unitCount j t 0 @flare
+find:
+op sub j j 1
+jump recruit lessThan j 0
+fetch unit craft t j @flare
+sensor flag craft @flag
+jump find notEqual flag 261
+sensor manual craft @controlled
+jump next equal manual @ctrlPlayer
+sensor owner craft @controller
+jump reserve equal owner @this
+jump next equal manual @ctrlProcessor
+jump reserve always 0 0
+recruit:
+fetch playerCount people t 0 0
+jump next greaterThan people 0
+read grace cell3 t
+jump next lessThan @tick grace
+read due cell3 replenish
+jump next lessThan age due
+sensor si home @silicon
+jump next lessThan si 12
+sensor x home @x
+sensor y home @y
+op add y y 4
+spawn @flare x y 90 t craft
+jump next strictEqual craft null
+setprop @flag craft 261
+op sub si si 12
+setprop @silicon home si
+op add due age 2100
+write due cell3 replenish
+op add recruits recruits 1
+reserve:
+fetch playerCount people t 0 0
+jump release greaterThan people 0
+read grace cell3 t
+jump release lessThan @tick grace
+op add sortie t 140
+read available cell3 sortie
+jump regroup lessThan age available
+# In a final exchange, protect the remaining sites during a reload. If the guns
+# cannot reach an enemy for a full reload, resume forward expansion.
+read countries cell1 506
+jump continue greaterThan countries 5
+jump continue lessThan age 50400
+op add salvo t 180
+read lastShot cell3 salvo
+op sub elapsed @tick lastShot
+jump continue greaterThan elapsed 9600
+fetch coreCount owned t 0 0
+jump continue lessThanEq owned 1
+# A heavy battery can keep firing into the same screen without securing a forward
+# base. In a late duel, try another route while the battery is reloading.
+jump regroup lessThan age 90000
+jump regroup greaterThan countries 2
+jump regroup greaterThanEq owned 7
+fetch buildCount batteries t 0 @dp-meridian
+jump regroup notEqual batteries 1
+continue:
+read index cell3 order
+jump choose lessThan index 1
+op sub i index 1
+op add p i 400
+read sideId cell1 p
+jump choose notEqual sideId 0
+read deadline cell3 limit
+jump choose greaterThanEq @tick deadline
+read xy cell1 i
+op idiv tx xy 1000
+op mod ty xy 1000
+jump go always 0 0
+choose:
+sensor x craft @x
+sensor y craft @y
+# In the late game, establish a front instead of annexing remote, undefended islands.
+set best 99999
+set focus null
+jump choice_ready lessThan age 32400
+set enemy 0
+nearby:
+op add enemy enemy 1
+jump choice_ready greaterThan enemy 16
+jump nearby equal enemy t
+fetch core base enemy 0 0
+jump nearby strictEqual base null
+sensor ax base @x
+sensor ay base @y
+op sub dx x ax
+op sub dy y ay
+op len dist dx dy
+jump nearby greaterThanEq dist best
+set best dist
+set focus base
+jump nearby always 0 0
+choice_ready:
+set resource -1
+jump ready lessThan age 21600
+op add p t 40
+read fields cell3 p
+sensor stock home @dp-doralia
+jump fissile greaterThan fields 0
+jump fissile greaterThanEq stock 1400
+set resource 2
+jump ready always 0 0
+fissile:
+op add p t 20
+read fields cell3 p
+sensor stock home @dp-crystal-thorium
+jump ready greaterThan fields 0
+jump ready greaterThanEq stock 2150
+set resource 1
+ready:
+sensor fx focus @x
+sensor fy focus @y
+set best 99999
+set choice 0
+set i 0
+scan:
+op add p i 400
+read current cell1 p
+jump advance notEqual current 0
+read xy cell1 i
+op idiv px xy 1000
+op mod py xy 1000
+op sub dx x px
+op sub dy y py
+op len d dx dy
+jump rival_clear strictEqual focus null
+op sub dx px fx
+op sub dy py fy
+op len forward dx dy
+op mul forward forward 1.6
+op add d d forward
+rival_clear:
+op add p i 200
+read yield cell1 p
+jump rated notEqual resource yield
+op sub d d 525
+rated:
+read rival cell2 i
+jump assess equal rival 0
+jump assess equal rival t
+op add d d 100
+assess:
+jump advance greaterThanEq d best
+set best d
+set tx px
+set ty py
+op add choice i 1
+advance:
+op add i i 1
+jump scan lessThan i n
+write choice cell3 order
+op add deadline @tick 2700
+write deadline cell3 limit
+jump go greaterThan choice 0
+regroup:
+# With no ruins to occupy, wait near a friendly core.
+sensor tx home @x
+sensor ty home @y
+op add ty ty 5
+go:
+fetch playerCount people t 0 0
+jump release greaterThan people 0
+sensor current craft @team
+jump next notEqual current t
+ubind craft
+jump next notEqual @unit craft
+ucontrol approach tx ty 2 0 0
+query circle unit null tx ty 10 0
+sensor count @queries @size
+contest:
+op sub count count 1
+jump no_target lessThan count 0
+read other @queries count
+sensor off other @team
+jump contest equal off t
+sensor type other @type
+jump contest notEqual type @flare
+ucontrol targetp other 1 0 0 0
+jump next always 0 0
+no_target:
+ucontrol targetp null 0 0 0 0
+jump next always 0 0
+release:
+sensor boss craft @controller
+jump released notEqual boss @this
+ubind craft
+ucontrol unbind 0 0 0 0 0
+released:
+setprop @flag craft 0
+write 0 cell3 order
+next:
+op add t t 1
+jump side lessThanEq t 16
+pause:
+wait 0.35
+jump pass always 0 0

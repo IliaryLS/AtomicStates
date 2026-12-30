@@ -1,0 +1,29 @@
+{
+  "name": "先发制人 · 地区与军备",
+  "block": {
+    "dp-peregrine": {
+      "placeableLiquid": true,
+      "reload": 10800,
+      "coolantMultiplier": 1,
+      "rotateSpeed": 2.6,
+      "shootWarmupSpeed": 0.038,
+      "ammoTypes": {"titanium": {"rangeChange": -1256, "reloadMultiplier": 7.5}}
+    },
+    "dp-meridian": {"reload": 3960, "range": 6000},
+    "plated-conduit": {"placeableLiquid": true},
+    "liquid-router": {"placeableLiquid": true},
+    "armored-conveyor": {"placeableLiquid": true},
+    "carbide-wall-large": {"health": 43200, "targetable": false, "teamPassable": true},
+    "core-shard": {"health": 1850, "itemCapacity": 5000},
+    "core-nucleus": {"health": 3750, "itemCapacity": 13000}
+  },
+  "unit": {
+    "alpha": {"targetable": false},
+    "beta": {"targetable": false},
+    "gamma": {"targetable": false},
+    "dp-meridian-missile-oblivion": {"speed": 7.6, "rotateSpeed": 2.4},
+    "dp-peregrine-missile-fractal": {"lifetime": 760},
+    "dp-peregrine-missile-requiem": {"lifetime": 590, "weapons": {"0": {"bullet": {"buildingDamageMultiplier": 11.5}}}},
+    "dp-peregrine-missile-photolysis": {"lifetime": 970, "weapons": {"0": {"bullet": {"buildingDamageMultiplier": 5.6}}}}
+  }
+}

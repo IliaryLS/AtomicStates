@@ -1,0 +1,129 @@
+# cell3[team] = tick through which a country is reserved for humans.
+# cell3[20+t,40+t] = current fissile and crystal regions. No shared player inventories.
+setrate 220
+ready:
+read n cell1 500
+jump ready lessThan n 1
+# PvP also hands the starting inventory to the derelict team. Restore the old scrap cache.
+read setup cell1 511
+jump pass notEqual setup 0
+fetch core neutral 0 0 0
+jump pass strictEqual neutral null
+__CLEAR__
+setprop @scrap neutral 2000
+write 1 cell1 511
+pass:
+read stage cell1 503
+jump halt greaterThanEq stage 3
+set connected 0
+set humans 0
+set alive 0
+set t 1
+census:
+fetch playerCount pilots t 0 0
+op add connected connected pilots
+fetch coreCount bases t 0 0
+jump census_next lessThan bases 1
+op add alive alive 1
+jump census_next lessThan pilots 1
+op add humans humans 1
+op add grace @tick 1800
+write grace cell3 t
+census_next:
+op add t t 1
+jump census lessThanEq t 16
+write humans cell1 505
+write alive cell1 506
+jump tick greaterThan connected 0
+# There may be a spectator after the last person's capital falls. Only freeze on an empty server.
+write 0 cell1 502
+read begun cell1 501
+jump empty greaterThan begun 0
+set t 1
+standby:
+fetch build feeding t 0 @unloader
+control enabled feeding 0 0 0 0
+op add t t 1
+jump standby lessThanEq t 16
+empty:
+set last @tick
+wait 0.35
+jump pass always 0 0
+tick:
+write 1 cell1 502
+read begun cell1 501
+jump clock greaterThan begun 0
+write 1 cell1 501
+set t 1
+give:
+fetch build feeding t 0 @unloader
+control enabled feeding 1 0 0 0
+fetch core c t 0 0
+jump give_next strictEqual c null
+sensor x c @x
+sensor y c @y
+op add sy y 4
+spawn @flare x sy 90 t fighter
+setprop @flag fighter 261
+give_next:
+op add t t 1
+jump give lessThanEq t 16
+set last @tick
+clock:
+op sub step @tick last
+op max step step 0
+op min step step 60
+read age cell1 504
+op add age age step
+write age cell1 504
+set last @tick
+jump rest lessThan age payday
+op add payday age 600
+# Recompute from live cores once per entitlement, including after reload.
+set i 0
+zero:
+op add a i 20
+op add z i 40
+write 0 cell3 a
+write 0 cell3 z
+op add i i 1
+jump zero lessThanEq i 16
+set i 0
+count:
+op add s i 400
+read owner cell1 s
+jump skip lessThan owner 1
+jump skip greaterThan owner 16
+op add a i 200
+read type cell1 a
+jump skip equal type 0
+op mul a type 20
+op add a a owner
+read v cell3 a
+op add v v 1
+write v cell3 a
+skip:
+op add i i 1
+jump count lessThan i n
+set t 1
+pay:
+fetch coreCount bases t 0 0
+jump next lessThan bases 1
+fetch core c t 0 0
+jump next strictEqual c null
+op add a t 20
+op add z t 40
+read fuel cell3 a
+read ore cell3 z
+# A subsistence grant keeps the last enclave in play. Heavy industry scales with land.
+op add production bases 2
+__GRANTS__
+next:
+op add t t 1
+jump pay lessThanEq t 16
+op add payments payments 1
+rest:
+wait 0.25
+jump pass always 0 0
+halt:
+stop

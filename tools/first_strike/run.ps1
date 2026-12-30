@@ -1,0 +1,120 @@
+# Requires a JDK 17+, the v160.8 desktop JAR and the matching Arc backend-headless.
+# Run this file with PowerShell 7 on Windows. All game data goes to an isolated directory.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$ClientJar,
+    [Parameter(Mandatory)][string]$ArcHeadless,
+    [string]$MapPath,
+    [string]$LegacyMap,
+    [string]$RunDir,
+    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,guard,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
+    [switch]$Desktop,
+    [ValidateSet('combat','peace','coast')][string[]]$Network = @(),
+    [ValidateRange(1024,65532)][int]$Port = 36280,
+    [ValidateRange(1,16)][int[]]$Rounds = @(),
+    [ValidateRange(5,90)][int]$Minutes = 42
+)
+$ErrorActionPreference = 'Stop'
+$repository = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
+$client = (Resolve-Path -LiteralPath $ClientJar).Path
+$arc = (Resolve-Path -LiteralPath $ArcHeadless).Path
+if ($LegacyMap) { $legacy = (Resolve-Path -LiteralPath $LegacyMap).Path }
+if ($MapPath) { $sample = (Resolve-Path -LiteralPath $MapPath).Path }
+if (!$RunDir) { $RunDir = "$repository/dist/261/check-$([guid]::NewGuid().ToString('N'))" }
+$work = [IO.Path]::GetFullPath($RunDir, $PWD.Path)
+if (Test-Path -LiteralPath $work) { throw "Use a fresh directory for the run: $work" }
+[IO.Directory]::CreateDirectory("$work/classes") | Out-Null
+[IO.Directory]::CreateDirectory("$work/temp") | Out-Null
+$java = (Get-Command java.exe).Source
+$compiler = (Get-Command javac.exe).Source
+$options = @("-Djava.io.tmpdir=$work/temp","-Dfirststrike.data=$work",'-Dfile.encoding=UTF-8',
+    '-Duser.language=zh','-Duser.country=CN','-Xmx1100m','-XX:ActiveProcessorCount=3',
+    '-cp',"$work/classes;$client;$arc")
+$previous = @{}
+foreach ($key in 'TEMP','TMP','SDL_AUDIODRIVER','ALSOFT_DRIVERS') {
+    $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+
+function Invoke-FirstStrikeJava([string]$Name, [string[]]$Arguments) {
+    & $java @options @Arguments *> "$work/$Name.log"
+    $status = $LASTEXITCODE
+    Get-Content -LiteralPath "$work/$Name.log" | Select-String '^(PASS |FAIL |ROUND |Wrote |LEGACY |EDITOR|PLAY PASS)' |
+        ForEach-Object { Write-Output $_.Line }
+    if ($status -ne 0) {
+        Get-Content -LiteralPath "$work/$Name.log" -Tail 12
+        throw "Failed $Name ($status). See $work/$Name.log"
+    }
+}
+
+function Start-FirstStrikeProcess([string]$Log, [string[]]$Arguments) {
+    $command = (($options + $Arguments) | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    Start-Process -FilePath $java -ArgumentList $command -WindowStyle Hidden -PassThru `
+        -WorkingDirectory $repository -RedirectStandardOutput "$Log.log" -RedirectStandardError "$Log.err"
+}
+
+function Test-FirstStrikeNetwork([string]$Mode, [int]$LocalPort) {
+    $out = "$work/$Mode"
+    [IO.Directory]::CreateDirectory($out) | Out-Null
+    $jobs = @{}
+    try {
+        $server = Start-FirstStrikeProcess "$out/server" @('FirstStrike','host',$sample,$LocalPort,$Mode)
+        $jobs.server = $server
+        for ($i=0; $i -lt 180; $i++) {
+            if ($server.WaitForExit(350)) { throw "Host did not start. See $out/server.err" }
+            if (Select-String -LiteralPath "$out/server.log" -Pattern '^HOST ready' -Quiet) { break }
+        }
+        if ($i -eq 180) { throw "No loopback host. See $out/server.log" }
+        foreach ($seat in 'Alpha','Beta') {
+            $delay = if ($seat -eq 'Alpha') { 0 } else { 9200 }
+            $jobs[$seat] = Start-FirstStrikeProcess "$out/$seat" @('FirstStrikePeer',"$out/$seat",$seat,$LocalPort,$delay,$Mode)
+        }
+        foreach ($name in 'server','Alpha','Beta') {
+            $job = $jobs[$name]
+            if (!$job.WaitForExit(325000)) { throw "Timeout. See $out/$name.log" }
+            $job.Refresh()
+            $result = Select-String -LiteralPath "$out/$name.log" -Pattern '^PASS (HOST|PEER)'
+            if ($job.ExitCode -ne 0 -or !$result) {
+                Get-Content -LiteralPath "$out/$name.err" -Tail 10
+                throw "Network failure. See $out/$name.log"
+            }
+            Write-Output $result.Line
+        }
+    } finally {
+        foreach ($job in $jobs.Values) {
+            if (!$job.HasExited) { $job.Kill() }
+            $job.Dispose()
+        }
+    }
+}
+
+Push-Location -LiteralPath $repository
+try {
+    $env:TEMP = $env:TMP = "$work/temp"
+    $env:SDL_AUDIODRIVER = 'dummy'
+    $env:ALSOFT_DRIVERS = 'null'
+    $sources = (Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.java' -File).FullName
+    & $compiler -encoding UTF-8 -cp "$client;$arc" -d "$work/classes" @sources
+    if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
+    if (!$MapPath) {
+        $sample = "$work/first-strike.msav"
+        Invoke-FirstStrikeJava 'build' @('FirstStrike','build',$sample)
+    }
+    if ($Cases) { Invoke-FirstStrikeJava 'checks' @('FirstStrike',$Cases,$sample) }
+    if ($LegacyMap) { Invoke-FirstStrikeJava 'legacy' @('FirstStrike','legacy',$sample,$legacy) }
+    if ($Desktop) {
+        Invoke-FirstStrikeJava 'desktop' @('FirstStrikeDesktop',$sample,"$work/editor")
+        Invoke-FirstStrikeJava 'reopen' @('FirstStrike','layout,demo',"$work/editor/editor.msav")
+    }
+    if ($Rounds.Length) {
+        Invoke-FirstStrikeJava 'rounds' (@('FirstStrike','rounds',$sample,($Minutes*3600)) + $Rounds)
+    }
+    $nextPort = $Port
+    foreach ($mode in $Network) {
+        Test-FirstStrikeNetwork $mode $nextPort
+        $nextPort++
+    }
+} finally {
+    Pop-Location
+    foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key]) }
+    Write-Output "Artifacts in $work"
+}

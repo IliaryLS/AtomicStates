@@ -1,0 +1,134 @@
+# Vacant countries pay for real launchers, two mechanical pumps and a core unloader.
+# No hidden liquid feed or grants of loaded ammunition. A free footprint is mandatory.
+setrate 320
+pass:
+read active cell1 502
+read phase cell1 503
+jump rest equal active 0
+jump rest notEqual phase 0
+read age cell1 504
+set t 1
+nation:
+fetch coreCount size t 0 0
+jump next lessThan size 1
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read grace cell3 t
+jump next lessThan @tick grace
+op add timer t 120
+read due cell3 timer
+jump next lessThan age due
+op mul earliest t 90
+op add earliest earliest 3360
+jump next lessThan age earliest
+set attack 0
+set defense 0
+fetch buildCount j t 0 @dp-peregrine
+count:
+op sub j j 1
+jump pattern lessThan j 0
+fetch build gun t j @dp-peregrine
+sensor ammo gun @currentAmmoType
+jump shield equal ammo @titanium
+op add attack attack 1
+jump count always 0 0
+shield:
+op add defense defense 1
+jump count always 0 0
+pattern:
+set dir 1
+jump base lessThan attack 1
+jump defend lessThan defense 1
+op idiv quota size 3
+op add quota quota 2
+op min quota quota 5
+jump limit lessThan age 32400
+op add quota quota 2
+# An arsenal on another continent cannot substitute for a forward battery.
+op add p t 180
+read recent cell3 p
+op sub idle @tick recent
+jump limit lessThan idle 9000
+op add quota size 2
+limit:
+jump base lessThan attack quota
+jump next lessThan size 8
+jump next greaterThanEq defense 2
+defend:
+set dir -1
+base:
+set j 0
+find:
+jump next greaterThanEq j size
+set index j
+jump selected lessThan age 32400
+op sub index size j
+op sub index index 1
+selected:
+fetch core core t index 0
+op add j j 1
+jump find strictEqual core null
+sensor x core @x
+sensor y core @y
+sensor span core @size
+op idiv a span 2
+op add a a 1
+op mul offset a dir
+op add ux x offset
+getblock block space ux y
+jump find notEqual space @air
+select shift equal dir 1 2 -3
+op add gx ux shift
+op add py y 3
+op add gx2 gx 1
+getblock block first gx py
+getblock block second gx2 py
+jump find notEqual first @air
+jump find notEqual second @air
+getblock floor first gx py
+getblock floor second gx2 py
+jump find notEqual first @tar
+jump find notEqual second @tar
+# Do not split placement and cost across time slices.
+wait 0
+set k 0
+area:
+op mod dx k 4
+op idiv dy k 4
+op add dx gx dx
+op add dy y dy
+op sub dx dx 1
+op sub dy dy 1
+getblock block space dx dy
+jump find notEqual space @air
+op add k k 1
+jump area lessThan k 16
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read phase cell1 503
+jump next notEqual phase 0
+sensor own core @team
+jump next notEqual own t
+getblock block space ux y
+jump find notEqual space @air
+getblock block space gx py
+jump find notEqual space @air
+getblock block space gx2 py
+jump find notEqual space @air
+__BILL__
+setblock block @dp-peregrine gx y t 0
+setblock block @mechanical-pump gx py t 0
+setblock block @mechanical-pump gx2 py t 0
+setblock block @unloader ux y t 0
+getblock building feeder ux y
+select load equal dir 1 @dp-crystal-thorium @titanium
+control config feeder load 0 0 0
+op add due age 4500
+write due cell3 timer
+op add builds builds 1
+next:
+op add t t 1
+jump nation lessThanEq t 16
+rest:
+wait 1
+jump pass always 0 0

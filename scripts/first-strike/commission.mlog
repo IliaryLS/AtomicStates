@@ -1,0 +1,78 @@
+# cell2[400+i] is an optional dry site, never a free gun. The last scan, payment
+# and placement fit in one slice. A human joining at any stage vetoes the order.
+setrate 650
+pass:
+read n cell1 500
+read active cell1 502
+read phase cell1 503
+read age cell1 504
+jump pause equal active 0
+jump pause notEqual phase 0
+jump pause lessThan age 43200
+set t 1
+nation:
+fetch coreCount owned t 0 0
+jump next lessThan owned 1
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read grace cell3 t
+jump next lessThan @tick grace
+fetch buildCount count t 0 @dp-meridian
+jump next greaterThanEq count 2
+op add register t 160
+read previous cell3 register
+jump vacant lessThan previous 1
+op add register t 200
+read previous cell3 register
+jump next greaterThan previous 0
+vacant:
+# A second fully paid site can join an attack once a country holds two districts.
+jump provision equal count 0
+jump next lessThan owned 2
+jump next lessThan age 54000
+provision:
+fetch core core t 0 0
+sensor stock core @dp-crystal-thorium
+jump next lessThan stock 1925
+sensor stock core @dp-doralia
+jump next lessThan stock 1020
+sensor stock core @dp-einsteinium
+jump next lessThan stock 60
+sensor stock core @coal
+jump next lessThan stock 500
+set i -1
+search:
+op add i i 1
+jump next greaterThanEq i n
+op add slot i 400
+read owner cell1 slot
+jump search notEqual owner t
+read point cell2 slot
+jump search lessThan point 1
+op idiv x point 1000
+op mod y point 1000
+__INDICES__
+wait 0
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read phase cell1 503
+jump pause notEqual phase 0
+sensor current core @team
+jump next notEqual current t
+read pos cell1 i
+op idiv sx pos 1000
+op mod sy pos 1000
+getblock building base sx sy
+sensor owner base @team
+jump search notEqual owner t
+__EMPTY__
+__BILL__
+__BUILD__
+write point cell3 register
+op add deployments deployments 1
+next:
+op add t t 1
+jump nation lessThanEq t 16
+pause:
+wait 5
+jump pass always 0 0

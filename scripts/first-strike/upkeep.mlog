@@ -1,0 +1,70 @@
+# Top up the physical AI industrial site. No synthetic heat, liquid or free ammunition.
+# The block identity, owner, core, human ownership, balance and received amount are
+# rechecked before charging. The processor stops delivering the moment a pilot joins.
+setrate 600
+pass:
+read active cell1 502
+read phase cell1 503
+jump pause equal active 0
+jump pause notEqual phase 0
+set t 1
+nation:
+set bank 160
+site:
+op add slot t bank
+read point cell3 slot
+jump next lessThan point 1
+fetch core core t 0 0
+jump forget strictEqual core null
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read grace cell3 t
+jump next lessThan @tick grace
+op idiv x point 1000
+op mod y point 1000
+getblock building silo x y
+sensor own silo @team
+jump forget notEqual own t
+sensor type silo @type
+jump forget notEqual type @dp-meridian
+__INDICES__
+wait 0
+fetch playerCount pc t 0 0
+jump next greaterThan pc 0
+read phase cell1 503
+jump pause notEqual phase 0
+__SERVICES__
+jump next always 0 0
+replenish:
+sensor before unit item
+jump deficit notEqual item @dp-crystal-thorium
+sensor before unit @ammo
+deficit:
+op sub need capacity before
+jump back lessThanEq need 0
+sensor have core item
+jump back lessThan have need
+jump ammo equal item @dp-crystal-thorium
+setprop item unit capacity
+sensor after unit item
+jump charge always 0 0
+ammo:
+setprop item unit need
+sensor after unit @ammo
+charge:
+op sub used after before
+jump back lessThanEq used 0
+op sub left have used
+setprop item core left
+back:
+set @counter ret
+forget:
+write 0 cell3 slot
+next:
+op add bank bank 40
+jump site lessThanEq bank 200
+op add t t 1
+jump nation lessThanEq t 16
+pause:
+wait 0.38
+jump pass always 0 0

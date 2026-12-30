@@ -1,0 +1,132 @@
+# Region i. cell1[0/200/300+i] = xy, yield, name.
+# cell1[400+i] = current owner. cell2[0/100/200+i] = claimant, start, fallout expiry.
+# Query all teams. The hitbox test includes the edge, so verify centre distance too.
+setrate 280
+ready:
+read n cell1 500
+jump ready lessThan n 1
+pass:
+read stage cell1 503
+jump halt greaterThanEq stage 3
+set i 0
+region:
+read xy cell1 i
+op idiv x xy 1000
+op mod y xy 1000
+op add slot i 400
+read before cell1 slot
+op add since i 100
+op add lock i 200
+getblock building core x y
+sensor ty core @type
+jump exists equal ty @core-shard
+jump exists equal ty @core-nucleus
+# A struck core leaves a bombed-out pad, never an automatically rebuilt
+# obstacle on the next flight path. The marked centre stays reserved.
+write 0 cell1 slot
+jump vacant lessThanEq before 0
+write @tick cell1 509
+op add until @tick 900
+write until cell2 lock
+effect dynamicExplosion x y 2 %ff795e
+jump clear always 0 0
+exists:
+sensor side core @team
+write side cell1 slot
+jump clear notEqual side 0
+vacant:
+read until cell2 lock
+jump clear lessThan @tick until
+query circle unit null x y 8 0
+sensor count @queries @size
+set claimant 0
+set j 0
+unit_loop:
+jump decide greaterThanEq j count
+read u @queries j
+op add j j 1
+sensor dead u @dead
+jump unit_loop notEqual dead 0
+sensor team u @team
+jump unit_loop lessThan team 1
+jump unit_loop greaterThan team 16
+jump unit_loop equal claimant team
+sensor ux u @x
+sensor uy u @y
+op sub dx x ux
+op sub dy y uy
+op len d dx dy
+jump unit_loop greaterThan d 8
+sensor kind u @type
+# All playable combat lines. No core drones, miners, payloads or missile stages.
+__COMBAT__
+jump unit_loop always 0 0
+fighter:
+fetch coreCount bases team 0 0
+jump unit_loop lessThan bases 1
+jump clear notEqual claimant 0
+set claimant team
+jump unit_loop always 0 0
+decide:
+jump clear equal claimant 0
+read old cell2 i
+read t0 cell2 since
+jump start notEqual old claimant
+op sub held @tick t0
+jump next lessThan held 600
+# Recheck ownership after a potentially multi-tick query.
+fetch coreCount bases claimant 0 0
+jump clear lessThan bases 1
+getblock building current x y
+jump clear notEqual current core
+jump restore notEqual ty @core-shard
+sensor side core @team
+jump clear notEqual side 0
+restore:
+setblock block @core-shard x y claimant 0
+getblock building current x y
+sensor side current @team
+jump clear notEqual side claimant
+write claimant cell1 slot
+effect placeBlock x y 4 %8abcd1
+op add taken taken 1
+# Do not limit human claims. AI pilots regroup after securing a district.
+fetch playerCount pc claimant 0 0
+jump clear greaterThan pc 0
+op add sortie claimant 140
+read age cell1 504
+op mul rest bases 300
+op add rest rest 900
+op min rest rest 5400
+# As arsenals grow, a lone AI expedition spends longer protecting supply lines.
+# This is an order for the bot pilot only. Ownership and the garrison clock never change.
+jump soon lessThan age 28800
+op mul rest rest 2
+op add rest rest 1500
+op min rest rest 10800
+# In a two-country siege, a single heavy site needs several forward posts.
+# Do not leave the same paid scout idle through an entire enemy reload.
+jump soon lessThan age 90000
+read rivals cell1 506
+jump soon greaterThan rivals 2
+fetch buildCount batteries claimant 0 @dp-meridian
+jump soon notEqual batteries 1
+op min rest rest 1500
+soon:
+op add due age rest
+write due cell3 sortie
+jump clear always 0 0
+start:
+write claimant cell2 i
+write @tick cell2 since
+jump next always 0 0
+clear:
+write 0 cell2 i
+write 0 cell2 since
+next:
+op add i i 1
+jump region lessThan i n
+wait 0.16
+jump pass always 0 0
+halt:
+stop

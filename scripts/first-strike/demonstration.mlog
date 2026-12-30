@@ -1,0 +1,45 @@
+# Dedicated training teams have no cores and never appear in the player census.
+# Each range command uses a real titanium well, matching the player version.
+setrate 90
+loop:
+fetch unit south 227 0 @dp-peregrine-missile-requiem
+op idiv cycle @tick 600
+op mod shift cycle 3
+op mul sx shift 7
+op add sx sx 322
+getblock building gun sx 23
+set target south
+op add ret @counter 1
+jump guard always 0 0
+fetch unit north 226 0 @dp-peregrine-missile-requiem
+getblock building gun 414 72
+set target north
+op add ret @counter 1
+jump guard always 0 0
+fetch unit light 226 0 @dp-peregrine-missile-photolysis
+getblock building gun 479 72
+set target light
+op add ret @counter 1
+jump guard always 0 0
+wait 0.04
+jump loop always 0 0
+guard:
+sensor side gun @team
+jump valid equal side 226
+jump back notEqual side 227
+valid:
+sensor type gun @type
+jump back notEqual type @dp-peregrine
+jump stopShot strictEqual target null
+sensor dead target @dead
+jump stopShot notEqual dead 0
+sensor ammo gun @currentAmmoType
+jump stopShot notEqual ammo @titanium
+control shootp gun target 1 0 0
+jump back always 0 0
+stopShot:
+sensor active gun @shooting
+jump back equal active 0
+control shoot gun 0 0 0 0
+back:
+set @counter ret
