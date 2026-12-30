@@ -1,0 +1,575 @@
+# Atomic States MCV driver display v1.0 (Mindustry 160.8)
+# One unlinked world processor per map. No authority, inventory or damage.
+# Match the map's main program. Harbor leaves teams 7..9 out. Tutorial
+# requires close aim and its original western core never packs.
+set keep.last 1
+set distant.m 3
+set near.only 0
+set min.team 1
+set max.team 6
+set gap.from 0
+set gap.to 0
+setrate 1000
+# Private marker IDs 2470000..2470046. A world snapshot can include the
+# host's markers and instruction pointer. Drop them when the role changes.
+set base 2470000
+set role @client
+jump clear always 0 0
+
+sample:
+jump changed notEqual role @client
+set pilot @clientUnit
+set now @time
+jump finishing equal stateKind 3
+# Only a matching, actual core can complete a projection. Never infer success
+# from the timer or the destruction/teleport of the old carrier.
+jump inspect notEqual stateKind 1
+jump inspect notEqual holding 1
+jump inspect notEqual @clientTeam team
+getblock building placed anchorX anchorY
+jump inspect strictEqual placed null
+sensor placedType placed @type
+jump inspect notEqual placedType target
+sensor placedTeam placed @team
+jump inspect notEqual placedTeam team
+sensor placedX placed @x
+sensor placedY placed @y
+jump inspect notEqual placedX cx
+jump inspect notEqual placedY cy
+set stateKind 3
+set visible 0
+set successAt now
+set holding 0
+set progress 1
+setmarker world 2470001 0 0 0
+setmarker world 2470002 0 0 0
+setmarker world 2470038 0 0 0
+setmarker world 2470003 0 0 0
+setmarker world 2470004 0 0 0
+jump trimAll always 0 0
+finishing:
+jump clear notEqual @clientTeam team
+op sub passed now successAt
+jump clear greaterThanEq passed 250
+jump clear lessThan passed 0
+op div fraction passed 250
+op sub alpha 1 fraction
+packcolor tint 0.86 1 0.96 alpha
+op mul slide fraction 0.46
+op add extent half slide
+jump frame always 0 0
+
+inspect:
+jump idle strictEqual pilot null
+sensor gone pilot @dead
+jump idle equal gone 1
+sensor teamNow pilot @team
+jump idle notEqual teamNow @clientTeam
+jump idle lessThan teamNow min.team
+jump idle greaterThan teamNow max.team
+jump inTeam lessThan teamNow gap.from
+jump idle lessThanEq teamNow gap.to
+inTeam:
+sensor firing pilot @shooting
+sensor ax pilot @shootX
+sensor ay pilot @shootY
+sensor vehicle pilot @type
+set kind 1
+set mode 0
+set level 0
+set canHold 1
+set reason 0
+set mark 2470013
+jump vehicleCheck notEqual firing 1
+getblock building chosen ax ay
+jump vehicleCheck strictEqual chosen null
+sensor chosenTeam chosen @team
+jump vehicleCheck notEqual chosenTeam teamNow
+sensor form chosen @type
+jump pack equal form @core-shard
+jump pack equal form @core-foundation
+jump pack equal form @core-nucleus
+vehicleCheck:
+set form @core-shard
+jump targetPoint equal vehicle @dp-aleph
+set form @core-foundation
+jump targetPoint equal vehicle @dp-bet
+set form @core-nucleus
+jump idle notEqual vehicle @dp-gimel
+targetPoint:
+sensor ux pilot @x
+sensor uy pilot @y
+op sub dx ax ux
+op sub dy ay uy
+op len distance dx dy
+jump footprint lessThanEq distance distant.m
+set mode 1
+set ax ux
+set ay uy
+jump footprint equal near.only 0
+set canHold 0
+footprint:
+sensor span form @size
+op mod odd span 2
+jump oddCenter equal odd 1
+op floor tx ax 0
+op floor ty ay 0
+op add x tx 0.5
+op add y ty 0.5
+jump bounds always 0 0
+oddCenter:
+op round tx ax 0
+op round ty ay 0
+set x tx
+set y ty
+bounds:
+op div h span 2
+op sub left x h
+op sub bottom y h
+op ceil left left 0
+op ceil bottom bottom 0
+op add right left span
+op add top bottom span
+jump outside lessThan left 0
+jump outside lessThan bottom 0
+jump outside greaterThan right @mapw
+jump outside greaterThan top @maph
+op sub limit span 2
+set iy bottom
+row:
+set ix left
+cell:
+# Same floor veto as the main processor. Even a crushable enemy does
+# not cancel a terrain veto. Solid enemies stay blocked until destroyed.
+getblock floor floorType ix iy
+jump noFloor strictEqual floorType null
+jump noFloor equal floorType @space
+jump noFloor equal floorType @empty
+jump noFloor equal floorType @deep-water
+jump noFloor equal floorType @deep-tainted-water
+jump noFloor equal floorType @tar
+jump noFloor equal floorType @pooled-cryofluid
+jump noFloor equal floorType @molten-slag
+jump noFloor equal floorType @arkycite-floor
+getblock block tile ix iy
+jump advance equal tile @air
+sensor solid tile @solid
+jump cover equal solid 0
+sensor width tile @size
+jump wall greaterThan width limit
+getblock building buildingAt ix iy
+jump wall strictEqual buildingAt null
+sensor owner buildingAt @team
+jump wall equal owner teamNow
+jump wall lessThanEq owner 0
+set canHold 0
+op max reason reason 2
+jump yellow always 0 0
+cover:
+op max reason reason 1
+yellow:
+op max level level 1
+set shade %ffc16b88
+jump shadeTile always 0 0
+wall:
+op max reason reason 3
+jump red always 0 0
+noFloor:
+op max reason reason 4
+red:
+set canHold 0
+set level 2
+set shade %ff7771a3
+shadeTile:
+makemarker shape mark ix iy false
+setmarker pos mark ix iy 0
+setmarker drawLayer mark 114 0 0
+setmarker minimap mark 0 0 0
+setmarker shape mark 4 1 0
+setmarker rotation mark 45 0 0
+setmarker radius mark 5.32 0 0
+setmarker color mark shade 0 0
+op add mark mark 1
+advance:
+op add ix ix 1
+jump cell lessThan ix right
+op add iy iy 1
+jump row lessThan iy top
+jump evaluate always 0 0
+outside:
+set canHold 0
+set level 2
+set reason 5
+jump evaluate always 0 0
+
+pack:
+set kind 2
+sensor span form @size
+sensor x chosen @x
+sensor y chosen @y
+op floor tx x 0
+op floor ty y 0
+jump lastCore equal near.only 0
+getblock building home 238 94
+jump locked equal chosen home
+lastCore:
+fetch coreCount cores teamNow 0 0
+jump evaluate greaterThan cores keep.last
+locked:
+set level 2
+set canHold 0
+set reason 6
+
+evaluate:
+jump changed notEqual role @client
+jump clear notEqual pilot @clientUnit
+jump reset notEqual stateKind kind
+jump reset notEqual tracked pilot
+jump reset notEqual team teamNow
+jump reset notEqual target form
+jump reset notEqual anchorX tx
+jump reset notEqual anchorY ty
+jump reset notEqual aimMode mode
+jump stable notEqual kind 2
+jump stable equal packed chosen
+reset:
+set holding 0
+set progress 0
+set fading 0
+set packed chosen
+stable:
+set stateKind kind
+set tracked pilot
+set team teamNow
+set target form
+set anchorX tx
+set anchorY ty
+set cx x
+set cy y
+set aimMode mode
+op div half span 2
+jump reject equal canHold 0
+jump release notEqual firing 1
+jump held equal holding 1
+set holdAt now
+set holding 1
+set fading 0
+held:
+op sub age now holdAt
+select duration equal kind 1 1000 500
+op div progress age duration
+op min progress progress 1
+op max progress progress 0
+jump graphics always 0 0
+release:
+jump decay notEqual holding 1
+set fadeAt now
+set fadeFrom progress
+set fading 1
+set holding 0
+decay:
+jump graphics equal fading 0
+op sub age now fadeAt
+op div age age 130
+op sub remaining 1 age
+jump reject lessThanEq remaining 0
+op mul progress remaining fadeFrom
+jump graphics always 0 0
+reject:
+set holding 0
+set progress 0
+set fading 0
+
+graphics:
+jump trim always 0 0
+trimAll:
+set mark 2470013
+trim:
+jump trimmed greaterThanEq mark markEnd
+op sub markEnd markEnd 1
+setmarker remove markEnd 0 0 0
+jump trim always 0 0
+trimmed:
+set markEnd mark
+jump finishing equal stateKind 3
+make:
+set tint %80f2e1ff
+jump amber equal level 1
+jump crimson equal level 2
+jump projection always 0 0
+amber:
+set tint %ffc16bff
+jump projection always 0 0
+crimson:
+set tint %ff7771ff
+projection:
+# Artwork, scan, and bar use tile coordinates. Shape radius/stroke are
+# world units. Do not animate the carrier itself, even on a short aim.
+op sub leftEdge cx half
+op sub low cy half
+op add high cy half
+op mul p2 progress progress
+op mul curve progress -2
+op add curve curve 3
+op mul smooth p2 curve
+op sub retreat 1 progress
+makemarker texture 2470001 cx cy false
+setmarker minimap 2470001 0 0 0
+setmarker drawLayer 2470001 112 0 0
+setmarker pos 2470001 cx cy 0
+setmarker texture 2470001 0 target 0
+setmarker textureSize 2470001 span span 0
+op mul opacity smooth 0.61
+op add opacity opacity 0.12
+jump opacityReady equal fading 0
+op mul opacity opacity remaining
+opacityReady:
+packcolor ghostColor 0.59 0.96 0.94 opacity
+setmarker color 2470001 ghostColor 0 0
+op greaterThan active progress 0
+op equal unfolding stateKind 1
+op and visible active unfolding
+setmarker world 2470001 visible 0 0
+select part equal unfolding 1 progress retreat
+# Two concentric squares, same anchor and diagonal as the outline.
+# The luminous front reaches all four sides at once. Pack runs inward.
+op mul radius span 5.65685425
+op mul waveRadius part radius
+op mul waveAlpha 0.11 part
+jump waveReady equal fading 0
+op mul waveAlpha waveAlpha remaining
+waveReady:
+packcolor wash 0.39 0.97 0.88 waveAlpha
+makemarker shape 2470038 cx cy false
+setmarker minimap 2470038 0 0 0
+setmarker drawLayer 2470038 113 0 0
+setmarker pos 2470038 cx cy 0
+setmarker shape 2470038 4 1 0
+setmarker rotation 2470038 45 0 0
+setmarker radius 2470038 waveRadius 0 0
+setmarker color 2470038 wash 0 0
+setmarker world 2470038 active 0 0
+makemarker shape 2470002 cx cy false
+setmarker minimap 2470002 0 0 0
+setmarker drawLayer 2470002 115 0 0
+setmarker pos 2470002 cx cy 0
+setmarker shape 2470002 4 0 0
+setmarker rotation 2470002 45 0 0
+setmarker radius 2470002 waveRadius 0 0
+setmarker outline 2470002 0 0 0
+setmarker stroke 2470002 0.76 0 0
+setmarker color 2470002 %dcfff8ff 0 0
+setmarker world 2470002 active 0 0
+op sub barY low 0.26
+op mul endX part span
+op add endX endX leftEdge
+makemarker line 2470003 leftEdge barY false
+setmarker minimap 2470003 0 0 0
+setmarker drawLayer 2470003 116 0 0
+setmarker posi 2470003 0 leftEdge barY
+setmarker posi 2470003 1 endX barY
+setmarker stroke 2470003 1.1 0 0
+setmarker colori 2470003 0 tint 0
+setmarker colori 2470003 1 tint 0
+setmarker world 2470003 holding 0 0
+
+# Short hints stay above the footprint. No global message queue.
+set en 0
+jump english equal @clientLocale "en"
+jump english equal @clientLocale "en_US"
+jump english equal @clientLocale "en_GB"
+jump language always 0 0
+english:
+set en 1
+language:
+select label equal en 1 "Hold to deploy" "长按展开"
+jump packLabel equal stateKind 2
+jump coverLabel equal reason 1
+jump crushLabel equal reason 2
+jump wallLabel equal reason 3
+jump waterLabel equal reason 4
+jump boundLabel equal reason 5
+jump closeLabel equal canHold 0
+jump selfLabel equal mode 1
+jump drawLabel always 0 0
+packLabel:
+select label equal en 1 "Packing" "正在收起"
+jump drawLabel notEqual reason 6
+select label equal en 1 "Core protected" "核心受保护"
+jump drawLabel always 0 0
+coverLabel:
+select label equal en 1 "Will replace blocks" "将覆盖建筑"
+jump drawLabel always 0 0
+crushLabel:
+select label equal en 1 "Crushing enemy" "正在碾压敌方建筑"
+jump drawLabel always 0 0
+wallLabel:
+select label equal en 1 "Blocked" "建筑阻挡"
+jump drawLabel always 0 0
+waterLabel:
+select label equal en 1 "Invalid terrain" "地形不可用"
+jump drawLabel always 0 0
+boundLabel:
+select label equal en 1 "Out of bounds" "超出地图边界"
+jump drawLabel always 0 0
+closeLabel:
+select label equal en 1 "Aim closer" "请瞄准车身附近"
+jump drawLabel always 0 0
+selfLabel:
+select label equal en 1 "Deploy under vehicle" "车下展开"
+drawLabel:
+jump note notEqual holding 1
+jump waiting greaterThanEq progress 1
+jump note notEqual reason 0
+jump note equal stateKind 2
+jump note equal mode 1
+set label ""
+jump note always 0 0
+waiting:
+select label equal en 1 "Confirming" "等待确认"
+note:
+op add labelY high 0.62
+makemarker text 2470004 cx labelY false
+setmarker pos 2470004 cx labelY 0
+setmarker minimap 2470004 0 0 0
+setmarker drawLayer 2470004 117 0 0
+setmarker fontSize 2470004 0.72 0 0
+setmarker labelFlags 2470004 1 1 0
+op notEqual showLabel label ""
+setmarker world 2470004 showLabel 0 0
+print label
+setmarker flushText 2470004 0 0 0
+
+# Rigid L-shaped shoes slide outward, settle on the fixed outline and
+# travel in reverse when packing. Keep all four corners visible at rest.
+set extent half
+jump frame equal active 0
+op mul extent part 0.71
+op add extent extent 0.29
+op mul extent extent half
+frame:
+makemarker shape base cx cy false
+setmarker minimap base 0 0 0
+setmarker drawLayer base 115 0 0
+setmarker pos base cx cy 0
+setmarker shape base 4 0 0
+setmarker rotation base 45 0 0
+setmarker outline base 0 0 0
+setmarker stroke base 0.84 0 0
+op mul radius span 5.65685425
+setmarker radius base radius 0 0
+setmarker color base tint 0 0
+# Four gradient facets meet at the real vehicle center. No world writes.
+# Corners belong to the projection, so even offset and half-tile targets
+# stay pinned while the light source follows the carrier.
+set ray 2470039
+set facet 2470043
+jump beamsOff equal visible 0
+set beaming 1
+op mul strength progress 7
+op min strength strength 1
+jump beamColor equal fading 0
+op mul strength strength remaining
+beamColor:
+op mul nearAlpha strength 0.25
+op mul farAlpha strength 0.03
+op mul rayAlpha strength 0.86
+op mul tipAlpha strength 0.45
+packcolor bright 0.78 1 0.97 rayAlpha
+packcolor tip 0.50 0.96 0.94 tipAlpha
+packcolor inner 0.42 0.94 0.99 nearAlpha
+packcolor outer 0.19 0.84 0.96 farAlpha
+jump shoes always 0 0
+beamsOff:
+jump shoes equal beaming 0
+unproject:
+setmarker remove ray 0 0 0
+op add ray ray 1
+jump unproject lessThan ray 2470047
+set beaming 0
+shoes:
+set edge 2470005
+set xSign -1
+set ySign -1
+corner:
+op mul qx extent xSign
+op add qx qx cx
+op mul qy extent ySign
+op add qy qy cy
+op mul ex -0.43 xSign
+op add ex ex qx
+op mul ey -0.43 ySign
+op add ey ey qy
+jump arms equal visible 0
+# Rotate this diagonal a quarter turn to get the next corner.
+op mul otherX extent ySign
+op sub otherX cx otherX
+op mul otherY extent xSign
+op add otherY cy otherY
+makemarker quad facet ux uy false
+setmarker minimap facet 0 0 0
+setmarker drawLayer facet 112.4 0 0
+setmarker posi facet 0 ux uy
+setmarker posi facet 1 qx qy
+setmarker posi facet 2 otherX otherY
+setmarker posi facet 3 ux uy
+setmarker colori facet 0 inner 0
+setmarker colori facet 1 outer 0
+setmarker colori facet 2 outer 0
+setmarker colori facet 3 inner 0
+makemarker line ray ux uy false
+setmarker minimap ray 0 0 0
+setmarker drawLayer ray 113.5 0 0
+setmarker posi ray 0 ux uy
+setmarker posi ray 1 qx qy
+setmarker outline ray 0 0 0
+setmarker stroke ray 0.34 0 0
+setmarker colori ray 0 bright 0
+setmarker colori ray 1 tip 0
+op add ray ray 1
+op add facet facet 1
+arms:
+set arm 0
+segment:
+makemarker line edge qx qy false
+setmarker minimap edge 0 0 0
+setmarker drawLayer edge 116 0 0
+setmarker posi edge 0 qx qy
+select endx equal arm 0 ex qx
+select endy equal arm 0 qy ey
+setmarker posi edge 1 endx endy
+setmarker outline edge 0 0 0
+setmarker stroke edge 1.55 0 0
+setmarker colori edge 0 tint 0
+setmarker colori edge 1 tint 0
+op add edge edge 1
+op add arm arm 1
+jump segment lessThan arm 2
+op mul xSign xSign -1
+jump corner equal xSign 1
+op mul ySign ySign -1
+jump corner equal ySign 1
+wait 0
+jump sample always 0 0
+
+changed:
+set role @client
+jump clear always 0 0
+idle:
+jump idleWait equal stateKind 0
+clear:
+set idx 2470000
+erase:
+setmarker remove idx 0 0 0
+op add idx idx 1
+jump erase lessThan idx 2470047
+set markEnd 2470013
+set beaming 0
+set holding 0
+set progress 0
+set stateKind 0
+set fading 0
+set tracked null
+idleWait:
+wait 0.05
+jump sample always 0 0

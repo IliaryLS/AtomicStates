@@ -21,6 +21,8 @@ import static mindustry.Vars.*;
  * WpMcvCrushCheck RADIATION.msav ORIGINAL.mlog CANDIDATE.mlog [ticks]
  * Loads the four-team Radiation map into memory and simulates a server at
  * 60 ticks/s. Counts LogicExplosionCallPacket sends before client fan-out.
+ * Use a v2.7 original for strict timing and damage parity. Older unfiltered
+ * references still run the historical damage and kill-time comparisons.
  */
 public class WpMcvCrushCheck implements ApplicationListener {
     static String[] args;
@@ -33,6 +35,7 @@ public class WpMcvCrushCheck implements ApplicationListener {
     static class Capture extends Net {
         boolean running;
         int total, peak, tick;
+        double raw;
         Capture(){super(null);}
         public boolean server(){return running;}
         public boolean active(){return running;}
@@ -41,10 +44,12 @@ public class WpMcvCrushCheck implements ApplicationListener {
             if (!running || !(o instanceof LogicExplosionCallPacket p)) return;
             check(!reliable && p.team==friend && p.radius==tilesize && p.ground && !p.air &&
                 !p.pierce && !p.effect,"unexpected explosion parameters");
+            check(p.damage>=0 && p.damage<=125,"invalid elapsed-time damage "+p.damage);
+            raw+=p.damage;
             total++;
             peak=Math.max(peak,++tick);
         }
-        void resetCounts(){total=peak=tick=0;}
+        void resetCounts(){total=peak=tick=0;raw=0;}
     }
     static void check(boolean condition,String msg){if (!condition) throw new AssertionError(msg);}
     static class App extends HeadlessApplication {
@@ -90,6 +95,7 @@ public class WpMcvCrushCheck implements ApplicationListener {
             for(int n=0;n<120;n++) tick();
             var oldCode=Files.readString(Path.of(args[1]));
             var newCode=Files.readString(Path.of(args[2]));
+            boolean strict=oldCode.contains("jump deploy_test_tile equal crush.tick @tick");
             System.out.println("Ticks per run: "+duration);
             for(String id:vehicles)for(String scenario:List.of("empty","moving","edge","large","wall","ally",
                     "neighbor","contact","driveUnit","driveWall","kill")){
@@ -102,7 +108,11 @@ public class WpMcvCrushCheck implements ApplicationListener {
                     before.damage,after.damage,replay.damage,before.kill,after.kill);
                 check(Arrays.equals(after.loss,replay.loss) && after.kill==replay.kill && after.scans==replay.scans,
                     key+" missed damage while filtering");
-                check(before.packets>0 && replay.packets>0 && after.scans>0,key+" inactive");
+                if(strict)check(Arrays.equals(before.loss,after.loss) && before.kill==after.kill &&
+                    before.scans==after.scans && before.packets==after.packets && before.peak==after.peak &&
+                    before.raw==after.raw,key+" changed pulse timing or damage");
+                // Since v2.7 the reference may also suppress empty-tile broadcasts.
+                check(before.scans>0 && replay.packets>0 && after.scans>0,key+" inactive");
                 if(List.of("empty","moving","neighbor").contains(scenario))
                     check(after.packets==0,key+" unnecessary broadcast");
                 if(List.of("empty","moving","neighbor","ally").contains(scenario))
@@ -114,7 +124,31 @@ public class WpMcvCrushCheck implements ApplicationListener {
                 if(scenario.equals("kill"))check(before.kill>0 && after.kill>0 &&
                     Math.abs(before.kill-after.kill)<=duration/before.scans,key+" delayed or missed kill");
             }
-            System.out.println("PASS");
+            for(int i=0;i<vehicles.length;i++){
+                int side=3+i,limit=side-2;
+                Stats single=null;
+                for(int width=1;width<=limit+1;width++){
+                    boolean allowed=width<=limit;
+                    String key=vehicles[i]+" enemy wall "+width;
+                    var result=run(vehicles[i],"enemy"+width,newCode,false);
+                    System.out.printf(Locale.ROOT,"%s limit=%d packets=%d scans=%d raw=%.1f lost=%.1f%n",
+                        key,limit,result.packets,result.scans,result.raw,result.damage);
+                    check(result.scans>0,key+" inactive");
+                    if(allowed){
+                        check(result.damage>0,key+" not damaged");
+                        check(Math.abs(result.packets-result.scans)<=1,key+" missing edge pulse");
+                        // Multi-tile buildings can attenuate damage themselves.
+                        // Compare the unmodified explosion input at one contact.
+                        if(width==1)single=result;
+                        else check(result.packets==single.packets && result.raw==single.raw,key+" changed raw damage");
+                    }else{
+                        check(result.damage==0 && result.packets==0,key+" exceeds tier limit");
+                    }
+                }
+                var ally=run(vehicles[i],"friendly"+limit,newCode,false);
+                check(ally.packets>0 && ally.damage==0,vehicles[i]+" friendly wall");
+            }
+            System.out.println("PASS empty suppression, movement, unit damage and tiered building limits, strict="+strict);
             System.exit(0);
         }catch(Throwable error){error.printStackTrace();System.exit(1);}
     }
@@ -142,8 +176,11 @@ public class WpMcvCrushCheck implements ApplicationListener {
         };
     }
 
-    record Stats(int packets,int peak,int scans,float damage,float[] loss,int kill){}
+    record Stats(int packets,int peak,int scans,float damage,float[] loss,int kill,double raw){}
     Stats run(String id,String scenario,String code,boolean replay){
+        // @time = state.tick / 60 * 1000. Start at the same host tick to
+        // compare the same floating-point boundaries of 500 ms probes.
+        state.tick=120;
         wp.updateCode(code,false,null);
         if(replay)unfiltered(code);
         wp.ipt=50;
@@ -180,6 +217,22 @@ public class WpMcvCrushCheck implements ApplicationListener {
             world.tile(tile,row).setBlock(neighbor?Blocks.copperWallLarge:Blocks.copperWall,foe);
             wall=world.build(tile,row);
             check(wall!=null && (!neighbor || world.build(right,Y)==null),"invalid wall fixture");
+        }
+        if(scenario.startsWith("enemy") || scenario.startsWith("friendly")){
+            int width=Integer.parseInt(scenario.substring(scenario.length()-1));
+            var block=switch(width){
+                case 1 -> Blocks.scrapWall;
+                case 2 -> Blocks.scrapWallLarge;
+                case 3 -> Blocks.scrapWallHuge;
+                case 4 -> Blocks.scrapWallGigantic;
+                default -> throw new AssertionError("invalid width "+width);
+            };
+            // The wall reaches one outer corner. Placing it over the
+            // driver instead would let the engine kill the moving unit.
+            int anchor=right+(width-1)/2;
+            world.tile(anchor,anchor-X+Y).setBlock(block,scenario.startsWith("friendly")?friend:foe);
+            wall=world.build(right,right-X+Y);
+            check(wall!=null && wall.block.size==width && wall.block.solid,"invalid "+scenario);
         }
         capture.resetCounts();
         capture.running=true;
@@ -226,6 +279,6 @@ public class WpMcvCrushCheck implements ApplicationListener {
         car.remove();
         if(target!=null && died<0)target.remove();
         if(wall!=null)wall.tile.setAir();
-        return new Stats(capture.total,capture.peak,frames,damage,loss,died);
+        return new Stats(capture.total,capture.peak,frames,damage,loss,died,capture.raw);
     }
 }

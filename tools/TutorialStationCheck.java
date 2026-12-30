@@ -286,6 +286,12 @@ public class TutorialStationCheck implements ApplicationListener {
             check(cell != null && cell.block == Blocks.worldCell && cell.team == cargo.team
                 && cargo.optionalLink("cell" + i) == cell, "B cell" + i);
         }
+        var hud = (LogicBuild)world.build(262, 88);
+        var displayCode = new Fi("scripts/mcv-display-wp.mlog").readString("UTF-8")
+            .replace("set max.team 6", "set max.team 1").replace("set near.only 0", "set near.only 1");
+        check(hud != null && hud.links.isEmpty() && hud.enabled && hud.executor.initialized()
+            && hud.code.replace("\r", "").strip().equals(displayCode.replace("\r", "").strip()),
+            "MCV tutorial display");
         var mcv = (LogicBuild)world.build(262, 87);
         check(mcv.links.size == 1 && mcv.optionalLink("cell1") == world.build(263, 87)
             && world.tile(263, 87).block() == Blocks.worldCell && world.tile(264, 87).block() == Blocks.air,

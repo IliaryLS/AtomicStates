@@ -53,7 +53,7 @@ import static mindustry.Vars.*;
 public class WpMapCheck implements ApplicationListener {
     private static final String IMPACT = "as-radiation-impact-v1";
     private static final String FLAG = "as-radiation-outbreak-v1";
-    private static final Set<String> SUITE = Set.of("mcv-core", "scathe-antimissile",
+    private static final Set<String> SUITE = Set.of("mcv-core", "mcv-display", "scathe-antimissile",
         "doralia-ecology", "doralia-mining",
         "radiation-sickness", "entangle-logistics-1", "entangle-logistics-2",
         "entangle-logistics-3", "entangle-logistics-5",
@@ -112,9 +112,13 @@ public class WpMapCheck implements ApplicationListener {
                         && mcv.code.lines().map(String::strip).filter(s -> s.startsWith("set keep.last "))
                             .toList().equals(List.of("set keep.last 0")),
                         "Mechanical Advance requires keep.last 0 at (25,8)");
+                    require(world.build(29, 8) instanceof LogicBuild hud && hud.enabled && hud.links.isEmpty()
+                        && "mcv-display".equals(identify(hud.code)) && hud.code.contains("set keep.last 0"),
+                        "Mechanical Advance display must also allow final packing");
                     System.out.println("PASS Mechanical Advance embedded keep.last 0");
                 } else if (argv[1].equals("--mcv-mobile")) {
-                    for (var b : Groups.build) if (b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))) {
+                    for (var b : Groups.build) if (b instanceof LogicBuild l &&
+                        ("mcv-core".equals(identify(l.code)) || "mcv-display".equals(identify(l.code)))) {
                         require(l.code.contains("set keep.last 1"), "missing last-core setting");
                         l.updateCode(l.code.replace("set keep.last 1", "set keep.last 0"), false, null);
                     }
@@ -147,6 +151,7 @@ public class WpMapCheck implements ApplicationListener {
     }
 
     private static String identify(String code) {
+        if (code.contains("@dp-aleph") && code.contains("set base 2470000")) return "mcv-display";
         if (code.contains("@dp-aleph") && code.contains("cell1")) return "mcv-core";
         if (code.contains("@dp-entangle-anchor") && code.contains("@dp-entangle-vault")) return "entangle-logistics";
         if (code.contains("@dp-operator-synthesizer") && code.contains("op rand salt ")) return "entangle-operator";
@@ -619,7 +624,8 @@ public class WpMapCheck implements ApplicationListener {
         player.add();
         for (int i=0; i<120; i++) tick();
         require(!state.gameOver && state.rules.canGameOver, "invalid start");
-        if (Groups.build.contains(b -> b instanceof LogicBuild l && l.code.contains("set keep.last 1"))) {
+        if (Groups.build.contains(b -> b instanceof LogicBuild l && "mcv-core".equals(identify(l.code))
+            && l.code.contains("set keep.last 1"))) {
             for (int i=0; i<240; i++) {
                 shoot(player,x,y);
                 tick();
@@ -780,6 +786,9 @@ public class WpMapCheck implements ApplicationListener {
         var mining = processors.get("doralia-mining");
         require(mining == world.build(2,2) && mining.team.id == 1 && mining.links.isEmpty(), "mining processor");
         require(world.tile(2,0).block() == Blocks.air, "MCV staging tile obstructed");
+        var hud = processors.get("mcv-display");
+        require(hud == world.build(5,0) && hud.team.id == 1 && hud.enabled && hud.links.isEmpty(),
+            "MCV display needs one unlinked processor in the wall");
         int cells = 0;
         for (var tile : world.tiles) if (tile.block() == Blocks.worldCell) cells++;
         require(cells == 9, "unexpected world cell count " + cells);

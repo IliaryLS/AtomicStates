@@ -1,4 +1,7 @@
-# Atomic States MCV mobile cores v2.7 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.8 (Mindustry 160.8)
+# Pair with one unlinked mcv-display-wp. The driver HUD never runs here.
+# Preserve the old pulse cadence. Diagnostic samples replace visual instructions
+# one-for-one because a shorter pass changes contact damage at a moving edge.
 # Link cell1 to a dedicated, same-team world-cell or memory-bank. Keep the
 # staging tile (processor x+2,y) empty. Storage slots 0..149 retain v2.0 order.
 # keep.last: 1 = require a deployed core, 0 = allow final packing with victory guard.
@@ -12,7 +15,7 @@ set normal.ipt 50
 set fire.enable 0
 set distant.m 3
 set crush.damage(/tiles*s) 500
-set crush.size.limit 1
+set crush.size.limit 0
 set crushAir? 0
 set crushGround? 1
 set MCV.speed.mul 0.85
@@ -24,7 +27,7 @@ set protected 0
 set frame 0
 set time.marked @time
 set dual 0
-set CD.effect 0
+set probe.next 0
 set refill.ticks 30
 set ready.cell null
 op add cachex @thisx 2
@@ -111,7 +114,7 @@ sensor y core @y
 sensor size core @size
 fetch coreCount c.core i.team 0 0
 jump pack_available greaterThan c.core keep.last
-effect lightBlock x y size %ff4242bb
+set denied.core core
 jump next_player always 0 0
 pack_available:
 op add target.slot pack.slot 1
@@ -137,9 +140,9 @@ write frame cell1 seen.slot
 op sub progress @time starttime
 op div progress progress 500
 jump pack_preflight greaterThanEq progress 1
-op sub size.display 1 progress
-op mul size.display size size.display
-effect placeBlock x y size.display %ffffaa50
+set packing.core core
+set packing.owner player
+set packing.progress progress
 jump next_player always 0 0
 
 pack_preflight:
@@ -323,7 +326,7 @@ write 0 cell1 wake.slot
 pack_abort:
 setprop @health MCV 0
 pack_denied:
-effect lightBlock x y size %ff4242bb
+set denied.core core
 pack_done:
 setrate normal.ipt
 # Discard leftover commit budget. A second scan in this tick would still
@@ -403,12 +406,14 @@ jump deploy_denied notEqual tile.y locked.y
 jump deploy_denied notEqual displaymod locked.mode
 jump deploy_scan always 0 0
 deploy_preview:
+# Per-block cap only. Keep the full footprint, radius and time-scaled damage.
 set available 0
-op div radius size 2
-op sub x0 x.effect radius
-op sub y0 y.effect radius
-op ceil x0 x0 0
-op ceil y0 y0 0
+op sub crush.size.limit size 2
+# The integer anchor extends 1, 1, 2 tiles to the lower left for sizes 3, 4, 5.
+op sub span.minus.one size 1
+op idiv radius span.minus.one 2
+op sub x0 tile.x radius
+op sub y0 tile.y radius
 op add xm x0 size
 op add ym y0 size
 jump next_mcv_unit lessThan x0 0
@@ -469,14 +474,14 @@ jump deploy_mark_blocked equal ground @molten-slag
 jump deploy_mark_blocked equal ground @arkycite-floor
 jump deploy_tile_next equal committing 1
 jump deploy_tile_next notEqual displaymod 0
-jump deploy_tile_next greaterThan CD.effect @time
-effect lightBlock x.check y.check 1 %54ff241b
+jump deploy_tile_next greaterThan probe.next @time
+op add probe.clear probe.clear 1
 jump deploy_tile_next always 0 0
 deploy_mark_blocked:
 set available 0
 jump deploy_denied equal committing 1
-jump deploy_tile_next greaterThan CD.effect @time
-effect lightBlock x.check y.check 1 %ff42421b
+jump deploy_tile_next greaterThan probe.next @time
+op add probe.blocked probe.blocked 1
 deploy_tile_next:
 op add x.check x.check 1
 jump deploy_tile_loop lessThan x.check xm
@@ -489,9 +494,9 @@ jump next_mcv_unit equal available 0
 jump deploy_prompt equal fire.enable 0
 jump next_mcv_unit equal displaymod 1
 deploy_prompt:
-jump deploy_hold greaterThan CD.effect @time
-effect placeBlock x.effect y.effect size %ffaaff
-op add CD.effect @time 500
+jump deploy_hold greaterThan probe.next @time
+set probe.last MCV
+op add probe.next @time 500
 deploy_hold:
 sensor deploy MCV @shooting
 jump next_mcv_unit notEqual deploy 1
@@ -528,8 +533,8 @@ write frame cell1 seen.slot
 op sub progress @time starttime
 op div progress progress 1000
 jump deploy_preflight greaterThanEq progress 1
-op mul size.display progress size
-effect placeBlock x.effect y.effect size.display %ffaaff
+set deploying.unit MCV
+set deploying.progress progress
 jump next_mcv_unit always 0 0
 deploy_preflight:
 setrate 1000
@@ -588,7 +593,7 @@ setprop @health MCV 0
 set refill.deploy 1
 jump refill_begin always 0 0
 deploy_denied:
-effect lightBlock x.effect y.effect size %ff4242bb
+set denied.unit MCV
 deploy_done:
 setrate normal.ipt
 next_mcv_unit:
