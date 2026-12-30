@@ -9,21 +9,55 @@
       "shootWarmupSpeed": 0.038,
       "ammoTypes": {"titanium": {"rangeChange": -1256, "reloadMultiplier": 7.5}}
     },
-    "dp-meridian": {"reload": 3960, "range": 6000},
+    "dp-meridian": {"reload": 2760, "range": 6000},
     "plated-conduit": {"placeableLiquid": true},
     "liquid-router": {"placeableLiquid": true},
     "armored-conveyor": {"placeableLiquid": true},
     "carbide-wall-large": {"health": 43200, "targetable": false, "teamPassable": true},
-    "core-shard": {"health": 1850, "itemCapacity": 5000},
-    "core-nucleus": {"health": 3750, "itemCapacity": 13000}
+    "core-shard": {"underBullets": true, "health": 1850, "itemCapacity": 5000},
+    "core-nucleus": {"underBullets": true, "health": 3750, "itemCapacity": 13000}
   },
   "unit": {
+    "scathe-missile-surge-split": {
+      "lifetime": 48, "speed": 0, "rotateSpeed": 0, "hitSize": 1, "health": 1,
+      "targetable": false, "hittable": false, "targetGround": false, "targetAir": false,
+      "physics": false, "bounded": false, "drawBody": false, "drawMinimap": false,
+      "drawCell": false, "drawSoftShadow": false, "engineSize": 0, "trailLength": 0,
+      "lightRadius": 0, "fogRadius": 0, "loopSound": "none", "deathExplosionEffect": "none",
+      "deathSound": "none", "createScorch": false, "crashDamageMultiplier": 0,
+      "weapons": [], "abilities": []
+    },
     "alpha": {"targetable": false},
     "beta": {"targetable": false},
     "gamma": {"targetable": false},
-    "dp-meridian-missile-oblivion": {"rotateSpeed": 2.4},
+    "flare": {
+      "circleTarget": false, "faceTarget": true, "omniMovement": true,
+      "weapons": {"0": {"minShootVelocity": 0}}
+    },
+    "dp-meridian-missile-oblivion": {
+      "useUnitCap": false, "rotateSpeed": 2.4,
+      "weapons": {"0": {"bullet": {"fragBullet": {"fragBullet": {"fragBullet": {
+        "intervalBullet": {"collidesTiles": false}
+      }}}}}, "1": {"bullet": {"hitUnder": false}}}
+    },
+    "dp-meridian-oblivion-flash": {"lifetime": 270},
     "dp-peregrine-missile-fractal": {"lifetime": 760},
-    "dp-peregrine-missile-requiem": {"lifetime": 590, "weapons": {"0": {"bullet": {"buildingDamageMultiplier": 11.5}}}},
-    "dp-peregrine-missile-photolysis": {"lifetime": 970, "weapons": {"0": {"bullet": {"buildingDamageMultiplier": 5.6}}}}
+    "dp-peregrine-missile-fractal-core": {"lifetime": 104},
+    "dp-peregrine-missile-requiem": {
+      "useUnitCap": false, "lifetime": 590,
+      "weapons": {"0": {"bullet": {
+        "buildingDamageMultiplier": 14.8,
+        "spawnBullets": [{"type": "BulletType", "spawnUnit": "scathe-missile-surge-split", "damage": 0, "speed": 0, "killShooter": false}]
+      }}}
+    },
+    "dp-peregrine-missile-photolysis": {
+      "lifetime": 970,
+      "weapons": {"0": {"bullet": {
+        "buildingDamageMultiplier": 5.6,
+        "fragOnHit": false, "fragOnDespawn": true, "fragOnAbsorb": false,
+        "fragBullets": 1, "fragOffsetMin": 0, "fragOffsetMax": 0,
+        "fragBullet": {"type": "BulletType", "spawnUnit": "scathe-missile-surge-split", "damage": 0, "speed": 0, "killShooter": false}
+      }}}
+    }
   }
 }

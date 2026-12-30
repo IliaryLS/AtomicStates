@@ -14,7 +14,7 @@ public class FirstStrikePeer extends ClientLauncher {
     static Fi dir;
     static String seat;
     static int port,delay;
-    static boolean peace,coast,defense,expiry;
+    static boolean peace,coast,defense,expiry,capture;
     static int gx=301,gy=368,tx=FirstStrikeHost.tx,ty=FirstStrikeHost.ty;
     boolean travelled,incoming;
     double seenAt;
@@ -29,6 +29,25 @@ public class FirstStrikePeer extends ClientLauncher {
     final java.util.Set<Integer> heavyIds=new java.util.HashSet<>(), flashIds=new java.util.HashSet<>();
     boolean sawTi,sawLight;
     double lightTick;
+    boolean neutral;
+    void captureTest(boolean beta){
+        var c=world.build(296,368);
+        if(c==null)return;
+        if(c.team.id==0){
+            neutral=true;
+            if(!beta||handled>0)return;
+            var fighter=Groups.unit.find(u->u.team==player.team()&&u.type==mindustry.content.UnitTypes.flare&&u.within(c,26*8));
+            if(fighter==null)return;
+            Call.commandUnits(player,new int[]{fighter.id},c,null,new arc.math.geom.Vec2(c.x,c.y),false,true);
+            handled++;
+            System.out.println("PEER order to attack neutral capital id="+fighter.id);
+        }else if(c.team.id==16&&neutral&&++stable>=90){
+            if(successful<90||state.gameOver||(beta&&handled!=1)||mindustry.game.Team.get(2).cores().size!=3)
+                throw new AssertionError("Capture drift on "+seat);
+            System.out.println("PASS PEER "+seat+" saw neutral capital, native capture, three surviving enclaves");
+            System.exit(0);
+        }
+    }
     void expiryTest(){
         var wall=world.build(FirstStrikeHost.witnessX,FirstStrikeHost.witnessY);
         if(wall==null||wall.health!=wall.maxHealth||DefenseChecks.flashes()!=0)
@@ -72,7 +91,7 @@ public class FirstStrikePeer extends ClientLauncher {
         // Drive only the local player's normal control fields, before the ordinary client sync.
         if(module instanceof NetClient)super.add(new ApplicationListener(){
             @Override public void update(){
-                if(dual<0||peace||defense||expiry||state.gameOver||!state.isGame()||player.dead())return;
+                if(dual<0||peace||defense||expiry||capture||state.gameOver||!state.isGame()||player.dead())return;
                 if(!seat.equals("Alpha")){
                     if(coast&&!travelled){
                         if(player.unit().x/8<200)travelled=true;
@@ -104,7 +123,8 @@ public class FirstStrikePeer extends ClientLauncher {
         coast=args.length>4&&args[4].equals("coast");
         defense=args.length>4&&args[4].equals("defense");
         expiry=args.length>4&&args[4].equals("expiry");
-        if(coast){gx=86;gy=389;tx=602;ty=412;}
+        capture=args.length>4&&args[4].equals("capture");
+        if(coast){gx=123;gy=224;tx=658;ty=200;}
         System.setProperty("mindustry.data.dir",dir.child("home").absolutePath());
         var cfg=new SdlConfig();
         cfg.width=1104;
@@ -143,12 +163,13 @@ public class FirstStrikePeer extends ClientLauncher {
                 joined++;
                 if(joined==90){
                     FirstStrike.verifyAssets();
+                    ScenarioChecks.checkTextLayers();
                     ScreenUtils.saveScreenshot(dir.child("arrival.png"));
                 }
                 String mission=state.rules.mission;
                 boolean beta=seat.equals("Beta");
-                String country=beta?(coast?"加拿大":"阿根廷"):peace?"印尼":coast?"西欧":"中国";
-                int team=beta?(coast?11:16):peace?6:coast?3:2;
+                String country=beta?(peace?"印尼":"阿根廷"):peace?"阿根廷":coast?"南非":"中国";
+                int team=beta?(peace?17:16):peace?16:coast?1:2;
                 if(mission!=null&&mission.contains(country)&&state.markers.has(2611000)&&player.team().id==team)successful++;
                 if(Groups.player.size()==2){
                     together++;
@@ -156,15 +177,16 @@ public class FirstStrikePeer extends ClientLauncher {
                 }
                 if(defense&&together>0)airDefense();
                 if(expiry&&together>0)expiryTest();
+                if(capture&&together>0)captureTest(beta);
                 if(peace && together>90 && !state.gameOver){
-                    var sw=seat.equals("Alpha")?world.build(308,285):world.build(658,203);
+                    var sw=beta?world.build(308,285):world.build(658,203);
                     if(sw!=null && !sw.enabled && together%60==45 && sw.team==player.team()){
                         Call.tileConfig(player,sw,true);
                         ballots++;
                     }
                     // One signatory remains on an interceptor when the agreement takes effect.
-                    if(beta&&sawDisarmament&&player.team().id==16&&!player.dead()){
-                        var gun=(mindustry.world.blocks.defense.turrets.ItemTurret.ItemTurretBuild)world.build(652,200);
+                    if(beta&&sawDisarmament&&player.team().id==17&&!player.dead()){
+                        var gun=(mindustry.world.blocks.defense.turrets.ItemTurret.ItemTurretBuild)world.build(302,282);
                         if(player.unit() instanceof BlockUnitc block && block.tile()==gun)guardDuty=true;
                         else if(together%60==10&&gun!=null&&gun.team==player.team())Call.unitControl(player,gun.unit());
                     }
@@ -180,7 +202,7 @@ public class FirstStrikePeer extends ClientLauncher {
                     if(travelled&&player.x/8<200&&state.tick>lastChecked+0.95){stable++;lastChecked=state.tick;}
                 }
                 if(coast&&together>90){
-                    if(!incoming&&Groups.unit.contains(u->u.team.id==3&&u.x/8>520&&u.type.name.equals("dp-peregrine-missile-requiem"))){
+                    if(!incoming&&Groups.unit.contains(u->u.team.id==1&&u.x/8>520&&u.type.name.equals("dp-peregrine-missile-requiem"))){
                         incoming=true;
                         seenAt=state.tick;
                         ScreenUtils.saveScreenshot(dir.child("arrival-at-rim.png"));
@@ -197,12 +219,13 @@ public class FirstStrikePeer extends ClientLauncher {
                 if(state.gameOver){
                     if(successful<90||joined<120||together<90)throw new AssertionError("Missing initial map state");
                     if(peace){
-                        if(ballots==0||!sawDisarmament||(beta&&!guardDuty)||!state.won||player.team().id!=6)
+                        if(ballots==0||!sawDisarmament||(beta&&!guardDuty)||!state.won||player.team().id!=16)
                             throw new AssertionError("Peace team="+player.team()+" voted="+ballots+" disarmed="+sawDisarmament+" won="+state.won);
                     }else{
                         if(seat.equals("Alpha")&&handled==0)throw new AssertionError("No turret control");
                         if(state.won!=seat.equals("Alpha"))throw new AssertionError("Wrong result on "+seat);
-                        if(world.build(FirstStrikeHost.tx,FirstStrikeHost.ty)!=null)throw new AssertionError("Target still present on "+seat);
+                        var lastCore=world.build(FirstStrikeHost.tx,FirstStrikeHost.ty);
+                        if(lastCore==null||lastCore.team.id!=0)throw new AssertionError("Missing neutral last core on "+seat);
                     }
                     ScreenUtils.saveScreenshot(dir.child("outcome.png"));
                     System.out.println("PASS PEER "+seat+" received world, local mission, markers, won="+state.won+" team="+player.team().id);

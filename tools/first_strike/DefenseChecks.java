@@ -51,7 +51,7 @@ final class DefenseChecks extends FirstStrikeCheck {
             right=place(from-4,y+1,b("dp-combustion-boiler"),16);
         }
         gun.handleStack(fuel,heavy?75:13,gun);
-        gun.reloadCounter=heavy?3960:10800;
+        gun.reloadCounter=heavy?2760:10800;
         for(int i=0;i<5500;i++){
             if(heavy){
                 left.items.set(Items.coal,4);
@@ -121,6 +121,7 @@ final class DefenseChecks extends FirstStrikeCheck {
         rounds[0].damage(50000);
         step(16);
         check(!rounds[0].isAdded()&&flashes()==1&&world.build(x/8,y/8+10)==null,"Live warhead failed to burst");
+        int firstFlash=Groups.unit.find(u->u.type==content.unit("dp-meridian-oblivion-flash")).id;
         var wall=world.build(x/8+60,y/8+10);
         check(wall!=null&&wall.health==wall.maxHealth,"Missing control wall");
         int safe=-1;
@@ -131,7 +132,11 @@ final class DefenseChecks extends FirstStrikeCheck {
         System.out.printf("EXPIRY save=7600 hit=7800 safe=%d lifetime=%.0f wall=%s flashes=%d%n",
             safe,((TimedKillc)rounds[1]).time(),wall.isValid(),flashes());
         check(safe>=7839&&safe<7850&&!rounds[1].isAdded()&&((TimedKillc)rounds[1]).time()==7850,"Safety window");
-        check(wall.isValid()&&wall.health==wall.maxHealth&&flashes()==0,"Explosion at expiry after reload");
+        check(wall.isValid()&&wall.health==wall.maxHealth&&flashes()==1&&Groups.unit.getByID(firstFlash)!=null,
+            "Unexpected second explosion at expiry after reload");
+        // The first cue lives through its 239-tick shock wave.
+        step(216);
+        check(flashes()==0,"Oblivion cue survived its own wave");
     }
 
     static void arc(int angle,int blocked){

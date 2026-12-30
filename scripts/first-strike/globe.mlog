@@ -122,6 +122,14 @@ op sub rel x 375
 op abs offset rel 0
 set route 0
 sensor type u @type
+jump unit equal type @scathe-missile-surge-split
+jump other_type notEqual type @dp-meridian-oblivion-flash
+sensor born u @flag
+jump unit greaterThan born 0
+setprop @flag u @tick
+jump unit always 0 0
+other_type:
+jump unit equal type @dp-peregrine-missile-fractal-core
 jump unit equal type @dp-peregrine-missile-counterpoint
 jump launch equal type @dp-peregrine-missile-requiem
 jump launch equal type @dp-peregrine-missile-photolysis
@@ -212,6 +220,22 @@ jump incoming lessThan age 7838
 status false @status-dp-first-strike-safe u 0.5
 jump unit always 0 0
 incoming:
+# A neutral core can no longer block the same route forever. The map keeps
+# Oblivion contact on walls and other buildings. Fuse on a held enemy core
+# only while physically over it. Use the same rule after a save or crossing.
+op round bx x 0
+op round by y 0
+getblock building contact bx by
+sensor contactTeam contact @team
+jump sea equal contactTeam 0
+jump sea equal contactTeam t
+sensor core contact @type
+jump fuze equal core @core-shard
+jump sea notEqual core @core-nucleus
+fuze:
+setprop @health u 0
+jump unit always 0 0
+sea:
 jump outbound lessThan packet 500000000000
 jump unit lessThan route 0
 op sub packet packet 500000000000

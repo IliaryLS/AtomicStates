@@ -25,7 +25,13 @@ final class Globe {
     final Path2D.Double land = new Path2D.Double(Path2D.WIND_NON_ZERO);
     final Path2D.Double lakes = new Path2D.Double(Path2D.WIND_NON_ZERO);
     final boolean[][] solid = new boolean[W][H];
-    final int[] countries = new int[17];
+    // Team.neoplastic (6) ignores the engine's per-type unit cap. Keep the same
+    // capital order and give that country an ordinary PvP team instead.
+    static final int[] TEAMS={1,2,3,4,5,17,7,8,9,10,11,12,13,14,15,16};
+    Region capital(int team){
+        for(int i=0;i<TEAMS.length;i++)if(TEAMS[i]==team)return regions.get(i);
+        throw new IllegalArgumentException("No country "+team);
+    }
 
     Globe() throws IOException {
         for(String line : Files.readAllLines(Path.of("tools/first_strike/regions.tsv"))){
@@ -33,12 +39,12 @@ final class Globe {
             String[] f=line.strip().split("\\s+");
             var r=new Region(Integer.parseInt(f[0]),Integer.parseInt(f[1]),Integer.parseInt(f[2]),
                 Integer.parseInt(f[3]),f[4]);
-            if(r.capital() && r.team()!=regions.size()+1) throw new IOException("Capital order "+r);
+            if(r.capital() && r.team()!=TEAMS[regions.size()]) throw new IOException("Capital order "+r);
             if(Math.abs(r.x-CX)+15>width(r.y) || regions.size()>=100) throw new IOException("Rim "+r);
             for(var other : regions) if(Math.hypot(other.x-r.x,other.y-r.y)<23)
                 throw new IOException("District overlap "+r+" "+other);
             regions.add(r);
-            countries[r.team()]++;
+            if(r.start()<0)capital(r.team());
         }
         // West Eurasia, Scandinavian peninsula, Siberia, coast of Asia and the subcontinent.
         shape(land, 44,375, 62,376, 75,383, 71,393, 84,403, 97,401, 106,413, 101,431,

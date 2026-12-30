@@ -3,7 +3,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.stream.Collectors;
 import mindustry.content.Blocks;
 import mindustry.logic.LAssembler;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
@@ -13,13 +12,6 @@ import static mindustry.Vars.*;
 /** All program specialisation lives here. Global pack scripts remain unmodified. */
 final class Programs extends FirstStrike {
     record Source(int x,int y,String name,String code,int cells){}
-    static final String FIGHTERS="""
-        dagger mace fortress scepter reign nova pulsar quasar vela corvus crawler atrax spiroct arkyid toxopid
-        flare horizon zenith antumbra eclipse poly mega quad oct risso minke bryde sei omura retusa oxynoe
-        cyerce aegires navanax stell locus precept vanquish conquer merui cleroi anthicus tecta collaris
-        elude avert obviate quell disrupt dp-glint dp-skim dp-equinox dp-wake dp-flux dp-momentum dp-apex
-        dp-frontier dp-prelude dp-mygalix dp-cyanonorm dp-cyano dp-su-47 dp-therap
-        """;
     static String file(String name)throws IOException{return Files.readString(LOGIC.resolve(name+".mlog"));}
     static String replace(String code,String old,String replacement){
         if(code.indexOf(old)<0 || code.indexOf(old)!=code.lastIndexOf(old))
@@ -40,13 +32,6 @@ final class Programs extends FirstStrike {
         }
         return s+"write "+i+" cell1 500\ndone:\nstop\n";
     }
-    static String territory() throws IOException{
-        var types=Arrays.stream(FIGHTERS.strip().split("\\s+")).map(id->{
-            check(content.unit(id)!=null,"Unknown combat unit "+id);
-            return "jump fighter equal kind @"+id;
-        }).collect(Collectors.joining("\n"));
-        return replace(file("territory"),"__COMBAT__",types);
-    }
     static String grant(String id,String quantity,int factor){
         it(id);
         return "sensor stock c @"+id+"\nop mul qty "+quantity+" "+factor+
@@ -56,7 +41,7 @@ final class Programs extends FirstStrike {
         var grants=grant("copper","production",12)+grant("lead","production",21)+grant("graphite","production",5)+
             grant("coal","production",12)+grant("metaglass","production",4)+grant("silicon","production",9)+grant("titanium","production",7)+
             grant("plastanium","production",9)+grant("thorium","production",4)+grant("dp-crystal-thorium","production",2)+
-            grant("dp-crystal-thorium","fuel",10)+grant("dp-doralia","ore",34)+grant("dp-einsteinium","ore",12)+
+            grant("dp-crystal-thorium","fuel",17)+grant("dp-doralia","ore",48)+grant("dp-einsteinium","ore",20)+
             // The three melters use 45 fabric. A surviving crystal district can rebuild
             // even when the original two sites and the starting stock have been lost.
             grant("phase-fabric","ore",1);
@@ -67,11 +52,11 @@ final class Programs extends FirstStrike {
 
     // Preserve v2.8's ownership, old aim, oil, mixed-stack and target validation logic.
     // Three independent seven-bit-per-side groups stay below the 53-bit integer limit.
-    // Only the visits to defending launchers are partitioned; every defence sees all 16 enemies.
+    // Only the visits to defending launchers are partitioned; every defence sees all 16 countries.
     static String defense() throws IOException{
         var code=Files.readString(Path.of("scripts/scathe-antimissile-wp.mlog")).replace("\r","");
         code=replace(code,"setrate 100","setrate 300");
-        code=replace(code,"set maxTeam 6","set maxTeam 16");
+        code=replace(code,"set maxTeam 6","set maxTeam 17");
         code=replace(code,"jump census greaterThanEq i.team minTeam","""
             jump low_group notEqual i.team 12
             set upperMask mask
@@ -85,7 +70,7 @@ final class Programs extends FirstStrike {
             set lowerMask mask
             op or mask mask middleMask
             op or mask mask upperMask""");
-        code=replace(code,"set teamid minTeam","select teamid lessThan @thisx 375 1 9\nop add lastTeam teamid 7");
+        code=replace(code,"set teamid minTeam","select teamid lessThan @thisx 375 1 10\nselect lastTeam lessThan @thisx 375 9 17");
         code=replace(code,"jump team_loop lessThanEq teamid maxTeam","jump team_loop lessThanEq teamid lastTeam");
         code=replace(code,"set threats mask","set threats lowerMask");
         return replace(code,"jump enemy_team_loop greaterThan threats 0","""
@@ -116,19 +101,9 @@ final class Programs extends FirstStrike {
         });
         return check.toString()+pay;
     }
-    static String briefing()throws IOException{
-        var send=new StringBuilder();
-        var receive=new StringBuilder();
-        for(int j=0;j<(globe.regions.size()+5)/6;j++){
-            send.append("read chunk cell2 "+(300+j)+"\njump send"+j+" equal frame 0\njump sent"+j+" equal chunk p"+j+
-                "\nsend"+j+":\nset p"+j+" chunk\nsync p"+j+"\nsent"+j+":\n");
-            receive.append("write p"+j+" cell2 "+(300+j)+"\n");
-        }
-        return file("briefing").replace("__SEND__",send).replace("__RECEIVE__",receive);
-    }
     static String overlay()throws IOException{
         var table=new StringBuilder();
-        for(int i=1;i<=16;i++){
+        for(int i:Globe.TEAMS){
             var color=mindustry.game.Team.get(i).color.cpy();
             table.append("jump tint"+i+" notEqual side "+i+"\nset tint %"+color+
                 "\nset ink \"[#"+color.lerp(arc.graphics.Color.white,.42f)+"]\"\njump tinted always 0 0\ntint"+i+":\n");
@@ -167,7 +142,7 @@ final class Programs extends FirstStrike {
     static List<Source> sources()throws IOException{
         var list=new ArrayList<Source>();
         list.add(new Source(369,5,"atlas",table(),2));
-        list.add(new Source(370,5,"regions",SERVER+territory(),3));
+        list.add(new Source(370,5,"regions",SERVER+file("territory"),3));
         list.add(new Source(371,5,"industry",SERVER+economy(),3));
         list.add(new Source(372,5,"supply",SERVER+file("logistics"),1));
         list.add(new Source(373,5,"defence-west",SERVER+defense(),0));
@@ -187,7 +162,12 @@ final class Programs extends FirstStrike {
             getlink ledger cellIndex
             op mul firstTeam district 4
             op add firstTeam firstTeam 1
-            op add lastTeam firstTeam 3""")
+            op add lastTeam firstTeam 3
+            jump bounds equal district 0
+            op add lastTeam lastTeam 1
+            jump bounds equal district 1
+            op add firstTeam firstTeam 1
+            bounds:""")
             .replace("__FIRST__","firstTeam").replace("__LAST__","lastTeam").replace("__CELL__","ledger");
         for(int j=0;j<4;j++)list.add(new Source(378+j,4,"globe-"+j,transit,8));
         var airborne=new StringBuilder();
@@ -196,8 +176,8 @@ final class Programs extends FirstStrike {
             airborne.append("fetch unitCount flights t 0 @dp-"+kind+"\nop add inFlight inFlight flights\n");
         }
         list.add(new Source(372,4,"treaty",SERVER+replace(file("treaty"),"__AIRBORNE__",airborne.toString()),3));
-        list.add(new Source(373,4,"briefing",briefing(),2));
-        list.add(new Source(374,4,"overlay",overlay(),2));
+        list.add(new Source(373,4,"briefing",file("briefing"),1));
+        list.add(new Source(374,4,"overlay",overlay(),1));
         list.add(new Source(375,4,"demonstration",SERVER+file("demonstration"),1));
         list.add(new Source(376,4,"antarctic",Antarctic.tutorial(),0));
         list.add(new Source(377,4,"coast",Antarctic.arrows(),0));

@@ -7,11 +7,12 @@ param(
     [ValidateNotNullOrEmpty()][string]$MapPath,
     [ValidateNotNullOrEmpty()][string]$LegacyMap,
     [string]$RunDir,
-    [string]$Cases = 'layout,check,handover,traffic,territory,recover,geo,crossSave,heavyTravel,heavySave,lightTravel,lightSave,lostTarget,lateSave,guard,defense,battery1,battery3,battery4,battery6,beam0,beam1,beam2,beam4,screen1,screen3,resupply,oil,range,retarget,workshop,heavy,front,demo,save,supply,income,buildOrders,treaty,signers,win',
+    [string]$Cases = 'layout,check,handover,traffic,cap,territory,strikes,salvo,rings,crossfire,patrol,settle,serverSettle,recover,geo,crossSave,heavyTravel,heavySave,lightTravel,lightSave,lostTarget,lateSave,guard,defense,battery1,battery3,battery4,battery6,beam0,beam1,beam2,beam4,screen1,screen3,resupply,oil,range,retarget,workshop,heavy,corridor,corridorSave,obstacle,front,demo,save,supply,income,buildOrders,treaty,signers,win',
     [switch]$Desktop,
-    [ValidateSet('combat','peace','coast','defense','expiry')][string[]]$Network = @(),
-    [ValidateRange(1024,65531)][int]$Port = 36280,
-    [ValidateRange(1,16)][int[]]$Rounds = @(),
+    [ValidateSet('combat','peace','coast','defense','expiry','capture')][string[]]$Network = @(),
+    [ValidateRange(1024,65530)][int]$Port = 36280,
+    [ValidateSet(1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17)][int[]]$Rounds = @(),
+    [switch]$ServerRules,
     [ValidateRange(5,90)][int]$Minutes = 42
 )
 $ErrorActionPreference = 'Stop'
@@ -129,7 +130,8 @@ try {
         Invoke-FirstStrikeJava 'reopen' @('FirstStrike','layout,demo',"$work/editor/editor.msav")
     }
     if ($Rounds.Length) {
-        Invoke-FirstStrikeJava 'rounds' (@('FirstStrike','rounds',$sample,($Minutes*3600)) + $Rounds)
+        $mode = if ($ServerRules) { 'serverRounds' } else { 'rounds' }
+        Invoke-FirstStrikeJava 'rounds' (@('FirstStrike',$mode,$sample,($Minutes*3600)) + $Rounds)
     }
     $nextPort = $Port
     foreach ($mode in $Network) {

@@ -13,8 +13,9 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static long started;
     static ItemTurretBuild shield,opening;
     static Building district;
-    static boolean held,peace,coast,crossed,flown,defense,expiry;
-    static int released,stable,lastGuard;
+    static boolean held,peace,coast,crossed,flown,defense,expiry,capture;
+    static int released,stable,lastGuard,entryTicks,entryFrame,passFrame,interceptor;
+    static float latitude;
     static Unit tracked;
     static int firstShot,secondShot,finish;
     static Team winner;
@@ -25,11 +26,12 @@ final class FirstStrikeHost extends FirstStrikeCheck {
         coast=argv.length>3&&argv[3].equals("coast");
         defense=argv.length>3&&argv[3].equals("defense");
         expiry=argv.length>3&&argv[3].equals("expiry");
+        capture=argv.length>3&&argv[3].equals("capture");
         logic.reset();
         load();
         if(expiry)loadFlight();
         netServer.init();
-        netServer.assigner=(p,others)->Team.get(p.name.startsWith("Beta")?(coast?11:16):peace?6:coast?3:2);
+        netServer.assigner=(p,others)->Team.get(p.name.startsWith("Beta")?(peace?17:16):peace?16:coast?1:2);
         Events.on(GameOverEvent.class,e->{
             winner=e.winner;
             finish=frame;
@@ -72,7 +74,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static void duel(){
         // Prepare a two-country endgame at a real marked district. No other defence can mask
         // the one we are measuring. Do this only on the disposable server, after the late join.
-        for(int id=1;id<=16;id++){
+        for(int id:Globe.TEAMS){
             var side=Team.get(id);
             for(var c:side.cores().copy())if(id!=2 && id!=16)c.tile.setNet(Blocks.air,Team.derelict,0);
             for(var g:side.data().getBuildings(b("dp-peregrine")).copy()){
@@ -114,7 +116,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static void crossing(){
         // No fixture or accelerated reload. The peers use an opening arsenal on the live map.
         var gun=opening;
-        var pilot=Groups.player.find(p->p.team().id==11);
+        var pilot=Groups.player.find(p->p.team()==shield.team);
         if(pilot!=null&&!pilot.dead()){
             stable=pilot.x/8<200?stable+1:0;
             if(stable>=120)flown=true;
@@ -122,7 +124,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
                 pilot.x/8,pilot.y/8,flown,shield.totalShots,gun.isShooting(),gun.sense(mindustry.logic.LAccess.progress));
         }
         if(gun.totalShots==1&&released==0){
-            var u=Groups.unit.find(a->a.team.id==3&&a.type.name.equals("dp-peregrine-missile-requiem"));
+            var u=Groups.unit.find(a->a.team==gun.team&&a.type.name.equals("dp-peregrine-missile-requiem"));
             if(u!=null){
                 tracked=u;
                 released=num(1,504);
@@ -132,12 +134,36 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             }
         }
         if(tracked!=null&&tracked.isAdded()){
-            if(tracked.x/8>520)crossed=true;
-            if(frame%30==0)System.out.printf("COAST missile=%d %.1f/%.1f guard=%d%n",tracked.id,tracked.x/8,tracked.y/8,shield.totalShots);
+            if(!crossed&&tracked.x/8>520){
+                crossed=true;
+                entryFrame=frame;
+                check(Math.abs(tracked.y/8-latitude)<1,"Latitude changed at the seam");
+                System.out.printf("COAST crossed at %.1f/%.1f t=%d%n",tracked.x/8,tracked.y/8,frame-firstShot);
+            }
+            latitude=tracked.y/8;
+            if(crossed&&tracked.flag<0)entryTicks++;
+            if(crossed&&frame-entryFrame<=180)Groups.unit.each(u->u.team!=tracked.team&&
+                    u.type.name.equals("dp-peregrine-missile-counterpoint")&&u.within(tracked,4*8),
+                u->{
+                    passFrame=frame;
+                    interceptor=u.team.id;
+                    System.out.printf("COAST close pass team=%d after=%d ticks distance=%.2f%n",interceptor,frame-entryFrame,u.dst(tracked)/8);
+                });
+            if(frame%30==0){
+                System.out.printf("COAST t=%d missile=%d %.1f/%.1f hp=%.1f speed=%.2f flag=%.0f guard=%d%n",
+                    frame-firstShot,tracked.id,tracked.x/8,tracked.y/8,tracked.health,tracked.vel.len(),tracked.flag,shield.totalShots);
+            }
         }
+        if(crossed&&!tracked.isAdded()&&finish==0)finish=frame;
         if(released!=0&&frame-firstShot>=1080){
-            check(flown&&crossed&&!tracked.isAdded(),"No two-way transit");
-            System.out.printf("PASS HOST natural opening cross, guard=%d, end=%.1f/%.1f%n",shield.totalShots,tracked.x/8,tracked.y/8);
+            check(flown&&crossed&&!tracked.isAdded(),"No two-way transit, pilot="+flown+", missile="+crossed+
+                ", added="+tracked.isAdded()+", last position="+tracked.x/8+"/"+tracked.y/8+", hp="+tracked.health);
+            // A live third country can intercept the missile inside the 120-tick lane.
+            boolean absorbed=interceptor!=0&&tracked.health>0&&finish-passFrame<=2;
+            check(entryTicks>0&&entryTicks<=122&&(entryTicks>=118||absorbed),
+                "Wrong entry time "+entryTicks+" without interception at the rim");
+            System.out.printf("PASS HOST natural opening cross, entry=%d, local guard=%d, end=%.1f/%.1f hp=%.1f%n",
+                entryTicks,shield.totalShots,tracked.x/8,tracked.y/8,tracked.health);
             System.exit(0);
         }
     }
@@ -177,6 +203,39 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             System.exit(0);
         }
     }
+    static void captureTest(){
+        int elapsed=frame-both;
+        if(elapsed==120){
+            district=world.build(296,368);
+            check(district.team.id==2&&Team.get(2).cores().size==4,"Capital fixture");
+            district.health=150;
+            CaptureChecks.burst("peregrine-missile-requiem",Team.get(3),district);
+        }
+        if(elapsed==300){
+            var site=world.build(296,368);
+            check(!district.isValid()&&site.team==Team.derelict&&num(1,401)==0&&Team.get(2).cores().size==3,
+                "Capital or surviving enclave lost in network strike");
+            district=site;
+            // Place the second player's real opening craft outside weapons range.
+            // Only a client command can bring it to the neutral capital.
+            tracked=Groups.unit.find(u->u.type==UnitTypes.flare&&u.team.id==16);
+            check(tracked!=null&&tracked.flag==0,"Pilot has no free Flare");
+            tracked.set(site.x,site.y-21*8);
+            tracked.vel.setZero();
+            System.out.println("HOST neutral capital ready for command id="+tracked.id);
+        }
+        if(elapsed<=300||finish!=0)return;
+        if(district.isValid())return;
+        var occupied=world.build(296,368);
+        if(occupied==null||num(1,401)!=16)return;
+        check(occupied.team.id==16&&tracked.within(occupied,13*8)&&tracked.isAdded()&&Team.get(2).cores().size==3,
+            "Capture by wrong country or unit");
+        // Unlike a local game, v160.8 posts a second tile placement on the
+        // server to broadcast the capture. It can clear the local invulnerability.
+        System.out.printf("HOST synced owner=%d iframes=%.1f%n",occupied.team.id,
+            ((mindustry.world.blocks.storage.CoreBlock.CoreBuild)occupied).iframes);
+        finish=frame;
+    }
     static void tick(){
         Time.delta=1;
         logic.update();
@@ -189,22 +248,36 @@ final class FirstStrikeHost extends FirstStrikeCheck {
         if(both==-1&&num(1,505)==2){
             both=frame;
             System.out.printf("HOST second join %d delay=%d%n",frame,both-first);
-            if(coast){opening=well(3);shield=well(11);}
-            else if(!peace&&!defense&&!expiry)duel();
+            // The old west European route is within 68 tiles of a potential AI silo
+            // at takeoff. Launch from South Africa to isolate the crossing itself.
+            if(coast){opening=well(1);shield=well(16);}
+            else if(!peace&&!defense&&!expiry&&!capture)duel();
+        }
+        if(capture&&both<0&&first>0&&frame-first>3600)throw new AssertionError("Second pilot did not join");
+        if(capture&&both>=0){
+            captureTest();
+            if(finish>0&&frame-finish>320){
+                check(winner==null&&both-first>120&&world.build(296,368).team.id==16,"Unexpected end");
+                System.out.println("PASS HOST missile left neutral capital, client-commanded Flare captured it, three enclaves remain");
+                System.exit(0);
+            }
+            check(frame-both<4100,"Capture timeout");
+            return;
         }
         if(expiry){expiryTest();return;}
         if(both>=0&&coast)crossing();
-        if(peace&&num(1,503)==2&&well(16).isControlled())lastGuard=frame;
+        if(peace&&num(1,503)==2&&well(17).isControlled())lastGuard=frame;
         if(both>=0&&defense)airDefense();
         else if(both>=0&&!peace&&!coast&&winner==null)combat();
         if(winner!=null&&frame-finish>210){
             check(both-first>120,"Expected staggered join");
             if(peace){
-                check(winner.id==6&&num(1,503)==3&&val(372,4,"scrapped")>=8,"Missing peace");
-                check(lastGuard>0&&finish-lastGuard<560&&well(16).team==winner,"Guard pilot or turret left behind");
+                check(winner.id==16&&num(1,503)==3&&val(372,4,"scrapped")>=8,"Missing peace");
+                check(lastGuard>0&&finish-lastGuard<560&&well(17).team==winner,"Guard pilot or turret left behind");
                 System.out.println("PASS HOST two votes, AI disarmament, pilot on a defence turret, shared victory");
             }else{
                 check(winner.id==2&&held&&secondShot>firstShot&&!district.isValid(),"Missing victory after duel");
+                check(world.build(tx,ty)!=null&&world.build(tx,ty).team==Team.derelict,"Last core was claimed by a missile");
                 System.out.println("PASS HOST late join, player control, interception, hit, last-core victory");
             }
             System.exit(0);

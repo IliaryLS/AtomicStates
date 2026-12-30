@@ -104,7 +104,7 @@ op add k k 1
 jump machine lessThan k 6
 next:
 op add t t 1
-jump team lessThanEq t 16
+jump team lessThanEq t 17
 wait 0.15
 jump pass always 0 0
 halt:

@@ -52,7 +52,7 @@ final class MatchChecks extends FirstStrikeCheck {
     static void traffic(){
         step(60);
         var wave=new ArrayList<Unit>();
-        for(int id=1;id<=16;id++){
+        for(int id:Globe.TEAMS){
             for(int sign:new int[]{-1,1}){
                 float y=224+id*6+sign*2;
                 float x=(float)(375+sign*(Globe.width(y)-2));
@@ -79,34 +79,6 @@ final class MatchChecks extends FirstStrikeCheck {
             check(val(378+i,4,"crossings")==8,"Rebound "+i);
         }
         System.out.println("PASS 32 simultaneous two-way crossings in four sectors");
-    }
-
-    static void recover(){
-        human(16);
-        step(90);
-        proc(369,4).enabled=false;
-        Groups.unit.copy().each(u->{if(u.type==UnitTypes.flare)u.remove();});
-        int index=44;
-        var r=globe.regions.get(index);
-        int x=r.x(),y=r.y();
-        check(r.team()==0,"Neutral fixture");
-        var unit=UnitTypes.zenith.spawn(Team.get(16),x*8,y*8);
-        for(int i=0;i<320;i++){unit.set(x*8,y*8);step(1);}
-        int since=num(2,index+100);
-        check(since>0&&num(2,index)==16,"Fixture did not start");
-        int age=num(1,504);
-        ScenarioChecks.roundTrip();
-        check(num(2,index)==16&&num(2,index+100)==since,"Lost claim at load");
-        check(num(1,504)==age&&num(1,500)==87,"Lost match clock or atlas");
-        check(r.name().equals(cell(1,index+300).obj()),"Region name at load");
-        if(Groups.player.find(p->p.team().id==16)==null)human(16);
-        var restored=Groups.unit.find(u->u.team.id==16&&u.type==UnitTypes.zenith);
-        check(restored!=null,"Lost garrison");
-        for(int i=0;i<210;i++){restored.set(x*8,y*8);step(1);}
-        check(world.build(x,y).team==Team.derelict,"Fast capture after load");
-        for(int i=0;i<180;i++){restored.set(x*8,y*8);step(1);}
-        check(world.build(x,y).team.id==16&&num(1,504)>age,"Restored capture and clock");
-        System.out.printf("RESUME claim team=16 since=%d age=%d -> %d%n",since,age,num(1,504));
     }
 
     static void buildOrders(){
@@ -154,26 +126,27 @@ final class MatchChecks extends FirstStrikeCheck {
         throw new AssertionError("Missed district income");
     }
     static void income(){
-        human(6);
+        human(17);
         proc(369,4).enabled=false;
         step(180);
         Groups.unit.copy().each(u->{if(u.type==UnitTypes.flare)u.remove();});
-        var stock=Team.get(6).core().items;
+        var stock=Team.get(17).core().items;
         var rare=it("dp-doralia");
         int copper=stock.get(Items.copper),ore=stock.get(rare),phase=stock.get(Items.phaseFabric);
         payday();
-        check(stock.get(Items.copper)==copper+48&&stock.get(rare)==ore+34
+        check(stock.get(Items.copper)==copper+48&&stock.get(rare)==ore+48
             &&stock.get(Items.phaseFabric)==phase+1,"Starting income");
         var r=globe.regions.stream().filter(d->d.name().equals("新西兰")).findFirst().orElseThrow();
         check(world.build(r.x(),r.y()).team==Team.derelict,"District in use");
-        var u=UnitTypes.zenith.spawn(Team.get(6),r.x()*8,r.y()*8);
-        for(int j=0;j<730;j++){u.set(r.x()*8,r.y()*8);step(1);}
-        check(world.build(r.x(),r.y()).team.id==6,"District not held");
+        var target=world.build(r.x(),r.y());
+        CaptureChecks.attack(17,target);
+        CaptureChecks.waitFor(target,17,900);
+        step(60);
         copper=stock.get(Items.copper);ore=stock.get(rare);phase=stock.get(Items.phaseFabric);
         payday();
-        System.out.printf("INCOME cores=%d copper=%d ore=%d fabric=%d%n",Team.get(6).cores().size,
+        System.out.printf("INCOME cores=%d copper=%d ore=%d fabric=%d%n",Team.get(17).cores().size,
             stock.get(Items.copper)-copper,stock.get(rare)-ore,stock.get(Items.phaseFabric)-phase);
-        check(stock.get(Items.copper)==copper+60&&stock.get(rare)==ore+68
+        check(stock.get(Items.copper)==copper+60&&stock.get(rare)==ore+96
             &&stock.get(Items.phaseFabric)==phase+2,"New district income");
     }
 
@@ -217,7 +190,7 @@ final class MatchChecks extends FirstStrikeCheck {
         proc(370,4).enabled=false;
         proc(371,4).enabled=false;
         proc(377,3).enabled=false;
-        for(int id=1;id<=16;id++)if(id!=2&&id!=8)
+        for(int id:Globe.TEAMS)if(id!=2&&id!=8)
             for(var c:Team.get(id).cores().copy())c.tile.setAir();
         step(120);
         check(num(1,506)==2&&scout(8)!=null,"Final duel");
@@ -244,7 +217,7 @@ final class MatchChecks extends FirstStrikeCheck {
     static void lateGame(){
         // Two stranded industrial sites. No fresh ore, one paid scout and a recent launch.
         human(16);
-        for(int id=2;id<16;id++)for(var core:Team.get(id).cores().copy())core.tile.setAir();
+        for(int id:Globe.TEAMS)if(id!=1&&id!=16)for(var core:Team.get(id).cores().copy())core.tile.setAir();
         place(106,229,b("dp-meridian"),1);
         place(123,247,b("dp-meridian"),1);
         var country=Team.get(1);
@@ -273,7 +246,7 @@ final class MatchChecks extends FirstStrikeCheck {
 
     static void screening(int count){
         human(16);
-        for(int id=2;id<16;id++)for(var core:Team.get(id).cores().copy())core.tile.setAir();
+        for(int id:Globe.TEAMS)if(id!=1&&id!=16)for(var core:Team.get(id).cores().copy())core.tile.setAir();
         world.tile(405,187).setBlock(Blocks.coreShard,Team.get(16));
         step(90);
         var defenses=new ArrayList<ItemTurretBuild>();
@@ -290,7 +263,7 @@ final class MatchChecks extends FirstStrikeCheck {
         var gun=(ItemTurretBuild)place(520,240,b("dp-meridian"),1);
         gun.setProp(it("dp-crystal-thorium"),75);
         gun.liquids.set(content.liquid("dp-liquid-doralian"),100);
-        gun.reloadCounter=3960;
+        gun.reloadCounter=2760;
         step(120);
         int selected=num(4,21);
         System.out.printf("SCREENS n=%d selected=%d defenders=%d%n",count,selected,defenses.size());
@@ -307,10 +280,10 @@ final class MatchChecks extends FirstStrikeCheck {
         Events.on(GameOverEvent.class,listener);
         try{
             step(90);
-            for(int i=1;i<=16;i++){
+            for(int i:Globe.TEAMS){
                 var side=Team.get(i);
                 for(var c:side.cores().copy())if(i!=2&&!(i==16&&c.block==Blocks.coreNucleus))c.tile.setAir();
-                if(!globe.regions.get(i-1).armed())well(i).tile.setAir();
+                if(!globe.capital(i).armed())well(i).tile.setAir();
             }
             step(90);
             check(enemy.cores().size==1&&num(1,506)==2&&!state.gameOver,"Final sovereign core");
@@ -332,6 +305,7 @@ final class MatchChecks extends FirstStrikeCheck {
             int fired=guns.stream().mapToInt(g->g.totalShots).sum();
             System.out.printf("WIN fired=%d life=%.1f over=%s winner=%s left=%d%n",fired,target.health,state.gameOver,winner[0],enemy.cores().size);
             check(fired==4&&enemy.cores().isEmpty()&&!target.isValid()&&state.gameOver&&winner[0]==attacker,"Final strike");
+            check(world.build(target.tileX(),target.tileY()).team==Team.derelict,"Strike took the last core");
         }finally{Events.remove(GameOverEvent.class,listener);}
     }
 }

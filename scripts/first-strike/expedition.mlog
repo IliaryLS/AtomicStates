@@ -16,12 +16,21 @@ op add order t 60
 op add replenish t 80
 op add limit t 100
 fetch unitCount j t 0 @flare
+set existing j
+set idle null
 find:
 op sub j j 1
 jump recruit lessThan j 0
 fetch unit craft t j @flare
 sensor flag craft @flag
-jump find notEqual flag 261
+jump found equal flag 261
+jump find notEqual flag 0
+sensor manual craft @controlled
+jump find equal manual @ctrlProcessor
+jump find equal manual @ctrlPlayer
+set idle craft
+jump find always 0 0
+found:
 sensor manual craft @controlled
 jump next equal manual @ctrlPlayer
 sensor owner craft @controller
@@ -33,6 +42,14 @@ fetch playerCount people t 0 0
 jump next greaterThan people 0
 read grace cell3 t
 jump next lessThan @tick grace
+# Reuse a returning pilot's idle Flare. Never take a flagged craft,
+# break player logic or spawn a second one to work around it.
+jump need equal existing 0
+jump next strictEqual idle null
+set craft idle
+setprop @flag craft 261
+jump reserve always 0 0
+need:
 read due cell3 replenish
 jump next lessThan age due
 sensor si home @silicon
@@ -56,23 +73,29 @@ jump release lessThan @tick grace
 op add sortie t 140
 read available cell3 sortie
 jump regroup lessThan age available
-# In a final exchange, protect the remaining sites during a reload. If the guns
-# cannot reach an enemy for a full reload, resume forward expansion.
+# During a final exchange the pilot guards supply sites. If the guns
+# have not reached an enemy in 205 seconds, resume forward expansion.
 read countries cell1 506
-jump continue greaterThan countries 5
-jump continue lessThan age 50400
+jump continue greaterThan countries 10
+jump continue lessThan age 40800
 op add salvo t 180
 read lastShot cell3 salvo
 op sub elapsed @tick lastShot
-jump continue greaterThan elapsed 9600
+jump continue greaterThan elapsed 12300
 fetch coreCount owned t 0 0
 jump continue lessThanEq owned 1
-# At 25 minutes a lone Meridian in a duel needs a forward base.
-# From minute 35 this also applies to a three-way siege or to multiple
-# launchers that can be starved of ore while local guns keep firing.
+op add heavySlot t 240
+read lastHeavy cell3 heavySlot
+jump dry lessThanEq lastHeavy 0
+op sub since @tick lastHeavy
+jump regroup lessThan since 9000
+dry:
+# When the last heavy round is over 150 seconds old, seek a fresh
+# supply base. Start at 25 minutes for a lone Meridian in a duel, at
+# 35 minutes for several dry batteries or a three-way siege.
 jump regroup lessThan age 90000
 jump regroup greaterThan countries 3
-jump regroup greaterThanEq owned 7
+jump regroup greaterThanEq owned 4
 jump continue greaterThanEq age 126000
 jump regroup greaterThan countries 2
 fetch buildCount batteries t 0 @dp-meridian
@@ -89,6 +112,7 @@ jump choose greaterThanEq @tick deadline
 read xy cell1 i
 op idiv tx xy 1000
 op mod ty xy 1000
+set choice index
 jump go always 0 0
 choose:
 sensor x craft @x
@@ -100,7 +124,7 @@ jump choice_ready lessThan age 32400
 set enemy 0
 nearby:
 op add enemy enemy 1
-jump choice_ready greaterThan enemy 16
+jump choice_ready greaterThan enemy 17
 jump nearby equal enemy t
 fetch core base enemy 0 0
 jump nearby strictEqual base null
@@ -143,6 +167,11 @@ jump advance notEqual current 0
 read xy cell1 i
 op idiv px xy 1000
 op mod py xy 1000
+getblock building candidate px py
+sensor kind candidate @type
+jump score equal kind @core-shard
+jump advance notEqual kind @core-nucleus
+score:
 op sub dx x px
 op sub dy y py
 op len d dx dy
@@ -158,11 +187,6 @@ read yield cell1 p
 jump rated notEqual resource yield
 op sub d d 525
 rated:
-read rival cell2 i
-jump assess equal rival 0
-jump assess equal rival t
-op add d d 100
-assess:
 jump advance greaterThanEq d best
 set best d
 set tx px
@@ -176,7 +200,8 @@ op add deadline @tick 2700
 write deadline cell3 limit
 jump go greaterThan choice 0
 regroup:
-# With no ruins to occupy, wait near a friendly core.
+set choice 0
+# With no available neutral core, return to the home base.
 sensor tx home @x
 sensor ty home @y
 op add ty ty 5
@@ -187,7 +212,7 @@ sensor current craft @team
 jump next notEqual current t
 ubind craft
 jump next notEqual @unit craft
-ucontrol approach tx ty 2 0 0
+ucontrol approach tx ty 6 0 0
 query circle unit null tx ty 10 0
 sensor count @queries @size
 contest:
@@ -201,6 +226,17 @@ jump contest notEqual type @flare
 ucontrol targetp other 1 0 0 0
 jump next always 0 0
 no_target:
+jump hold equal choice 0
+getblock building target tx ty
+sensor targetTeam target @team
+jump hold notEqual targetTeam 0
+sensor kind target @type
+jump fire equal kind @core-shard
+jump hold notEqual kind @core-nucleus
+fire:
+ucontrol targetp target 1 0 0 0
+jump next always 0 0
+hold:
 ucontrol targetp null 0 0 0 0
 jump next always 0 0
 release:
@@ -213,7 +249,7 @@ setprop @flag craft 0
 write 0 cell3 order
 next:
 op add t t 1
-jump side lessThanEq t 16
+jump side lessThanEq t 17
 pause:
 wait 0.35
 jump pass always 0 0

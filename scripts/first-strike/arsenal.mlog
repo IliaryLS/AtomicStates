@@ -128,7 +128,7 @@ write due cell3 timer
 op add builds builds 1
 next:
 op add t t 1
-jump nation lessThanEq t 16
+jump nation lessThanEq t 17
 rest:
 wait 1
 jump pass always 0 0

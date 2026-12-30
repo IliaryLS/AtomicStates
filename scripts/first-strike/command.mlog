@@ -47,6 +47,8 @@ sensor kind gun @type
 jump short notEqual kind @dp-meridian
 op add heavyCount heavyCount 1
 write @tick cell4 pairSlot
+op add heavySlot t 240
+write @tick cell3 heavySlot
 write 0 cell4 rendezvous
 read prior cell4 priorSlot
 write prior cell4 patrolSlot
@@ -88,7 +90,7 @@ jump launcher lessThan j 2
 # A damaged or empty second site cannot permanently block the ready one.
 read release cell4 rendezvous
 jump check_delay greaterThan release 0
-op add release @tick 3700
+op add release @tick 2550
 write release cell4 rendezvous
 check_delay:
 jump launcher greaterThanEq @tick release
@@ -266,6 +268,6 @@ drop:
 write null cell4 t
 next:
 op add t t 1
-jump nation lessThanEq t 16
+jump nation lessThanEq t 17
 wait 0.14
 jump pass always 0 0

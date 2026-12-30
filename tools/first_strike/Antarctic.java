@@ -29,7 +29,7 @@ final class Antarctic extends FirstStrike {
         for(int[] xy:new int[][]{{380,5},{381,5},{749,0}}){
             int x=xy[0],y=xy[1];
             String text=Files.readString(DIR.resolve("boards/"+x+"-"+y+".txt")).stripTrailing();
-            if(x==381) text+="\n重置版　重绘世界。驻军接管、东西互通、空国指挥与共同裁军。";
+            if(x==381) text+="\n重置版　重绘世界。攻核占领、东西互通、空国指挥与共同裁军。";
             messageAt(x,y,text);
             if(x==749) world.build(x,y).changeTeam(Team.get(227));
         }
@@ -53,10 +53,12 @@ final class Antarctic extends FirstStrike {
         final StringBuilder s=new StringBuilder("setrate 220\n");
         int id;
         Markers(int start){id=start;}
+        // v160.8 draws 124..126 through the shield shader, including the upper edge.
+        // Keep both the training labels and the two static coast signs above it.
         void label(int x,int y,double scale,String text){
             int m=id++;
             s.append("makemarker text "+m+" "+x+" "+y+" true\nsetmarker drawLayer "+m+
-                " 126 0 0\nsetmarker fontSize "+m+" "+scale+" 0 0\nprint \""+text+
+                " 156 0 0\nsetmarker fontSize "+m+" "+scale+" 0 0\nprint \""+text+
                 "\"\nsetmarker flushText "+m+" 0 0 0\n");
         }
         void line(int x,int y,int x2,int y2,String color,double width){
@@ -77,9 +79,9 @@ final class Antarctic extends FirstStrike {
         var key=new Markers(2611200);
         key.label(375,113,8.6,"[#8abcd1]先发[#ffb6c1]制人[white]（重置版）  ·  南极演习场");
         key.line(210,105,540,105,"567f99",2.2);
-        key.column(246,98,"01  驻军接管",
-            "选中战斗单位，移到灰圈内。","敌军也在圈内，计时就会清零。","独占 10 秒后，地区开始供给。",
-            "核心被毁后封锁 15 秒。","首都失守，飞地仍可反击。");
+        key.column(246,98,"01  攻核占领",
+            "选中星辉，攻击灰圈内的核心。","击破即换旗，地区开始供给。","常规部队每国每种上限 3 个。",
+            "导弹毁核后，中立核可再抢。","首都失守，飞地仍可反击。");
         key.column(317,98,"02  建井备战","贴核心放卸载器，选一种弹药。","两台机械泵供油，钛井自动反导。",
             "进攻井用手动接管或自写逻辑。","开火后保持准星，直到命中。");
         key.label(317,62,3.1,"[#ffb6c1]浓缩钍     [#99dfff]钛");

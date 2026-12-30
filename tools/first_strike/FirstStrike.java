@@ -31,7 +31,7 @@ public class FirstStrike implements ApplicationListener {
     static final String DESCRIPTION="""
         [#8abcd1]原子物态 3.3[]　·　先发制人（重置版）　｜　16 国争夺 87 区
         [accent]选择 PvP 模式。[]单人可玩。空国由世处指挥，有人加入即交还。
-        [white]① 驻军[]　指挥开局的星辉在灰圈内独占 10 秒。常规战斗单位均可驻军，核心机、矿机和导弹无效。被毁地区封锁 15 秒，之后任何一国都能接管。保留飞地就能反击。
+        [white]① 夺核[]　指挥星辉攻击灰圈内的中立核心，击破即占领。每国每种常规单位上限 3。战略导弹摧毁核心后只留中立核，第三国也能抢。保留飞地就能反击。
         [white]② 备战[]　地区每 10 秒交付物资。卸载器贴核，机械泵供油。钛井自动反导，进攻井由你接管或用逻辑指挥。开火后保持瞄准。
         [white]③ 越洋[]　两侧蓝箭头连接同一纬度。对岸目标在射程内时，来弹越界后有 2 秒进场时间。经纬需 12 热量、多诺莉安和浓缩钍。
         [white]④ 终局[]　最后存活一国获胜。也可拆掉进攻井，打开本国核心正北紧贴的开关。各国签约后停火 30 秒，再共同裁军 60 秒。南极可看演示。
@@ -145,12 +145,15 @@ public class FirstStrike implements ApplicationListener {
 
     static Rules rules(){
         Rules r=Gamemode.pvp.apply(new Rules());
-        r.pvp=r.attackMode=r.canGameOver=r.possessionAllowed=r.polygonCoreProtection=true;
-        r.fire=r.damageExplosions=r.coreCapture=r.coreDestroyClear=r.waves=r.waveTimer=r.waveSending=false;
-        r.pvpAutoPause=r.cleanupDeadTeams=r.derelictRepair=r.ghostBlocks=r.unitCapVariable=false;
+        r.pvp=r.attackMode=r.coreCapture=r.canGameOver=r.possessionAllowed=r.polygonCoreProtection=true;
+        r.fire=r.damageExplosions=r.coreDestroyClear=r.waves=r.waveTimer=r.waveSending=false;
+        r.cleanupDeadTeams=true;
+        r.pvpAutoPause=r.derelictRepair=r.ghostBlocks=r.unitCapVariable=false;
         r.logicUnitControl=r.allowCoreUnloaders=r.hideBannedBlocks=r.blockWhitelist=true;
         r.allowEditWorldProcessors=r.allowEnvironmentDeconstruct=false;
-        r.unitCap=24;
+        // Opt-in for the server-side exception. Vanilla and unmodified Wayzer ignore this tag.
+        r.tags.put("as261-empty-teams","world-ai-v1");
+        r.unitCap=3;
         r.unitCostMultiplier=.1f;
         r.unitMineSpeedMultiplier=2;
         r.unitCrashDamageMultiplier=0;
@@ -165,10 +168,11 @@ public class FirstStrike implements ApplicationListener {
             Items.silicon,1300,Items.titanium,1150,Items.metaglass,750,Items.thorium,550,Items.plastanium,850,
             Items.coal,500,Items.sand,500,Items.surgeAlloy,100,Items.phaseFabric,100,it("dp-crystal-thorium"),65));
         for(int i=0;i<256;i++){
-            if(i>16&&i!=226&&i!=227)continue;
+            if(i>17&&i!=226&&i!=227)continue;
             var t=r.teams.get(Team.get(i));
             t.aiCoreSpawn=t.rtsAi=t.buildAi=t.prebuildAi=t.cheat=t.infiniteResources=false;
-            if(i==0)t.blockHealthMultiplier=.05f;
+            // A neutral Shard has 259 effective HP. A held core keeps the nuclear-war 100x multiplier.
+            if(i==0)t.blockHealthMultiplier=.00140f;
             if(i==226||i==227)t.blockHealthMultiplier=10000;
         }
         r.bannedBlocks.clear();

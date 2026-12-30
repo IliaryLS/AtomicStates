@@ -64,7 +64,7 @@ next:
 op add bank bank 40
 jump site lessThanEq bank 200
 op add t t 1
-jump nation lessThanEq t 16
+jump nation lessThanEq t 17
 pause:
 wait 0.38
 jump pass always 0 0

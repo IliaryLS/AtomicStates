@@ -1,10 +1,10 @@
-# Only the host measures elapsed time. A late client can rebuild the same map overlay
-# from 15 exact integers plus one scoreboard. Never send a packet per unit or tile.
-setrate 200
+# Only the host measures elapsed time. Native core changes replicate directly,
+# so a late client needs just one scoreboard for the clock and treaty.
+setrate 120
 pass:
 read n cell1 500
 jump pause lessThan n 1
-jump client notEqual @client 0
+jump local notEqual @client 0
 read age cell1 504
 read phase cell1 503
 read seats cell1 505
@@ -23,51 +23,6 @@ op add board board signed
 op mul board board 100
 op add board board remaining
 sync board
-set i 0
-set slot 300
-set packet 0
-set factor 1
-measure:
-read team cell2 i
-op add idx i 200
-read expiry cell2 idx
-op sub seconds expiry @tick
-set value 0
-jump locked greaterThan seconds 0
-jump pack equal team 0
-op add idx i 100
-read since cell2 idx
-op sub delta @tick since
-op idiv delta delta 60
-op min delta delta 9
-op max delta delta 0
-op mul value team 10
-op add value value delta
-jump pack always 0 0
-locked:
-op div seconds seconds 60
-op ceil seconds seconds 0
-op min seconds seconds 15
-op add value seconds 200
-pack:
-op mul value value factor
-op add packet packet value
-op mul factor factor 256
-op add i i 1
-jump store greaterThanEq i n
-jump measure lessThan factor 281474976710656
-store:
-write packet cell2 slot
-op add slot slot 1
-set packet 0
-set factor 1
-jump measure lessThan i n
-op add frame frame 1
-op mod frame frame 8
-__SEND__
-jump local always 0 0
-client:
-__RECEIVE__
 local:
 op mod remaining board 100
 op idiv tmp board 100
@@ -84,8 +39,9 @@ op mod secs seconds 60
 set me @clientTeam
 jump peace equal phase 3
 jump clock lessThan me 1
-jump clock greaterThan me 16
-op add idx me 299
+jump clock greaterThan me 17
+select seat equal me 17 6 me
+op add idx seat 299
 read nation cell1 idx
 fetch coreCount own me 0 0
 print "[#8abcd1]"
@@ -113,7 +69,7 @@ op idiv tip seconds 25
 op mod tip tip 5
 jump oil equal tip 0
 jump coal equal tip 1
-jump garrison equal tip 2
+jump flight equal tip 2
 jump peaceInfo equal tip 3
 print "飞地可反击"
 jump show always 0 0
@@ -123,14 +79,14 @@ jump show always 0 0
 coal:
 print "南极有演示"
 jump show always 0 0
-garrison:
+flight:
 print "东西互通"
 jump show always 0 0
 peaceInfo:
 print "开关签约"
 jump show always 0 0
 opening:
-print "[lightgray]灰圈内独占 10 秒"
+print "[lightgray]派星辉击破灰圈内的核心"
 jump show always 0 0
 silo:
 print "[lightgray]供油后接管发射井"

@@ -12,6 +12,24 @@ import static mindustry.Vars.*;
 
 /** Fixtures exercise the loaded map and its processors, not a reimplementation of their rules. */
 final class ScenarioChecks extends FirstStrikeCheck {
+    static void checkTextLayers()throws ReflectiveOperationException{
+        var layer=mindustry.game.MapObjectives.ObjectiveMarker.class.getDeclaredField("drawLayer");
+        layer.setAccessible(true);
+        int labels=0;
+        for(var code:List.of(Antarctic.tutorial(),Antarctic.arrows())){
+            for(String line:code.lines().toList()){
+                if(!line.startsWith("makemarker text "))continue;
+                int id=Integer.parseInt(line.split(" ")[2]);
+                var marker=state.markers.get(id);
+                check(marker instanceof mindustry.game.MapObjectives.TextMarker,"Missing text marker "+id);
+                check(layer.getFloat(marker)==156f,"Text marker "+id+" on layer "+layer.getFloat(marker));
+                labels++;
+            }
+        }
+        check(labels>0,"No training labels");
+        System.out.println("LABELS count="+labels+" layer=156");
+    }
+
     static void layout()throws Exception{
         int cores=0,procs=0,cellCount=0,walls=0,notes=0;
         for(var tile:world.tiles){
@@ -36,9 +54,13 @@ final class ScenarioChecks extends FirstStrikeCheck {
         check(cores==87 && procs==Programs.sources().size() && walls==38&&cellCount==8&&notes==3,"Map layout");
         var r=state.rules;
         var allowed=rules().bannedBlocks;
-        check(r.pvp&&r.attackMode&&r.blockWhitelist&&!r.coreCapture&&!r.coreDestroyClear,"Mode");
+        check(r.pvp&&r.attackMode&&r.blockWhitelist&&r.coreCapture&&!r.coreDestroyClear,"Mode");
         check(r.blockHealthMultiplier==100 && r.unitCostMultiplier==.1f&&r.unitMineSpeedMultiplier==2,"Independent balance");
-        check(r.teams.get(Team.derelict).blockHealthMultiplier==.05f,"Neutral hit points");
+        check(r.teams.get(Team.derelict).blockHealthMultiplier==.00140f,"Neutral hit points");
+        check("world-ai-v1".equals(r.tags.get("as261-empty-teams"))
+            &&state.map.name().endsWith("——先发制人（重置版）"),"Server exemption");
+        check(!r.unitCapVariable&&!r.disableUnitCap&&r.unitCap==3,"Fixed type cap");
+        for(int i:Globe.TEAMS)check(mindustry.entities.Units.getCap(Team.get(i))==3,"Cap "+i);
         for(var block:content.blocks())check(r.isBanned(block)!=allowed.contains(block),"Whitelist "+block);
         for(String id:List.of("core-shard","core-foundation","core-nucleus","dp-core-marine","dp-warp-gate","dp-heavy-warp-gate","scathe"))
             check(r.isBanned(b(id)),"Unrestricted "+id);
@@ -46,12 +68,13 @@ final class ScenarioChecks extends FirstStrikeCheck {
             check(r.bannedUnits.contains(content.unit(id)),"Unrestricted vehicle "+id);
         for(String id:List.of("dp-peregrine","dp-meridian","dp-doralian-melter","dp-combustion-boiler","unloader","mechanical-pump","switch"))
             check(!r.isBanned(b(id)),"Unbuildable "+id);
-        check(!r.bannedUnits.contains(UnitTypes.flare),"Unbuildable garrison");
+        check(!r.bannedUnits.contains(UnitTypes.flare),"Unbuildable scout");
         for(var sector:globe.regions){
             var c=world.build(sector.x(),sector.y());
             check(c.team.id==sector.team()&&c.block==(sector.capital()?Blocks.coreNucleus:Blocks.coreShard),"Region "+sector);
         }
         step(450);
+        checkTextLayers();
         check(num(1,500)==87&&num(1,501)==0&&num(1,504)==0&&num(1,506)==16,"Empty server");
         check(num(1,503)==0&&val(371,4,"firedCount")==0,"Empty diplomacy");
         check(Team.derelict.cores().size==43 && Team.derelict.core().items.get(Items.scrap)==2000
@@ -119,7 +142,7 @@ final class ScenarioChecks extends FirstStrikeCheck {
             shots+=((ItemTurretBuild)world.build(p[0],p[1])).totalShots;
         return shots;
     }
-    static void demonstration(boolean reload){
+    static void demonstration(boolean reload)throws ReflectiveOperationException{
         human(2);
         int[] xs={351,425,468},ys={36,42,42},teams={227,226,226},fired={0,0,0};
         String[] types={"requiem","requiem","photolysis"};
@@ -130,6 +153,7 @@ final class ScenarioChecks extends FirstStrikeCheck {
             if(i==899)check(trainingShots()==0,"Early training volley during join window");
             if(reload && i==60*36){
                 roundTrip();
+                checkTextLayers();
                 if(Groups.player.isEmpty())human(2);
                 Arrays.fill(last,-1);
                 for(int j=0;j<3;j++)fired[j]=(int)val(374+j,5,"launches");

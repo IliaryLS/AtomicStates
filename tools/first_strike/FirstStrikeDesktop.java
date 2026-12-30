@@ -24,7 +24,7 @@ public class FirstStrikeDesktop extends ClientLauncher {
         new Shot("earth",375,280,.25f), new Shot("asia",248,367,.84f),
         new Shot("opening",296,368,2.4f), new Shot("south",391,63,.522f), new Shot("lane",357,42,1.12f),
         new Shot("coast",326,338,1.4f),new Shot("edge",86,275,.94f),
-        new Shot("atlantic",649,358,.86f)};
+        new Shot("atlantic",649,358,.86f),new Shot("antarctic",413,78,1.18f)};
     public static void main(String[] args){
         input=new Fi(args[0]);
         dir=new Fi(args[1]);dir.mkdirs();
@@ -76,7 +76,8 @@ public class FirstStrikeDesktop extends ClientLauncher {
                 Core.settings.put("bloom",false);
                 Core.settings.put("animatedwater",false);
                 Core.settings.put("pauseonminimize",false);
-                renderer.animateShields=false;
+                renderer.animateShields=true;
+                if(mindustry.graphics.Shaders.shield==null)throw new AssertionError("Shield shader unavailable");
                 // Rendering the same SDL frame repeatedly would count its wall time on each step.
                 // Use a fixed 60 Hz clock while advancing the scene for screenshots.
                 var display=Core.graphics;
@@ -109,6 +110,13 @@ public class FirstStrikeDesktop extends ClientLauncher {
             if(++frame%6==0){
                 System.out.println("SHOT "+s.id+" age="+(long)state.tick+" mission="+state.rules.mission);
                 ScreenUtils.saveScreenshot(dir.child(s.id+".png"));
+                if(s.id.equals("antarctic")){
+                    // Render the same tick twice to isolate the shield pass from unit motion.
+                    renderer.animateShields=false;
+                    renderer.draw();Draw.flush();
+                    ScreenUtils.saveScreenshot(dir.child("antarctic-static.png"));
+                    renderer.animateShields=true;
+                }
             }
         }catch(Throwable t){t.printStackTrace();System.exit(1);}
     }

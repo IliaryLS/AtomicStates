@@ -1,6 +1,9 @@
 # cell3[team] = tick through which a country is reserved for humans.
 # cell3[20+t,40+t] = current fissile and crystal regions. No shared player inventories.
 setrate 220
+# Native PvP is still the judge. Delay its check until the last ownership
+# change and any lingering shock wave have been reconciled.
+setrule canGameOver 0 0 0 100 100
 ready:
 read n cell1 500
 jump ready lessThan n 1
@@ -23,7 +26,11 @@ census:
 fetch playerCount pilots t 0 0
 op add connected connected pilots
 fetch coreCount bases t 0 0
-jump census_next lessThan bases 1
+jump alive_side greaterThan bases 0
+op add dead t 300
+write 1 cell3 dead
+jump census_next always 0 0
+alive_side:
 op add alive alive 1
 jump census_next lessThan pilots 1
 op add humans humans 1
@@ -31,9 +38,19 @@ op add grace @tick 1800
 write grace cell3 t
 census_next:
 op add t t 1
-jump census lessThanEq t 16
+jump census lessThanEq t 17
 write humans cell1 505
 write alive cell1 506
+jump contender greaterThan alive 1
+jump settling greaterThan finalAt 0
+op add finalAt @tick 300
+settling:
+jump proceed lessThan @tick finalAt
+setrule canGameOver 1 0 0 100 100
+jump proceed always 0 0
+contender:
+set finalAt 0
+proceed:
 jump tick greaterThan connected 0
 # There may be a spectator after the last person's capital falls. Only freeze on an empty server.
 write 0 cell1 502
@@ -44,7 +61,7 @@ standby:
 fetch build feeding t 0 @unloader
 control enabled feeding 0 0 0 0
 op add t t 1
-jump standby lessThanEq t 16
+jump standby lessThanEq t 17
 empty:
 set last @tick
 wait 0.35
@@ -67,7 +84,7 @@ spawn @flare x sy 90 t fighter
 setprop @flag fighter 261
 give_next:
 op add t t 1
-jump give lessThanEq t 16
+jump give lessThanEq t 17
 set last @tick
 clock:
 op sub step @tick last
@@ -87,13 +104,13 @@ op add z i 40
 write 0 cell3 a
 write 0 cell3 z
 op add i i 1
-jump zero lessThanEq i 16
+jump zero lessThanEq i 17
 set i 0
 count:
 op add s i 400
 read owner cell1 s
 jump skip lessThan owner 1
-jump skip greaterThan owner 16
+jump skip greaterThan owner 17
 op add a i 200
 read type cell1 a
 jump skip equal type 0
@@ -120,7 +137,7 @@ op add production bases 2
 __GRANTS__
 next:
 op add t t 1
-jump pay lessThanEq t 16
+jump pay lessThanEq t 17
 op add payments payments 1
 rest:
 wait 0.25

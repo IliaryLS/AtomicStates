@@ -132,9 +132,54 @@ final class RangeTrials extends FirstStrikeCheck {
         flight(643,185,105,207,true,"dp-einsteinium","photolysis",true);
         flight(90,200,604,204,false,"dp-doralia","fractal",true);
     }
+    static void corridor(boolean restore,boolean obstruction) throws Exception{
+        step(80);
+        int sx=396,y=415,to=541;
+        var gun=(ItemTurretBuild)place(sx,y,b("dp-meridian"),16);
+        var a=place(sx-4,y-2,b("dp-combustion-boiler"),16);
+        var z=place(sx-4,y+1,b("dp-combustion-boiler"),16);
+        place(440,y,Blocks.coreShard,0);
+        var target=world.build(to,y);
+        check(target.team.id==11&&target.block==Blocks.coreShard,"West coast district");
+        if(obstruction)place(481,y,Blocks.copperWall,5);
+        gun.setProp(it("dp-crystal-thorium"),75);
+        gun.reloadCounter=2760;
+        Unit round=null;
+        var t=Team.get(16);
+        for(int i=0;i<1200&&round==null;i++){
+            a.items.set(Items.coal,4);
+            z.items.set(Items.coal,4);
+            gun.liquids.set(content.liquid("dp-liquid-doralian"),100);
+            gun.control(LAccess.shoot,to,y,1,0);
+            step(1);
+            round=Groups.unit.find(u->u.team==t&&u.type==content.unit("dp-meridian-missile-oblivion"));
+        }
+        check(round!=null,"Missing heavy launch");
+        int elapsed=0;
+        boolean outside=false;
+        while(round.isAdded()&&elapsed<1800){
+            step(1);
+            elapsed++;
+            if(elapsed==368&&restore){
+                int id=round.id;
+                ScenarioChecks.roundTrip();
+                round=Groups.unit.getByID(id);
+                check(round!=null,"Lost travelling round");
+            }
+            if(round.x/8>to+5||round.x/8<sx-5)outside=true;
+        }
+        step(80);
+        System.out.printf("CORRIDOR reload=%s wall=%s flight=%d x=%.1f y=%.1f overran=%s neutral=%s target=%s%n",
+            restore,obstruction,elapsed,round.x/8,round.y/8,outside,world.build(440,y).team,world.build(to,y).team);
+        int hit=obstruction?481:to;
+        check(!round.isAdded()&&!outside&&Math.abs(round.x/8-hit)<2.5f,"Contact at the wrong place");
+        check(world.build(440,y).team==Team.derelict&&world.build(to,y).team.id==(obstruction?11:0),
+            "An empty core must not stop the round or become an offensive beachhead");
+    }
+
     static void endgame(){
         step(20);
-        for(int id=1;id<=16;id++)if(!globe.regions.get(id-1).armed())well(id).tile.setAir();
+        for(int id:Globe.TEAMS)if(!globe.capital(id).armed())well(id).tile.setAir();
         int x=325,y=250;
         var t=Team.get(16);
         var gun=(ItemTurretBuild)place(x,y,b("dp-meridian"),16);

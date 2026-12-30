@@ -1,5 +1,5 @@
-# Stable marker ids. Only neutral sites get a capture circle. Actual tile ownership
-# comes from the local world. Capture and fallout timers come from the host.
+# Stable marker IDs. The owning core is already replicated by the game.
+# Only a neutral core gets a target ring.
 setrate 240
 pass:
 read n cell1 500
@@ -29,25 +29,6 @@ held:
 sensor owner c @team
 land:
 set side owner
-set locked 0
-set occupied 0
-jump key greaterThan side 0
-op idiv slot i 6
-op add slot slot 300
-read packed cell2 slot
-op mod shift i 6
-op mul shift shift 8
-op shr value packed shift
-op and value value 255
-jump fallout greaterThan value 200
-jump key equal value 0
-op idiv side value 10
-op mod occupied value 10
-op add occupied occupied 1
-jump key always 0 0
-fallout:
-op sub locked value 200
-key:
 set tint %c2d1df
 set ink "[#d8e3ec]"
 __COLORS__
@@ -58,18 +39,12 @@ setmarker radius ring 64 0 0
 setmarker drawLayer ring 26 0 0
 setmarker outline ring 0 0 0
 setmarker minimap ring 0 0 0
-select width greaterThan occupied 0 2.3 1.0
-setmarker stroke ring width 0 0
-jump normal equal locked 0
-set tint %ff906e
-normal:
+setmarker stroke ring 1 0 0
 setmarker color ring tint 0 0
 jump title always 0 0
 remove:
 setmarker remove ring 0 0 0
 title:
-jump lock greaterThan locked 0
-jump claim greaterThan occupied 0
 jump rare equal specialty 2
 jump fuel equal specialty 1
 jump text always 0 0
@@ -81,21 +56,6 @@ print "[#ffb6c1]♦ "
 text:
 print ink
 print name
-jump flush always 0 0
-claim:
-op add idx side 299
-read attacker cell1 idx
-print ink
-print attacker
-print "  "
-op sub progress occupied 1
-print progress
-print "/10"
-jump flush always 0 0
-lock:
-print "[#ff9676]封锁  "
-print locked
-print "s"
 flush:
 setmarker flushText label 0 0 0
 op add i i 1

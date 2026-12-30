@@ -62,7 +62,7 @@ jump next greaterThanEq @tick grace
 set hold 1
 next:
 op add t t 1
-jump nation lessThanEq t 16
+jump nation lessThanEq t 17
 write voters cell1 507
 jump veto lessThan count 2
 jump veto greaterThan hold 0
@@ -117,7 +117,7 @@ set kind @dp-peregrine
 jump stock always 0 0
 advance:
 op add t t 1
-jump unwind lessThanEq t 16
+jump unwind lessThanEq t 17
 jump report lessThan @tick deadline
 # Native PvP awards exactly one team. At unanimous ratification, join the living
 # signatories before folding their surviving cores into the first signing human side.
@@ -171,7 +171,7 @@ op add waitingFor waitingFor 1
 jump pilots always 0 0
 transferred:
 op add t t 1
-jump transfer lessThanEq t 16
+jump transfer lessThanEq t 17
 jump pause lessThan @tick celebrate
 jump pause greaterThan waitingFor 0
 set i 0

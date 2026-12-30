@@ -8,7 +8,7 @@ read phase cell1 503
 read age cell1 504
 jump pause equal active 0
 jump pause notEqual phase 0
-jump pause lessThan age 43200
+jump pause lessThan age 36000
 set t 1
 nation:
 fetch coreCount owned t 0 0
@@ -72,7 +72,7 @@ write point cell3 register
 op add deployments deployments 1
 next:
 op add t t 1
-jump nation lessThanEq t 16
+jump nation lessThanEq t 17
 pause:
 wait 5
 jump pass always 0 0

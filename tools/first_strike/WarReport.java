@@ -26,7 +26,7 @@ final class WarReport extends FirstStrikeCheck {
         });
     }
     static void report(){
-        for(int id=1;id<=16;id++){
+        for(int id:Globe.TEAMS){
             var t=Team.get(id);
             if(t.core()==null)continue;
             var stock=t.core().items;
@@ -39,7 +39,7 @@ final class WarReport extends FirstStrikeCheck {
                     boolean heavy=block.equals("dp-meridian");
                     String kind=heavy?"M":g.senseObject(LAccess.currentAmmoType)==Items.titanium?"D":"A";
                     int nearest=1000;
-                    for(int j=1;j<=16;j++)if(j!=id){
+                    for(int j:Globe.TEAMS)if(j!=id){
                         for(var c:Team.get(j).cores()){
                             double dx=Math.abs(c.x-g.x)/8;
                             double arc=Globe.width(c.y/8)+Globe.width(g.y/8)-6-dx;

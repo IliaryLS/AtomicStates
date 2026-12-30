@@ -63,7 +63,7 @@ class FirstStrikeCheck extends FirstStrike {
         return p;
     }
     static ItemTurretBuild well(int id){
-        var r=globe.regions.get(id-1);
+        var r=globe.capital(id);
         return (ItemTurretBuild)world.build(r.x()+(r.armed()?5:-6),r.y());
     }
     static void probe(){
@@ -96,7 +96,7 @@ class FirstStrikeCheck extends FirstStrike {
         for(int t=0;t<limit && !state.gameOver;t+=300){
             for(int j=t;j<Math.min(t+300,limit);j+=10){
                 step(Math.min(10,limit-j));
-                if(j>=43200)WarReport.trace();
+                if(j>=36000)WarReport.trace();
             }
             if(num(1,506)<=5 && ((t+300)%18000==0 || state.gameOver)) WarReport.report();
             int current=(int)val(371,4,"firedCount");
@@ -104,7 +104,7 @@ class FirstStrikeCheck extends FirstStrike {
             shots=current;
             StringJoiner row=new StringJoiner(",");
             int armed=0,guards=0,empty=0,neutral=globe.regions.size();
-            for(int id=1;id<=16;id++){
+            for(int id:Globe.TEAMS){
                 var tm=Team.get(id);
                 row.add(String.valueOf(tm.cores().size));
                 neutral-=tm.cores().size;
@@ -212,7 +212,7 @@ class FirstStrikeCheck extends FirstStrike {
         }
     }
     static void treaty(){
-        var a=human(6);
+        var a=human(17);
         var b=human(16);
         step(540);
         var one=world.build(308,285);
@@ -233,7 +233,7 @@ class FirstStrikeCheck extends FirstStrike {
         step(2100);
         System.out.printf("VOTE phase=%d scrapped=%.0f left=%d%n",num(1,503),val(372,4,"scrapped"),num(1,508));
         check(num(1,503)==2 && val(372,4,"scrapped")>=8,"AI disarmament");
-        var banned=place(305,259,b("dp-peregrine"),6);
+        var banned=place(305,259,b("dp-peregrine"),17);
         step(180);
         check(num(1,503)==0 && banned.isValid(),"New offensive launcher cancels");
         banned.tile.setAir();
@@ -242,40 +242,6 @@ class FirstStrikeCheck extends FirstStrike {
         step(600);
         System.out.printf("TREATY over=%s switched=%s/%s count=%d%n",state.gameOver,a.team(),b.team(),a.team().cores().size);
         check(state.gameOver && a.team()==b.team() && a.team().cores().size>16,"Shared native victory");
-    }
-    static void territory(){
-        human(2);
-        human(3);
-        human(16);
-        step(120);
-        proc(369,4).enabled=false;
-        Groups.unit.copy().each(u->{if(u.type==UnitTypes.flare)u.remove();});
-        var district=globe.regions.get(1);
-        int x=district.x(),y=district.y();
-        var target=world.build(x,y);
-        int before=Team.crux.cores().size;
-        target.damage(Team.get(3),99999999);
-        step(150);
-        check(!target.isValid()&&world.build(x,y)==null&&Team.crux.cores().size==before-1&&num(2,201)>state.tick,"Surviving enclave");
-        var drone=UnitTypes.gamma.spawn(Team.get(3),x*8,y*8);
-        step(1400);
-        check(world.build(x,y)==null,"Drone");
-        drone.remove();
-        var f=UnitTypes.zenith.spawn(Team.get(16),x*8,y*8);
-        var g=UnitTypes.horizon.spawn(Team.get(3),x*8,y*8);
-        for(int i=0;i<820;i++){
-            f.set(x*8,y*8);g.set((x+1)*8,y*8);
-            f.health=f.maxHealth;g.health=g.maxHealth;step(1);
-        }
-        System.out.printf("CONTEST timer=%d claimant=%d controlled=%s f=%s g=%s%n",num(2,101),num(2,1),world.build(x,y),f.isValid(),g.isValid());
-        check(world.build(x,y)==null,"Contest");
-        g.remove();
-        for(int i=0;i<530;i++){f.set(x*8,y*8);step(1);}
-        check(world.build(x,y)==null,"No instant capture");
-        for(int i=0;i<200;i++){f.set(x*8,y*8);step(1);}
-        System.out.printf("CLAIM timer=%d claimant=%d controlled=%s f=%s%n",num(2,101),num(2,1),world.build(x,y).team,f.isValid());
-        check(world.build(x,y).team.id==16,"Third-party claim");
-        System.out.println("PASS third party + surviving enclave");
     }
     static void setCell(int id,int addr,double num){
         var key=new LVar("addr");key.setnum(addr);
@@ -300,7 +266,7 @@ class FirstStrikeCheck extends FirstStrike {
         setCell(1,504,43400);
         proc(370,4).enabled=false;
         proc(369,4).enabled=false;
-        for(int i=1;i<=16;i++)if(globe.regions.get(i-1).armed())well(i).tile.setAir();
+        for(int i:Globe.TEAMS)if(globe.capital(i).armed())well(i).tile.setAir();
         step(600);
         int point=num(3,160+id);
         System.out.printf("ENDGAME sites=%d team=%d position=%d builds=%.0f alloy=%d ore=%d%n",sites,id,point,val(377,3,"deployments"),core.items.get(it("dp-crystal-thorium")),core.items.get(it("dp-doralia")));
@@ -318,7 +284,7 @@ class FirstStrikeCheck extends FirstStrike {
         }
         step(60);
         System.out.printf("ENDGAME real AI shot at %d heavy=%.0f%n",loaded,val(371,4,"heavyCount"));
-        check(loaded>3500&&loaded<5500&&val(371,4,"heavyCount")>=1,"AI Meridian self-supply");
+        check(loaded>=2400&&loaded<3600&&val(371,4,"heavyCount")>=1,"AI Meridian self-supply");
     }
     static void crossSave() throws Exception{
         // Exercise both directions, a local flight, and the 8192-tick clock boundary.
@@ -372,14 +338,16 @@ class FirstStrikeCheck extends FirstStrike {
             ScenarioChecks.legacy(args[2]);
             return;
         }
-        if(args[0].equals("rounds")){
+        boolean server=args[0].equals("serverRounds");
+        if(server||args[0].equals("rounds")){
+            if(server)net=CaptureChecks.serverRules();
             for(int j=3;j<args.length;j++){
                 logic.reset();
                 load();
                 int side=Integer.parseInt(args[j]);
                 campaign(Integer.parseInt(args[2]),side);
                 var remaining=new StringJoiner(",");
-                for(int id=1;id<=16;id++)if(Team.get(id).core()!=null){
+                for(int id:Globe.TEAMS)if(Team.get(id).core()!=null){
                     var core=Team.get(id).core();
                     remaining.add(id+"x"+Team.get(id).cores().size+" at "+core.tileX()+"/"+core.tileY());
                 }
@@ -416,7 +384,15 @@ class FirstStrikeCheck extends FirstStrike {
                     case "geo" -> geo();
                     case "crossSave" -> crossSave();
                     case "treaty" -> treaty();
-                    case "territory" -> territory();
+                    case "territory" -> CaptureChecks.territory();
+                    case "cap" -> CaptureChecks.cap();
+                    case "strikes" -> CaptureChecks.strikes();
+                    case "rings" -> CaptureChecks.rings();
+                    case "crossfire" -> CaptureChecks.crossfire();
+                    case "patrol" -> CaptureChecks.patrol();
+                    case "settle" -> CaptureChecks.settlement(false);
+                    case "serverSettle" -> CaptureChecks.settlement(true);
+                    case "salvo" -> CaptureChecks.salvo();
                     case "demo" -> ScenarioChecks.demonstration(false);
                     case "save" -> ScenarioChecks.demonstration(true);
                     case "supply" -> ScenarioChecks.logistics();
@@ -426,13 +402,16 @@ class FirstStrikeCheck extends FirstStrike {
                     case "signers" -> MatchChecks.signers();
                     case "front" -> MatchChecks.front();
                     case "buildOrders" -> MatchChecks.buildOrders();
-                    case "recover" -> MatchChecks.recover();
+                    case "recover" -> CaptureChecks.recover();
                     case "traffic" -> MatchChecks.traffic();
                     case "layout" -> ScenarioChecks.layout();
                     case "range" -> RangeTrials.ranges();
                     case "oil" -> RangeTrials.oil();
                     case "retarget" -> RangeTrials.retarget();
                     case "heavy" -> RangeTrials.endgame();
+                    case "corridor" -> RangeTrials.corridor(false,false);
+                    case "corridorSave" -> RangeTrials.corridor(true,false);
+                    case "obstacle" -> RangeTrials.corridor(false,true);
                     case "workshop" -> workshop();
                     case "check" -> probe();
                     default -> throw new IllegalArgumentException(test);
