@@ -1,26 +1,37 @@
 {
   "fullOverride": "dp-combustion-boiler-full",
   "size": 2.0,
-  "type": "HeatProducer",
+  "type": "HeaterGenerator",
   "drawer": {
     "type": "DrawMulti",
     "iconOverride": ["-full"],
     "drawers": [
-      {"type": "DrawRegion", "suffix": "", "buildingRotate": true},
-      {"type": "DrawRegion", "suffix": "-top1", "buildingRotate": true},
-      {"type": "DrawGlowRegion", "suffix": "-top0", "rotate": true, "blending": "normal", "color": "ffffffff", "alpha": 1.0, "glowIntensity": 0.0},
+      {"type": "DrawRegion", "suffix": "", "buildingRotate": false},
+      {"type": "DrawRegion", "suffix": "-top1", "buildingRotate": false},
+      {"type": "DrawGlowRegion", "suffix": "-top0", "rotate": false, "blending": "normal", "color": "ffffffff", "alpha": 1.0, "glowIntensity": 0.0},
       {"type": "DrawGlowRegion", "suffix": "-heat", "rotate": true, "color": "ffffffff", "alpha": 0.48, "glowIntensity": 0.12}
     ]
   },
-  "craftTime": 80,
+  "itemDuration": 79.9999,
+  "itemDurationMultipliers": {
+    "spore-pod": 1.15,
+    "pyratite": 1.4
+  },
+  "hasPower": false,
+  "outputsPower": false,
+  "powerProduction": 0,
+  "baseExplosiveness": 0,
+  "explosionBreaksProps": false,
+  "consumeEffect": "none",
+  "generateEffect": "none",
+  "group": "none",
   "heatOutput": 6,
   "rotate": true,
-  "rotateDraw": true,
+  "rotateDraw": false,
+  "rotateDrawEditor": false,
   "consumes": {
-    "items": {
-      "items": [
-        {"item": "coal", "amount": 1}
-      ]
+    "itemFlammable": {
+      "minFlammability": 0.5
     }
   },
   "requirements": [

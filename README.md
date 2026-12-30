@@ -2,6 +2,8 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+开发版的[燃烧锅炉](docs/issue-57/dependencies.md#燃烧锅炉的供热与换料)支持多种易燃物，只有热区随供热面旋转。旧图中已放置过锅炉时，更新前请先查看[空炉迁移说明](docs/issue-57/dependencies.md#旧图里的燃烧锅炉)。
+
 ## V3.3 · 巡弋与重型跃迁门
 
 [下载整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-compact.zip) · [只下载地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-Maps.zip) · [标准 DP](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-DP.zip) · [配套世处](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-WorldProcessors.zip)
