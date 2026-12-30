@@ -11,9 +11,9 @@ import javax.imageio.ImageIO;
  */
 public final class ParadoxSprites {
     static final int N = 96, C = N / 2, clear = -1;
-    static final int pit = 0x242231, ink = 0x393845, recess = 0x484856, grey = 0x6e7080,
+    static final int pit = 0x383749, recess = 0x545666, grey = 0x6e7080,
         steel = 0x989aa4, silver = 0xb0bac0;
-    static final int deep = 0x392261, plum = 0x6236a2, iris = 0x9260d5, violet = 0xb67dff;
+    static final int deep = 0x60478b, plum = 0x5b4192, iris = 0x9269d4, violet = 0xb288f7;
 
     // Pixel centres on either side of the common pivot are -1 and 0.
     static int abs(int i) { return i < 0 ? -1 - i : i; }
@@ -24,78 +24,40 @@ public final class ParadoxSprites {
     interface Mask { boolean at(int x, int y); }
     interface Pixel { int at(int x, int y); }
 
-    static int bevel(Mask m, int x, int y, int d, int shade, int face, int light) {
-        boolean lit = !m.at(x + d, y) || !m.at(x, y - d);
-        boolean dim = !m.at(x - d, y) || !m.at(x, y + d);
-        if (lit && dim) {
-            if (!m.at(x + d, y - d)) return light;
-            if (!m.at(x - d, y + d)) return shade;
-            return face;
-        }
-        return lit ? light : dim ? shade : face;
-    }
-
-    // The track floor has no gaps. Its shaded lips remain fixed under the turning emitters.
+    // Three broad steps in the well. Only the moving lights break their continuity.
     static int base(int x, int y) {
         int a = abs(x), b = abs(y), u = Math.max(a, b), v = Math.min(a, b);
         if (!oct(a, b, 48, 89)) return clear;
-        if (oct(a, b, 14, 20)) return pit;
-        if (oct(a, b, 17, 24)) return 0x554f6c;
-        if (oct(a, b, 20, 28)) return pit;
-        if (oct(a, b, 25, 35)) return 0x4b465f;
-        if (oct(a, b, 29, 41)) return pit;
-        if (oct(a, b, 34, 48)) return 0x423d56;
-        if (v < 6 && u >= 43) return x > y ? 0x9980ca : 0x674996;
-        if (v < 12 && u >= 39) return x > y ? silver : steel;
-        if (oct(a, b, 37, 52)) return ink;
-        if (oct(a, b, 42, 59)) return x > y ? 0x5c5d70 : grey;
-        return recess;
-    }
-
-    static boolean seat(int x, int y) {
-        int a = abs(x), b = abs(y);
-        return Math.max(a, b) < 48 && Math.min(a, b) >= 15 && a + b >= 54 && a + b < 89;
-    }
-
-    static boolean yoke(int x, int y) {
-        int a = abs(x), b = abs(y);
-        return Math.abs(a - b) < 14 && a + b >= 43 && a + b < 79;
+        if (oct(a, b, 18, 25)) return pit;
+        if (oct(a, b, 26, 37)) return 0x514d65;
+        if (oct(a, b, 35, 49)) return 0x403d51;
+        if (oct(a, b, 40, 56)) return x > y ? recess : grey;
+        if (v < 7 && u >= 42 && u - v >= 38) return x > y ? 0x9980ca : 0x705ea3;
+        return x > y ? silver : steel;
     }
 
     static boolean window(int x, int y) {
         int a = abs(x), b = abs(y);
-        return Math.abs(a - b) < 8 && a + b >= 55 && a + b < 71;
+        return Math.abs(a - b) < 11 && a + b >= 55 && a + b < 71;
     }
 
     static int top(int x, int y) {
         int a = abs(x), b = abs(y), h = a + b, d = Math.abs(a - b);
-        // Leave the pulsing rim exposed down to the smallest runtime silhouette.
+        // The central shadow must fit inside the smallest animated silhouette.
         if (oct(a, b, 9, 13)) return 0;
         if (oct(a, b, 12, 17)) return deep;
-        if (oct(a, b, 13, 18)) return ink;
         if (h >= 89) return clear;
-        // Project the same upper-right light onto each diagonal clamp before shading its caps.
-        int along = x >= 0 && y < 0 ? 1 : x < 0 && y >= 0 ? -1 : 0;
-        if (window(x, y)) {
-            int normal = x - y - 63 * along;
-            return normal >= 4 ? violet : normal < -4 ? plum : iris;
+        if (d < 16 && h >= 42 && h < 80) {
+            if (h < 48 || h >= 71) return x > y ? steel : grey;
+            if (h < 55) return x > y ? silver : steel;
+            // Project the upper-right light about the centre of each diagonal window.
+            int along = x >= 0 && y < 0 ? 1 : x < 0 && y >= 0 ? -1 : 0;
+            int offset = x - y - 63 * along;
+            if (window(x, y)) return offset >= 4 ? violet : offset < -4 ? plum : iris;
+            return offset >= 7 ? silver : offset < -7 ? grey : steel;
         }
-        if (yoke(x, y)) {
-            if (h < 48) return x > y ? grey : recess;
-            if (h < 55 || h >= 71) {
-                int offset = x - y - (h < 55 ? 51 : 75) * along;
-                if (along == 0) return offset >= 5 ? silver : offset < -5 ? grey : steel;
-                if (h < 55) return offset > 0 ? silver : steel;
-                return offset > 0 ? steel : grey;
-            }
-            return x > y ? grey : recess;
-        }
-        if (d < 18 && h >= 40 && h < 79) return recess;
-        if (seat(x, y)) {
-            if (h >= 79) return x > y ? silver : grey;
-            return bevel(ParadoxSprites::seat, x, y, 5, grey, steel, silver);
-        }
-        if (Math.min(a, b) >= 12 && h >= 50) return recess;
+        if (h >= 80) return x > y ? silver : steel;
+        if (d < 24 && h >= 48) return x > y ? grey : recess;
         return clear;
     }
 
@@ -177,10 +139,10 @@ public final class ParadoxSprites {
     static BufferedImage[] layers() {
         var base = make(ParadoxSprites::base);
         var top = make(ParadoxSprites::top);
-        var outer = lamp(ParadoxSprites::outer, 0x6829ca, 0x5422be, 210, 2.3, 1);
-        var middle = lamp(ParadoxSprites::middle, 0x9958fa, 0x7737de, 218, 2.05, -2);
+        var outer = lamp(ParadoxSprites::outer, 0x661ecc, 0x5422be, 208, 2.1, 1);
+        var middle = lamp(ParadoxSprites::middle, 0x994ff1, 0x7737de, 214, 1.9, -2);
         var inner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
-        var glow = lamp(ParadoxSprites::window, 0x6230b6, 0x6c33c2, 133, 2.4, 0);
+        var glow = lamp(ParadoxSprites::window, 0x6732a8, 0x6c33c2, 120, 2.0, 0);
         var rim = lamp((x, y) -> oct(abs(x), abs(y), 12, 17), 0x9b66ff, 0x6c33c2, 192, 1.7, 0);
         for (int y=0;y<N;y++) for (int x=0;x<N;x++) {
             if (rim.getRGB(x, y) != 0) glow.setRGB(x, y, rim.getRGB(x, y));
