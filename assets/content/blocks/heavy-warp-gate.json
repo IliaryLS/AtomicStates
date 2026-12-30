@@ -1,0 +1,138 @@
+{
+  "type": "PayloadMassDriver",
+  "credit": "DP-原子物态",
+  "category": "units",
+  "databaseTag": "units",
+  "buildVisibility": "shown",
+  "shownPlanets": ["serpulo"],
+  "size": 9,
+  "health": 9600,
+  "fullOverride": "dp-heavy-warp-gate-full",
+  "canOverdrive": false,
+  "hasPower": true,
+  "consumes": {
+    "power": 240
+  },
+  "range": 32768,
+  "maxPayloadSize": 9,
+  "reload": 120,
+  "chargeTime": 90,
+  "rotateSpeed": 6,
+  "length": 0,
+  "knockback": 0,
+  "grabWidth": 2.8,
+  "grabHeight": 22,
+  "shake": 0,
+  "shootSound": "dp-as-gate-out",
+  "receiveSound": "dp-as-gate-in",
+  "shootSoundVolume": 0.55,
+  "smokeEffect": "none",
+  "shootEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "sides": 8,
+        "rotation": 22.5,
+        "lifetime": 13,
+        "sizeFrom": 39,
+        "sizeTo": 3,
+        "strokeFrom": 1,
+        "strokeTo": 3.2,
+        "colorFrom": "b67dffc0",
+        "colorTo": "f4eaff00",
+        "lightOpacity": 0.25
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 16,
+        "lifetime": 15,
+        "line": true,
+        "randLength": false,
+        "baseLength": 32,
+        "length": -30,
+        "lenFrom": 7.5,
+        "lenTo": 0.75,
+        "strokeFrom": 1.6,
+        "strokeTo": 0.45,
+        "colorFrom": "ebd5ffff",
+        "colorTo": "b67dff00",
+        "lightOpacity": 0
+      }
+    ]
+  },
+  "transferEffect": {
+    "type": "WaveEffect",
+    "sides": 8,
+    "rotation": 22.5,
+    "lifetime": 8,
+    "sizeFrom": 32,
+    "sizeTo": 0,
+    "strokeFrom": 2,
+    "strokeTo": 4,
+    "colorFrom": "b67dffff",
+    "colorTo": "fff5ffef",
+    "lightColor": "b67dff",
+    "lightOpacity": 0.5,
+    "lightScl": 2
+  },
+  "receiveEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "WaveEffect",
+        "sides": 8,
+        "rotation": 22.5,
+        "lifetime": 22,
+        "sizeFrom": 0,
+        "sizeTo": 42,
+        "strokeFrom": 4,
+        "strokeTo": 0,
+        "interp": "pow2Out",
+        "colorFrom": "fff5ffff",
+        "colorTo": "b67dff30",
+        "lightColor": "b67dff",
+        "lightOpacity": 0.45,
+        "lightScl": 2
+      },
+      {
+        "type": "WaveEffect",
+        "sides": 8,
+        "rotation": 22.5,
+        "lifetime": 16,
+        "sizeFrom": 6,
+        "sizeTo": 31,
+        "strokeFrom": 2.4,
+        "strokeTo": 0,
+        "colorFrom": "fff2dfff",
+        "colorTo": "b67dff40",
+        "lightOpacity": 0.2
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 16,
+        "lifetime": 25,
+        "line": true,
+        "baseLength": 14,
+        "length": 28,
+        "lenFrom": 4.5,
+        "lenTo": 0.5,
+        "strokeFrom": 1.8,
+        "strokeTo": 0,
+        "interp": "pow2Out",
+        "colorFrom": "efe3ffff",
+        "colorTo": "b67dff00",
+        "lightOpacity": 0
+      }
+    ]
+  },
+  "requirements": [
+    {"item": "silicon", "amount": 1350},
+    {"item": "titanium", "amount": 900},
+    {"item": "phase-fabric", "amount": 600},
+    {"item": "surge-alloy", "amount": 360},
+    {"item": "dp-myriad-alloy", "amount": 240},
+    {"item": "dp-entangle-operator", "amount": 600}
+  ],
+  "hideDetails": false
+}
