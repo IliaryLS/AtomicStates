@@ -1,0 +1,99 @@
+{
+  "credit": "DP-原子物态",
+  "alwaysUnlocked": true,
+  "shownPlanets": [
+    "serpulo"
+  ],
+  "hideDetails": false,
+  "color": "6ecdec",
+  "healthMultiplier": 0.6,
+  "applyExtend": false,
+  "parentizeApplyEffect": true,
+  "applyEffect": {
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect",
+        "region": "dp-embrittled-crack",
+        "particles": 1,
+        "cone": 0,
+        "length": 0,
+        "sizeFrom": 7.5,
+        "sizeTo": 8.3,
+        "lifetime": 12,
+        "colorFrom": "fff3cbff",
+        "colorTo": "ff974200",
+        "interp": "pow2Out",
+        "colorInterp": "pow2In",
+        "followParent": true,
+        "lightOpacity": 0
+      },
+      {
+        "type": "RadialEffect",
+        "amount": 4,
+        "rotationSpacing": 90,
+        "rotationOffset": 18,
+        "effect": {
+          "type": "ParticleEffect",
+          "region": "dp-embrittled-shard",
+          "particles": 1,
+          "cone": 21,
+          "randLength": false,
+          "baseLength": 4.8,
+          "length": 8,
+          "sizeFrom": 1.9,
+          "sizeTo": 0,
+          "spin": 6,
+          "lifetime": 18,
+          "colorFrom": "bbf2ffff",
+          "colorTo": "5acbfa06",
+          "interp": "pow2Out",
+          "sizeInterp": "pow2In",
+          "lightOpacity": 0,
+          "colorInterp": "pow2In"
+        }
+      },
+      {
+        "type": "ParticleEffect",
+        "particles": 3,
+        "cone": 180,
+        "randLength": false,
+        "baseLength": 3.5,
+        "length": 6.8,
+        "lifetime": 14,
+        "colorFrom": "ffd787ff",
+        "colorTo": "fd823b00",
+        "interp": "pow2Out",
+        "sizeInterp": "pow2In",
+        "lightOpacity": 0,
+        "line": true,
+        "lenFrom": 2.2,
+        "lenTo": 0.15,
+        "strokeFrom": 0.84,
+        "strokeTo": 0,
+        "cap": false,
+        "colorInterp": "pow2In"
+      }
+    ]
+  },
+  "effectChance": 0.045,
+  "effect": {
+    "type": "ParticleEffect",
+    "region": "dp-embrittled-shard",
+    "particles": 1,
+    "cone": 180,
+    "randLength": false,
+    "baseLength": 2,
+    "length": 5.3,
+    "sizeFrom": 1.7,
+    "sizeTo": 0.3,
+    "spin": -4,
+    "lifetime": 27,
+    "colorFrom": "9bebffff",
+    "colorTo": "64bdf500",
+    "interp": "pow2Out",
+    "sizeInterp": "pow2In",
+    "lightOpacity": 0,
+    "colorInterp": "pow2In"
+  }
+}
