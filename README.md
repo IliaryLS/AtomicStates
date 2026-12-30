@@ -2,6 +2,15 @@
 
 以赛普罗为主的 Mindustry DataPatcher 内容包。参考环境为 Mindustry v160.8 和 PatchEditor v1.19。
 
+## V3.3 · 巡弋与重型跃迁门
+
+[下载整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-compact.zip) · [只下载地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-Maps.zip) · [标准 DP](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-DP.zip) · [配套世处](https://github.com/IliaryLS/AtomicStates/releases/download/v3.3/AtomicStates-v3.3-WorldProcessors.zip)
+
+- [巡弋](docs/issue-213/README.md)成为独立炮台，新增多诺晶导弹「分形」。原版创伤 `@scathe` 恢复原有弹药。旧图和蓝图需要另建巡弋 `@dp-peregrine`，自动反导需配套 [v2.8 世处](scripts/scathe-antimissile-wp.mlog)。
+- 新增 9×9 重型跃迁门。两种跃迁门都加快了转向和蓄力。MCV 展开前会显示队色定位框，附近的友军会给核心让位。
+- [燃烧锅炉](docs/issue-57/dependencies.md) `@dp-combustion-boiler` 取代 `@dp-steam-producer`，烧煤供热。旧蒸汽线需要加装热交换器并供水。纠缠传送带每格需要 10 个纠缠算子建造，运行时每秒耗电 5。
+- 整合包收录 14 张地图和变体，已嵌入对应的 DP 和世处。WOWS 行动与[三汐海峡](docs/issue-43/strait.md)另需[服务器脚本](scripts/mapScript/)。
+
 ## V3.2 · 潮痕舰队与退潮以后
 
 [下载整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-compact.zip) · [只下载地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-Maps.zip) · [标准 DP](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-DP.zip) · [配套世处](https://github.com/IliaryLS/AtomicStates/releases/download/v3.2/AtomicStates-v3.2-WorldProcessors.zip)
