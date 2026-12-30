@@ -63,7 +63,6 @@ public class WarpGateCheck implements ApplicationListener {
 
         check(gate.size == 5 && gate.maxPayloadSize == 5 && !gate.canOverdrive, "gate size or overdrive");
         check(gate.consPower != null && gate.consPower.usage == 80f, "expected 80 power/tick");
-        check(gate.transferEffect.lifetime == 8f, "expected 8 tick transfer");
         check(gate.range >= Math.hypot(800, 800) * tilesize, "vanilla editor diagonal");
         System.out.printf("Mindustry %s, range=%.1f tiles, max size=%.1f%n",
             Version.buildString(), gate.range / tilesize, gate.maxPayloadSize);
@@ -211,8 +210,8 @@ public class WarpGateCheck implements ApplicationListener {
     static void interruptPower(PayloadMassDriver type, UnitType payload, int y) {
         pair(type, type, 10, y, 975, y, team);
         var unit = put(payload);
-        for (int i = 0; i < 200 && source.charge < 20; i++) ticks(1);
-        check(source.charge >= 20 && source.charge < type.chargeTime, "initial charge");
+        for (int i = 0; i < 200 && source.charge < type.chargeTime / 2; i++) ticks(1);
+        check(source.charge > 0 && source.charge < type.chargeTime, "initial charge");
         source.power.status = 0;
         ticks(300);
         check(source.payload instanceof UnitPayload p && p.unit == unit && exit.payload == null && !unit.isAdded(),
@@ -224,26 +223,42 @@ public class WarpGateCheck implements ApplicationListener {
     }
 
     static void timing(PayloadMassDriver type, int y) {
-        check(type.rotateSpeed == 12f && type.chargeTime == 45f && type.reload == 120f, type + " timing");
+        check(type.rotateSpeed == 180f && type.chargeTime == 4f && type.payloadSpeed == 40f
+            && type.transferEffect.lifetime == 1f && type.reload == 120f, type + " timing");
         pair(type, type, 10, y, 100, y, team);
         // Both turrets start north and turn 90 degrees to face each other.
         source.turretRotation = exit.turretRotation = 90f;
         var unit = put(UnitTypes.dagger);
         int senderTurns = 0, receiverTurns = 0, firstCharge = 0, sent = 0;
-        for (int tick = 1; tick <= 200 && source.payload != null; tick++) {
+        for (int tick = 1; tick <= 6; tick++) {
             float from = source.turretRotation, to = exit.turretRotation;
             ticks(1);
             if (source.turretRotation != from) senderTurns++;
             if (exit.turretRotation != to) receiverTurns++;
             if (firstCharge == 0 && source.charge > 0) firstCharge = tick;
-            if (source.payload == null) sent = tick;
+            if (source.payload == null && sent == 0) sent = tick;
         }
-        check(senderTurns == 8 && receiverTurns == 8, type + " quarter turn");
-        check(firstCharge > 0 && sent - firstCharge + 1 == 45 && exit.payload != null, type + " charge");
-        ticks(120);
+        check(senderTurns == 1 && receiverTurns == 1, type + " quarter turn");
+        check(firstCharge == 3 && sent == 6 && exit.payload instanceof UnitPayload p && p.unit == unit,
+            type + " handoff");
+        ticks(1);
+        check(!unit.isAdded(), type + " early release");
+        ticks(1);
         received(unit);
-        System.out.printf("PASS %s 90-degree turns %d/%d updates, charge ticks %d..%d, reload %.0f%n",
-            type, senderTurns, receiverTurns, firstCharge, sent, type.reload);
+
+        // The next payload may wait inside the gate, but cannot skip the reload.
+        var next = put(UnitTypes.dagger);
+        int elapsed = 2; // ticks since the first handoff
+        while (source.payload != null && elapsed < 140) {
+            ticks(1);
+            elapsed++;
+        }
+        check(elapsed >= type.reload && elapsed <= type.reload + type.chargeTime + 1
+            && exit.payload instanceof UnitPayload p && p.unit == next, type + " consecutive transfers");
+        ticks(2);
+        received(next);
+        System.out.printf("PASS %s handoff at tick %d, released at tick 8, reload %.0f, handoff interval %d%n",
+            type, sent, type.reload, elapsed);
     }
 
     static void heavyGate() {
