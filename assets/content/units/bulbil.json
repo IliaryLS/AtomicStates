@@ -9,13 +9,27 @@
   "lifetime": 3595,
   "createScorch": false,
   "deathExplosionEffect": {
-    "type": "ParticleEffect", "region": "dp-plantago-petal",
-    "particles": 2, "lifetime": 27,
-    "baseLength": 1, "length": 9, "interp": "pow2Out",
-    "sizeFrom": 1.25, "sizeInterp": "pow2In",
-    "offset": -38, "spin": 4.1,
-    "colorFrom": "ffc1ca", "colorTo": "ff8e9d00", "colorInterp": "pow2In",
-    "lightOpacity": 0
+    "type": "MultiEffect",
+    "effects": [
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal",
+        "particles": 4, "lifetime": 42,
+        "baseLength": 2, "length": 14, "randLength": false, "interp": "pow2Out",
+        "sizeFrom": 1.9, "sizeInterp": "pow2In",
+        "offset": -38, "spin": 4.1,
+        "colorFrom": "ffb6c1", "colorTo": "f57b9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect", "region": "dp-plantago-petal-curled",
+        "particles": 2, "lifetime": 34,
+        "baseLength": 2, "length": 8, "randLength": false, "interp": "pow2Out",
+        "sizeFrom": 1.5, "sizeInterp": "pow2In",
+        "offset": 76, "spin": -4.6,
+        "colorFrom": "ffd8da", "colorTo": "e67c9800", "colorInterp": "pow2In",
+        "lightOpacity": 0
+      }
+    ]
   },
   "deathSoundVolume": 0,
   "deathShake": 0,
