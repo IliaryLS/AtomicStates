@@ -1,4 +1,4 @@
-# Atomic States MCV mobile cores v2.9 (Mindustry 160.8)
+# Atomic States MCV mobile cores v2.9.1 (Mindustry 160.8)
 # Pair with one unlinked mcv-display-wp. The driver HUD never runs here.
 # Preserve the old pulse cadence. Diagnostic samples replace visual instructions
 # one-for-one because a shorter pass changes contact damage at a moving edge.
@@ -472,7 +472,14 @@ jump deploy_mark_blocked equal ground @tar
 jump deploy_mark_blocked equal ground @pooled-cryofluid
 jump deploy_mark_blocked equal ground @molten-slag
 jump deploy_mark_blocked equal ground @arkycite-floor
-jump deploy_tile_next equal committing 1
+# Preview and final placement must both check ownership. Reuse the old
+# diagnostic branch for air so normal crush pulses keep their cadence.
+jump deploy_probe equal b @air
+getblock building occupant x.check y.check
+jump deploy_probe strictEqual occupant null
+sensor occupant.team occupant @team
+jump deploy_mark_blocked notEqual occupant.team i.team
+deploy_probe:
 jump deploy_tile_next notEqual displaymod 0
 jump deploy_tile_next greaterThan probe.next @time
 op add probe.clear probe.clear 1
