@@ -1,5 +1,6 @@
 import arc.*;
 import arc.backend.headless.HeadlessApplication;
+import arc.math.Angles;
 import arc.util.Time;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -100,14 +101,20 @@ public class OblivionCheck extends GlintGameplay {
         });
         fromLauncher(launcher);
         checkShield();
+        checkCounterpoint(0, 3);
+        checkCounterpoint(45, 2);
         for (float delta : new float[]{0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 3.5f}) {
             for (Block block : new Block[]{Blocks.titaniumWall, Blocks.vault, Blocks.conveyor, Blocks.powerNode, Blocks.conduit}) {
                 collision(block, delta, block == Blocks.titaniumWall && delta == 1f);
             }
-            for (String mode : new String[]{"intercept", "projectile", "expire", "flyby"}) noBlast(mode, delta);
+            for (String mode : new String[]{"damage", "projectile", "flyby"}) airborne(mode, delta);
+            expiry(delta, false);
         }
-        checkRemoteImpact();
-        System.out.println("PASS Oblivion contact, interception, expiry, shields, wave, radiation and remote impact");
+        expiry(4f, false);
+        expiry(1f, true);
+        checkRemoteImpact(false);
+        checkRemoteImpact(true);
+        System.out.println("PASS Oblivion contact, airburst, interception, expiry, shields, wave, radiation and remote impact");
     }
 
     void checkSmoke(BulletType visual, BulletType timer) {
@@ -168,9 +175,14 @@ public class OblivionCheck extends GlintGameplay {
         if (block == Blocks.powerNode) u.apply(StatusEffects.disarmed, 120f);
         String label = block.name + " delta=" + delta;
         while (!u.dead && frame * delta < 32) tick();
+        checkBlast(u, inner, outer, far, label, full);
+    }
+
+    void checkBlast(Unit u, Building inner, Building outer, Building far, String label, boolean full) {
         check(u.dead && inner.health == hp - 1961000 - 1961 && outer.health == hp - 1961, "blast radii " + label);
         check(coreHit == 1 && shockHit == 1 && Groups.bullet.count(b -> b.type == ray) == 480, "one wave " + label);
-        check(Groups.unit.count(v -> v.type == flash) == 1, "missing or duplicate signal " + label);
+        check(Groups.unit.count(v -> v.type == flash) == 1 &&
+            Groups.unit.find(v -> v.type == flash).within(u, 0.01f), "blast signal count or position " + label);
         if (!full) return;
         int impact = frame;
         int nearHit = 0, farHit = 0;
@@ -184,43 +196,70 @@ public class OblivionCheck extends GlintGameplay {
         check(coreHit == 1 && shockHit == 1, "delayed second blast");
         check(first == impact + 238 && last == first + 5070 && pulses == 508, "pulse timing " + first + "/" + last + "/" + pulses);
         check(Groups.bullet.isEmpty(), "remaining bullets");
-        System.out.printf("PASS collision t%d, wave +%d/+%d, 508 pulses t%d..%d%n", impact, nearHit, farHit, first, last);
+        System.out.printf("PASS %s t%d, wave +%d/+%d, 508 pulses t%d..%d%n", label, impact, nearHit, farHit, first, last);
     }
 
-    void noBlast(String mode, float delta) {
+    void airborne(String mode, float delta) {
         var u = launch(delta);
-        var marker = marker(10);
+        var inner = marker(10);
+        var outer = marker(25);
+        var far = marker(60);
         world.tile(tile, tile).setBlock(Blocks.titaniumWall, blue, 0);
         world.tile(tile, tile - 1).setBlock(Blocks.titaniumWall, red, 0);
         for (var enemy : new UnitType[]{UnitTypes.flare, UnitTypes.dagger}) {
             enemy.spawn(red, center, center).controller(new NoAI());
         }
         tick();
-        if (mode.equals("intercept")) u.damagePierce(hp);
+        if (mode.equals("damage")) u.damage(hp);
         if (mode.equals("projectile")) {
             // A shield-piercing AA shot kills the missile without touching a building.
             var aa = new BasicBulletType(8, 50000);
             aa.absorbable = aa.collidesGround = false;
             aa.create(witness, red, u.x, u.y + 24, 270);
         }
-        if (mode.equals("expire")) ((TimedKillc)u).time(missile.lifetime - 0.01f);
-        while (frame * delta < 35) {
-            tick();
-            check(Groups.bullet.count(b -> b.type == clock || b.type == ray || b.type == pulse) == 0, mode);
-            check(!Groups.unit.contains(v -> v.type == flash), "false blast " + mode);
+        String label = mode + " delta=" + delta;
+        if (mode.equals("flyby")) {
+            while (frame * delta < 35) tick();
+            check(!u.dead && coreHit == 0 && shockHit == 0 && inner.health == hp &&
+                !Groups.unit.contains(v -> v.type == flash), label);
+        } else {
+            // Projectile collisions can happen after this frame's bullet update.
+            while (coreHit == 0 && frame * delta < 35) tick();
+            checkBlast(u, inner, outer, far, label, delta == 1f);
         }
-        check(u.dead != mode.equals("flyby") && coreHit == 0 && shockHit == 0 && marker.health == hp, mode + " delta=" + delta);
+    }
+
+    // Expiry uses the same kill() as lethal damage. The empty mount switches off mount 0
+    // after 7838 ticks of linear warmup (7838 / 8192), leaving three max-delta updates.
+    // The game does not persist mount warmup across saves. Test uninterrupted flight here.
+    void expiry(float delta, boolean lateDamage) {
+        var u = launch(delta);
+        u.controller(new NoAI());
+        u.vel.setZero();
+        ((TimedKillc)u).time(0);
+        var marker = marker(10);
+        while (u.isAdded() && frame * delta < missile.lifetime + 10) {
+            if (lateDamage && frame * delta >= 7800) u.damage(hp);
+            tick();
+        }
+        check(!u.isAdded() && frame * delta >= (lateDamage ? 7800 : missile.lifetime), "lifetime");
+        if (lateDamage) {
+            check(coreHit == 1 && shockHit == 1 && marker.health < hp, "premature disarm");
+        } else {
+            check(coreHit == 0 && shockHit == 0 && marker.health == hp &&
+                !Groups.unit.contains(v -> v.type == flash), "expiry blast delta=" + delta);
+        }
     }
 
     // A remote viewer can receive both destruction packets before its missile reaches the wall.
     // Replay the server's spawn packet in an empty arena, with no local collision to trigger FX.
-    void checkRemoteImpact() {
+    void checkRemoteImpact(boolean airborne) {
         var previous = net;
         var previousClient = netClient;
         var bytes = new ByteArrayOutputStream();
         try {
             var u = launch(1);
-            world.tile(tile, tile).setBlock(Blocks.titaniumWall, red, 0);
+            if (!airborne) world.tile(tile, tile).setBlock(Blocks.titaniumWall, red, 0);
             net = new Net(null) {
                 @Override public boolean active() { return true; }
                 @Override public boolean server() { return true; }
@@ -231,7 +270,8 @@ public class OblivionCheck extends GlintGameplay {
                     }
                 }
             };
-            while (!u.dead && frame < 32) tick();
+            if (airborne) u.damage(hp);
+            while (bytes.size() == 0 && frame < 32) tick();
             check(bytes.size() > 0, "no network impact notification");
             net = previous;
             arena();
@@ -280,18 +320,44 @@ public class OblivionCheck extends GlintGameplay {
         System.out.printf("PASS launcher flight %d ticks%n", frame);
     }
 
+    // Fix the heading so successive shots hit the same sector, or the same outer gap.
+    void checkCounterpoint(int angle, int absorbed) {
+        var target = launch(1f);
+        target.controller(new NoAI());
+        target.vel.setZero();
+        var interceptor = type("peregrine-missile-counterpoint");
+        check(!interceptor.targetGround && interceptor.homingDelay == 0, "Counterpoint guidance");
+        for (int shot = 1; shot <= absorbed + 1; shot++) {
+            var incoming = interceptor.spawn(red, target.x + Angles.trnsx(angle, 330), target.y + Angles.trnsy(angle, 330));
+            incoming.rotation = angle + 180;
+            check(incoming.isMissile(), "Counterpoint must be absorbable");
+            for (int i = 0; i < 60; i++) tick();
+            String label = "Counterpoint angle=" + angle + " shot=" + shot;
+            if (shot <= absorbed) {
+                check(!incoming.isAdded() && target.isAdded() && target.health == missile.health, label + " shield");
+            } else {
+                check(!target.isAdded(), label + " interception");
+            }
+            check(coreHit == 0 && shockHit == 0 && pulses == 0 && !Groups.unit.contains(u -> u.type == flash),
+                label + " unexpected detonation");
+        }
+        System.out.println("PASS Counterpoint angle=" + angle + " absorbed=" + absorbed);
+    }
+
     void checkShield() {
         var u = launch(1f);
         var plane = UnitTypes.flare.spawn(red, u.x + 100, u.y);
         plane.controller(new NoAI());
         float startX = plane.x, startY = plane.y;
-        int arcs = 0;
+        int inner = 0, outer = 0;
         for (var a : u.abilities) if (a instanceof ShieldArcAbility shield) {
             check(!shield.pushUnits && shield.max == 800, "arc settings");
-            arcs++;
+            if (shield.radius == 15 && shield.missileUnitMultiplier == 0.22f) inner++;
+            if (shield.radius == 100 && shield.missileUnitMultiplier == 2f) outer++;
         }
+        check(inner == 3 && outer == 3, "arc layout and missile cost");
         tick();
-        check(arcs == 6 && witness.within(center + 80, center + 16, 0.01f), "unit pushed by shield");
+        check(witness.within(center + 80, center + 16, 0.01f), "unit pushed by shield");
         var incoming = new BasicBulletType(4, 25);
         var b = incoming.create(witness, red, u.x + 155, u.y, 180);
         for (int i = 0; i < 16 && b.isAdded(); i++) tick();
