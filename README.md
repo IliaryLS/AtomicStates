@@ -7,6 +7,9 @@
 [下载整合包](https://github.com/IliaryLS/AtomicStates/releases/download/v3.31/AtomicStates-v3.31-compact.zip) · [只下载地图](https://github.com/IliaryLS/AtomicStates/releases/download/v3.31/AtomicStates-v3.31-Maps.zip) · [标准 DP](https://github.com/IliaryLS/AtomicStates/releases/download/v3.31/AtomicStates-v3.31-DP.zip) · [配套世处](https://github.com/IliaryLS/AtomicStates/releases/download/v3.31/AtomicStates-v3.31-WorldProcessors.zip)
 
 - 新增 PvP 地图[《先发制人（重置版）》](docs/issue-261/README.md)，本版收录 15 张地图和变体。WOWS 行动与三汐海峡恢复专用舰队，联机仍需安装[服务器脚本](scripts/mapScript/)。
+- 《先发制人（重置版）》关闭服务器额外的 PvP 开局保护。机械推进的 MCV 投影世处移回墙内。
+- 脆变、退火和冻结两两抵消。脆变可直接施加，先退火再冻结不会自动触发脆变。
+- 提高寂灭主爆炸的音量。火力击毁导弹会引发自爆，弧盾拦截时仍不会爆炸。超出地图站体积限制的地图可用[补充压缩工具](docs/issue-254/README.md)导出。
 - 悖论反应堆启动时奇点逐渐长大，自持后开始放电，损毁时向内坍缩。巡弋的光解导弹可以主动索敌，增加了前弧盾。
 - 两种跃迁门都能瞬移，门框固定，冷却两秒。纠缠传送带可以超速。修复 MCV 展开覆盖敌方非实心建筑和纠缠物流联机断料的问题。
 - [燃烧锅炉](docs/issue-57/dependencies.md#燃烧锅炉的供热与换料)支持多种易燃物，底座固定，顶部纹理与热区随供热面旋转。更新无穷换热器贴图，修复声子波导器的旋转预览。

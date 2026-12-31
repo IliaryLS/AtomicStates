@@ -158,6 +158,7 @@ public class FirstStrike implements ApplicationListener {
         r.allowEditWorldProcessors=r.allowEnvironmentDeconstruct=false;
         // Opt-in for the server-side exception. Vanilla and unmodified Wayzer ignore this tag.
         r.tags.put("as261-empty-teams","world-ai-v1");
+        r.tags.put("@pvpProtect","0");
         r.unitCap=3;
         r.unitCostMultiplier=.1f;
         r.unitMineSpeedMultiplier=2;
