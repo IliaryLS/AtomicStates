@@ -513,8 +513,8 @@
         "length": -142,
         "randLength": false,
         "line": true,
-        "lenFrom": 10,
-        "lenTo": 1.6,
+        "lenFrom": 3,
+        "lenTo": 18,
         "strokeFrom": 1,
         "strokeTo": 0.35,
         "interp": "pow2In",
@@ -533,8 +533,8 @@
         "length": -142,
         "randLength": false,
         "line": true,
-        "lenFrom": 12,
-        "lenTo": 2,
+        "lenFrom": 3,
+        "lenTo": 20,
         "strokeFrom": 1.2,
         "strokeTo": 0.4,
         "interp": "pow2In",
@@ -575,6 +575,50 @@
         "interp": "pow3In",
         "colorFrom": "fcab72b0",
         "colorTo": "fffafffb",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-corona",
+        "clip": 440,
+        "layer": 102.6,
+        "startDelay": 52,
+        "lifetime": 55,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "offset": 31,
+        "spin": 2.9,
+        "sizeFrom": 172,
+        "sizeTo": 40,
+        "interp": "pow2In",
+        "colorInterp": "sine",
+        "colorFrom": "a679ff04",
+        "colorTo": "f3caffc4",
+        "lightOpacity": 0
+      },
+      {
+        "type": "ParticleEffect",
+        "region": "dp-paradox-reactor-corona",
+        "clip": 440,
+        "layer": 102.6,
+        "startDelay": 160,
+        "lifetime": 47,
+        "particles": 1,
+        "baseLength": 0,
+        "length": 0,
+        "cone": 0,
+        "useRotation": false,
+        "offset": 215,
+        "spin": 4.1,
+        "sizeFrom": 191,
+        "sizeTo": 40,
+        "interp": "pow2In",
+        "colorInterp": "sine",
+        "colorFrom": "e5a3ff08",
+        "colorTo": "ffefcfff",
         "lightOpacity": 0
       },
       {
@@ -868,13 +912,118 @@
       },
       {
         "type": "RegionPart",
+        "name": "dp-paradox-reactor-corona",
+        "outline": false,
+        "layer": 104.1,
+        "blending": "additive",
+        "progress": {
+          "type": "life",
+          "ops": [
+            {
+              "op": "curve",
+              "interp": "pow2In"
+            }
+          ]
+        },
+        "rotation": 116,
+        "moveRot": 235,
+        "color": "ffdfef95",
+        "xScl": 0.06,
+        "yScl": 0.06,
+        "growProgress": {
+          "type": "life",
+          "ops": [
+            {
+              "op": "compress",
+              "start": 0.058,
+              "end": 0.14
+            },
+            {
+              "op": "curve",
+              "interp": "pow2Out"
+            }
+          ]
+        },
+        "growX": 6.74,
+        "growY": 6.74,
+        "moves": [
+          {
+            "progress": "life",
+            "rot": 145
+          },
+          {
+            "progress": {
+              "type": "life",
+              "ops": [
+                {
+                  "op": "compress",
+                  "start": 0.17,
+                  "end": 0.41
+                },
+                {
+                  "op": "slope"
+                },
+                {
+                  "op": "curve",
+                  "interp": "sine"
+                }
+              ]
+            },
+            "gx": 0.38,
+            "gy": 0.38
+          },
+          {
+            "progress": {
+              "type": "life",
+              "ops": [
+                {
+                  "op": "compress",
+                  "start": 0.46,
+                  "end": 0.78
+                },
+                {
+                  "op": "slope"
+                },
+                {
+                  "op": "curve",
+                  "interp": "sine"
+                }
+              ]
+            },
+            "gx": 0.62,
+            "gy": 0.62
+          },
+          {
+            "progress": {
+              "type": "life",
+              "ops": [
+                {
+                  "op": "compress",
+                  "start": 0.78,
+                  "end": 0.987
+                },
+                {
+                  "op": "curve",
+                  "interp": "pow3In"
+                }
+              ]
+            },
+            "gx": -6.8,
+            "gy": -6.8,
+            "rot": 120
+          }
+        ],
+        "colorTo": "fff5e5ff"
+      },
+      {
+        "type": "RegionPart",
         "name": "dp-paradox-reactor-disk",
         "outline": false,
         "layer": 104,
         "blending": "normal",
         "progress": "life",
-        "rotation": 94,
-        "moveRot": 12,
+        "rotation": 80,
+        "moveRot": 33,
         "color": "ffffffff",
         "xScl": 0.06,
         "yScl": 0.06,
@@ -895,6 +1044,48 @@
         "growX": 6.74,
         "growY": 6.74,
         "moves": [
+          {
+            "progress": {
+              "type": "life",
+              "ops": [
+                {
+                  "op": "compress",
+                  "start": 0.17,
+                  "end": 0.41
+                },
+                {
+                  "op": "slope"
+                },
+                {
+                  "op": "curve",
+                  "interp": "sine"
+                }
+              ]
+            },
+            "gx": 0.38,
+            "gy": 0.38
+          },
+          {
+            "progress": {
+              "type": "life",
+              "ops": [
+                {
+                  "op": "compress",
+                  "start": 0.46,
+                  "end": 0.78
+                },
+                {
+                  "op": "slope"
+                },
+                {
+                  "op": "curve",
+                  "interp": "sine"
+                }
+              ]
+            },
+            "gx": 0.62,
+            "gy": 0.62
+          },
           {
             "progress": {
               "type": "life",
@@ -948,8 +1139,8 @@
               "lifetime": 48,
               "strokeFrom": 1.25,
               "strokeTo": 0.34,
-              "lenFrom": 9,
-              "lenTo": 1.4,
+              "lenFrom": 2,
+              "lenTo": 20,
               "colorFrom": "c8abff82",
               "colorTo": "e7dffff8",
               "interp": "pow2In",
@@ -968,8 +1159,8 @@
               "lifetime": 32,
               "strokeFrom": 1.05,
               "strokeTo": 0.34,
-              "lenFrom": 6,
-              "lenTo": 1.4,
+              "lenFrom": 2,
+              "lenTo": 16,
               "colorFrom": "ffba7262",
               "colorTo": "ffedceff",
               "interp": "pow2In",
@@ -1021,7 +1212,7 @@
         "pierce": true,
         "pierceCap": -1,
         "pierceDamageFactor": 0,
-        "collidesTiles": false,
+        "collidesTiles": true,
         "collidesAir": true,
         "collidesGround": true,
         "pierceBuilding": true,
@@ -1036,7 +1227,7 @@
         "lightRadius": 0,
         "lightOpacity": 0,
         "laserAbsorb": false,
-        "buildingDamageMultiplier": 0
+        "buildingDamageMultiplier": 0.75
       },
       "despawnHit": true,
       "splashDamage": 24,

@@ -121,7 +121,7 @@ public class ParadoxCheck extends Logic {
             && ray.lightOpacity == 0 && ray.hitEffect == Fx.none && ray.despawnEffect == Fx.none,
             "visible pull rays or impact effects");
         check(!ray.hitLarge && ray.impact && ray.knockback == -3f && ray.damage == 4
-            && ray.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
+            && ray.collidesTiles && ray.buildingDamageMultiplier == .75f, "pull ray damage and tile collision");
         check(collapse.intervalDelay == 24 && collapse.bulletInterval == 9 && collapse.intervalBullets == 1
             && pull.fragBullets == 40 && pull.fragSpread * pull.fragBullets == 360, "pull cadence or coverage");
         check(pull.despawnHit && pull.splashDamageRadius == 32 && pull.splashDamage == 24
@@ -133,6 +133,7 @@ public class ParadoxCheck extends Logic {
         check(streams.length == 2, "expected inner and outer infall");
         for (var effect : streams) {
             var stream = (ParticleEffect)effect;
+            checkInfallLine(stream);
             check(stream.line && !stream.randLength && stream.length < 0 && stream.baseLength <= radius
                 && stream.baseLength + stream.length >= 0 && stream.baseLength + stream.length < 16
                 && stream.interp.apply(.5f) < .3f && emitter.lifetime + stream.lifetime <= collapse.lifetime,
@@ -154,9 +155,17 @@ public class ParadoxCheck extends Logic {
         destroy(true, false);
         chargedInventory();
         pullField();
+        structuralDamage();
         compareBlasts();
         blastBoundary();
         System.out.println("PASS paradox reactor");
+    }
+
+    // ParticleEffect anchors the line at the infalling head and draws its tail outwards.
+    static void checkInfallLine(ParticleEffect p) {
+        check(p.lenFrom > 0 && p.lenTo > p.lenFrom && p.strokeTo < p.strokeFrom,
+            "infall must stretch and narrow towards the centre");
+        check(p.baseLength + p.length + p.lenTo < 40, "infall tail remains outside the full disk");
     }
 
     // ShapePart uses the circumradius. Project onto an octagon face to measure sprite diameter.
@@ -266,8 +275,12 @@ public class ParadoxCheck extends Logic {
         for (var part : field.parts) {
             if (part instanceof RegionPart region) checkSprite(sprites, region.name);
         }
-        for (var effect : ((MultiEffect)field.despawnEffect).effects) {
-            if (effect instanceof ParticleEffect p && p.region.startsWith("dp-")) checkSprite(sprites, p.region);
+        for (var phase : new MultiEffect[]{(MultiEffect)reactor.destroyEffect, (MultiEffect)field.despawnEffect}) {
+            for (var effect : phase.effects) {
+                if (!(effect instanceof ParticleEffect p)) continue;
+                if (p.region.startsWith("dp-")) checkSprite(sprites, p.region);
+                if (p.line && p.length < 0) checkInfallLine(p);
+            }
         }
     }
 
@@ -547,6 +560,27 @@ public class ParadoxCheck extends Logic {
                 type.name, distance / count, damage / count, count);
             check(distance / count < (type == UnitTypes.fortress ? 12 : 7), "weak pull: " + type);
         }
+    }
+
+    // Isolate the rays from stored charge, the final blast and neighbouring explosions.
+    void structuralDamage() {
+        reset(false);
+        var near = place(5, 0, Blocks.conveyor, ally);
+        var far = place(0, 12, Blocks.conveyor, enemy);
+        var wall = place(-5, 0, Blocks.copperWall, enemy);
+        var outside = place(0, -21, Blocks.conveyor, ally);
+        core.damage(core.maxHealth * 2);
+        int nearTick = 0, farTick = 0;
+        for (int tick = 1; tick < reactor.destroyBullet.lifetime; tick++) {
+            ticks(1);
+            if (nearTick == 0 && !near.isValid()) nearTick = tick;
+            if (farTick == 0 && !far.isValid()) farTick = tick;
+        }
+        System.out.printf("Pull rays at 5/12 tiles: conveyors lost on ticks %d/%d, wall HP %.1f/%.1f%n",
+            nearTick, farTick, wall.health, wall.maxHealth);
+        check(nearTick > 25 && farTick > nearTick, "expected staggered damage before detonation");
+        check(wall.isValid() && wall.health < wall.maxHealth, "wall should withstand the rays");
+        check(outside.health == outside.maxHealth, "ray hit an out-of-range building");
     }
 
     void blastBoundary() {
