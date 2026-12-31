@@ -59,6 +59,8 @@ final class ScenarioChecks extends FirstStrikeCheck {
         check(r.teams.get(Team.derelict).blockHealthMultiplier==.00140f,"Neutral hit points");
         check("world-ai-v1".equals(r.tags.get("as261-empty-teams"))
             &&state.map.name().endsWith("——先发制人（重置版）"),"Server exemption");
+        check(r.tags.getInt("@pvpProtect",600)==0
+            &&state.map.tags.get("description","").contains("[@pvpProtect=0]"),"PvP protection override");
         check(!r.unitCapVariable&&!r.disableUnitCap&&r.unitCap==3,"Fixed type cap");
         for(int i:Globe.TEAMS)check(mindustry.entities.Units.getCap(Team.get(i))==3,"Cap "+i);
         for(var block:content.blocks())check(r.isBanned(block)!=allowed.contains(block),"Whitelist "+block);

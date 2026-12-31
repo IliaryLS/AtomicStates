@@ -7,6 +7,10 @@
   "hideDetails": false,
   "color": "6ecdec",
   "healthMultiplier": 0.6,
+  "opposites": [
+    "dp-annealed",
+    "freezing"
+  ],
   "applyExtend": false,
   "parentizeApplyEffect": true,
   "applyEffect": {
