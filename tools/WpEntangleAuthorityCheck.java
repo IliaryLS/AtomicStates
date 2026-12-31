@@ -31,19 +31,12 @@ import static mindustry.content.Items.*;
  * Headless, in memory only. Switch native client/server roles without sockets.
  * Replays the relevant MCV inventory and tile RPCs in a headless fixture.
  *
- * Scope of the authority check (v0.16 / v1.3, 1000 IPT, normal efficiency):
- * WaitI yields before each settlement. While its clock accumulates delta/60,
- * LogicBuild accumulates delta*1000 steps. On wake a fresh @client test
- * precedes the whole commit, so a tick snapshot cannot split its writes.
- *   0.016 s: >=960 steps. Each Core order costs <=368 including visuals,
- *     both perimeters and sampling. One intervening 96-entry heap pop costs
- *     <=132. Two orders plus wait/setup fit. A direct order has its own wait.
- *   Passive grants use 0.016 s (>=960 steps) for 1..32 recipients and
- *     0.032 s (>=1920 steps) for 33..64. Wake, checks, payouts and exit
- *     cost 1 + 6 + n*28 + 1, at most 904 or 1800 steps before the frame tail.
- *   0.0005 s: >=30 steps for a 9-step sample reset.
- *   0.010 s: >=600 steps for <=546 on table initialization (61 x 8 loop).
- *   0.002 s: >=120 steps for <=66 on a payment or repair without the loop.
+ * Scope of the authority check (v0.17 / v1.3, 1000 IPT, normal efficiency):
+ * Sample native tick boundaries through direct transfers, Core refills,
+ * subscriptions, receipt dispatch and mining. Clients can mirror confirmed
+ * ordinary storage balances. Only the host can originate those receipts.
+ * Passive grants are also tested with the minimum accumulated budget for
+ * the two wait tiers. These fixtures do not bound arbitrary logistics passes.
  *
  * A join exactly after a guard outside settlement can still finish a local
  * sort write (cell1 or cell2[416..511], up to four heap references) or one
@@ -56,6 +49,10 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
     static final class LocalNet extends Net {
         boolean online, joining;
         SetTileCallPacket removed;
+        LogicBuild sender;
+        final List<SyncVariableCallPacket> receipts=new ArrayList<>();
+        double lastBurst=Double.NEGATIVE_INFINITY;
+        int burstSize;
         int sent;
         LocalNet(){super(null);}
         @Override public boolean server(){return online && !joining;}
@@ -63,10 +60,35 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         @Override public boolean active(){return online;}
         @Override public void send(Object msg,boolean reliable) {
             sent++;
-            if(msg instanceof SetTileCallPacket p && p.block==air) {
-                check(reliable,"unreliable core removal");
+            check(server(),"unexpected client packet "+msg.getClass());
+            if(msg instanceof SetTileCallPacket p && p.block==air && removed==null) {
+                check(reliable && p.tile==world.tile(40,40),"unexpected core removal");
                 removed=p;
+                return;
             }
+            check(msg instanceof SyncVariableCallPacket && !reliable,"unexpected RPC "+msg.getClass());
+            var p=(SyncVariableCallPacket)msg;
+            check(p.building==sender && sender.team==owner && p.value instanceof Double,
+                "receipt from wrong processor, team or type");
+            if(state.tick!=lastBurst){
+                check(state.tick-lastBurst>=8,"receipt batches less than eight ticks apart");
+                lastBurst=state.tick;
+                burstSize=0;
+            }
+            var slot=sender.executor.optionalVar(p.variable);
+            check(burstSize<4 && slot!=null && slot.name.equals("mail"+burstSize) && !slot.isobj &&
+                slot.num()==(Double)p.value,
+                "unexpected receipt slot "+p.variable);
+            double value=(Double)p.value;
+            check(value>0 && value<(1L<<53) && value==(long)value,"invalid receipt word");
+            long word=(long)value;
+            var endpoint=world.build((int)(word>>32)&2047,(int)(word>>21)&2047);
+            boolean anchor=(word&255)==255;
+            check(endpoint instanceof StorageBuild store && store.team==owner && store.linkedCore==null &&
+                store.block==content.block(anchor?"dp-entangle-anchor":"dp-entangle-vault"),
+                "receipt addressed outside this team's independent storage");
+            burstSize++;
+            receipts.add(p);
         }
         void role(boolean client) {
             online=true;
@@ -79,7 +101,9 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
     static LocalNet local;
     Item fuel;
     LogicBuild logistics,issuer;
-    int joins, localEffects;
+    int joins, localEffects, dispatchJoins, dispatchWait;
+    Building mirrorTarget;
+    final Map<Item,Integer> expectedMirror=new HashMap<>();
     public static void main(String[] args) throws Exception {
         input=args[0];
         Path scripts=Path.of(args.length==1?"scripts":args[1]);
@@ -102,7 +126,9 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
             world.loadMap(map,map.rules());state.rules=map.rules();
             check(owner.cores().isEmpty()&&!state.rules.disableWorldProcessors,"need enabled P fixture and free team 6");
             fuel=content.item("dp-entangle-operator");
-            logistics=install(90,route,2);
+            local.sender=logistics=install(90,route,2);
+            // The earlier wait of the same duration guards subscription resets.
+            dispatchWait=route.lines().toList().lastIndexOf("wait 0.0005");
             issuer=install(96,operator,0);
             System.out.printf("Core=%s, map=%s, logistics=%d, operator=%d%n",
                 Tile.class.getProtectionDomain().getCodeSource().getLocation(),map.plainName(),
@@ -110,7 +136,9 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
             detached();
             mining();
             for(int n:new int[]{32,33,64})passiveBatch(n);
-            System.out.println("PASS "+joins+" native processor reloads, no client settlement or new RPCs");
+            check(dispatchJoins==2,"missed the direct or Core receipt dispatch join");
+            System.out.println("PASS "+joins+" native processor reloads including "+dispatchJoins+
+                " at dispatch, "+local.receipts.size()+" host receipts, no client settlement or unexpected RPCs");
             System.exit(0);
         }catch(Throwable e){e.printStackTrace();System.exit(1);}
     }
@@ -137,7 +165,12 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         Time.delta=1;
         state.tick++;
         logicVars.update();
+        int before=local.receipts.size();
         wp.updateTile();
+        if(local.receipts.size()!=before){
+            check(wp==logistics && wp.executor.optionalVar("staged").num()==0,"batch still pending after sync");
+            for(int i=0;i<4;i++)check(wp.executor.optionalVar("mail"+i).num()==0,"stale mail"+i+" after sync");
+        }
     }
     static byte[] save(LogicBuild wp) {
         var bytes=new ByteArrayOutputStream();
@@ -153,14 +186,30 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
         check(wp.executor.counter.numi()==pc,"program counter lost across load, expected "+pc);
     }
 
-    // Fail even on idempotent writes. Drawing and localized message flushes stay enabled.
+    // Fail even on idempotent writes outside the explicitly replayed receipt.
+    // Drawing and localized message flushes stay enabled.
     void observe(LogicBuild wp) {
         var code=wp.executor.instructions;
         for(int i=0;i<code.length;i++){
             var op=code[i];
             if(op instanceof LExecutor.EffectI effect)
-                code[i]=exec->{localEffects++;effect.run(exec);};
-            if(op instanceof LExecutor.WriteI || op instanceof LExecutor.SetPropI ||
+                code[i]=exec->{
+                    check(mirrorTarget!=null && "wave".equals(effect.type.name) &&
+                        effect.x.numi()==mirrorTarget.tileX() && effect.y.numi()==mirrorTarget.tileY(),
+                        "client pulse without a matching receipt");
+                    localEffects++;
+                    effect.run(exec);
+                };
+            if(op instanceof LExecutor.SetPropI set){
+                int at=i;
+                code[i]=exec->{
+                    var expected=expectedMirror.remove(set.type.obj());
+                    check(wp==logistics && set.of.obj()==mirrorTarget && expected!=null &&
+                        set.value.num()==expected,"unexpected client inventory write at "+at);
+                    set.run(exec);
+                };
+            }
+            if(op instanceof LExecutor.WriteI ||
                op instanceof LExecutor.ControlI || op instanceof LExecutor.SyncI ||
                op instanceof LExecutor.OpI calc && calc.op==LogicOp.rand){
                 int at=i;
@@ -170,6 +219,10 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
     }
     void join(LogicBuild wp) {
         int pc=wp.executor.counter.numi(), packets=local.sent;
+        if(wp==logistics && pc==dispatchWait){
+            check(wp.executor.optionalVar("staged").num()>0,"empty receipt dispatch");
+            dispatchJoins++;
+        }
         byte[] data=save(wp);
         double before=state.tick;
         local.role(true);
@@ -187,12 +240,14 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
     // Sample real tick-cut snapshots, including waits inside the server pass.
     void hostPass(LogicBuild wp) {
         int start=wp.executor.optionalVar("frameCnt").numi(),packets=local.sent;
+        int receipts=local.receipts.size();
         var pcs=new HashSet<Integer>();
         for(int i=0;i<50;i++){
             step(wp);
             if(pcs.add(wp.executor.counter.numi())) join(wp);
             if(wp.executor.optionalVar("frameCnt").numi()>start){
-                check(local.sent==packets,"new server packets");
+                int allowed=wp==logistics?local.receipts.size()-receipts:0;
+                check(local.sent==packets+allowed,"unexpected server packets");
                 return;
             }
         }
@@ -240,7 +295,8 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
             check(home.build==null && ((StorageBuild)a.build).linkedCore==null &&
                 ((StorageBuild)b.build).linkedCore==null,"bad detachment");
             state.teams.updateTeamStats();
-            logistics.updateCode(route);
+            // Start a separate fixture. Mid-pass joins use the native saved PC in join().
+            logistics.updateCode(route,false,null);
             if(client){
                 observe(logistics);
                 state.markers.remove(9100+256*owner.id);
@@ -255,10 +311,26 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
                 NetClient.blockSnapshot((short)3,correction);
                 check(a.build.items.total()==0 && b.build.items.total()==0,"correction failed");
                 int before=localEffects;
-                target.build.items.set(copper,1); // Simulate a later stock snapshot.
+                target.build.items.set(copper,2); // Simulate an unrelated stock increase.
                 for(int i=0;i<30;i++)step(logistics);
-                check(localEffects==before+1 && local.sent==sent,"missing or repeated local cargo feedback");
-                System.out.println("PASS client split 60+200, still 0 copper / 200 operators at receiver, snapshot corrected, local diamonds and pulse");
+                check(localEffects==before && local.sent==sent,"stock increase triggered a false pulse");
+
+                // Replay only the first confirmed direct sample. Accept its two
+                // absolute balances once, even if the same packet arrives twice.
+                var first=local.receipts.get(0);
+                mirrorTarget=target.build;
+                expectedMirror.put(copper,1);
+                expectedMirror.put(fuel,199);
+                first.handleClient();
+                for(int i=0;i<20;i++)step(logistics);
+                check(expectedMirror.isEmpty() && target.build.items.get(copper)==1 &&
+                    target.build.items.get(fuel)==199 && localEffects==before+1,
+                    "missing receipt balances or local pulse");
+                mirrorTarget=null;
+                first.handleClient();
+                for(int i=0;i<20;i++)step(logistics);
+                check(localEffects==before+1 && local.sent==sent,"duplicate feedback or client packet");
+                System.out.println("PASS client split 60+200, no phantom delivery, snapshot corrected, diamonds and one confirmed pulse");
             }else{
                 var bytes=new ByteArrayOutputStream();
                 var writes=new Writes(new DataOutputStream(bytes));
@@ -269,6 +341,10 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
                 // Reload during both direct and Core refills and a subscription reset.
                 ((UnloaderBuild)gate.build).sortItem=null;
                 a.build.items.set(copper,60);
+                // Seed two inactive slots from sequence 0. Even a short batch
+                // must clear the tail before a later save can retain it.
+                for(int i=2;i<4;i++)logistics.executor.optionalVar("mail"+i).setnum(
+                    ((long)target.x<<32) | ((long)target.y<<21) | (1<<8) | 199);
                 hostPass(logistics);
                 check(target.build.items.get(copper)==1,"lost direct sample");
                 target.build.items.set(copper,0);
@@ -278,6 +354,9 @@ public class WpEntangleAuthorityCheck implements ApplicationListener {
                 check(target.build.items.get(copper)==199 && away.build.items.get(fuel)==301,"wrong Core debit");
                 ((UnloaderBuild)gate.build).sortItem=copper;
                 hostPass(logistics);
+                // Allow any queued Core receipt to reach its next eight-tick window.
+                for(int i=0;i<20;i++)step(logistics);
+                check(local.receipts.size()==3,"expected direct pair and one Core-to-vault receipt");
             }
             local.online=false;
             target.setAir();gate.setAir();
