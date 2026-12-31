@@ -1,0 +1,26 @@
+diff --git a/wayzer/pvp/autoGameover.kts b/wayzer/pvp/autoGameover.kts
+--- a/wayzer/pvp/autoGameover.kts
++++ b/wayzer/pvp/autoGameover.kts
+@@ -33,5 +33,8 @@
+ fun check() {
+     if (!state.rules.pvp) return
++    // These countries are played by map processors until a human joins.
++    if (state.rules.tags.get("as261-empty-teams") == "world-ai-v1" &&
++        state.map.name().endsWith("——先发制人（重置版）")) return
+     launch(Dispatchers.game) {
+         delay(30000)
+         while (true) {
+diff --git a/wayzer/map/betterTeam.kts b/wayzer/map/betterTeam.kts
+--- a/wayzer/map/betterTeam.kts
++++ b/wayzer/map/betterTeam.kts
+@@ -53,6 +53,10 @@
+ //custom gameover
+ listen<EventType.BlockDestroyEvent> { e ->
+     if (state.gameOver || !state.rules.pvp) return@listen
++    // Let this map settle the final wave before native PvP decides the winner.
++    if (!state.rules.canGameOver &&
++        state.rules.tags.get("as261-empty-teams") == "world-ai-v1" &&
++        state.map.name().endsWith("——先发制人（重置版）")) return@listen
+     if (e.tile.block() is CoreBlock)
+         launch(Dispatchers.gamePost) {
+             if (state.gameOver) return@launch

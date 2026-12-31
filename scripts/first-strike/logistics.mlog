@@ -1,0 +1,111 @@
+# Drills export just their first stack, accounting for actual available space.
+# Reconstructors draw the exact deficit from the team's core. Never take an excess back.
+setrate 200
+pass:
+read stage cell1 503
+jump halt greaterThanEq stage 3
+set t 1
+team:
+fetch core c t 0 0
+jump next strictEqual c null
+set k 0
+machine:
+set typ @mechanical-drill
+jump group equal k 0
+set typ @pneumatic-drill
+jump group equal k 1
+set typ @laser-drill
+jump group equal k 2
+set typ @blast-drill
+jump group equal k 3
+set typ @additive-reconstructor
+jump group equal k 4
+set typ @multiplicative-reconstructor
+group:
+fetch buildCount j t 0 typ
+loop:
+op sub j j 1
+jump advance lessThan j 0
+fetch build b t j typ
+jump loop strictEqual b null
+sensor owner b @team
+jump loop notEqual owner t
+sensor connected c @team
+jump next notEqual connected t
+jump t2 equal k 4
+jump t3 equal k 5
+sensor total b @totalItems
+jump loop lessThan total 9
+wait 0
+sensor owner b @team
+jump loop notEqual owner t
+sensor it b @firstItem
+jump loop strictEqual it null
+sensor held b it
+jump loop lessThanEq held 0
+sensor stock c it
+op add proposed stock held
+setprop it c proposed
+sensor after c it
+op sub sent after stock
+op sub remain held sent
+jump loop lessThanEq sent 0
+setprop it b remain
+jump loop always 0 0
+t2:
+set it @silicon
+set need 8
+op add ret @counter 1
+jump supply always 0 0
+set it @graphite
+set need 8
+op add ret @counter 1
+jump supply always 0 0
+jump loop always 0 0
+t3:
+set it @silicon
+set need 26
+op add ret @counter 1
+jump supply always 0 0
+set it @titanium
+set need 16
+op add ret @counter 1
+jump supply always 0 0
+set it @metaglass
+set need 8
+op add ret @counter 1
+jump supply always 0 0
+jump loop always 0 0
+supply:
+sensor held b it
+jump done greaterThanEq held need
+wait 0
+sensor owner b @team
+jump done notEqual owner t
+sensor owner c @team
+jump done notEqual owner t
+sensor stock c it
+jump done lessThanEq stock 0
+sensor held b it
+op sub missing need held
+jump done lessThanEq missing 0
+op min add missing stock
+op add target held add
+setprop it b target
+sensor after b it
+op sub given after held
+jump done lessThanEq given 0
+op sub left stock given
+setprop it c left
+done:
+set @counter ret
+advance:
+op add k k 1
+jump machine lessThan k 6
+next:
+op add t t 1
+jump team lessThanEq t 17
+wait 0.15
+jump pass always 0 0
+halt:
+stop

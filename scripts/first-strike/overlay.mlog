@@ -1,0 +1,65 @@
+# Stable marker IDs. The owning core is already replicated by the game.
+# Only a neutral core gets a target ring.
+setrate 240
+pass:
+read n cell1 500
+jump pause lessThan n 1
+set i 0
+region:
+read xy cell1 i
+op idiv x xy 1000
+op mod y xy 1000
+op add idx i 300
+read name cell1 idx
+op add idx i 200
+read specialty cell1 idx
+op add label i 2611000
+op add ring i 2611100
+op sub by y 10
+makemarker text label x by false
+setmarker drawLayer label 123 0 0
+setmarker fontSize label 3.7 0 0
+setmarker minimap label 0 0 0
+getblock building c x y
+set owner 0
+sensor kind c @type
+jump held equal kind @core-shard
+jump land notEqual kind @core-nucleus
+held:
+sensor owner c @team
+land:
+set side owner
+set tint %c2d1df
+set ink "[#d8e3ec]"
+__COLORS__
+jump remove greaterThan owner 0
+makemarker shape ring x y false
+setmarker shape ring 56 0 0
+setmarker radius ring 64 0 0
+setmarker drawLayer ring 26 0 0
+setmarker outline ring 0 0 0
+setmarker minimap ring 0 0 0
+setmarker stroke ring 1 0 0
+setmarker color ring tint 0 0
+jump title always 0 0
+remove:
+setmarker remove ring 0 0 0
+title:
+jump rare equal specialty 2
+jump fuel equal specialty 1
+jump text always 0 0
+rare:
+print "[#81e6ff]♦ "
+jump text always 0 0
+fuel:
+print "[#ffb6c1]♦ "
+text:
+print ink
+print name
+flush:
+setmarker flushText label 0 0 0
+op add i i 1
+jump region lessThan i n
+pause:
+wait 0.42
+jump pass always 0 0

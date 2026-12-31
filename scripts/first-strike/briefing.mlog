@@ -1,0 +1,115 @@
+# Only the host measures elapsed time. Native core changes replicate directly,
+# so a late client needs just one scoreboard for the clock and treaty.
+setrate 120
+pass:
+read n cell1 500
+jump pause lessThan n 1
+jump local notEqual @client 0
+read age cell1 504
+read phase cell1 503
+read seats cell1 505
+read alive cell1 506
+read signed cell1 507
+read remaining cell1 508
+op idiv board age 60
+op mul board board 10
+op add board board phase
+op mul board board 100
+op add board board seats
+op mul board board 100
+op add board board alive
+op mul board board 100
+op add board board signed
+op mul board board 100
+op add board board remaining
+sync board
+local:
+op mod remaining board 100
+op idiv tmp board 100
+op mod signed tmp 100
+op idiv tmp tmp 100
+op mod alive tmp 100
+op idiv tmp tmp 100
+op mod seats tmp 100
+op idiv tmp tmp 100
+op mod phase tmp 10
+op idiv seconds tmp 10
+op idiv minutes seconds 60
+op mod secs seconds 60
+set me @clientTeam
+jump peace equal phase 3
+jump clock lessThan me 1
+jump clock greaterThan me 17
+select seat equal me 17 6 me
+op add idx seat 299
+read nation cell1 idx
+fetch coreCount own me 0 0
+print "[#8abcd1]"
+print nation
+print "[]  "
+print own
+print "区  "
+clock:
+print minutes
+print ":"
+jump sec greaterThanEq secs 10
+print "0"
+sec:
+print secs
+print "\n"
+jump calm equal phase 1
+jump treaty equal phase 2
+jump votes greaterThan signed 0
+jump opening lessThan seconds 75
+jump silo lessThan seconds 165
+print "[lightgray]存活 "
+print alive
+print " 国  ·  "
+op idiv tip seconds 25
+op mod tip tip 5
+jump oil equal tip 0
+jump coal equal tip 1
+jump flight equal tip 2
+jump peaceInfo equal tip 3
+print "飞地可反击"
+jump show always 0 0
+oil:
+print "专供钛反导"
+jump show always 0 0
+coal:
+print "南极有演示"
+jump show always 0 0
+flight:
+print "东西互通"
+jump show always 0 0
+peaceInfo:
+print "开关签约"
+jump show always 0 0
+opening:
+print "[lightgray]派星辉击破灰圈内的核心"
+jump show always 0 0
+silo:
+print "[lightgray]供油后接管发射井"
+jump show always 0 0
+votes:
+print "[#8bd6bd]已签约  "
+print signed
+print " / "
+print seats
+jump show always 0 0
+calm:
+print "[#ffd37f]等待停火  "
+jump countdown always 0 0
+treaty:
+print "[#8bd6bd]共同裁军  "
+countdown:
+print remaining
+print " 秒"
+jump show always 0 0
+peace:
+print "[#8bd6bd]共同裁军\n各国已加入和平同盟"
+show:
+message mission 0 accepted
+pause:
+wait 0.65
+jump pass always 0 0

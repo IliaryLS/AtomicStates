@@ -1,0 +1,461 @@
+# Same projection as Globe.width. The inner rim leaves room for interpolation.
+# The server sees the crossing first. A pilot who jumps early on a remote client
+# is rubber-banded by strict servers. Accept the server landing only for that unit.
+# Each ledger contains a count and 126 x (identity, x, y, expiry).
+setrate 500
+jump host equal @client 0
+listen:
+jump idle strictEqual passenger null
+jump consumed notEqual passenger @clientUnit
+sensor px passenger @x
+op idiv landedX landing 1000
+op mod landedY landing 1000
+op sub span landedX px
+op abs span span 0
+jump consumed lessThan span 300
+setprop @x passenger landedX
+setprop @y passenger landedY
+consumed:
+set passenger null
+idle:
+wait 0
+jump listen always 0 0
+host:
+set base 0
+set maxSlots 126
+set approach 22
+set missileHold 120
+set troopHold 18
+frame:
+# Late joins may restore a live instruction counter past the entry point.
+jump listen notEqual @client 0
+read held __CELL__ base
+set h held
+anchor:
+jump scan lessThanEq h 0
+op mul slot h 4
+op add slot slot base
+read pin __CELL__ slot
+op sub slotX slot 1
+op sub slotY slot 2
+op sub slotTime slot 3
+read until __CELL__ slotTime
+jump free greaterThanEq @tick until
+sensor dead pin @dead
+jump free notEqual dead 0
+read ax __CELL__ slotX
+read ay __CELL__ slotY
+# Move along a short entry lane. Fuzes read displacement, so a stationary
+# missile would detonate. Interpolate to the inner rim at the same latitude.
+jump escort greaterThan ay 0
+op sub ay 0 ay
+op sub left until @tick
+op div progress left missileHold
+op sub rel ax 375
+op abs distance rel 0
+op sub span 370 distance
+op min span span approach
+select sign lessThan rel 0 -1 1
+op mul dx span progress
+op mul dx dx sign
+op add ax ax dx
+jump pinHere always 0 0
+escort:
+sensor pilot pin @controlled
+jump pinHere notEqual pilot @ctrlPlayer
+# Time-slice up to four simultaneous pilots across the 50 ms sync interval.
+op mod part h 4
+op idiv window @tick 4
+op mod window window 4
+jump pinHere notEqual window part
+op round lx ax 0
+op round ly ay 0
+op mul landing lx 1000
+op add landing landing ly
+set passenger pin
+sync landing
+sync passenger
+pinHere:
+setprop @x pin ax
+setprop @y pin ay
+# Preserve velocity. Zero speed would trigger Requiem's terminal-fuze weapon.
+jump previous always 0 0
+free:
+read ay __CELL__ slotY
+jump cleanup greaterThan ay 0
+sensor ticket pin @flag
+op abs ticket ticket 0
+setprop @flag pin ticket
+cleanup:
+op mul last held 4
+op add last last base
+jump shrink equal last slot
+set k 4
+shift:
+read entry __CELL__ last
+write entry __CELL__ slot
+op sub last last 1
+op sub slot slot 1
+op sub k k 1
+jump shift greaterThan k 0
+op add last last 4
+shrink:
+write null __CELL__ last
+op sub held held 1
+write held __CELL__ base
+previous:
+op sub h h 1
+jump anchor always 0 0
+scan:
+set t __FIRST__
+side:
+fetch unitCount j t 0 null
+unit:
+jump listen notEqual @client 0
+op sub j j 1
+jump next lessThan j 0
+fetch unit u t j null
+jump unit strictEqual u null
+sensor y u @y
+sensor x u @x
+op sub rel x 375
+op abs offset rel 0
+set route 0
+sensor type u @type
+jump unit equal type @scathe-missile-surge-split
+jump other_type notEqual type @dp-meridian-oblivion-flash
+sensor born u @flag
+jump unit greaterThan born 0
+setprop @flag u @tick
+jump unit always 0 0
+other_type:
+jump unit equal type @dp-peregrine-missile-fractal-core
+jump unit equal type @dp-peregrine-missile-counterpoint
+jump launch equal type @dp-peregrine-missile-requiem
+jump launch equal type @dp-peregrine-missile-photolysis
+jump launch equal type @dp-peregrine-missile-fractal
+jump launch equal type @dp-meridian-missile-oblivion
+# The strategic salvo above survives its launching country. Conventional
+# troops stand down only after two consecutive censuses without a core.
+op add lost t 300
+read out cell3 lost
+jump travel notEqual out 2
+jump listen notEqual @client 0
+setprop @health u 0
+jump unit always 0 0
+travel:
+jump unit lessThan y 143
+jump unit greaterThan y 495
+jump unit lessThan offset 200
+jump width always 0 0
+launch:
+# Pack a 13-bit clock, origin (x*560+y) and aim (x*1000+y) below 2^53.
+# A negative sign denotes a local shot or a round held in the entry lane.
+# Only Oblivion needs the clock after the crossing. Origin + 500000 denotes
+# an inbound Oblivion (origin zero once committed to the final heading).
+sensor route u @flag
+op abs packet route 0
+jump acquire equal packet 0
+jump decode greaterThanEq packet 1000000000000
+jump unit lessThan route 0
+jump guidance always 0 0
+acquire:
+set packet 0
+query circle building t x y 5 0
+sensor m @queries @size
+set closest 6
+set source null
+find:
+op sub m m 1
+jump direction lessThan m 0
+read gun @queries m
+sensor kind gun @type
+jump near equal kind @dp-peregrine
+jump find notEqual kind @dp-meridian
+near:
+sensor gx gun @x
+sensor gy gun @y
+op sub gx gx x
+op sub gy gy y
+op len distance gx gy
+jump find greaterThanEq distance closest
+set closest distance
+set source gun
+jump find always 0 0
+direction:
+jump register strictEqual source null
+sensor gx source @x
+sensor gy source @y
+op floor gx gx 0
+op floor gy gy 0
+op mul origin gx 560
+op add origin origin gy
+sensor tx source @shootX
+sensor ty source @shootY
+op round tx tx 0
+op round ty ty 0
+op mul point tx 1000
+op add point point ty
+op mul packet origin 1000000
+op add packet packet point
+register:
+op floor born @tick 0
+op mod born born 8192
+op add born born 1
+op mul clock born 1000000000000
+op add route clock packet
+jump reject strictEqual source null
+jump reject lessThan y 143
+jump reject greaterThan y 495
+jump reject lessThan ty 143
+jump reject greaterThan ty 495
+op sub far tx x
+op abs far far 0
+jump reject lessThan far 265
+set age 1
+jump width always 0 0
+decode:
+op idiv born packet 1000000000000
+op sub age @tick born
+op add age age 8193
+op mod age age 8192
+op mod packet packet 1000000000000
+jump outbound notEqual type @dp-meridian-missile-oblivion
+# On v160.8 a save restores age but not the weapon warmup that normally
+# inhibits the death shot for the final ten ticks. Preserve immunity to the
+# ordinary disarmed status. Apply only the map's own safety catch at expiry.
+# Account for the scan and the next unit update before disarm takes effect.
+jump incoming lessThan age 7838
+status false @status-dp-first-strike-safe u 0.5
+jump unit always 0 0
+incoming:
+# A neutral core can no longer block the same route forever. The map keeps
+# Oblivion contact on walls and other buildings. Fuse on a held enemy core
+# only while physically over it. Use the same rule after a save or crossing.
+op round bx x 0
+op round by y 0
+getblock building contact bx by
+sensor contactTeam contact @team
+jump sea equal contactTeam 0
+jump sea equal contactTeam t
+sensor core contact @type
+jump fuze equal core @core-shard
+jump sea notEqual core @core-nucleus
+fuze:
+setprop @health u 0
+jump unit always 0 0
+sea:
+jump outbound lessThan packet 500000000000
+jump unit lessThan route 0
+op sub packet packet 500000000000
+jump guidance always 0 0
+outbound:
+jump latitude greaterThan route 0
+# Only wrapped shots receive the 120 ticks for the inward flight.
+set ttl 470
+jump life equal type @dp-peregrine-missile-requiem
+set ttl 850
+jump life equal type @dp-peregrine-missile-photolysis
+set ttl 640
+jump life equal type @dp-peregrine-missile-fractal
+set ttl 7850
+life:
+jump local lessThan age ttl
+setprop @health u 0
+jump unit always 0 0
+local:
+jump guidance lessThan y 143
+jump guidance greaterThan y 495
+jump guidance lessThan offset 200
+latitude:
+jump unit lessThan y 143
+jump unit greaterThan y 495
+width:
+op sub dy y 280
+op div dy dy 270
+op mul dy dy dy
+op sub r 1 dy
+op sqrt r r 0
+op mul rim r 362
+op sub rim rim 3
+jump transit greaterThanEq offset rim
+jump guidance lessThan route 0
+jump steer equal type @dp-peregrine-missile-requiem
+jump steer equal type @dp-peregrine-missile-photolysis
+jump steer equal type @dp-peregrine-missile-fractal
+jump unit notEqual type @dp-meridian-missile-oblivion
+steer:
+jump unit lessThanEq route 0
+op mod point packet 1000000
+op idiv tx point 1000
+op mod ty point 1000
+op sub sy ty 280
+op div sy sy 270
+op mul sy sy sy
+op sub sy 1 sy
+op sqrt sy sy 0
+op mul endRim sy 362
+op sub endRim endRim 3
+op sub absx tx 375
+op abs absx absx 0
+jump reject greaterThan absx endRim
+op sub dx tx x
+op abs flat dx 0
+op add across rim endRim
+op sub across across flat
+jump reject greaterThanEq across flat
+op sub dy ty y
+op len dist across dy
+set reach 225
+set accel 325
+jump vector equal type @dp-peregrine-missile-requiem
+set accel 58
+jump vector equal type @dp-peregrine-missile-fractal
+set accel 50
+set reach 251
+jump vector equal type @dp-peregrine-missile-photolysis
+set accel 700
+set reach 750
+vector:
+jump reject greaterThan dist reach
+jump reject lessThan dist 0.1
+setprop @flag u route
+# Preserve the acceleration curve. Only redirect the outbound leg, before longitude wraps.
+op sub age age 1
+op max age age 1
+op div progress age accel
+op min progress progress 1
+op mul progress progress progress
+sensor speed u @speed
+op mul pace speed progress
+op div scale pace dist
+select sign lessThan dx 0 1 -1
+op mul dx across sign
+op angle heading dx dy
+op mul vx scale dx
+op mul vy scale dy
+setprop @rotation u heading
+setprop @velocityX u vx
+setprop @velocityY u vy
+jump unit always 0 0
+reject:
+op sub route 0 route
+setprop @flag u route
+jump unit always 0 0
+guidance:
+# v160.8 does not restore MissileAI.shooter or the firing tile's aim after a
+# save. Leave live orders alone. With no guiding aim, turn the same round
+# toward the saved waypoint. Its engine, fuze, interception and life stay native.
+jump unit lessThan packet 1000000
+op idiv origin packet 1000000
+op idiv gx origin 560
+op mod gy origin 560
+getblock building gun gx gy
+sensor live gun @shootX
+jump unit notEqual live 0
+sensor live gun @shootY
+jump unit notEqual live 0
+op mod point packet 1000000
+op idiv tx point 1000
+op mod ty point 1000
+op sub dx tx x
+op sub dy ty y
+op angle heading dx dy
+setprop @rotation u heading
+# Turning alone does not steer a round whose shooter reference is gone.
+# Preserve actual speed. Slow down at the cursor for the weapon's normal fuze.
+op len remaining dx dy
+jump brake lessThan remaining 1.7
+sensor vx u @velocityX
+sensor vy u @velocityY
+op len pace vx vy
+op div scale pace remaining
+op mul vx scale dx
+op mul vy scale dy
+jump adjust always 0 0
+brake:
+jump slow notEqual type @dp-meridian-missile-oblivion
+# Oblivion needs contact. Continue through the cursor even when its target
+# has vanished. Keep the clock but drop the waypoint to prevent a second lap.
+op abs clock route 0
+op idiv clock clock 1000000000000
+op mul clock clock 1000000000000
+op add clock clock 500000000000
+setprop @flag u clock
+jump unit always 0 0
+slow:
+set vx 0
+set vy 0
+adjust:
+setprop @velocityX u vx
+setprop @velocityY u vy
+jump unit always 0 0
+transit:
+select sign lessThan rel 0 -1 1
+op sub overshoot offset rim
+op min overshoot overshoot 12
+op sub place rim overshoot
+# Ordinary squadrons need room to turn clear of the opposite rim.
+op sub place place 3
+jump arrival equal type @dp-peregrine-missile-requiem
+jump arrival equal type @dp-peregrine-missile-photolysis
+jump arrival equal type @dp-peregrine-missile-fractal
+jump arrival equal type @dp-meridian-missile-oblivion
+op sub place place 8
+arrival:
+op mul place place sign
+op sub place 375 place
+setprop @x u place
+op add crossings crossings 1
+effect wave place y 1 %8abcd1
+set duration troopHold
+sensor controller u @controlled
+jump escort_done notEqual controller @ctrlPlayer
+set duration 36
+escort_done:
+jump clear equal type @dp-peregrine-missile-requiem
+jump clear equal type @dp-peregrine-missile-photolysis
+jump clear equal type @dp-peregrine-missile-fractal
+jump anchorNew notEqual type @dp-meridian-missile-oblivion
+clear:
+op add rounds rounds 1
+set duration missileHold
+op sub width place 375
+op abs limit width 0
+op sub space 370 limit
+op min span space approach
+op mul span span sign
+op sub outer place span
+setprop @x u outer
+op max ticket packet 1
+jump attach notEqual type @dp-meridian-missile-oblivion
+op abs ticket route 0
+op add ticket ticket 500000000000
+attach:
+setprop @flag u ticket
+jump unit lessThanEq duration 0
+jump unit greaterThanEq held maxSlots
+op sub ticket 0 ticket
+setprop @flag u ticket
+op sub y 0 y
+anchorNew:
+jump unit lessThanEq duration 0
+jump unit greaterThanEq held maxSlots
+op add held held 1
+write held __CELL__ base
+op mul slot held 4
+op add slot slot base
+write u __CELL__ slot
+op sub slot slot 1
+write place __CELL__ slot
+op sub slot slot 1
+write y __CELL__ slot
+op sub slot slot 1
+op add until @tick duration
+write until __CELL__ slot
+jump unit always 0 0
+next:
+op add t t 1
+jump side lessThanEq t __LAST__
+wait 0
+jump frame always 0 0
