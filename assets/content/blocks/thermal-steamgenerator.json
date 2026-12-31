@@ -55,7 +55,7 @@
   "floating": true,
   "category": "production",
   "databaseCategory": "block",
-  "alwaysUnlocked": false,
+  "alwaysUnlocked": true,
   "credit": "DP-原子物态",
   "hideDetails": false,
   "outputLiquids": [

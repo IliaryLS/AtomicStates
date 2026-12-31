@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "type": "Wall",
   "health": 120.0,
   "absorbLasers": true,

@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "targetAir": false,
   "mineFloor": false,
   "groundLayer": 20.0,
