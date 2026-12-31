@@ -48,8 +48,8 @@ def _processor_id(header):
     return _block_id(header, b"world-processor")
 
 
-def _buildings(tiles, target):
-    """Follow SaveVersion.readMap. Only anchor tiles carry a building chunk."""
+def _block_runs(tiles):
+    """Yield the tile index, block ID, byte span and optional building offset."""
     width, height = struct.unpack_from(">HH", tiles)
     total = width * height
     pos = 4
@@ -61,6 +61,7 @@ def _buildings(tiles, target):
         raise ValueError("invalid floor run length")
     count = 0
     while count < total:
+        first, start, building = count, pos, None
         block, flags = struct.unpack_from(">HB", tiles, pos)
         pos += 3
         count += 1
@@ -73,14 +74,21 @@ def _buildings(tiles, target):
                 end = pos + 4 + length
                 if end > len(tiles):
                     raise ValueError("truncated building chunk")
-                if block == target:
-                    yield pos, end
+                building = pos
                 pos = end
         elif not flags & 4:
             count += tiles[pos]
             pos += 1
+        yield first, block, start, pos, building
     if count != total or pos != len(tiles):
         raise ValueError("invalid block runs")
+
+
+def _buildings(tiles, target):
+    """Follow SaveVersion.readMap. Only anchor tiles carry a building chunk."""
+    for _, block, _, end, building in _block_runs(tiles):
+        if block == target and building is not None:
+            yield building, end
 
 
 @dataclass(frozen=True)

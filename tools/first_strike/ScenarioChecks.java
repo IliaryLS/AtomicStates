@@ -51,7 +51,8 @@ final class ScenarioChecks extends FirstStrikeCheck {
             var tile=world.tile(x,y);
             check(tile.floor().isLiquid && tile.overlay()==Blocks.air && tile.block()==Blocks.air,"Open water "+tile);
         }
-        check(cores==87 && procs==Programs.sources().size() && walls==38&&cellCount==9&&notes==3,"Map layout");
+        boolean site=SiteMap.installed();
+        check(cores==87 && procs==Programs.sources().size()+(site?1:0) && walls==38&&cellCount==9&&notes==3,"Map layout");
         var r=state.rules;
         var allowed=rules().bannedBlocks;
         check(r.pvp&&r.attackMode&&r.blockWhitelist&&r.coreCapture&&!r.coreDestroyClear,"Mode");
@@ -76,6 +77,7 @@ final class ScenarioChecks extends FirstStrikeCheck {
             check(c.team.id==sector.team()&&c.block==(sector.capital()?Blocks.coreNucleus:Blocks.coreShard),"Region "+sector);
         }
         step(450);
+        if(site)verifyPrograms(false);
         checkTextLayers();
         check(num(1,500)==87&&num(1,501)==0&&num(1,504)==0&&num(1,506)==16,"Empty server");
         check(num(1,503)==0&&val(371,4,"firedCount")==0,"Empty diplomacy");

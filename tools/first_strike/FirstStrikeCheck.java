@@ -25,16 +25,22 @@ class FirstStrikeCheck extends FirstStrike {
         System.out.printf("PvP=%s attack=%s neutralCapture=%s health=%.2f build=%.2f teams=%d%n",
             rules.pvp,rules.attackMode,rules.coreCapture,rules.blockHealthMultiplier,rules.buildSpeedMultiplier,
             state.teams.getActive().count(d->d.hasCore()));
-        for(var s:Programs.sources()){
-            var wp=proc(s.x(),s.y());
-            check(wp.enabled && wp.links.size==s.cells(),"Disabled or missing link "+s.name());
-            check(Programs.compile(s).strip().equals(wp.code.strip()),"Source "+s.name());
-            for(int i=0;i<s.cells();i++)check(wp.links.get(i).x==369+i && wp.links.get(i).y==s.cellY(i) && wp.links.get(i).name.equals("cell"+(i+1)),s.name());
-        }
+        // The atlas computes free sites next to the initial wells. On site
+        // copies only that comparison must wait until the first tick.
+        verifyPrograms(SiteMap.installed());
         logic.play();
         state.set(GameState.State.playing);
         Time.setDeltaProvider(()->1f);
         Time.delta=1;
+    }
+    static void verifyPrograms(boolean deferAtlas)throws Exception{
+        for(var s:Programs.sources()){
+            var wp=proc(s.x(),s.y());
+            check(wp.enabled && wp.links.size==s.cells(),"Disabled or missing link "+s.name());
+            if(!deferAtlas || !s.name().equals("atlas"))
+                check(Programs.compile(s).strip().equals(wp.code.strip()),"Source "+s.name());
+            for(int i=0;i<s.cells();i++)check(wp.links.get(i).x==369+i && wp.links.get(i).y==s.cellY(i) && wp.links.get(i).name.equals("cell"+(i+1)),s.name());
+        }
     }
     static void step(int ticks){
         for(int i=0;i<ticks;i++){
@@ -413,6 +419,7 @@ class FirstStrikeCheck extends FirstStrike {
                     case "recover" -> CaptureChecks.recover();
                     case "traffic" -> MatchChecks.traffic();
                     case "layout" -> ScenarioChecks.layout();
+                    case "bootstrap" -> SiteMap.checkOpening();
                     case "range" -> RangeTrials.ranges();
                     case "oil" -> RangeTrials.oil();
                     case "retarget" -> RangeTrials.retarget();
