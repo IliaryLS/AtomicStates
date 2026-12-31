@@ -66,6 +66,30 @@ public final class ParadoxLight {
         return light((stream+1.75*knots+0.09)*envelope,0);
     }
 
+    // Orbiting hot spots leave tapered, slightly eccentric filaments around the disk.
+    static double filament(double x,double y,double radius,double angle){
+        double u=x*cos(angle)+y*sin(angle), v=y*cos(angle)-x*sin(angle);
+        double tail=atan2(v,u);
+        if(tail < -0.4)tail+=2*PI;
+        double d=hypot(u,v)-radius-0.12*tail;
+        double fade=clamp(1+tail*7)*exp(-max(0,tail)*1.55);
+        double strands=bell(d/0.042)+0.52*bell((d-0.105)/0.026)+0.4*bell(d/0.21);
+        double knot=2.3*bell(hypot(u-radius,v)/0.11)+0.47*bell(hypot(u-radius,v)/0.31)
+            +1.25*bell((u-radius)/0.043)*bell(v/0.59)
+            +0.94*bell(v/0.038)*bell((u-radius)/0.4);
+        return knot+strands*fade;
+    }
+
+    static int corona(double x,double y){
+        double r=hypot(x,y);
+        if(r<1 || r>2.32)return 0;
+        double gold=filament(x,y,1.78,0.55);
+        double violet=0.83*filament(x,y,1.58,-2.19);
+        double haze=0.21*bell((r-1.26)/0.43);
+        double value=gold+violet+haze;
+        return light(value*clamp((2.32-r)*3),gold/value);
+    }
+
     interface Field { int sample(double x,double y); }
 
     static void render(String suffix,int w,int h,double scale,Field field)throws Exception {
@@ -76,6 +100,7 @@ public final class ParadoxLight {
     }
 
     public static void main(String[] args)throws Exception {
+        render("corona",112,112,24,ParadoxLight::corona);
         render("disk",192,104,24,ParadoxLight::disk);
         render("spiral",144,144,72,ParadoxLight::spiral);
         render("flare",128,48,24,(x,y)->light((1.9*bell(y/0.046)+0.37*bell(y/0.21))*bell(x/1.42)

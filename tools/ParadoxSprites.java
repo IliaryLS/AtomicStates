@@ -5,9 +5,9 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
 /**
- * Build the seven 96 px reactor sprites. The collapse uses separate artwork in ParadoxLight.
+ * Build the 96 px reactor sprites. The collapse uses separate artwork in ParadoxLight.
  * Run java tools/ParadoxSprites.java [--preview] from the repository root.
- * An explicit directory instead of --preview writes just the seven PNGs there.
+ * An explicit directory instead of --preview writes just the PNGs there.
  */
 public final class ParadoxSprites {
     static final int N = 96, C = N / 2, clear = -1;
@@ -43,8 +43,10 @@ public final class ParadoxSprites {
 
     static int top(int x, int y) {
         int a = abs(x), b = abs(y), h = a + b, d = Math.abs(a - b);
-        // The central shadow must fit inside the smallest animated silhouette.
-        if (oct(a, b, 9, 13)) return 0;
+        // The fixed socket is exposed when cold. ShapePart draws the entire singularity.
+        if (oct(a, b, 4, 6)) return x > y ? iris : deep;
+        if (oct(a, b, 6, 9)) return x > y ? recess : steel;
+        if (oct(a, b, 9, 13)) return x > y ? silver : grey;
         if (oct(a, b, 12, 17)) return deep;
         if (h >= 89) return clear;
         if (d < 16 && h >= 42 && h < 80) {
@@ -106,6 +108,61 @@ public final class ParadoxSprites {
         return img;
     }
 
+    // One-pixel paths with only axial and diagonal steps, relative to the socket.
+    static void trace(boolean[][] path, int... points) {
+        int x = points[0], y = points[1];
+        path[y+C][x+C] = true;
+        for (int i=2; i<points.length; i+=2) {
+            int dx = points[i]-x, dy = points[i+1]-y;
+            if (dx != 0 && dy != 0 && Math.abs(dx) != Math.abs(dy))
+                throw new IllegalArgumentException("arc segment off the 45 degree grid");
+            for (int n=Math.max(Math.abs(dx), Math.abs(dy)); n>0; n--) {
+                x += Integer.signum(dx);
+                y += Integer.signum(dy);
+                path[y+C][x+C] = true;
+            }
+        }
+    }
+
+    static BufferedImage discharge() {
+        boolean[][] path = new boolean[N][N];
+        trace(path, 22,-23, 18,-19, 14,-19, 14,-15, 10,-11, 12,-11, 6,-5);
+        trace(path, 14,-15, 10,-15, 8,-17);
+        trace(path, -22,21, -18,17, -18,14, -13,14, -13,11, -7,5);
+        trace(path, -18,14, -20,12, -20,10);
+        return lamp((x,y) -> abs(x)<C && abs(y)<C && path[y+C][x+C],
+            0xf4eaff, 0x9757ff, 235, 1.2, 0);
+    }
+
+    static double clamp(double x) { return Math.max(0, Math.min(1, x)); }
+    static double falloff(double x) { return Math.exp(-x*x); }
+
+    static int violetLight(double red, double green, double opacity) {
+        int alpha = (int)Math.round(255 * clamp(opacity));
+        return alpha == 0 ? 0 : alpha << 24 | (int)Math.round(red) << 16 | (int)Math.round(green) << 8 | 255;
+    }
+
+    // A fixed octagonal rim scales with the singularity. Only the four bent arcs rotate.
+    static void singularity(BufferedImage rim, BufferedImage arcs) {
+        double apothem = 4 * 4 * .862 * Math.cos(Math.PI / 8);
+        for (int i=0;i<N;i++) for (int j=0;j<N;j++) {
+            double x = i-C+.5, y = j-C+.5, t = Math.atan2(y,x), r = Math.hypot(x,y);
+            double a = Math.abs(x), b = Math.abs(y);
+            double d = Math.max(Math.max(a,b), (a+b)/Math.sqrt(2)) - apothem;
+            double glint = falloff((d-.36)/.67), haze = falloff((d-.18)/1.64);
+            double level = (.16*haze + .68*glint) * (.92 + .08*Math.cos(2*t+.9));
+            rim.setRGB(i,j,violetLight(151+68*glint, 79+98*glint, level));
+
+            if (r<10 || r>21) continue;
+            double center = 15.38 + 1.52*Math.sin(4*t) + .48*Math.sin(2*t+.6);
+            double width = 1.04 + .44*Math.cos(4*t-.8);
+            double lit = clamp(.5 + (Math.cos(4*t-.36*(r-15.45)) + .71)*2.2);
+            double body = clamp(.5 + width - Math.abs(r-center));
+            double arc = (.19*falloff((r-center)/2.1) + .74*body)*lit;
+            arcs.setRGB(i,j,violetLight(160+36*body, 92+62*body, arc));
+        }
+    }
+
     static int add(int rgb, int lamp) {
         int out = 0xff000000;
         for (int s=0;s<24;s+=8) {
@@ -124,7 +181,7 @@ public final class ParadoxSprites {
             int cover = top.getRGB(x, y);
             if (cover != 0) c = cover;
             else c = add(add(add(c, outer.getRGB(x, y)), middle.getRGB(x, y)), inner.getRGB(x, y));
-            // The static menu icon shows the neutral (20 px) diameter.
+            // Keep the menu icon's 20 px silhouette independent of the startup animation.
             boolean shadow = oct(abs(x-C), abs(y-C), 10, 14);
             img.setRGB(x, y, shadow ? 0xff000000 : add(c, glow.getRGB(x, y)));
         }
@@ -141,14 +198,18 @@ public final class ParadoxSprites {
         var top = make(ParadoxSprites::top);
         var outer = lamp(ParadoxSprites::outer, 0x661ecc, 0x5422be, 208, 2.1, 1);
         var middle = lamp(ParadoxSprites::middle, 0x994ff1, 0x7737de, 214, 1.9, -2);
-        var inner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
+        var iconInner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
         var glow = lamp(ParadoxSprites::window, 0x6732a8, 0x6c33c2, 120, 2.0, 0);
         var rim = lamp((x, y) -> oct(abs(x), abs(y), 12, 17), 0x9b66ff, 0x6c33c2, 192, 1.7, 0);
         for (int y=0;y<N;y++) for (int x=0;x<N;x++) {
             if (rim.getRGB(x, y) != 0) glow.setRGB(x, y, rim.getRGB(x, y));
         }
-        var full = join(base, outer, middle, inner, top, glow);
-        return new BufferedImage[]{base, outer, middle, inner, top, glow, full};
+        // Keep the original straight segments in the static icon.
+        var full = join(base, outer, middle, iconInner, top, glow);
+        var edge = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        var inner = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        singularity(edge, inner);
+        return new BufferedImage[]{base, outer, middle, inner, top, glow, full, edge};
     }
 
     static BufferedImage rotate(BufferedImage img,double degrees){
@@ -170,9 +231,9 @@ public final class ParadoxSprites {
     }
 
     static void preview(BufferedImage base,BufferedImage outer,BufferedImage middle,
-                        BufferedImage inner,BufferedImage top,BufferedImage glow)throws IOException{
+                        BufferedImage inner,BufferedImage top,BufferedImage glow,BufferedImage full)throws IOException{
         Path path=Files.createDirectories(Path.of("dist/paradox-preview"));
-        ImageIO.write(zoom(join(base,outer,middle,inner,top,glow),6),"png",path.resolve("full-6x.png").toFile());
+        ImageIO.write(zoom(full,6),"png",path.resolve("full-6x.png").toFile());
         var sheet=new BufferedImage(928,320,BufferedImage.TYPE_INT_RGB);
         var g=sheet.createGraphics();
         g.setColor(new java.awt.Color(pit));
@@ -190,8 +251,9 @@ public final class ParadoxSprites {
         boolean show = args.length == 1 && args[0].equals("--preview");
         var dir = Files.createDirectories(Path.of(args.length == 0 || show ? "assets/sprites" : args[0]));
         var imgs = layers();
-        String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full"};
+        String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full", "-rim"};
         for (int i=0;i<suffix.length;i++) save(dir, suffix[i], imgs[i]);
-        if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5]);
+        save(dir, "-arc", discharge());
+        if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5], imgs[6]);
     }
 }
