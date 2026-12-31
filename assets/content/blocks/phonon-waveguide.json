@@ -1,5 +1,13 @@
 {
   "fullOverride": "dp-phonon-waveguide-full",
+  "drawer": {
+    "type": "DrawMulti",
+    "iconOverride": ["-full"],
+    "drawers": [
+      {"type": "DrawRegion", "suffix": "", "buildingRotate": false},
+      {"type": "DrawHeatOutput"}
+    ]
+  },
   "requirements": [
     {
       "item": "graphite",
