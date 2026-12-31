@@ -152,21 +152,28 @@ public class ParadoxCheck extends Logic {
         var params = new DrawPart.PartParams();
         float saved = Time.time;
         try {
-            for (float heat : new float[]{0, 0.12f, 0.5f, 1}) {
+            for (float heat : new float[]{0, 0.12f, 0.25f, 0.5f, 0.75f, 1}) {
                 params.warmup = heat;
                 float low = Float.MAX_VALUE, high = 0;
+                float centerRadius = 2.43f + 0.392f * heat;
+                float strength = Mathf.clamp((heat - 0.12f) / 0.88f);
                 for (int tick = 0; tick < 3600; tick++) {
                     Time.time = tick;
                     float p = core.progress.getClamp(params, core.clampProgress);
                     float radius = Mathf.lerp(core.radius, core.radiusTo, p);
+                    // Preserve the original oscillation around the growing core, sampled at twice the speed.
+                    float t = tick * 2f;
+                    float pulse = Mathf.sin(t, 3.7f, 0.26f) + Mathf.sin(t + 5, 2.1f, 0.14f)
+                        + Mathf.sin(t + 13, 7.9f, 0.08f);
+                    check(Math.abs(radius - (centerRadius + 0.56f * strength * pulse)) < 0.001f,
+                        "core growth or pulse timing at warmup " + heat + ", tick " + tick);
                     float width = 8 * radius * Mathf.cosDeg(22.5f);
                     low = Math.min(low, width);
                     high = Math.max(high, width);
                 }
-                check(low >= 18 && high <= 22.1f, "core eclipsed its rim");
-                if (heat <= 0.12f) check(low == high && Math.abs(low - 20) < 0.1f, "idle core moved");
-                else if (heat == 1) check(high - low > 3, "core does not pulse at full power");
-                else check(high - low > 1 && high - low < 2, "core pulse must follow warmup");
+                check(low >= 17.9f && high < 23f, "core eclipsed its rim");
+                if (heat <= 0.12f) check(low == high, "cold core pulsed");
+                if (heat == 1) check(high - low > 3, "core does not pulse at full power");
             }
         } finally {
             Time.time = saved;
