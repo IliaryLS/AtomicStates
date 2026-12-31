@@ -28,11 +28,32 @@
 | [热交换器](../../assets/content/blocks/heat-exchanger.json) | 2 | 铜 75、钢化玻璃 50、石墨 25 | 水与相邻热源 | 8 热产 0.4 临界蒸汽/t，10 热可产 0.5/t。水管与汽管分开 |
 | [太阳能集热阵列](../../assets/content/blocks/solar-collector.json) | 2 | 铜 145、石墨 20、钢化玻璃 80 | 水，日照属性影响效率 | 太阳能制汽，基准 0.25/t。可作独立开局汽源 |
 | [热能蒸汽机](../../assets/content/blocks/thermal-steamgenerator.json) | 2 | 铜 20、铅 30、石墨 15、钢化玻璃 35 | 水、地形属性 | 地热制汽，优先在有热属性的位置对比产量，勿按标称 0.5/t 估算普通地面 |
-| [燃烧锅炉](../../assets/content/blocks/combustion-boiler.json) | 2 | 铜 60、钢化玻璃 20、硅 35 | 每 80 t 消耗 1 煤 | 向前方提供 6 热。正对热交换器并供足水时，热交换器产汽 0.3/t |
+| [燃烧锅炉](../../assets/content/blocks/combustion-boiler.json) | 2 | 铜 60、钢化玻璃 20、硅 35 | 可燃性 ≥ 0.5，单一燃料每件燃烧时间为可燃性 ÷ 0.75 秒 | 向前方提供 6 热。正对热交换器并供足水时，热交换器产汽 0.3/t |
 | [高压气罐](../../assets/content/blocks/highpress-tank.json) | 2 | 钢化玻璃 10、钍 15 | 管路通入蒸汽 | 容量 3500。用液位观察供需，勿与回水混接 |
 | [分路交叉器](../../assets/content/blocks/copper-junction.json) | 2 | 铜 2、钢化玻璃 1 | 进汽 0.05/t，按白轴接汽、蓝轴接水 | 两个汽口各 0.0245/t，两个水口各 0.0005/t。会冷凝，单条不适合主供汽 |
 | [蒸汽路由器](../../assets/content/blocks/steam-router.json) | 2 | 铜 2、钢化玻璃 4 | 临界蒸汽 0.4/t，排水 | 每面 2 热，回水 0.4/t。只接一面拿不到四面总和 |
 | [洋流发电机](../../assets/content/blocks/current-generator.json) | 2 | 铜 20、石墨 3、硅 1 | 深水位，手动连到电网 | 发电 0.3/t。适合水岸展示，起步工业另配电源 |
+
+#### 燃烧锅炉的供热与换料
+
+v160.8 下，煤、孢子荚和硫化物单独供料时每件分别燃烧 80、92 和 112 刻，最后一件出仓后仍会烧完。三种燃料满载均为 6 热。逻辑禁用时停止取料并冷却，已点燃的燃料仍会耗尽。
+
+底座固定。放置预览和建成后的顶部都由 `DrawSideRegion` 按朝向选图，右、上用亮面 `-top1`，左、下用暗面 `-top2`。升温只改变独立热区的亮度。旧版贴图中的 `-top0` 和 `-top1` 分别对应新版的 `-top1` 和 `-top2`，替换贴图时需一并更新文件名。
+
+原版 `HeaterGenerator` 在仓内有货时按当前优先燃料更新计时倍率。混装或中途换料会影响这次燃烧的剩余时长。仅剩已点燃的最后一件时，读档后倍率会回到 1。新增燃料时需核对 `itemDurationMultipliers`，未配置的物品默认按煤计时。基础值 `79.9999` 用于抵消逐刻浮点扣减的残差，避免煤和孢子荚多烧一刻。
+
+#### 旧图里的燃烧锅炉
+
+方块 ID 仍为 `@dp-combustion-boiler`。旧版 `HeatProducer` 和新版 `HeaterGenerator` 的建筑存档版本不同，旧图中已放置的锅炉可能导致直接更新 DP 后读图失败。新版不接电网、不发电，原版仍会给它发电机目标标记。
+
+对于《避风港》这类预放了空锅炉的 v13 地图，保留原图，先在副本里更新 DP，再用[空炉迁移工具](../../tools/prepare_boiler_map.py)修正建筑记录。工具只改已识别的冷却空炉版本字节。输出目录需已存在，输出文件必须是新文件。
+
+```sh
+python tools/prepare_boiler_map.py staging/harbor.msav --output-dir verified
+python tools/prepare_boiler_map.py verified/harbor.msav --check
+```
+
+通过检查后还需用游戏加载副本。旧记录有库存、余热或结构未知时，先用旧版打开原图，移除锅炉再升级，保留原始备份。在线热侧载只替换 DP 区，无法迁移建筑记录，旧局仍有锅炉时不要直接切换。
 
 ### 材料 · 两条支路汇合
 

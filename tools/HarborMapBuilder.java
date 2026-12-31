@@ -599,8 +599,8 @@ public class HarborMapBuilder extends ClientLauncher {
     // Column order follows the approach from the central pier, splitting left and right.
     record Showcase(int x, int y, String color, String subject, String summary, String... samples) {}
     static final Showcase[] SHOWS = {
-        new Showcase(210, 196, "e8f3ff", "蒸汽", "地热和阳光产汽，燃煤供热",
-            "thermal-steamgenerator 热能蒸汽机 利用地热把水烧成临界蒸汽", "combustion-boiler 燃烧锅炉 燃烧煤炭，提供热量", "solar-collector 太阳能集热阵列 用阳光加热水，产生临界蒸汽"),
+        new Showcase(210, 196, "e8f3ff", "蒸汽", "地热和阳光产汽，燃烧供热",
+            "thermal-steamgenerator 热能蒸汽机 利用地热把水烧成临界蒸汽", "combustion-boiler 燃烧锅炉 消耗易燃物，提供热量", "solar-collector 太阳能集热阵列 用阳光加热水，产生临界蒸汽"),
         new Showcase(190, 196, "8abcd1", "储热", "热量随蒸汽运走，在远端释放",
             "heat-exchanger 热交换器 从相邻热源取热，把水变成蒸汽", "highpress-tank 高压气罐 储存临界蒸汽，缓冲供需波动", "phonon-waveguide 声子波导器 冷凝蒸汽，向前方供热"),
         new Showcase(238, 196, "ffb6c1", "嬗变", "浓缩钍与铅在嬗变室里变成钛和銰",

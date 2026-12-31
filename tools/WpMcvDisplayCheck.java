@@ -250,11 +250,22 @@ public class WpMcvDisplayCheck implements ApplicationListener {
         aim(X + 4, Y, false);
         advance(10);
         border(size, X, Y);
-        aim(X, Y, false);
+        aim(X, Y, true);
         var tile = world.tile(X, Y);
         tile.setBlock(conveyor, owner);
-        expect(1, true, "conveyor");
-        check(tile.block() == conveyor, "preview overwrote belt");
+        expect(1, true, "friendly conveyor");
+        check(tile.block() == conveyor && number("progress") > 0, "friendly belt should allow holding");
+        for (var block : new Block[]{conveyor, payloadConveyor}) {
+            check(!block.solid, "unexpected solid fixture " + block);
+            tile.setAir();
+            tile.setBlock(block, enemy);
+            var building = tile.build;
+            expect(block.size <= size - 2 ? 1 : 2, false, "enemy " + block + " for size " + size);
+            advance(70);
+            check(tile.build == building && number("progress") == 0 && !visible(1),
+                "premature progress on enemy " + block);
+        }
+        tile.setAir();
         tile.setBlock(copperWall, owner);
         expect(2, false, "friendly wall");
         var blocks = new Block[]{copperWall, copperWallLarge, vault, foreshadow};

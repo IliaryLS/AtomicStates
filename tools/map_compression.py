@@ -29,7 +29,7 @@ def group_images(entries):
     return {key: entries[key] for key in order}
 
 
-def _processor_id(header):
+def _block_id(header, name):
     """Look up the saved block index. Content IDs vary between maps."""
     pos = 1
     for _ in range(header[0]):
@@ -38,10 +38,14 @@ def _processor_id(header):
         for index in range(count):
             size, = struct.unpack_from(">H", header, pos)
             pos += 2
-            if kind == 1 and header[pos:pos + size] == b"world-processor":
+            if kind == 1 and header[pos:pos + size] == name:
                 return index
             pos += size
     return None
+
+
+def _processor_id(header):
+    return _block_id(header, b"world-processor")
 
 
 def _buildings(tiles, target):

@@ -8,7 +8,7 @@
   "size": 1,
   "health": 20,
   "hasShadow": false,
-  "canOverdrive": false,
+  "canOverdrive": true,
   "itemCapacity": 8,
   "speed": 0.25,
   "baseEfficiency": 0,

@@ -1,0 +1,273 @@
+# One active order per AI nation. All offensive shots come from an actual, supplied gun.
+# cell4[team,20+t,40+t,60+t] = claimed gun, target, short lease, next decision.
+setrate 320
+pass:
+read active cell1 502
+read phase cell1 503
+read n cell1 500
+set t 1
+nation:
+op add targetSlot t 20
+op add leaseSlot t 40
+op add nextSlot t 60
+op add lastSlot t 80
+op add priorSlot t 100
+op add patrolSlot t 120
+op add pairSlot t 140
+op add rendezvous t 160
+read gun cell4 t
+fetch playerCount pc t 0 0
+jump cancel greaterThan pc 0
+jump cancel equal active 0
+jump cancel notEqual phase 0
+read grace cell3 t
+jump cancel lessThan @tick grace
+fetch coreCount living t 0 0
+jump cancel lessThan living 1
+jump choose equal gun null
+sensor dead gun @dead
+jump drop notEqual dead 0
+sensor team gun @team
+jump drop notEqual team t
+sensor manual gun @controlled
+jump drop equal manual @ctrlPlayer
+read until cell4 leaseSlot
+jump cancel greaterThanEq @tick until
+sensor prog gun @progress
+jump fired lessThan prog 0.5
+read point cell4 targetSlot
+op idiv tx point 1000
+op mod ty point 1000
+jump fire always 0 0
+fired:
+op add firedCount firedCount 1
+op add salvo t 180
+write @tick cell3 salvo
+sensor kind gun @type
+jump short notEqual kind @dp-meridian
+op add heavyCount heavyCount 1
+write @tick cell4 pairSlot
+op add heavySlot t 240
+write @tick cell3 heavySlot
+write 0 cell4 rendezvous
+read prior cell4 priorSlot
+write prior cell4 patrolSlot
+read recent cell4 lastSlot
+write recent cell4 priorSlot
+read recent cell4 targetSlot
+write recent cell4 lastSlot
+short:
+jump recorded greaterThan first 0
+set first @tick
+recorded:
+select spacing equal kind @dp-meridian 60 300
+op add when @tick spacing
+write when cell4 nextSlot
+jump cancel always 0 0
+choose:
+read when cell4 nextSlot
+jump next lessThan @tick when
+set model @dp-meridian
+set need 75
+set liquid @dp-liquid-doralian
+set duration 690
+jump count always 0 0
+fallback:
+jump next equal model @dp-peregrine
+set model @dp-peregrine
+set need 13
+set liquid @oil
+set duration 330
+count:
+fetch buildCount j t 0 model
+set paired 0
+jump launcher notEqual model @dp-meridian
+read previous cell4 pairSlot
+op sub interval @tick previous
+jump together lessThan interval 1200
+jump launcher lessThan j 2
+# With two armed sites, wait up to one reload for a coordinated salvo.
+# A damaged or empty second site cannot permanently block the ready one.
+read release cell4 rendezvous
+jump check_delay greaterThan release 0
+op add release @tick 2550
+write release cell4 rendezvous
+check_delay:
+jump launcher greaterThanEq @tick release
+set k j
+set stocked 0
+both:
+op sub k k 1
+jump fallback lessThan k 0
+fetch build other t k model
+sensor ammo other @ammo
+jump both lessThan ammo need
+sensor heat other @progress
+jump both lessThan heat 0.999
+sensor supply other liquid
+jump both lessThan supply 1
+op add stocked stocked 1
+jump both lessThan stocked 2
+jump launcher always 0 0
+together:
+set paired 1
+launcher:
+op sub j j 1
+jump fallback lessThan j 0
+fetch build gun t j model
+jump launcher strictEqual gun null
+sensor type gun @currentAmmoType
+jump launcher notEqual type @dp-crystal-thorium
+sensor stock gun @ammo
+jump launcher lessThan stock need
+sensor ready gun @progress
+jump launcher lessThan ready 0.999
+sensor oil gun liquid
+jump launcher lessThan oil 1
+sensor sx gun @x
+sensor sy gun @y
+sensor reach gun @range
+set best 99999
+read lastAim cell4 lastSlot
+read priorAim cell4 priorSlot
+read patrolAim cell4 patrolSlot
+set i 0
+scan:
+op add p 400 i
+read foe cell1 p
+jump advance lessThan foe 1
+jump advance equal foe t
+read xy cell1 i
+op idiv x xy 1000
+op mod y xy 1000
+op sub dx x sx
+op sub dy y sy
+op len d dx dy
+op abs flat dx 0
+jump ranked lessThan flat 265
+op sub ux sy 280
+op div ux ux 270
+op mul ux ux ux
+op sub ux 1 ux
+op sqrt ux ux 0
+op sub uy y 280
+op div uy uy 270
+op mul uy uy uy
+op sub uy 1 uy
+op sqrt uy uy 0
+op add width ux uy
+op mul width width 362
+op sub width width 6
+op sub gap width flat
+op len other gap dy
+op min d d other
+ranked:
+jump advance greaterThan d reach
+jump advance lessThan d 17
+getblock building target x y
+sensor current target @team
+jump advance notEqual current foe
+sensor life target @health
+sensor total target @maxHealth
+op div ratio life total
+op mul bias ratio 125
+op add rank d bias
+jump compare notEqual model @dp-meridian
+jump rotate equal paired 0
+jump rotate notEqual xy lastAim
+set rank -10000
+jump compare always 0 0
+rotate:
+# A surviving district can be under a shield or behind another building.
+# Rotate among real enemy positions before committing to the same course again.
+jump prior_check notEqual xy lastAim
+op add rank rank 2600
+prior_check:
+jump patrol_check notEqual xy priorAim
+op add rank rank 2200
+patrol_check:
+jump weigh notEqual xy patrolAim
+op add rank rank 1800
+weigh:
+# A scarce round goes to a capital or a large remaining arsenal.
+fetch coreCount rivals foe 0 0
+op mul priority rivals 30
+op sub rank rank priority
+sensor capital target @type
+jump shields notEqual capital @core-nucleus
+op sub rank rank 225
+shields:
+# One Counterpoint can stop a Requiem. Oblivion absorbs it instead.
+# Prefer an open approach. Three overlapping guards can stop a flank shot.
+set coverageCount 0
+fetch buildCount depots foe 0 @dp-peregrine
+screen:
+op sub depots depots 1
+jump compare lessThan depots 0
+fetch build guard foe depots @dp-peregrine
+sensor ammo guard @currentAmmoType
+jump screen notEqual ammo @titanium
+sensor loaded guard @ammo
+jump screen lessThan loaded 13
+sensor ready guard @oil
+jump screen lessThan ready 1
+sensor qx guard @x
+sensor qy guard @y
+op sub qx qx x
+op sub qy qy y
+op len coverage qx qy
+jump screen greaterThan coverage 68
+op add coverageCount coverageCount 1
+op add rank rank 25
+jump screen lessThan coverageCount 3
+op add rank rank 1300
+jump screen always 0 0
+compare:
+jump advance greaterThanEq rank best
+set best rank
+set tx x
+set ty y
+set point xy
+advance:
+op add i i 1
+jump scan lessThan i n
+jump launcher equal best 99999
+write gun cell4 t
+write point cell4 targetSlot
+op add until @tick duration
+write until cell4 leaseSlot
+fire:
+fetch playerCount pc t 0 0
+jump cancel greaterThan pc 0
+read phase cell1 503
+jump cancel notEqual phase 0
+sensor type gun @currentAmmoType
+jump cancel notEqual type @dp-crystal-thorium
+sensor manual gun @controlled
+jump drop equal manual @ctrlPlayer
+sensor current gun @team
+jump drop notEqual current t
+control shoot gun tx ty 1 0
+jump next always 0 0
+cancel:
+read gun cell4 t
+jump next equal gun null
+sensor manual gun @controlled
+jump drop equal manual @ctrlPlayer
+sensor current gun @team
+jump drop notEqual current t
+read point cell4 targetSlot
+op idiv tx point 1000
+op mod ty point 1000
+sensor gx gun @shootX
+sensor gy gun @shootY
+jump drop notEqual gx tx
+jump drop notEqual gy ty
+control shoot gun tx ty 0 0
+drop:
+write null cell4 t
+next:
+op add t t 1
+jump nation lessThanEq t 17
+wait 0.14
+jump pass always 0 0

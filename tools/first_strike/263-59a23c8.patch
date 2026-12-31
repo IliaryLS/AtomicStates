@@ -1,0 +1,158 @@
+diff --git a/assets/bundles/bundle.properties b/assets/bundles/bundle.properties
+index 578d352..2d1ffcf 100644
+--- a/assets/bundles/bundle.properties
++++ b/assets/bundles/bundle.properties
+@@ -106,3 +106,3 @@ block.dp-lead-wall.description = Protects allied structures and absorbs lasers w
+ block.dp-meridian.name = [#CF8571]Meridian[]
+-block.dp-meridian.description = Launches long-range nuclear missiles that detonate on impact with enemy structures.
++block.dp-meridian.description = Launches long-range nuclear missiles that detonate on impact with enemy structures or when shot down. Arc shields can absorb them without detonation.
+ block.dp-meridian.details = Heaven and earth unfathomed, ordered by meridian.\n\nOnce the arc crosses the edge of the atmosphere, mountains and straits narrow to silent coordinates, awaiting the impact that turns them to zero.
+diff --git a/assets/bundles/bundle_zh_CN.properties b/assets/bundles/bundle_zh_CN.properties
+index 0e417c6..a786308 100644
+--- a/assets/bundles/bundle_zh_CN.properties
++++ b/assets/bundles/bundle_zh_CN.properties
+@@ -107,3 +107,3 @@ block.dp-lead-wall.description = 保护己方建筑，吸收激光，不会阻
+ block.dp-meridian.name = [#CF8571]经纬[]
+-block.dp-meridian.description = 发射远程核导弹，撞击敌方建筑时引爆。
++block.dp-meridian.description = 发射远程核导弹，撞击敌方建筑或被火力击毁时引爆。若被弧盾吸收，导弹不会引爆。
+ block.dp-meridian.details = 天地不测，经纬为序。\n\n当弧线越过大气层边缘，群山与海峡便只剩下一组沉默的坐标，静待落点归零。
+diff --git a/assets/content/units/meridian-missile-oblivion.json b/assets/content/units/meridian-missile-oblivion.json
+index 4c94b0f..8cd77c6 100644
+--- a/assets/content/units/meridian-missile-oblivion.json
++++ b/assets/content/units/meridian-missile-oblivion.json
+@@ -47,2 +47,3 @@
+       "max": 800.0,
++      "missileUnitMultiplier": 0.22,
+       "pushUnits": false
+@@ -57,2 +58,3 @@
+       "max": 800.0,
++      "missileUnitMultiplier": 0.22,
+       "pushUnits": false
+@@ -67,2 +69,3 @@
+       "max": 800.0,
++      "missileUnitMultiplier": 0.22,
+       "pushUnits": false
+@@ -84,4 +87,4 @@
+         "keepVelocity": false,
+-        "collides": true,
+-        "collidesTiles": true,
++        "collides": false,
++        "collidesTiles": false,
+         "collidesGround": true,
+@@ -95,5 +98,5 @@
+         "setDefaults": false,
+-        "despawnHit": false,
+-        "fragOnHit": true,
+-        "fragOnDespawn": false,
++        "despawnHit": true,
++        "fragOnHit": false,
++        "fragOnDespawn": true,
+         "fragOnAbsorb": false,
+@@ -117,3 +120,3 @@
+           "despawnHit": true,
+-          "killShooter": true,
++          "killShooter": false,
+           "shootEffect": "none",
+@@ -260,3 +263,55 @@
+       },
+-      "shootOnDeath": false,
++      "shootOnDeath": true,
++      "alternate": true,
++      "flipSprite": false,
++      "aiControllable": false,
++      "controllable": false,
++      "autoTarget": false,
++      "useAttackRange": false,
++      "x": 0.0,
++      "shootY": 0.0,
++      "shootCone": 360.0,
++      "shootSound": "none",
++      "mirror": false,
++      "recoil": 0.0
++    },
++    {
++      "bullet": {
++        "type": "BulletType",
++        "speed": 0.0,
++        "damage": 0.0,
++        "rangeOverride": 20.0,
++        "instantDisappear": true,
++        "lifetime": 1.0,
++        "keepVelocity": false,
++        "collidesTeam": false,
++        "hitUnder": true,
++        "hittable": false,
++        "reflectable": false,
++        "absorbable": false,
++        "laserAbsorb": false,
++        "setDefaults": false,
++        "despawnHit": false,
++        "fragOnHit": true,
++        "fragOnDespawn": false,
++        "fragOnAbsorb": false,
++        "delayFrags": false,
++        "fragBullets": 1.0,
++        "fragOffsetMin": 0.0,
++        "fragOffsetMax": 0.0,
++        "fragBullet": {
++          "type": "EmptyBulletType",
++          "killShooter": true,
++          "instantDisappear": true,
++          "damage": 0.0,
++          "absorbable": false,
++          "hitEffect": "none",
++          "despawnEffect": "none"
++        },
++        "shootEffect": "none",
++        "smokeEffect": "none",
++        "despawnEffect": "none",
++        "hitEffect": "none"
++      },
++      "display": false,
+       "predictTarget": false,
+@@ -274,2 +329,27 @@
+       "reload": 0.05
++    },
++    {
++      "display": false,
++      "noAttack": true,
++      "useAttackRange": false,
++      "mirror": false,
++      "aiControllable": false,
++      "controllable": false,
++      "autoTarget": false,
++      "alwaysShooting": true,
++      "alternate": true,
++      "otherSide": 0,
++      "linearWarmup": true,
++      "shootWarmupSpeed": 0.0001220703125,
++      "minWarmup": 0.956787109375,
++      "reload": 0.01,
++      "shootSound": "none",
++      "bullet": {
++        "type": "EmptyBulletType",
++        "createChance": 0.0,
++        "shootEffect": "none",
++        "smokeEffect": "none",
++        "hitEffect": "none",
++        "despawnEffect": "none"
++      }
+     }
+diff --git a/assets/content/units/peregrine-missile-counterpoint.json b/assets/content/units/peregrine-missile-counterpoint.json
+index dd29655..3523eeb 100644
+--- a/assets/content/units/peregrine-missile-counterpoint.json
++++ b/assets/content/units/peregrine-missile-counterpoint.json
+@@ -1,3 +1,3 @@
+ {
+-  "type": "flying",
++  "type": "missile",
+   "controller": "MissileAI",
+@@ -39,3 +39,3 @@
+   "lifetime": 180,
+-  "homingDelay": 10,
++  "homingDelay": 0,
+   "missileAccelTime": 0,
+diff --git a/assets/sprites/generated/unit_HUL2EX44QPASMNEXSB6E742IONETUAHE4UUSGA3SWUGANVEAGE6Q/meridian-missile-oblivion.png b/assets/sprites/generated/unit_3RT2XGQ27GCYFPTUHQ4MSCS5DGMSRMTKTQBLU5GUZZXDDAWQEFTA/meridian-missile-oblivion.png
+similarity index 100%
+rename from assets/sprites/generated/unit_HUL2EX44QPASMNEXSB6E742IONETUAHE4UUSGA3SWUGANVEAGE6Q/meridian-missile-oblivion.png
+rename to assets/sprites/generated/unit_3RT2XGQ27GCYFPTUHQ4MSCS5DGMSRMTKTQBLU5GUZZXDDAWQEFTA/meridian-missile-oblivion.png
