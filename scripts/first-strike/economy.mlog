@@ -28,8 +28,35 @@ op add connected connected pilots
 fetch coreCount bases t 0 0
 jump alive_side greaterThan bases 0
 op add dead t 300
+read out cell3 dead
+jump census_next equal out 2
+jump retire equal out 1
 write 1 cell3 dead
 jump census_next always 0 0
+# A one-update loss during empty-team cleanup is reversible. Retire only
+# countries still without a core at a second census. Exclude the protected
+# Antarctic room (rows 1..6), respawned cores and replacements.
+retire:
+write 2 cell3 dead
+query rect building t 0 8 @mapw @maph
+sensor count @queries @size
+ruin:
+op sub count count 1
+jump census_next lessThan count 0
+read site @queries count
+sensor owner site @team
+jump ruin notEqual owner t
+sensor kind site @type
+jump ruin equal kind @core-nucleus
+jump ruin equal kind @core-shard
+sensor x site @x
+sensor y site @y
+getblock building now x y
+jump ruin notEqual now site
+sensor rot site @rotation
+jump remote notEqual @client 0
+setblock block kind x y 0 rot
+jump ruin always 0 0
 alive_side:
 op add alive alive 1
 jump census_next lessThan pilots 1

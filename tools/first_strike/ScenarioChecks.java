@@ -51,7 +51,7 @@ final class ScenarioChecks extends FirstStrikeCheck {
             var tile=world.tile(x,y);
             check(tile.floor().isLiquid && tile.overlay()==Blocks.air && tile.block()==Blocks.air,"Open water "+tile);
         }
-        check(cores==87 && procs==Programs.sources().size() && walls==38&&cellCount==8&&notes==3,"Map layout");
+        check(cores==87 && procs==Programs.sources().size() && walls==38&&cellCount==9&&notes==3,"Map layout");
         var r=state.rules;
         var allowed=rules().bannedBlocks;
         check(r.pvp&&r.attackMode&&r.blockWhitelist&&r.coreCapture&&!r.coreDestroyClear,"Mode");
@@ -107,7 +107,7 @@ final class ScenarioChecks extends FirstStrikeCheck {
         logic.reset();
         load();
         step(160);
-        check(Groups.build.count(b->b.block==Blocks.worldProcessor)==24,"Reset missing");
+        check(Groups.build.count(b->b.block==Blocks.worldProcessor)==Programs.sources().size(),"Reset missing");
         logic.reset();
         SaveIO.load(legacy);
         state.set(GameState.State.playing);

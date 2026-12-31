@@ -14,7 +14,7 @@ public class FirstStrikePeer extends ClientLauncher {
     static Fi dir;
     static String seat;
     static int port,delay;
-    static boolean peace,coast,defense,expiry,capture;
+    static boolean peace,coast,defense,expiry,capture,reserve;
     static int gx=301,gy=368,tx=FirstStrikeHost.tx,ty=FirstStrikeHost.ty;
     boolean travelled,incoming;
     double seenAt;
@@ -30,6 +30,28 @@ public class FirstStrikePeer extends ClientLauncher {
     boolean sawTi,sawLight;
     double lightTick;
     boolean neutral;
+    Building previousSite;
+    void reserveTest(boolean beta){
+        if(state.gameOver)throw new AssertionError("Premature victory "+seat);
+        var capital=world.build(151,413);
+        var site=world.build(578,327);
+        if(dual<0)return;
+        if(previousSite==null&&site!=null&&site.team.id==14)previousSite=site;
+        // A faster peer may have already passed and disconnected.
+        if(state.tick-dual<345)return;
+        if(successful<90||capital==null||capital.team.id!=5||capital.health!=3493||
+            site==null||site.team.id!=14||site.health!=3461||site==previousSite||
+            (beta&&player.team().items().get(FirstStrike.it("dp-myriad-alloy"))!=18193))
+            throw new AssertionError("Missing transfer on "+seat+" mission="+successful+
+                " capital="+(capital==null?"none":capital.team.id+"/"+capital.health)+
+                " site="+(site==null?"none":site.team.id+"/"+site.health)+" unchanged="+(site==previousSite)+
+                " balance="+player.team().items().get(FirstStrike.it("dp-myriad-alloy")));
+        ReserveChecks.mountAt(151,413,5,true);
+        ReserveChecks.mountAt(578,327,14,false);
+        System.out.printf("PASS PEER %s reserve takeover, country=%d health=%.1f AI health=%.1f balance=%d%n",
+            seat,player.team().id,capital.health,site.health,player.team().items().get(FirstStrike.it("dp-myriad-alloy")));
+        System.exit(0);
+    }
     void captureTest(boolean beta){
         var c=world.build(296,368);
         if(c==null)return;
@@ -91,7 +113,7 @@ public class FirstStrikePeer extends ClientLauncher {
         // Drive only the local player's normal control fields, before the ordinary client sync.
         if(module instanceof NetClient)super.add(new ApplicationListener(){
             @Override public void update(){
-                if(dual<0||peace||defense||expiry||capture||state.gameOver||!state.isGame()||player.dead())return;
+                if(dual<0||peace||defense||expiry||capture||reserve||state.gameOver||!state.isGame()||player.dead())return;
                 if(!seat.equals("Alpha")){
                     if(coast&&!travelled){
                         if(player.unit().x/8<200)travelled=true;
@@ -124,6 +146,7 @@ public class FirstStrikePeer extends ClientLauncher {
         defense=args.length>4&&args[4].equals("defense");
         expiry=args.length>4&&args[4].equals("expiry");
         capture=args.length>4&&args[4].equals("capture");
+        reserve=args.length>4&&args[4].equals("reserve");
         if(coast){gx=123;gy=224;tx=658;ty=200;}
         System.setProperty("mindustry.data.dir",dir.child("home").absolutePath());
         var cfg=new SdlConfig();
@@ -168,13 +191,14 @@ public class FirstStrikePeer extends ClientLauncher {
                 }
                 String mission=state.rules.mission;
                 boolean beta=seat.equals("Beta");
-                String country=beta?(peace?"印尼":"阿根廷"):peace?"阿根廷":coast?"南非":"中国";
-                int team=beta?(peace?17:16):peace?16:coast?1:2;
+                String country=beta?(reserve?"俄罗斯":peace?"印尼":"阿根廷"):peace?"阿根廷":coast?"南非":"中国";
+                int team=beta?(reserve?5:peace?17:16):peace?16:coast?1:2;
                 if(mission!=null&&mission.contains(country)&&state.markers.has(2611000)&&player.team().id==team)successful++;
                 if(Groups.player.size()==2){
                     together++;
                     if(dual<0)dual=state.tick;
                 }
+                if(reserve)reserveTest(beta);
                 if(defense&&together>0)airDefense();
                 if(expiry&&together>0)expiryTest();
                 if(capture&&together>0)captureTest(beta);

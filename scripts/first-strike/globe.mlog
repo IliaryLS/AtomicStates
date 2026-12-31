@@ -135,6 +135,15 @@ jump launch equal type @dp-peregrine-missile-requiem
 jump launch equal type @dp-peregrine-missile-photolysis
 jump launch equal type @dp-peregrine-missile-fractal
 jump launch equal type @dp-meridian-missile-oblivion
+# The strategic salvo above survives its launching country. Conventional
+# troops stand down only after two consecutive censuses without a core.
+op add lost t 300
+read out cell3 lost
+jump travel notEqual out 2
+jump listen notEqual @client 0
+setprop @health u 0
+jump unit always 0 0
+travel:
 jump unit lessThan y 143
 jump unit greaterThan y 495
 jump unit lessThan offset 200

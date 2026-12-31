@@ -7,15 +7,16 @@ param(
     [ValidateNotNullOrEmpty()][string]$MapPath,
     [ValidateNotNullOrEmpty()][string]$LegacyMap,
     [string]$RunDir,
-    [string]$Cases = 'layout,check,handover,traffic,cap,territory,strikes,salvo,rings,crossfire,patrol,settle,serverSettle,recover,geo,crossSave,heavyTravel,heavySave,lightTravel,lightSave,lostTarget,lateSave,guard,defense,battery1,battery3,battery4,battery6,beam0,beam1,beam2,beam4,screen1,screen3,resupply,oil,range,retarget,workshop,heavy,corridor,corridorSave,obstacle,front,demo,save,supply,income,buildOrders,treaty,signers,win',
+    [string]$Cases = 'layout,check,handover,traffic,cap,territory,strikes,salvo,rings,crossfire,patrol,settle,serverSettle,reserve,reserveLive,reserveLarge,reserveWar,reserveBattle,reservePause,reserveDefeat,reserveSave,recover,geo,crossSave,heavyTravel,heavySave,lightTravel,lightSave,lostTarget,lateSave,guard,defense,battery1,battery3,battery4,battery6,beam0,beam1,beam2,beam4,screen1,screen3,resupply,oil,range,retarget,workshop,heavy,corridor,corridorSave,obstacle,front,demo,save,supply,income,buildOrders,treaty,signers,win',
     [switch]$Desktop,
-    [ValidateSet('combat','peace','coast','defense','expiry','capture')][string[]]$Network = @(),
-    [ValidateRange(1024,65530)][int]$Port = 36280,
+    [ValidateSet('combat','peace','coast','defense','expiry','capture','reserve')][string[]]$Network = @(),
+    [ValidateRange(1024,65535)][int]$Port = 36280,
     [ValidateSet(1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17)][int[]]$Rounds = @(),
     [switch]$ServerRules,
     [ValidateRange(5,90)][int]$Minutes = 42
 )
 $ErrorActionPreference = 'Stop'
+if ($Port + $Network.Length - 1 -gt 65535) { throw 'Choose a lower initial port for these network scenarios.' }
 $repository = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $client = (Resolve-Path -LiteralPath $ClientJar).Path
 $arc = (Resolve-Path -LiteralPath $ArcHeadless).Path
@@ -87,7 +88,17 @@ function Test-FirstStrikeNetwork([string]$Mode, [int]$LocalPort) {
         }
         if ($i -eq 180) { throw "No loopback host. See $out/server.log" }
         foreach ($seat in 'Alpha','Beta') {
-            $delay = if ($seat -eq 'Alpha') { 0 } else { 9200 }
+            # Client initialization time varies. Count the late join from
+            # the first confirmed human, not from starting two JVMs.
+            $delay = 0
+            if ($seat -eq 'Beta') {
+                for ($i=0; $i -lt 180; $i++) {
+                    if ($server.WaitForExit(350) -or $jobs.Alpha.HasExited) { throw "First pilot failed. See $out" }
+                    if (Select-String -LiteralPath "$out/server.log" -Pattern '^HOST t=\d+ clients=1 players=1 ' -Quiet) { break }
+                }
+                if ($i -eq 180) { throw "Missing first pilot. See $out/server.log" }
+                $delay = 3200
+            }
             $jobs[$seat] = Start-FirstStrikeProcess "$out/$seat" @('FirstStrikePeer',"$out/$seat",$seat,$LocalPort,$delay,$Mode)
         }
         foreach ($name in 'server','Alpha','Beta') {

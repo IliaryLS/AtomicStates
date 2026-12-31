@@ -145,9 +145,14 @@ public class FirstStrike implements ApplicationListener {
 
     static Rules rules(){
         Rules r=Gamemode.pvp.apply(new Rules());
-        r.pvp=r.attackMode=r.coreCapture=r.canGameOver=r.possessionAllowed=r.polygonCoreProtection=true;
+        r.pvp=r.attackMode=r.coreCapture=r.possessionAllowed=r.polygonCoreProtection=true;
+        // Server autoPause may precede the very first world-processor frame.
+        // Economy / treaty reopen vanilla victory only after settlement.
+        r.canGameOver=false;
         r.fire=r.damageExplosions=r.coreDestroyClear=r.waves=r.waveTimer=r.waveSending=false;
-        r.cleanupDeadTeams=true;
+        // Immediate core-change cleanup also disbands a country during
+        // autoPause. Economy and globe retire confirmed defeats instead.
+        r.cleanupDeadTeams=false;
         r.pvpAutoPause=r.derelictRepair=r.ghostBlocks=r.unitCapVariable=false;
         r.logicUnitControl=r.allowCoreUnloaders=r.hideBannedBlocks=r.blockWhitelist=true;
         r.allowEditWorldProcessors=r.allowEnvironmentDeconstruct=false;

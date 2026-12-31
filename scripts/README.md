@@ -2,7 +2,7 @@
 
 ## 《先发制人（重置版）》
 
-[玩法、南极发射点和验收](../docs/issue-261/README.md)对应独立的 PvP 新图。[地区、跨洋、空国与裁军逻辑](first-strike/)由[生成器](../tools/first_strike/Programs.java)展开为 24 座世处。反导程序从本目录的 `scathe-antimissile-wp.mlog` 生成两份，扩展到 16 队。复验时使用地图内的完整代码和链接。
+[玩法、南极发射点和验收](../docs/issue-261/README.md)对应独立的 PvP 新图。[地区、跨洋、空国与裁军逻辑](first-strike/)由[生成器](../tools/first_strike/Programs.java)展开为 28 座世处。其中四座负责[空国核心和共享库存恢复](../docs/issue-261/wayzer.md)。反导程序从本目录的 `scathe-antimissile-wp.mlog` 生成两份，扩展到 16 队。复验时使用地图内的完整代码和链接。
 
 ## 《退潮以后》多人实验室
 

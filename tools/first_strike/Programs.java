@@ -11,7 +11,11 @@ import static mindustry.Vars.*;
 
 /** All program specialisation lives here. Global pack scripts remain unmodified. */
 final class Programs extends FirstStrike {
-    record Source(int x,int y,String name,String code,int cells){}
+    record Source(int x,int y,String name,String code,int cells){
+        // Four restoration processors also share the single inventory cell
+        // in their row. The first eight links on all other programs stay put.
+        int cellY(int i){return y==2&&i==4?2:3;}
+    }
     static String file(String name)throws IOException{return Files.readString(LOGIC.resolve(name+".mlog"));}
     static String replace(String code,String old,String replacement){
         if(code.indexOf(old)<0 || code.indexOf(old)!=code.lastIndexOf(old))
@@ -81,6 +85,95 @@ final class Programs extends FirstStrike {
             set threats upperMask
             not_upper:
             jump enemy_team_loop lessThanEq i.team maxTeam""");
+    }
+
+    static String reserve()throws IOException{
+        // Identical code in four processors. Read all actual items, including
+        // DP content which is missing from v160.8's built-in @itemCount.
+        int width=content.items().size;
+        check(18*width<=512,"National inventory cell is full");
+        var capture=new StringBuilder("op mul slot t "+width+"\n");
+        var refund=new StringBuilder("op mul slot t "+width+"\n");
+        for(var item:content.items()){
+            capture.append("sensor amount home @"+item.name+"\nwrite amount cell5 slot\nop add slot slot 1\n");
+            // Preserve the final balance, including late purchases. Only use
+            // an earlier, larger value if losing cores truncated this item.
+            refund.append("sensor current balance @"+item.name+"\nread prior cell5 slot\n"+
+                "op max high current prior\nselect amount equal current ceiling high current\n"+
+                "setprop @"+item.name+" home amount\nop add slot slot 1\n");
+        }
+        var teams=new StringBuilder();
+        var primary=new StringBuilder();
+        var secondary=new StringBuilder();
+        var save=new StringBuilder();
+        for(int i=0;i<4;i++){
+            String a="s"+i;
+            teams.append("op add "+a+"t offset "+(i+1)+"\n");
+            if(i==1)teams.append("jump sixth notEqual "+a+"t 6\nset "+a+"t 17\nsixth:\n");
+            // The first or last saved site may have fallen to a real attack
+            // between our snapshot and the forced kills. Keep the native order
+            // and select both endpoints only from confirmed restorations.
+            primary.append("""
+                set $fix 0
+                jump $skip lessThanEq $end $start
+                set t $t
+                fetch coreCount size t 0 0
+                jump $skip greaterThan size 0
+                fetch playerCount humans t 0 0
+                jump $vacant equal humans 0
+                read wake cell3 319
+                jump $skip notEqual wake @tick
+                $vacant:
+                set index $start
+                $seek:
+                op add back @counter 1
+                jump restore always 0 0
+                jump $first notEqual restored null
+                op add index index 1
+                jump $seek lessThan index $end
+                jump $skip always 0 0
+                $first:
+                set $fix index
+                op add lost t 300
+                write 0 cell3 lost
+                $skip:
+                """.replace("$",a));
+            secondary.append("""
+                jump $next equal $fix 0
+                set t $t
+                set index $fix
+                read balance list index
+                $more:
+                op add index index 1
+                jump $refund greaterThanEq index $end
+                op add back @counter 1
+                jump restore always 0 0
+                jump $more always 0 0
+                $refund:
+                fetch core home t 0 0
+                jump $next strictEqual home null
+                sensor ceiling balance @itemCapacity
+                op add back @counter 1
+                jump credit always 0 0
+                """.replace("$",a));
+            save.append("""
+                set t $t
+                set $start cursor
+                fetch coreCount size t 0 0
+                jump $empty lessThan size 1
+                op add lost t 300
+                read out cell3 lost
+                jump $empty notEqual out 0
+                op add back @counter 1
+                jump snapshot always 0 0
+                """.replace("$",a));
+            save.append(a+"empty:\nset "+a+"end cursor\n");
+            secondary.append(a+"next:\n");
+        }
+        return file("reserve").replace("__COUNT__",Integer.toString(globe.regions.size()))
+            .replace("__TEAMS__",teams).replace("__PRIMARY__",primary)
+            .replace("__SECONDARY__",secondary).replace("__SAVE__",save)
+            .replace("__CAPTURE__",capture).replace("__CREDIT__",refund);
     }
 
     static String arsenal()throws IOException{
@@ -183,6 +276,8 @@ final class Programs extends FirstStrike {
         list.add(new Source(377,4,"coast",Antarctic.arrows(),0));
         list.add(new Source(377,3,"commission",SERVER+Endgame.construct(),3));
         list.add(new Source(378,3,"upkeep",SERVER+Endgame.upkeep(),3));
+        String reserve=SERVER+reserve();
+        for(int i=0;i<4;i++)list.add(new Source(369+i,2,"reserve-"+i,reserve,5));
         return list;
     }
 
@@ -202,14 +297,39 @@ final class Programs extends FirstStrike {
         }
         return packed;
     }
+    // autoPause can suspend this map before the first processor update.
+    // Store real building references, resolved by MemoryBuild.afterReadAll
+    // when the map is loaded. This lets the normal positive-HP test work
+    // even if the very first empty-server cleanup happened while paused.
+    static void seedReserve(int group,LogicBuild processor){
+        var list=(mindustry.world.blocks.logic.MemoryBlock.MemoryBuild)world.build(369+group,3);
+        var key=new mindustry.logic.LVar("index");
+        var value=new mindustry.logic.LVar("core");
+        int cursor=group<2?100:320;
+        for(int seat=0;seat<4;seat++){
+            int id=Globe.TEAMS[group*4+seat];
+            processor.executor.optionalVar("s"+seat+"start").setnum(cursor);
+            for(var r:globe.regions)if(r.team()==id){
+                var c=world.build(r.x(),r.y());
+                check(c!=null&&c.team.id==id,"Missing initial core "+r.name());
+                key.setnum(cursor++);
+                value.setobj(c);
+                list.write(key,value);
+            }
+            processor.executor.optionalVar("s"+seat+"end").setnum(cursor);
+        }
+    }
+
     static void install()throws IOException{
         for(int i=0;i<8;i++)place(369+i,3,Blocks.worldCell,1);
+        place(373,2,Blocks.worldCell,1);
         for(var s:sources()){
             var p=(LogicBuild)place(s.x,s.y,Blocks.worldProcessor,1);
             p.links=new Seq<>();
-            for(int i=0;i<s.cells;i++)p.links.add(new LogicLink(369+i,3,"cell"+(i+1),true));
+            for(int i=0;i<s.cells;i++)p.links.add(new LogicLink(369+i,s.cellY(i),"cell"+(i+1),true));
             p.updateCode(compile(s),false,null);
             p.tag="先发制人 · "+s.name;
+            if(s.name.startsWith("reserve-"))seedReserve(s.x-369,p);
             check(p.executor.instructions.length>0,"Empty "+s.name);
             for(var ins:p.executor.instructions)
                 check(!ins.getClass().getSimpleName().equals("NoopI"),"Noop in "+s.name);

@@ -13,7 +13,7 @@ final class FirstStrikeHost extends FirstStrikeCheck {
     static long started;
     static ItemTurretBuild shield,opening;
     static Building district;
-    static boolean held,peace,coast,crossed,flown,defense,expiry,capture;
+    static boolean held,peace,coast,crossed,flown,defense,expiry,capture,reserve;
     static int released,stable,lastGuard,entryTicks,entryFrame,passFrame,interceptor;
     static float latitude;
     static Unit tracked;
@@ -27,11 +27,16 @@ final class FirstStrikeHost extends FirstStrikeCheck {
         defense=argv.length>3&&argv[3].equals("defense");
         expiry=argv.length>3&&argv[3].equals("expiry");
         capture=argv.length>3&&argv[3].equals("capture");
+        reserve=argv.length>3&&argv[3].equals("reserve");
         logic.reset();
         load();
         if(expiry)loadFlight();
         netServer.init();
-        netServer.assigner=(p,others)->Team.get(p.name.startsWith("Beta")?(peace?17:16):peace?16:coast?1:2);
+        if(reserve){
+            listenForClear();
+            state.set(mindustry.core.GameState.State.paused);
+        }
+        netServer.assigner=(p,others)->Team.get(p.name.startsWith("Beta")?(reserve?5:peace?17:16):peace?16:coast?1:2);
         Events.on(GameOverEvent.class,e->{
             winner=e.winner;
             finish=frame;
@@ -236,7 +241,77 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             ((mindustry.world.blocks.storage.CoreBlock.CoreBuild)occupied).iframes);
         finish=frame;
     }
+    // Use the same post/next-post boundary as Dispatchers.game and gamePost.
+    // A normal game loop runs between the two tasks. The real listener fires
+    // once per destruction, including a wave with only one occupied country.
+    static int wave,cleared,posted,cold;
+    static void pausedOpening(){
+        if(frame==0){
+            // No logic update has populated runtime variables. The normal
+            // core-change event, including vanilla cleanup, is posted even
+            // though the game clock is suspended until the first client.
+            world.build(151,413).health=3493;
+            cold=ReserveChecks.emptyTeams();
+            check(cold==44&&ReserveChecks.nations()==0,"Empty opening");
+        }
+        if(state.isPaused()&&!Groups.player.isEmpty()){
+            check(state.tick==0&&frame>2&&!state.gameOver,"Paused server ended");
+            state.set(mindustry.core.GameState.State.playing);
+        }
+    }
+    static boolean clearing;
+    static Building protectedCore;
+    static void listenForClear(){
+        Events.on(mindustry.game.EventType.BlockDestroyEvent.class,e->{
+            if(!clearing||!(e.tile.block() instanceof mindustry.world.blocks.storage.CoreBlock))return;
+            arc.Core.app.post(()->{
+                int living=state.teams.getActive().count(t->t.team!=Team.derelict&&t.hasCore());
+                check(living==16&&!state.gameOver,"Too late for the server's posted check: "+living);
+                posted++;
+            });
+        });
+    }
+    static void emptyCheck(){
+        arc.Core.app.post(()->{
+            check(Groups.player.size()==wave,"Unexpected participant count");
+            clearing=true;
+            int n=ReserveChecks.emptyTeams();
+            clearing=false;
+            cleared+=n;
+            check(ReserveChecks.nations()==wave&&n>0,"Simulated empty-country surrender");
+            System.out.printf("RESERVE wave=%d cleared=%d occupied=%d%n",wave,n,Groups.player.size());
+        });
+    }
+    static void restoreTest(){
+        check(winner==null&&!state.gameOver,"Server awarded a premature victory");
+        if(first<0)return;
+        var east=Team.get(5);
+        if(frame==first+45){
+            check(ReserveChecks.repairs()==cold&&ReserveChecks.nations()==16,"Cold start recovery");
+            for(int id:Globe.TEAMS)ReserveChecks.checkOpening(id,id);
+            east.items().set(it("dp-myriad-alloy"),18193);
+        }
+        if(frame==first+120){wave=1;emptyCheck();}
+        if(frame==first+150){
+            check(cleared>=40&&posted==cleared&&ReserveChecks.repairs()==cold+cleared,"First wave "+posted+"/"+cleared);
+            protectedCore=world.build(151,413);
+            check(protectedCore.team==east&&protectedCore.health==3493&&east.items().get(it("dp-myriad-alloy"))==18193,"First wave stock");
+        }
+        if(both<0){check(frame-first<3400,"Late takeover timed out");return;}
+        if(frame==both+80)world.build(578,327).health=3461;
+        if(frame==both+180){wave=2;emptyCheck();}
+        if(frame==both+480){
+            check(both-first>150&&posted==cleared&&ReserveChecks.repairs()==cold+cleared,"Posted-check count "+posted+"/"+cleared);
+            check(protectedCore.isValid()&&protectedCore.team==east&&east.items().get(it("dp-myriad-alloy"))==18193,"Human lost a site or stored items");
+            check(world.build(578,327).team.id==14&&world.build(578,327).health==3461,"AI health");
+            ReserveChecks.checkOpening(5,5);
+            ReserveChecks.checkOpening(14,14);
+            System.out.println("PASS HOST reserve cold="+cold+", two live waves posted="+posted+" repaired="+(cold+cleared)+", player takeover");
+            System.exit(0);
+        }
+    }
     static void tick(){
+        if(reserve)pausedOpening();
         Time.delta=1;
         logic.update();
         netServer.update();
@@ -251,8 +326,9 @@ final class FirstStrikeHost extends FirstStrikeCheck {
             // The old west European route is within 68 tiles of a potential AI silo
             // at takeoff. Launch from South Africa to isolate the crossing itself.
             if(coast){opening=well(1);shield=well(16);}
-            else if(!peace&&!defense&&!expiry&&!capture)duel();
+            else if(!peace&&!defense&&!expiry&&!capture&&!reserve)duel();
         }
+        if(reserve){restoreTest();return;}
         if(capture&&both<0&&first>0&&frame-first>3600)throw new AssertionError("Second pilot did not join");
         if(capture&&both>=0){
             captureTest();

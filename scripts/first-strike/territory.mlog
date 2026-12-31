@@ -80,6 +80,9 @@ op add strikes strikes 1
 neutral:
 getblock building verify x y
 jump next notEqual core verify
+# Retire the provisional claim before replacing it. A positive-HP dead
+# reference is reserved for the server's forced removal of a vacant team.
+setprop @health core 0
 setblock block ty x y 0 0
 set claimant 0
 record:

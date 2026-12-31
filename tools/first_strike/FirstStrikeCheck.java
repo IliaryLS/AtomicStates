@@ -29,7 +29,7 @@ class FirstStrikeCheck extends FirstStrike {
             var wp=proc(s.x(),s.y());
             check(wp.enabled && wp.links.size==s.cells(),"Disabled or missing link "+s.name());
             check(Programs.compile(s).strip().equals(wp.code.strip()),"Source "+s.name());
-            for(int i=0;i<s.cells();i++)check(wp.links.get(i).x==369+i && wp.links.get(i).y==3 && wp.links.get(i).name.equals("cell"+(i+1)),s.name());
+            for(int i=0;i<s.cells();i++)check(wp.links.get(i).x==369+i && wp.links.get(i).y==s.cellY(i) && wp.links.get(i).name.equals("cell"+(i+1)),s.name());
         }
         logic.play();
         state.set(GameState.State.playing);
@@ -392,6 +392,14 @@ class FirstStrikeCheck extends FirstStrike {
                     case "patrol" -> CaptureChecks.patrol();
                     case "settle" -> CaptureChecks.settlement(false);
                     case "serverSettle" -> CaptureChecks.settlement(true);
+                    case "reserve" -> ReserveChecks.stock();
+                    case "reserveLive" -> ReserveChecks.live();
+                    case "reserveLarge" -> ReserveChecks.large();
+                    case "reserveWar" -> ReserveChecks.boundaries();
+                    case "reserveBattle" -> ReserveChecks.simultaneous();
+                    case "reservePause" -> ReserveChecks.paused();
+                    case "reserveDefeat" -> ReserveChecks.defeat();
+                    case "reserveSave" -> ReserveChecks.save();
                     case "salvo" -> CaptureChecks.salvo();
                     case "demo" -> ScenarioChecks.demonstration(false);
                     case "save" -> ScenarioChecks.demonstration(true);

@@ -1,0 +1,85 @@
+# Wayzer kills every core of a vacant team with lastDamage=derelict.
+# Normal attacks cross zero HP, whereas direct kill() leaves the previous
+# CoreBuild readable with its real, positive health. Never claim an enemy tile.
+# Each processor keeps an ordered list of the cores of its four seats and one
+# shared stock per country. cell1/2[100..186], cell3/4[320..406] hold sites.
+# cell5 has one non-overlapping span of 27 items per playable team ID.
+setrate 1000
+op sub group @thisx 369
+getlink list group
+select low lessThan group 2 100 320
+op mul offset group 4
+__TEAMS__
+pass:
+jump standby equal @server 0
+read phase cell1 503
+jump standby greaterThanEq phase 3
+op sub age @tick stamp
+jump save greaterThan age 15
+jump save lessThan age 0
+# An empty, paused server can lose all 44 starting cores while logic is
+# suspended. On resume the first player may already have been assigned to
+# the default team. Only an all-neutral board permits this one-tick exception.
+fetch coreCount ruins 0 0 0
+jump inspect notEqual ruins __COUNT__
+write @tick cell3 319
+inspect:
+# Restore a primary core per affected country before the server's posted
+# victory check. Recover the remaining sites before writing a shared stock.
+__PRIMARY__
+__SECONDARY__
+save:
+set cursor low
+__SAVE__
+set stamp @tick
+wait 0
+jump pass always 0 0
+standby:
+wait 0.25
+jump pass always 0 0
+
+# Rebuild only a core that has become a neutral core of the very same type.
+# A missing tile, normal lethal damage and a change to a real team all fail.
+restore:
+set restored null
+read old list index
+sensor owner old @team
+jump return notEqual owner t
+sensor hp old @health
+jump return lessThanEq hp 0
+sensor dead old @dead
+jump return notEqual dead 1
+sensor x old @x
+sensor y old @y
+sensor kind old @type
+getblock building current x y
+sensor flag current @team
+jump return notEqual flag 0
+sensor type current @type
+jump return notEqual type kind
+jump remote notEqual @client 0
+setblock block kind x y t 0
+getblock building restored x y
+setprop @health restored hp
+set balance old
+op add repairs repairs 1
+return:
+set @counter back
+
+# All references are taken from the current native list, never from the
+# initial district table. An eliminated team has no references next tick.
+snapshot:
+set j 0
+each:
+fetch core home t j 0
+write home list cursor
+op add cursor cursor 1
+op add j j 1
+jump each lessThan j size
+__CAPTURE__
+set @counter back
+
+credit:
+jump remote notEqual @client 0
+__CREDIT__
+set @counter back
