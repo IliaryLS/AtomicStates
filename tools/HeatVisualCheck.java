@@ -106,8 +106,10 @@ public class HeatVisualCheck extends ClientLauncher {
         int row=0;
         for (String id : new String[]{"phonon-transmitter","phonon-router","copper-junction"}) {
             boolean pipe = id.equals("copper-junction");
-            var block = pipe ? verify(id, "-bottom", "-water", "-steam", "-top")
-                : verify(id, "", "-top1", "-top2", "-heat", "-arrow", "-arrow-glow", "-full");
+            var block = pipe ? verify(id, "", "-water-output1", "-water-output2",
+                    "-dp-steam-water-output1", "-dp-steam-water-output2", "-full")
+                : verify(id, "", "-top1", "-top2", "-heat", "-arrow-glow", "-full");
+            if (id.equals("phonon-router")) verify(id, "-arrow");
             int cy=224-88*row++;
             center(0,0,72,cy);
             Draw.rect(block.uiIcon,0,0,8,8);
@@ -184,8 +186,9 @@ public class HeatVisualCheck extends ClientLauncher {
             }
         }
         shell.dispose();
-        P1Gameplay.check(water==342 && vapor==273, "water/steam pixels "+water+"/"+vapor);
-        int[][] vents={{50,32},{32,13},{13,31},{31,50}};
+        P1Gameplay.check(water==286 && vapor==221, "water/steam pixels "+water+"/"+vapor);
+        // Sample the outer glow. Adjacent sides overlap closer to the steam pane.
+        int[][] vents={{62,26},{26,1},{1,37},{37,62}};
         for (int side=0; side<4; side++) {
             int p=((4*vents[side][1]+2)*256+4*vents[side][0]+2)*4;
             for (int i=0; i<4; i++) {
