@@ -5,9 +5,9 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
 /**
- * Build the seven 96 px reactor sprites. The collapse uses separate artwork in ParadoxLight.
+ * Build the 96 px reactor sprites. The collapse uses separate artwork in ParadoxLight.
  * Run java tools/ParadoxSprites.java [--preview] from the repository root.
- * An explicit directory instead of --preview writes just the seven PNGs there.
+ * An explicit directory instead of --preview writes just the PNGs there.
  */
 public final class ParadoxSprites {
     static final int N = 96, C = N / 2, clear = -1;
@@ -43,8 +43,10 @@ public final class ParadoxSprites {
 
     static int top(int x, int y) {
         int a = abs(x), b = abs(y), h = a + b, d = Math.abs(a - b);
-        // The central shadow must fit inside the smallest animated silhouette.
-        if (oct(a, b, 9, 13)) return 0;
+        // The fixed socket is exposed when cold. ShapePart draws the entire singularity.
+        if (oct(a, b, 4, 6)) return x > y ? iris : deep;
+        if (oct(a, b, 6, 9)) return x > y ? recess : steel;
+        if (oct(a, b, 9, 13)) return x > y ? silver : grey;
         if (oct(a, b, 12, 17)) return deep;
         if (h >= 89) return clear;
         if (d < 16 && h >= 42 && h < 80) {
@@ -106,6 +108,32 @@ public final class ParadoxSprites {
         return img;
     }
 
+    // One-pixel paths with only axial and diagonal steps, relative to the socket.
+    static void trace(boolean[][] path, int... points) {
+        int x = points[0], y = points[1];
+        path[y+C][x+C] = true;
+        for (int i=2; i<points.length; i+=2) {
+            int dx = points[i]-x, dy = points[i+1]-y;
+            if (dx != 0 && dy != 0 && Math.abs(dx) != Math.abs(dy))
+                throw new IllegalArgumentException("arc segment off the 45 degree grid");
+            for (int n=Math.max(Math.abs(dx), Math.abs(dy)); n>0; n--) {
+                x += Integer.signum(dx);
+                y += Integer.signum(dy);
+                path[y+C][x+C] = true;
+            }
+        }
+    }
+
+    static BufferedImage discharge() {
+        boolean[][] path = new boolean[N][N];
+        trace(path, 22,-23, 18,-19, 14,-19, 14,-15, 10,-11, 12,-11, 6,-5);
+        trace(path, 14,-15, 10,-15, 8,-17);
+        trace(path, -22,21, -18,17, -18,14, -13,14, -13,11, -7,5);
+        trace(path, -18,14, -20,12, -20,10);
+        return lamp((x,y) -> abs(x)<C && abs(y)<C && path[y+C][x+C],
+            0xf4eaff, 0x9757ff, 235, 1.2, 0);
+    }
+
     static int add(int rgb, int lamp) {
         int out = 0xff000000;
         for (int s=0;s<24;s+=8) {
@@ -124,7 +152,7 @@ public final class ParadoxSprites {
             int cover = top.getRGB(x, y);
             if (cover != 0) c = cover;
             else c = add(add(add(c, outer.getRGB(x, y)), middle.getRGB(x, y)), inner.getRGB(x, y));
-            // The static menu icon shows the neutral (20 px) diameter.
+            // Keep the menu icon's 20 px silhouette independent of the startup animation.
             boolean shadow = oct(abs(x-C), abs(y-C), 10, 14);
             img.setRGB(x, y, shadow ? 0xff000000 : add(c, glow.getRGB(x, y)));
         }
@@ -192,6 +220,7 @@ public final class ParadoxSprites {
         var imgs = layers();
         String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full"};
         for (int i=0;i<suffix.length;i++) save(dir, suffix[i], imgs[i]);
+        save(dir, "-arc", discharge());
         if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5]);
     }
 }

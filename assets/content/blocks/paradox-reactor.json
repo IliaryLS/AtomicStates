@@ -187,8 +187,8 @@
             "type": "ShapePart",
             "sides": 8,
             "rotation": 22.5,
-            "radius": 2.43,
-            "radiusTo": 3.13,
+            "radius": 0,
+            "radiusTo": 4,
             "color": "000000ff",
             "layerOffset": 0.01,
             "progress": {
@@ -231,20 +231,116 @@
                   }
                 },
                 {
+                  "op": "mul",
+                  "amount": 0.14
+                },
+                {
                   "op": "add",
                   "other": {
                     "type": "warmup",
                     "ops": [
                       {
                         "op": "mul",
-                        "amount": 0.7
+                        "amount": 0.89
                       }
                     ]
                   }
+                }
+              ]
+            }
+          },
+          {
+            "type": "RegionPart",
+            "suffix": "-arc",
+            "outline": false,
+            "rotation": 90,
+            "layerOffset": 0.005,
+            "blending": "additive",
+            "color": "ffffff00",
+            "colorTo": "f3eaffed",
+            "progress": {
+              "type": "time",
+              "ops": [
+                {
+                  "op": "add",
+                  "amount": 36
+                },
+                {
+                  "op": "loop",
+                  "time": 43
+                },
+                {
+                  "op": "delay",
+                  "amount": 0.86
+                },
+                {
+                  "op": "clamp"
+                },
+                {
+                  "op": "slope"
                 },
                 {
                   "op": "mul",
-                  "amount": 0.8
+                  "other": {
+                    "type": "warmup",
+                    "ops": [
+                      {
+                        "op": "delay",
+                        "amount": 0.65
+                      },
+                      {
+                        "op": "clamp"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "RegionPart",
+            "suffix": "-arc",
+            "outline": false,
+            "rotation": 180,
+            "layerOffset": 0.005,
+            "blending": "additive",
+            "color": "ffffff00",
+            "colorTo": "f3eaffed",
+            "progress": {
+              "type": "time",
+              "ops": [
+                {
+                  "op": "add",
+                  "amount": 28
+                },
+                {
+                  "op": "loop",
+                  "time": 59
+                },
+                {
+                  "op": "delay",
+                  "amount": 0.88
+                },
+                {
+                  "op": "clamp"
+                },
+                {
+                  "op": "slope"
+                },
+                {
+                  "op": "mul",
+                  "other": {
+                    "type": "warmup",
+                    "ops": [
+                      {
+                        "op": "delay",
+                        "amount": 0.65
+                      },
+                      {
+                        "op": "clamp"
+                      }
+                    ]
+                  }
                 }
               ]
             }

@@ -155,7 +155,7 @@ public class ParadoxCheck extends Logic {
             for (float heat : new float[]{0, 0.12f, 0.25f, 0.5f, 0.75f, 1}) {
                 params.warmup = heat;
                 float low = Float.MAX_VALUE, high = 0;
-                float centerRadius = 2.43f + 0.392f * heat;
+                float centerRadius = 3.56f * heat;
                 float strength = Mathf.clamp((heat - 0.12f) / 0.88f);
                 for (int tick = 0; tick < 3600; tick++) {
                     Time.time = tick;
@@ -171,9 +171,10 @@ public class ParadoxCheck extends Logic {
                     low = Math.min(low, width);
                     high = Math.max(high, width);
                 }
-                check(low >= 17.9f && high < 23f, "core eclipsed its rim");
+                check(low >= 0 && high < 28.5f, "core eclipsed the inner light track");
+                if (heat == 0) check(high == 0, "cold socket hidden");
                 if (heat <= 0.12f) check(low == high, "cold core pulsed");
-                if (heat == 1) check(high - low > 3, "core does not pulse at full power");
+                if (heat == 1) check(low > 24 && high - low > 3, "full core should pulse beyond the socket");
             }
         } finally {
             Time.time = saved;
@@ -182,7 +183,7 @@ public class ParadoxCheck extends Logic {
 
     // The headless atlas does not flag missing textures in effects and parts.
     void checkLights(Fi sprites) {
-        int forward = 0, reverse = 0, inward = 0, cores = 0;
+        int forward = 0, reverse = 0, inward = 0, cores = 0, arcs = 0;
         for (var layer : ((DrawMulti)reactor.drawer).drawers) {
             if (layer instanceof DrawBlockParts lines) {
                 var params = new DrawPart.PartParams();
@@ -191,6 +192,25 @@ public class ParadoxCheck extends Logic {
                     if (part instanceof ShapePart core) {
                         checkSingularity(core);
                         cores++;
+                    }
+                    if (part instanceof RegionPart arc) {
+                        check("-arc".equals(arc.suffix) && !arc.outline && arc.color.a == 0 && arc.colorTo.a > .8f,
+                            "discharge sprite or alpha");
+                        checkSprite(sprites, reactor.name + arc.suffix);
+                        check(arc.layerOffset > 0 && arc.layerOffset < .01f, "discharge must stay under the core");
+                        int lit = 0;
+                        float peak = 0;
+                        for (int t = 0; t < 360; t++) {
+                            Time.time = t;
+                            params.warmup = .65f;
+                            check(arc.progress.get(params) == 0, "early discharge");
+                            params.warmup = 1;
+                            float alpha = arc.progress.get(params);
+                            if (alpha > 0) lit++;
+                            peak = Math.max(peak, alpha);
+                        }
+                        check(peak > .85f && lit < 72, "expected brief discharges");
+                        arcs++;
                     }
                     if (!(part instanceof HaloPart ray)) continue;
                     check(ray.tri && ray.haloRadius > ray.haloRadiusTo && ray.radius == 0 && ray.triLength == 0,
@@ -214,6 +234,7 @@ public class ParadoxCheck extends Logic {
             if (glow.rotateSpeed < 0) reverse++;
         }
         check(cores == 1, "expected a single central singularity");
+        check(arcs == 2, "expected two diagonal discharges");
         check(inward == 8, "missing compression streaks");
         check(forward == 2 && reverse == 1, "counter-rotating light tracks");
         var field = reactor.destroyBullet;
