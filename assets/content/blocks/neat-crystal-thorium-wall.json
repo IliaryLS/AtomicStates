@@ -2,7 +2,7 @@
   "itemDrop": "dp-crystal-thorium",
   "health": 2080.0,
   "playerUnmineable": true,
-  "alwaysUnlocked": false,
+  "alwaysUnlocked": true,
   "type": "Wall",
   "instantDeconstruct": true,
   "category": "defense",

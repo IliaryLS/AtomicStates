@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "type": "LiquidTurret",
   "loopSound": "dp-as-cutstream",
   "loopSoundVolume": 0.75,

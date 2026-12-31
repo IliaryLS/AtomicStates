@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "fullOverride": "dp-phonon-waveguide-full",
   "drawer": {
     "type": "DrawMulti",

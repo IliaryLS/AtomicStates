@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "type": "AttributeCrafter",
   "ambientSound": "dp-as-mantle-drill",
   "ambientSoundVolume": 0.055,

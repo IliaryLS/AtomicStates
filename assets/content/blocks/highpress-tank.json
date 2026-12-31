@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "fullOverride": "dp-highpress-tank-full",
   "type": "LiquidRouter",
   "size": 2.0,

@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "fullOverride": "dp-combustion-boiler-full",
   "size": 2.0,
   "type": "HeaterGenerator",

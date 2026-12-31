@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "type": "ItemTurret",
   "category": "turret",
   "databaseTag": "turret",
