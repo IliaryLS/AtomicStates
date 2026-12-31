@@ -1,4 +1,4 @@
-# Atomic States MCV driver display v1.1 (Mindustry 160.8)
+# Atomic States MCV driver display v1.1.1 (Mindustry 160.8)
 # One unlinked world processor per map. No authority, inventory or damage.
 # Match the map's main program. Harbor leaves teams 7..9 out. Tutorial
 # requires close aim and its original western core never packs.
@@ -141,7 +141,7 @@ row:
 set ix left
 cell:
 # Same floor veto as the main processor. Even a crushable enemy does
-# not cancel a terrain veto. Solid enemies stay blocked until destroyed.
+# not cancel a terrain veto. All enemy buildings stay blocked until destroyed.
 getblock floor floorType ix iy
 jump noFloor strictEqual floorType null
 jump noFloor equal floorType @space
@@ -154,19 +154,19 @@ jump noFloor equal floorType @molten-slag
 jump noFloor equal floorType @arkycite-floor
 getblock block tile ix iy
 jump advance equal tile @air
-sensor solid tile @solid
-jump cover equal solid 0
+getblock building buildingAt ix iy
+jump checkSolid strictEqual buildingAt null
+sensor owner buildingAt @team
+jump checkSolid equal owner teamNow
+jump wall lessThanEq owner 0
 sensor width tile @size
 jump wall greaterThan width limit
-getblock building buildingAt ix iy
-jump wall strictEqual buildingAt null
-sensor owner buildingAt @team
-jump wall equal owner teamNow
-jump wall lessThanEq owner 0
 set canHold 0
 op max reason reason 2
 jump yellow always 0 0
-cover:
+checkSolid:
+sensor solid tile @solid
+jump wall notEqual solid 0
 op max reason reason 1
 yellow:
 op max level level 1
