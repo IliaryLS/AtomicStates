@@ -7,7 +7,7 @@
   "transitionFrames": 0,
   "frameTime": 2,
   "buildable": false,
-  "alwaysUnlocked": false,
+  "alwaysUnlocked": true,
   "shownPlanets": [
     "serpulo"
   ],

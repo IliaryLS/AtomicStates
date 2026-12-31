@@ -7,7 +7,7 @@
   "shownPlanets": [
     "serpulo"
   ],
-  "alwaysUnlocked": false,
+  "alwaysUnlocked": true,
   "size": 1,
   "health": 220,
   "rotate": true,

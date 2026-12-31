@@ -1,4 +1,5 @@
 {
+  "alwaysUnlocked": true,
   "type": "Separator",
   "ambientSound": "dp-as-quench",
   "ambientSoundVolume": 0.055,
