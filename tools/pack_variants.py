@@ -10,11 +10,12 @@ import zipfile
 import zlib
 
 if __package__:
-    from . import compact_pack, lite_audio, lite_sprites
+    from . import compact_pack, lite_audio, lite_sprites, tide_profiles
 else:
     import compact_pack
     import lite_audio
     import lite_sprites
+    import tide_profiles
 
 
 STANDARD = "AtomicStatesAssets.zip"
@@ -80,6 +81,10 @@ def verify(batch):
     expected = {n: row[row["publish"]] for n, row in actual["files"].items() if row["publish"]}
     if inventory(batch / "Publish") != expected:
         raise ValueError("Publish files differ from the verified selection")
+    for name in actual["files"]:
+        if name.startswith("Maps/"):
+            for mode in ("Full", *VARIANTS):
+                tide_profiles.process(batch / mode / name)
     return actual
 
 
@@ -99,6 +104,9 @@ def build_batch(batch, strong=None, *, jobs=1):
     with TemporaryDirectory(dir=batch) as temp:
         work = Path(temp)
         original = inventory(full)
+        for name in original:
+            if name.startswith("Maps/"):
+                tide_profiles.process(full / name)
         if PROCESSORS in original:
             with zipfile.ZipFile(full / PROCESSORS) as scripts:
                 if scripts.testzip() is not None:
