@@ -134,6 +134,35 @@ public final class ParadoxSprites {
             0xf4eaff, 0x9757ff, 235, 1.2, 0);
     }
 
+    static double clamp(double x) { return Math.max(0, Math.min(1, x)); }
+    static double falloff(double x) { return Math.exp(-x*x); }
+
+    static int violetLight(double red, double green, double opacity) {
+        int alpha = (int)Math.round(255 * clamp(opacity));
+        return alpha == 0 ? 0 : alpha << 24 | (int)Math.round(red) << 16 | (int)Math.round(green) << 8 | 255;
+    }
+
+    // A fixed octagonal rim scales with the singularity. Only the four bent arcs rotate.
+    static void singularity(BufferedImage rim, BufferedImage arcs) {
+        double apothem = 4 * 4 * .862 * Math.cos(Math.PI / 8);
+        for (int i=0;i<N;i++) for (int j=0;j<N;j++) {
+            double x = i-C+.5, y = j-C+.5, t = Math.atan2(y,x), r = Math.hypot(x,y);
+            double a = Math.abs(x), b = Math.abs(y);
+            double d = Math.max(Math.max(a,b), (a+b)/Math.sqrt(2)) - apothem;
+            double glint = falloff((d-.36)/.67), haze = falloff((d-.18)/1.64);
+            double level = (.16*haze + .68*glint) * (.92 + .08*Math.cos(2*t+.9));
+            rim.setRGB(i,j,violetLight(151+68*glint, 79+98*glint, level));
+
+            if (r<10 || r>21) continue;
+            double center = 15.38 + 1.52*Math.sin(4*t) + .48*Math.sin(2*t+.6);
+            double width = 1.04 + .44*Math.cos(4*t-.8);
+            double lit = clamp(.5 + (Math.cos(4*t-.36*(r-15.45)) + .71)*2.2);
+            double body = clamp(.5 + width - Math.abs(r-center));
+            double arc = (.19*falloff((r-center)/2.1) + .74*body)*lit;
+            arcs.setRGB(i,j,violetLight(160+36*body, 92+62*body, arc));
+        }
+    }
+
     static int add(int rgb, int lamp) {
         int out = 0xff000000;
         for (int s=0;s<24;s+=8) {
@@ -169,14 +198,18 @@ public final class ParadoxSprites {
         var top = make(ParadoxSprites::top);
         var outer = lamp(ParadoxSprites::outer, 0x661ecc, 0x5422be, 208, 2.1, 1);
         var middle = lamp(ParadoxSprites::middle, 0x994ff1, 0x7737de, 214, 1.9, -2);
-        var inner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
+        var iconInner = lamp(ParadoxSprites::inner, 0xc6a3ff, 0xaa63ff, 223, 1.3, 2);
         var glow = lamp(ParadoxSprites::window, 0x6732a8, 0x6c33c2, 120, 2.0, 0);
         var rim = lamp((x, y) -> oct(abs(x), abs(y), 12, 17), 0x9b66ff, 0x6c33c2, 192, 1.7, 0);
         for (int y=0;y<N;y++) for (int x=0;x<N;x++) {
             if (rim.getRGB(x, y) != 0) glow.setRGB(x, y, rim.getRGB(x, y));
         }
-        var full = join(base, outer, middle, inner, top, glow);
-        return new BufferedImage[]{base, outer, middle, inner, top, glow, full};
+        // Keep the original straight segments in the static icon.
+        var full = join(base, outer, middle, iconInner, top, glow);
+        var edge = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        var inner = new BufferedImage(N, N, BufferedImage.TYPE_INT_ARGB);
+        singularity(edge, inner);
+        return new BufferedImage[]{base, outer, middle, inner, top, glow, full, edge};
     }
 
     static BufferedImage rotate(BufferedImage img,double degrees){
@@ -198,9 +231,9 @@ public final class ParadoxSprites {
     }
 
     static void preview(BufferedImage base,BufferedImage outer,BufferedImage middle,
-                        BufferedImage inner,BufferedImage top,BufferedImage glow)throws IOException{
+                        BufferedImage inner,BufferedImage top,BufferedImage glow,BufferedImage full)throws IOException{
         Path path=Files.createDirectories(Path.of("dist/paradox-preview"));
-        ImageIO.write(zoom(join(base,outer,middle,inner,top,glow),6),"png",path.resolve("full-6x.png").toFile());
+        ImageIO.write(zoom(full,6),"png",path.resolve("full-6x.png").toFile());
         var sheet=new BufferedImage(928,320,BufferedImage.TYPE_INT_RGB);
         var g=sheet.createGraphics();
         g.setColor(new java.awt.Color(pit));
@@ -218,9 +251,9 @@ public final class ParadoxSprites {
         boolean show = args.length == 1 && args[0].equals("--preview");
         var dir = Files.createDirectories(Path.of(args.length == 0 || show ? "assets/sprites" : args[0]));
         var imgs = layers();
-        String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full"};
+        String[] suffix = {"", "-outer", "-middle", "-inner", "-top", "-glow", "-full", "-rim"};
         for (int i=0;i<suffix.length;i++) save(dir, suffix[i], imgs[i]);
         save(dir, "-arc", discharge());
-        if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5]);
+        if (show) preview(imgs[0], imgs[1], imgs[2], imgs[3], imgs[4], imgs[5], imgs[6]);
     }
 }

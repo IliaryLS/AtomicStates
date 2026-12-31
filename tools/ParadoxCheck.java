@@ -106,7 +106,7 @@ public class ParadoxCheck extends Logic {
         check(alloy != null && Arrays.stream(reactor.requirements).anyMatch(s -> s.item == alloy && s.amount > 0),
             "reactor construction requires Myriad Alloy");
         var collapse = reactor.destroyBullet;
-        check(collapse != null && collapse.lifetime == 120, "collapse duration");
+        check(collapse != null && collapse.lifetime == 300, "five-second collapse");
         int radius = ((PowerGenerator)Blocks.thoriumReactor).explosionRadius * tilesize;
         check(collapse.splashDamageRadius == radius, "blast radius differs from thorium reactor");
         check(collapse.splashDamage == ((PowerGenerator)Blocks.thoriumReactor).explosionDamage,
@@ -120,10 +120,24 @@ public class ParadoxCheck extends Logic {
         check(ray.width == 0 && ray.serrations == 0 && ray.fromColor.a == 0 && ray.toColor.a == 0
             && ray.lightOpacity == 0 && ray.hitEffect == Fx.none && ray.despawnEffect == Fx.none,
             "visible pull rays or impact effects");
-        check(!ray.hitLarge && ray.impact && ray.knockback == -6.5f && ray.damage == 4
+        check(!ray.hitLarge && ray.impact && ray.knockback == -3f && ray.damage == 4
             && ray.buildingDamageMultiplier == 0, "pull rays must damage and pull units only");
-        check(collapse.lifetime / collapse.bulletInterval * collapse.intervalBullets
-            * collapse.intervalBullet.fragBullets == 480, "unexpected pull ray count");
+        check(collapse.intervalDelay == 24 && collapse.bulletInterval == 9 && collapse.intervalBullets == 1
+            && pull.fragBullets == 40 && pull.fragSpread * pull.fragBullets == 360, "pull cadence or coverage");
+        check(pull.despawnHit && pull.splashDamageRadius == 32 && pull.splashDamage == 24
+            && pull.buildingDamageMultiplier == 0, "inner damage must spare structures");
+        check(collapse.spawnBullets.size == 1, "expected one infall emitter");
+        var emitter = collapse.spawnBullets.first();
+        check(!emitter.collides && emitter.damage == 0 && emitter.trailInterval == 8, "infall emitter");
+        var streams = ((MultiEffect)emitter.trailEffect).effects;
+        check(streams.length == 2, "expected inner and outer infall");
+        for (var effect : streams) {
+            var stream = (ParticleEffect)effect;
+            check(stream.line && !stream.randLength && stream.length < 0 && stream.baseLength <= radius
+                && stream.baseLength + stream.length >= 0 && stream.baseLength + stream.length < 16
+                && stream.interp.apply(.5f) < .3f && emitter.lifetime + stream.lifetime <= collapse.lifetime,
+                "particles must accelerate inward and finish before detonation");
+        }
         checkLights(assets.child("sprites"));
         System.out.printf("Mindustry %d.%d, %d DP definitions and patches%n", Version.build, Version.revision, defs.size);
         generation();
@@ -146,7 +160,7 @@ public class ParadoxCheck extends Logic {
     }
 
     // ShapePart uses the circumradius. Project onto an octagon face to measure sprite diameter.
-    static void checkSingularity(ShapePart core) {
+    static void checkSingularity(ShapePart core, RegionPart rim) {
         check(!core.circle && !core.hollow && core.sides == 8 && core.rotation == 22.5f, "core shape");
         check(core.x == 0 && core.y == 0 && core.moveX == 0 && core.moveY == 0, "core must stay centred");
         var params = new DrawPart.PartParams();
@@ -161,6 +175,8 @@ public class ParadoxCheck extends Logic {
                     Time.time = tick;
                     float p = core.progress.getClamp(params, core.clampProgress);
                     float radius = Mathf.lerp(core.radius, core.radiusTo, p);
+                    float scale = rim.xScl + rim.growX * rim.growProgress.get(params);
+                    check(Math.abs(scale * 3.448f - radius) < .001f, "rim detached from singularity");
                     // Keep the original phases while sampling at four times the initial speed.
                     float t = tick * 4f;
                     float pulse = Mathf.sin(t, 3.7f, 0.26f) + Mathf.sin(t + 5, 2.1f, 0.14f)
@@ -192,9 +208,14 @@ public class ParadoxCheck extends Logic {
             if (layer instanceof DrawBlockParts lines) {
                 var params = new DrawPart.PartParams();
                 float saved = Time.time;
+                var rim = (RegionPart)lines.parts.find(p -> p instanceof RegionPart r && "-rim".equals(r.suffix));
+                check(rim != null && !rim.outline && rim.layerOffset > 0 && rim.layerOffset < .005f
+                    && rim.xScl == rim.yScl && rim.growX == rim.growY && rim.color.a == 0, "singularity rim");
+                checkSprite(sprites, reactor.name + rim.suffix);
                 for (var part : lines.parts) {
+                    if (part == rim) continue;
                     if (part instanceof ShapePart core) {
-                        checkSingularity(core);
+                        checkSingularity(core, rim);
                         cores++;
                     }
                     if (part instanceof RegionPart arc) {
@@ -325,7 +346,7 @@ public class ParadoxCheck extends Logic {
             if (firstNet == 0 || i < firstNet + 9) {
                 params.warmup = core.warmup;
                 for (var part : parts) {
-                    if (!(part instanceof RegionPart arc)) continue;
+                    if (!(part instanceof RegionPart arc) || !"-arc".equals(arc.suffix)) continue;
                     float alpha = arc.progress.get(params);
                     if (firstArc == 0 && alpha > 0) firstArc = i;
                     flashPeak = Math.max(flashPeak, alpha);
@@ -455,7 +476,7 @@ public class ParadoxCheck extends Logic {
         ticks(60);
         check(target.health < 0 && Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 1,
             "expected lethal discharge before the collapse expires");
-        ticks(90);
+        ticks((int)reactor.destroyBullet.lifetime - 60 + 1);
         check(Groups.bullet.count(b -> b.type == reactor.destroyBullet) == 0, "charged field never expired");
         System.out.println("PASS full inventory discharges before the delayed blast");
     }
@@ -468,7 +489,8 @@ public class ParadoxCheck extends Logic {
         var left = spawn(UnitTypes.mace, ally, -32, 0);
         var right = spawn(UnitTypes.mace, enemy, 32, 0);
         var air = spawn(UnitTypes.flare, ally, 24, 24);
-        // Keep the target alive through the pull. A destroyed flare can drift before detonation.
+        // Keep all three targets alive through the inner damage to isolate the final blast.
+        left.maxHealth = left.health = right.maxHealth = right.health = 10000;
         air.maxHealth = air.health = 10000;
         var far = spawn(UnitTypes.flare, enemy, 0, -176);
         var blueWall = place(0, 2, Blocks.thoriumWall, ally);
@@ -483,6 +505,7 @@ public class ParadoxCheck extends Logic {
             "field did not pull both teams, ground and air");
         float blueBefore = blueWall.health, redBefore = redWall.health;
         float leftBefore = left.health, rightBefore = right.health;
+        check(leftBefore < left.maxHealth && rightBefore < right.maxHealth, "no damage during collapse");
         ticks(25);
         check(blueWall.health < blueBefore && redWall.health < redBefore
             && left.health < leftBefore && right.health < rightBefore, "missing delayed damage to either team");
