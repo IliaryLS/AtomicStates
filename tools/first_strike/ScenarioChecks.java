@@ -58,8 +58,9 @@ final class ScenarioChecks extends FirstStrikeCheck {
         check(r.pvp&&r.attackMode&&r.blockWhitelist&&r.coreCapture&&!r.coreDestroyClear,"Mode");
         check(r.blockHealthMultiplier==100 && r.unitCostMultiplier==.1f&&r.unitMineSpeedMultiplier==2,"Independent balance");
         check(r.teams.get(Team.derelict).blockHealthMultiplier==.00140f,"Neutral hit points");
+        String title=state.map.name();
         check("world-ai-v1".equals(r.tags.get("as261-empty-teams"))
-            &&state.map.name().endsWith("——先发制人（重置版）"),"Server exemption");
+            &&(title.endsWith("——先发制人-Re")||title.endsWith("——先发制人（重置版）")),"Server exemption");
         check(r.tags.getInt("@pvpProtect",600)==0
             &&state.map.tags.get("description","").contains("[@pvpProtect=0]"),"PvP protection override");
         check(!r.unitCapVariable&&!r.disableUnitCap&&r.unitCap==3,"Fixed type cap");
