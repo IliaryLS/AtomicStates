@@ -1,0 +1,23 @@
+diff --git a/assets/content/units/peregrine-missile-photolysis.json b/assets/content/units/peregrine-missile-photolysis.json
+index 9cea909..1ca2b00 100644
+--- a/assets/content/units/peregrine-missile-photolysis.json
++++ b/assets/content/units/peregrine-missile-photolysis.json
+@@ -19,3 +19,3 @@
+   "hittable": true,
+-  "targetable": false,
++  "targetable": true,
+   "targetPriority": -1,
+@@ -143,2 +143,13 @@
+       "healEffect": "healBlock"
++    },
++    {
++      "type": "ShieldArcAbility",
++      "radius": 20,
++      "width": 8,
++      "angle": 160,
++      "max": 240,
++      "chanceDeflect": 0.8,
++      "whenShooting": false,
++      "pushUnits": false,
++      "missileUnitMultiplier": -1
+     }

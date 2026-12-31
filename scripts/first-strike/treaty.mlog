@@ -1,0 +1,207 @@
+# Any living player country can sign with an enabled ordinary switch immediately north
+# of one of its cores. A switch on any other tile is unrelated. All decisions run on host.
+# 0 ordinary play, 1 thirty seconds of quiet, 2 sixty seconds disarmed, 3 common victory.
+setrate 280
+pass:
+read n cell1 500
+read active cell1 502
+read phase cell1 503
+jump ratified greaterThanEq phase 3
+jump veto equal active 0
+set voters 0
+set humans 0
+set inFlight 0
+set count 0
+set coalition 0
+set hold 0
+set t 1
+nation:
+# Count rounds even after the launcher has lost its last core.
+__AIRBORNE__
+fetch coreCount cores t 0 0
+jump next lessThan cores 1
+op add count count 1
+fetch playerCount pc t 0 0
+jump vacant lessThan pc 1
+op add humans humans 1
+jump signed_scan notEqual coalition 0
+set coalition t
+signed_scan:
+op sub cores cores 1
+jump next lessThan cores 0
+fetch core c t cores 0
+sensor x c @x
+sensor y c @y
+sensor span c @size
+op idiv offset span 2
+op add y y offset
+op add y y 1
+getblock block type x y
+jump signed_scan notEqual type @switch
+getblock building sw x y
+sensor owner sw @team
+jump signed_scan notEqual owner t
+sensor signed sw @enabled
+jump signed_scan notEqual signed 1
+fetch buildCount heavy t 0 @dp-meridian
+jump next greaterThan heavy 0
+fetch buildCount j t 0 @dp-peregrine
+inspect:
+op sub j j 1
+jump accept lessThan j 0
+fetch build gun t j @dp-peregrine
+sensor ammo gun @currentAmmoType
+jump next notEqual ammo @titanium
+jump inspect always 0 0
+accept:
+op add voters voters 1
+jump next always 0 0
+vacant:
+read grace cell3 t
+jump next greaterThanEq @tick grace
+set hold 1
+next:
+op add t t 1
+jump nation lessThanEq t 17
+write voters cell1 507
+jump veto lessThan count 2
+jump veto greaterThan hold 0
+jump veto lessThan voters 1
+jump veto notEqual voters humans
+jump waiting greaterThan inFlight 0
+read strike cell1 509
+jump waiting greaterThan strike lastStrike
+jump disarm equal phase 2
+jump cool equal phase 1
+waiting:
+read lastStrike cell1 509
+write 1 cell1 503
+op add deadline @tick 1800
+jump report always 0 0
+cool:
+jump report lessThan @tick deadline
+write 2 cell1 503
+op add deadline @tick 3600
+disarm:
+# Dismantle AI offensive wells only. Keep the real titanium turrets and their pumps.
+set t 1
+unwind:
+fetch coreCount left t 0 0
+jump advance lessThan left 1
+fetch playerCount pc t 0 0
+jump advance greaterThan pc 0
+set kind @dp-meridian
+stock:
+fetch buildCount j t 0 kind
+silo:
+op sub j j 1
+jump other lessThan j 0
+fetch build gun t j kind
+jump silo strictEqual gun null
+sensor ammo gun @currentAmmoType
+jump silo equal ammo @titanium
+sensor x gun @x
+sensor y gun @y
+op floor x x 0
+op floor y y 0
+fetch playerCount pc t 0 0
+jump veto greaterThan pc 0
+getblock building verify x y
+jump silo notEqual gun verify
+setblock block @air x y 0 0
+op add scrapped scrapped 1
+jump silo always 0 0
+other:
+jump advance equal kind @dp-peregrine
+set kind @dp-peregrine
+jump stock always 0 0
+advance:
+op add t t 1
+jump unwind lessThanEq t 17
+jump report lessThan @tick deadline
+# Native PvP awards exactly one team. At unanimous ratification, join the living
+# signatories before folding their surviving cores into the first signing human side.
+setrule canGameOver 0 0 0 100 100
+setflag "as261-peace" true
+write 3 cell1 503
+write coalition cell1 510
+op add celebrate @tick 420
+ratified:
+read coalition cell1 510
+set t 1
+set waitingFor 0
+transfer:
+jump transferred equal t coalition
+fetch coreCount cores t 0 0
+jump transferred lessThan cores 1
+fetch playerCount j t 0 0
+pilots:
+op sub j j 1
+jump transferred lessThan j 0
+fetch player u t j 0
+jump respawn strictEqual u null
+sensor dead u @dead
+jump respawn notEqual dead 0
+# fetch player returns the building when the pilot is controlling a turret.
+# A team write on that object moves only the gun. Re-seat this one block in
+# the coalition after ratification and wait for the pilot's core drone.
+sensor x u @x
+sensor y u @y
+op floor x x 0
+op floor y y 0
+getblock building here x y
+jump mobile notEqual here u
+sensor kind u @type
+sensor facing u @rotation
+sensor health u @health
+sensor count u @ammo
+sensor fuel u @oil
+setblock block kind x y coalition facing
+getblock building rebuilt x y
+setprop @health rebuilt health
+jump respawn notEqual kind @dp-peregrine
+setprop @titanium rebuilt count
+setprop @oil rebuilt fuel
+jump respawn always 0 0
+mobile:
+setprop @team u coalition
+jump pilots always 0 0
+respawn:
+op add waitingFor waitingFor 1
+jump pilots always 0 0
+transferred:
+op add t t 1
+jump transfer lessThanEq t 17
+jump pause lessThan @tick celebrate
+jump pause greaterThan waitingFor 0
+set i 0
+merge:
+read xy cell1 i
+op idiv x xy 1000
+op mod y xy 1000
+getblock building c x y
+sensor owner c @team
+jump merged equal owner 0
+jump merged equal owner coalition
+sensor kind c @type
+jump replace equal kind @core-nucleus
+jump merged notEqual kind @core-shard
+replace:
+setblock block kind x y coalition 0
+merged:
+op add i i 1
+jump merge lessThan i n
+setrule canGameOver 1 0 0 100 100
+stop
+report:
+op sub remaining deadline @tick
+op div remaining remaining 60
+op ceil remaining remaining 0
+write remaining cell1 508
+jump pause always 0 0
+veto:
+write 0 cell1 503
+write 0 cell1 508
+pause:
+wait 0.5
+jump pass always 0 0

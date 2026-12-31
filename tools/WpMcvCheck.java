@@ -626,9 +626,19 @@ public class WpMcvCheck implements ApplicationListener {
                 check(v("available").num()==0 && !car.dead && read(50)==11, "invalid corner "+type+" "+x+" "+y);
             }
             Tile edge=world.tile(goal.x+right,goal.y+right);
-            edge.setBlock(conveyor,Team.get(2));
+            edge.setBlock(conveyor,ti);
             preview(car,type,goal.x,goal.y);
-            check(v("available").num()==1 && !car.dead && edge.block()==conveyor,"non-solid conveyor allowed "+type);
+            check(v("available").num()==1 && car.isValid() && edge.block()==conveyor,"friendly conveyor allowed "+type);
+            check(!conveyor.solid && !payloadConveyor.solid && payloadConveyor.size==3,"non-solid fixtures");
+            for(var block:new mindustry.world.Block[]{conveyor,payloadConveyor}){
+                edge.setAir();
+                edge.setBlock(block,Team.get(2));
+                var enemy=edge.build;
+                preview(car,type,goal.x,goal.y);
+                check(v("available").num()==0 && car.isValid() && read(50)==11 && edge.build==enemy,
+                    "enemy "+block+" blocks preview "+type);
+            }
+            edge.setAir();
             edge.setBlock(copperWall,ti);
             preview(car,type,goal.x,goal.y);
             check(v("available").num()==0 && !car.dead && edge.block()==copperWall,"solid wall blocked "+type);
@@ -664,8 +674,15 @@ public class WpMcvCheck implements ApplicationListener {
             check(v("tile.x").num()==goal.x && car.x==(cx-3.25f)*8 && car.y==cy*8,
                 "near aim stays put at range limit "+type);
             edge.setBlock(conveyor,Team.get(2));
-            // The preview just saw an empty footprint. A late arrival must
-            // veto setblock, keep this hold and leave the shared pool alone.
+            var late=edge.build;
+            deploy();
+            check(car.isValid() && read(50)==11 && goal.block()==titaniumConveyor && edge.build==late,
+                "late enemy conveyor prevents deployment "+type);
+            edge.setAir();
+            preview(car,type,cx-3.25f,cy,cx-0.25f,cy);
+            edge.setBlock(conveyor,ti);
+            // The friendly conveyor can be covered, but a late allied unit
+            // must veto setblock, keep this hold and leave the shared pool alone.
             var newcomer=mindustry.content.UnitTypes.dagger.spawn(ti,cx*tilesize,cy*tilesize);
             state.teams.updateTeamStats();
             deploy();
@@ -680,7 +697,7 @@ public class WpMcvCheck implements ApplicationListener {
             state.teams.updateTeamStats();
             int steps=deploy();
             check(goal.block()==type && goal.build.team==ti && goal.build.items.get(copper)==11 && read(50)==0,
-                "replace own and late enemy conveyors "+type+" steps="+steps);
+                "replace own and late friendly conveyors "+type+" steps="+steps);
             check(world.tile(goal.x-left,goal.y-left).build==goal.build && edge.build==goal.build && world.tile(goal.x+right+1,goal.y).block()==air, "footprint "+type);
             goal.setBlock(air);
         }

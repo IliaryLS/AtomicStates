@@ -564,19 +564,25 @@ public class WpMapCheck implements ApplicationListener {
             var type = content.unit(id);
             require(type.aimDst == 0f, id + " minimum aim distance " + type.aimDst);
         }
-        deployAt(80, 120, 0.125f, false);
-        deployAt(100, 120, 0.875f, false);
-        deployAt(120, 120, 2f, true);
+        deployAt(80, 120, 0.125f, null);
+        deployAt(100, 120, 0.875f, null);
+        deployAt(120, 120, 2f, Team.sharded);
+        deployAt(140, 120, 2f, Team.crux);
     }
 
-    private static void deployAt(int x, int y, float offset, boolean belt) {
+    private static void deployAt(int x, int y, float offset, Team beltTeam) {
         var team = Team.sharded;
         for (int i=x-4; i<=x+4; i++) for (int j=y-4; j<=y+4; j++) {
             world.tile(i,j).setBlock(Blocks.air);
             world.tile(i,j).setFloor(Blocks.stone.asFloor());
         }
         var target = world.tile(x+Math.round(offset), y);
-        if (belt) target.setBlock(Blocks.conveyor, team);
+        if (beltTeam != null) target.setBlock(Blocks.conveyor, beltTeam);
+        boolean hostile = beltTeam != null && beltTeam != team;
+        // Keep the enemy belt alive longer than one hold. It must first take
+        // ordinary crush damage, then leave an empty tile for a fresh hold.
+        if (hostile) target.build.health = 1200f;
+        int clearedAt = 0;
         var car = content.unit("dp-aleph").spawn(team, x*tilesize, y*tilesize);
         var driver = mindustry.gen.Player.create();
         driver.team(team);
@@ -599,12 +605,16 @@ public class WpMapCheck implements ApplicationListener {
             if (target.block() == Blocks.coreShard) break;
             require(car.within(x*tilesize, y*tilesize, 0.001f),
                 "MCV drift after " + elapsed + " ticks to " + car.x/tilesize + "," + car.y/tilesize);
-            if (belt) require(target.block()==Blocks.conveyor, "conveyor removed before deployment");
+            if (beltTeam == team) require(target.block()==Blocks.conveyor, "friendly belt removed early");
+            if (hostile && clearedAt == 0 && target.block()==Blocks.air) clearedAt = elapsed;
         }
+        if (hostile) require(clearedAt > 60 && elapsed - clearedAt >= 60,
+            "enemy belt bypassed or counted toward hold, cleared=" + clearedAt + " deployed=" + elapsed);
         require(elapsed>=60 && target.block()==Blocks.coreShard && target.build.tile==target
             && target.team()==team && !car.isValid(), "failed deploy at offset " + offset + " after " + elapsed + " ticks");
         driver.remove();
-        System.out.printf("PASS stationary hold at %.3f tiles, conveyor=%s, deployed in %d ticks%n", offset, belt, elapsed);
+        System.out.printf("PASS stationary hold at %.3f tiles, conveyor=%s, cleared=%d, deployed in %d ticks%n",
+            offset, beltTeam, clearedAt, elapsed);
     }
 
     private static void checkLastCore() {

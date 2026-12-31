@@ -1,0 +1,2 @@
+# The two upstream language files use CRLF. Preserve those bytes in the diff.
+*.patch -text whitespace=cr-at-eol

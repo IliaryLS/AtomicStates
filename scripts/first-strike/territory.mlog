@@ -1,0 +1,136 @@
+# cell1[400+i] is the last verified owner. CoreCapture handles attack, death,
+# ownership, inventories and the native grace period without a proximity timer.
+# Only a change of flag needs a check for an offensive missile at this site.
+setrate 420
+ready:
+read n cell1 500
+jump ready lessThan n 1
+pass:
+read stage cell1 503
+jump halt greaterThanEq stage 3
+set i 0
+region:
+read xy cell1 i
+op idiv x xy 1000
+op mod y xy 1000
+op add slot i 400
+read before cell1 slot
+getblock building core x y
+sensor ty core @type
+jump owner equal ty @core-shard
+jump owner equal ty @core-nucleus
+write 0 cell1 slot
+jump next always 0 0
+owner:
+sensor claimant core @team
+jump unchanged equal claimant before
+jump record equal claimant 0
+# A missile carries its own short-lived visual or impact witness. Check
+# only when a core changes hands, not every unit at every region every tick.
+# Revisit on the next pass so the server has posted its native setTile
+# and refreshed the spatial index. A volley does not queue a wait per core.
+read pending cell2 i
+write claimant cell2 i
+jump next notEqual pending claimant
+# Leftover shells or orders cannot revive a country after its last core falls.
+op add lost claimant 300
+read out cell3 lost
+jump neutral notEqual out 0
+query circle unit claimant x y 80 0
+sensor count @queries @size
+scan:
+op sub count count 1
+jump record lessThan count 0
+read shot @queries count
+sensor kind shot @type
+set radius 28
+jump impact equal kind @scathe-missile-surge-split
+set radius 80
+jump impact equal kind @dp-meridian-oblivion-flash
+set radius 24
+jump impact equal kind @dp-peregrine-missile-fractal-core
+set radius 22
+jump scan notEqual kind @dp-peregrine-missile-photolysis
+impact:
+sensor px shot @x
+sensor py shot @y
+op sub dx px x
+op sub dy py y
+op len distance dx dy
+jump scan greaterThan distance radius
+# The outer ring advances from 150 to 602 world units over 239 ticks.
+# After the initial blast, do not veto unrelated captures behind the wave.
+jump hit notEqual kind @dp-meridian-oblivion-flash
+sensor born shot @flag
+jump inner lessThanEq born 0
+op sub elapsed @tick born
+jump wave greaterThan elapsed 18
+inner:
+# Only the first 300-world-unit splash and the start of the ring can hit now.
+jump scan greaterThan distance 41
+jump hit always 0 0
+wave:
+op mul front elapsed 0.236345
+op add front front 18.75
+op sub gap distance front
+op abs gap gap 0
+jump scan greaterThan gap 7
+hit:
+op add strikes strikes 1
+neutral:
+getblock building verify x y
+jump next notEqual core verify
+# Retire the provisional claim before replacing it. A positive-HP dead
+# reference is reserved for the server's forced removal of a vacant team.
+setprop @health core 0
+setblock block ty x y 0 0
+set claimant 0
+record:
+write 0 cell2 i
+write claimant cell1 slot
+jump peace equal before 0
+write @tick cell1 509
+peace:
+jump next equal claimant 0
+op add taken taken 1
+fetch coreCount bases claimant 0 0
+op sub bases bases 1
+# Do not limit human claims. AI pilots regroup after securing a district.
+fetch playerCount pc claimant 0 0
+jump next greaterThan pc 0
+op add sortie claimant 140
+read age cell1 504
+op mul rest bases 300
+op add rest rest 900
+op min rest rest 5400
+# As arsenals grow, a lone AI expedition spends longer protecting supply lines.
+# This is an order for the bot pilot only. The player is free to move on immediately.
+jump soon lessThan age 28800
+op mul rest rest 4
+op add rest rest 1500
+op min rest rest 12900
+# Match the 25/35-minute windows in expedition.mlog. The core count 'bases'
+# is from before the claim, so three here already means four held districts.
+jump soon lessThan age 90000
+read rivals cell1 506
+jump soon greaterThan rivals 3
+jump soon greaterThanEq bases 3
+jump forward greaterThanEq age 126000
+jump soon greaterThan rivals 2
+fetch buildCount batteries claimant 0 @dp-meridian
+jump soon notEqual batteries 1
+forward:
+op min rest rest 2700
+soon:
+op add due age rest
+write due cell3 sortie
+jump next always 0 0
+unchanged:
+write 0 cell2 i
+next:
+op add i i 1
+jump region lessThan i n
+wait 0
+jump pass always 0 0
+halt:
+stop
