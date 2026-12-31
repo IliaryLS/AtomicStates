@@ -92,7 +92,7 @@ class SiteMapTest(unittest.TestCase):
         data = b'{"a":' + b" \t\n\r" * 205000 + b'"x y"}'
         entries = {(1, "a.json"): (1, data)}
         tail = header(b"air") + tiles(b"\0\0\0\0") + region(b"") * 3
-        raw = site.assemble.HEADER + region(b"meta") + region(site.assemble._encode(entries)) + tail
+        raw = site.assemble.HEADER + region(struct.pack(">H", 0)) + region(site.assemble._encode(entries)) + tail
         key = "Maps/example.msav"
         with TemporaryDirectory() as root:
             batch, output = Path(root) / "batch", Path(root) / "output"
