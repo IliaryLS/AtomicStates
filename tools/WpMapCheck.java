@@ -113,10 +113,15 @@ public class WpMapCheck implements ApplicationListener {
                         && mcv.code.lines().map(String::strip).filter(s -> s.startsWith("set keep.last "))
                             .toList().equals(List.of("set keep.last 0")),
                         "Mechanical Advance requires keep.last 0 at (25,8)");
-                    require(world.build(29, 8) instanceof LogicBuild hud && hud.enabled && hud.links.isEmpty()
+                    require(world.build(27, 10) instanceof LogicBuild hud && hud.enabled && hud.links.isEmpty()
                         && "mcv-display".equals(identify(hud.code)) && hud.code.contains("set keep.last 0"),
-                        "Mechanical Advance display must also allow final packing");
-                    System.out.println("PASS Mechanical Advance embedded keep.last 0");
+                        "Mechanical Advance requires an unlinked display with keep.last 0 at (27,10)");
+                    require(world.tile(27, 8).block() == Blocks.air && world.tile(29, 8).block() == Blocks.air,
+                        "Mechanical Advance requires clear cache and exterior tiles");
+                    for (int y = 8; y <= 10; y++) require(world.tile(28, y).block() == Blocks.daciteWall,
+                        "Mechanical Advance east wall missing at (28," + y + ")");
+                    require(world.tile(27, 11).block() == Blocks.daciteWall, "Mechanical Advance north wall missing");
+                    System.out.println("PASS Mechanical Advance embedded keep.last 0, display inside perimeter");
                 } else if (argv[1].equals("--mcv-mobile")) {
                     for (var b : Groups.build) if (b instanceof LogicBuild l &&
                         ("mcv-core".equals(identify(l.code)) || "mcv-display".equals(identify(l.code)))) {

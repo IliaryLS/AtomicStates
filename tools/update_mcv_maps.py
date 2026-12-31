@@ -32,14 +32,17 @@ class Layout:
     floor: str
     keep: int = 1
 
-    def info(self, profile, before):
-        return dict(profile=profile, wp=before + 1, mcv=len(self.controllers), display=self.display, keep=self.keep)
+    def info(self, profile, before, move):
+        return dict(profile=profile, wp=before if move else before + 1,
+                    mcv=len(self.controllers), display=self.display, keep=self.keep)
 
 
 # Exact programs from f142421:scripts/mcv-core-wp.mlog in their respective
 # exports. A local fork must be reviewed before it can be added here.
 STANDARD = "d381a79433b3725108754aab8b3c7a1adae94723d6d73731c7a60abd45df9ed5"
 MOBILE = "cf8c7b4c9e9faa8db0f1d7bc6d0bcae08860829ce186d86a8b24a77412f7be22"
+MOBILE_247 = "12a0958f60f9ce7ea3cc5cfcd9b44138b2ecd021f900c9b6d2f5017581792216"
+EXPOSED = (29, 8)
 CITY = "dcb598a97b284389491b677994a495914305e5718f4bb0992ad716e984be2ffc"
 HARBOR = "960feb28df30a1392be924418e5f1858d3fddbaaaa4c1eb967462d052dc2e729"
 BAYS = "3070ef7abf00abf49f92fd69ef9a394ef52f760836a9c4f6c77c67312c8d4696"
@@ -49,7 +52,7 @@ SANDBAR = "b1b04ccc4bbe2cd95a4bc7ea4cafbd30a676e2b2ac4386c6b95aab69d72f4765"
 LAYOUTS = {
     "sandbar": Layout((500, 500), ((45, 496, SANDBAR),), (66, 498), "sand-floor", 0),
     "radiation": Layout((360, 360), ((0, 0, STANDARD),), (5, 0), "metal-tiles-2"),
-    "mechanical": Layout((970, 67), ((25, 8, MOBILE),), (29, 8), "metal-floor", 0),
+    "mechanical": Layout((970, 67), ((25, 8, MOBILE),), (27, 10), "metal-floor", 0),
     "lab": Layout((512, 512), ((322, 507, STANDARD),), (323, 508), "dark-panel-3"),
     "city": Layout((448, 448), ((0, 0, CITY),), (1, 2), "deep-water", 0),
     "harbor": Layout((448, 448), ((1, 12, HARBOR), (6, 12, BAYS)), (4, 12), "dark-panel-3"),
@@ -141,22 +144,29 @@ def links(program):
 def identify(tiles, programs):
     hashes = tuple(sha256(script(p)).hexdigest() for p in programs if b"set shard.unit @dp-aleph" in script(p))
     if not hashes:
-        return None
-    if any(b"set base 2470000" in script(p) for p in programs):
+        return None, False
+    displays = [p for p in programs if b"set base 2470000" in script(p)]
+    if displays:
+        if (struct.unpack_from(">HH", tiles) == LAYOUTS["mechanical"].dimensions
+                and hashes == (MOBILE_247,) and len(displays) == 1
+                and script(displays[0]) == source("mechanical", display=True)):
+            _, blocks = locations(tiles, [EXPOSED])
+            if blocks[EXPOSED][2] + 4 == displays[0].start:
+                return "mechanical", True
         raise ValueError("Existing display processor or marker ID conflict")
     for name, spec in LAYOUTS.items():
         if spec.dimensions == struct.unpack_from(">HH", tiles) and hashes == tuple(c[2] for c in spec.controllers):
-            return name
+            return name, False
     raise ValueError(f"Unrecognized MCV program or layout {hashes}")
 
 
 def inspect_map(src: Path):
     _, tiles, _, header = parts(src)
     programs = list(mc._programs(tiles, mc._processor_id(header)))
-    name = identify(tiles, programs)
+    name, move = identify(tiles, programs)
     if name is None:
         return None
-    return LAYOUTS[name].info(name, len(programs))
+    return LAYOUTS[name].info(name, len(programs), move)
 
 
 def config(src, old, new):
@@ -263,7 +273,7 @@ def staged(src):
     names = block_names(header)
     processor = names.index(b"world-processor")
     programs = list(mc._programs(tiles, processor))
-    name = identify(tiles, programs)
+    name, move = identify(tiles, programs)
     if name is None:
         raise ValueError("No MCV controller")
     if len(programs) != sum(1 for _ in mc._buildings(tiles, processor)):
@@ -272,7 +282,15 @@ def staged(src):
     points = [spec.display] + [(x + i, y) for x, y, _ in spec.controllers for i in range(3)]
     if name == "lab":
         points.append((322, 506))
+    if name == "mechanical":
+        points.extend([EXPOSED, (28, 8), (28, 9), (28, 10), (27, 11)])
     floors, blocks = locations(tiles, points)
+    if name == "mechanical":
+        for point in ((28, 8), (28, 9), (28, 10), (27, 11)):
+            if names[blocks[point][0]] != b"dacite-wall":
+                raise ValueError(f"Mechanical perimeter changed at {point}")
+        if not move and names[blocks[EXPOSED][0]] != b"air":
+            raise ValueError("Unexpected building outside the Mechanical perimeter")
     if name == "sandbar":
         prefix = with_close_aim(prefix)
         # v1.9 has a separate decorated world-cell at (46,496). Require
@@ -284,11 +302,13 @@ def staged(src):
         if (names[storage] != b"world-cell" or flags != 5 or data[6:9] != b"\1\4\1"
                 or data[20:] != struct.pack(">I", 512) + (b"\x0b" + bytes(8)) * 512):
             raise ValueError("Expected Sandbar's empty world-cell")
-    if any(spec.display == coord for p in programs for _, coord in links(p)):
+    if any(spec.display == coord or (move and coord == EXPOSED) for p in programs for _, coord in links(p)):
         raise ValueError("Proposed display location is already linked")
     by_offset = {p.start: p for p in programs}
     edits = []
     for x, y, digest in spec.controllers:
+        if move:
+            digest = MOBILE_247
         block, flags, pos, _ = blocks[x, y]
         # Sandbar retains seven bytes of tile data on the decorated pad.
         decorated = name == "sandbar"
@@ -306,30 +326,42 @@ def staged(src):
                 or links(p) != [(b"cell1", cell)] or names[storage] not in (b"world-cell", b"memory-bank")
                 or names[blocks[x + 2, y][0]] != b"air"):
             raise ValueError(f"Unexpected MCV controller or reserved area at {x}, {y}")
+        if move:
+            continue  # Preserve the installed controller, links and cache byte for byte.
         code = source(name, bays=digest == BAYS)
         packed = zlib.compress(payload(code, p.plain[p.code_end:]), 9)
         end = p.start + 4 + struct.unpack_from(">I", tiles, p.start)[0]
         edits.append((p.start, end, sized(meta + sized(packed) + tiles[p.end:end])))
 
-    # Radiation's only free perimeter tile is the MCV pad. Extend the existing
-    # processor row by one static dark-metal tile, keeping its floor and overlay.
+    # The only empty tile in Mechanical's pocket is the controller's cache pad.
+    # Use a static interior wall tile on both maps, retaining floor and overlay.
     block, flags, start, before = blocks[spec.display]
-    expected = b"dark-metal" if name == "radiation" else b"air"
+    expected = {"radiation": b"dark-metal", "mechanical": b"dirt-wall"}.get(name, b"air")
     floor, overlay = floors[spec.display]
     if flags or names[block] != expected or names[floor].decode() != spec.floor or names[overlay] != b"air":
         raise ValueError(f"Display site changed at {spec.display}")
     after = tiles[start + 3] - before
     # A fresh unlinked LogicBuild has just @counter=0. No saved wait or accumulator.
-    packed = zlib.compress(payload(source(name, display=True), bytes(4)), 9)
     state = struct.pack(">I", 1) + COUNTER + struct.pack(">IHBHHf", 0, 8, 0, 0, 0, 0)
-    display = struct.pack(">HBB", processor, 1, 1) + sized(meta + sized(packed) + state)
+    if move:
+        old, flags, pos, _ = blocks[EXPOSED]
+        hud = by_offset[pos + 4]
+        end = hud.start + 4 + struct.unpack_from(">I", tiles, hud.start)[0]
+        if (old != processor or flags != 1 or links(hud)
+                or tiles[hud.start + 4:hud.offset] != meta or tiles[hud.end:end] != state):
+            raise ValueError("Expected the original unlinked Mechanical display")
+        display = tiles[pos:end]
+        edits.append((pos, end, run(names.index(b"air"), 1)))
+    else:
+        packed = zlib.compress(payload(source(name, display=True), bytes(4)), 9)
+        display = struct.pack(">HBB", processor, 1, 1) + sized(meta + sized(packed) + state)
     edits.append((start, start + 4, run(block, before) + display + run(block, after)))
 
     # Apply back to front so that splitting a run never shifts a later edit.
     out = tiles
     for begin, end, data in sorted(edits, reverse=True):
         out = out[:begin] + data + out[end:]
-    info = spec.info(name, len(programs))
+    info = spec.info(name, len(programs), move)
     return prefix, out, tail, processor, info, edits, tiles
 
 
