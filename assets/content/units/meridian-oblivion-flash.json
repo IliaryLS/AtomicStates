@@ -62,6 +62,7 @@
       "reload": 6000,
       "shake": 50.0,
       "shootSound": "dp-as-oblivion",
+      "shootSoundVolume": 3.0,
       "soundPitchMin": 1,
       "soundPitchMax": 1,
       "shootCone": 360,
