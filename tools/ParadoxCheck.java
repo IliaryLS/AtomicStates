@@ -155,26 +155,30 @@ public class ParadoxCheck extends Logic {
             for (float heat : new float[]{0, 0.12f, 0.25f, 0.5f, 0.75f, 1}) {
                 params.warmup = heat;
                 float low = Float.MAX_VALUE, high = 0;
-                float centerRadius = 3.56f * heat;
+                float centerRadius = 3.448f * heat;
                 float strength = Mathf.clamp((heat - 0.12f) / 0.88f);
                 for (int tick = 0; tick < 3600; tick++) {
                     Time.time = tick;
                     float p = core.progress.getClamp(params, core.clampProgress);
                     float radius = Mathf.lerp(core.radius, core.radiusTo, p);
-                    // Preserve the original oscillation around the growing core, sampled at twice the speed.
-                    float t = tick * 2f;
+                    // Keep the original phases while sampling at four times the initial speed.
+                    float t = tick * 4f;
                     float pulse = Mathf.sin(t, 3.7f, 0.26f) + Mathf.sin(t + 5, 2.1f, 0.14f)
                         + Mathf.sin(t + 13, 7.9f, 0.08f);
-                    check(Math.abs(radius - (centerRadius + 0.56f * strength * pulse)) < 0.001f,
+                    check(Math.abs(radius - (centerRadius + 0.124f * strength * pulse)) < 0.001f,
                         "core growth or pulse timing at warmup " + heat + ", tick " + tick);
                     float width = 8 * radius * Mathf.cosDeg(22.5f);
                     low = Math.min(low, width);
                     high = Math.max(high, width);
                 }
-                check(low >= 0 && high < 28.5f, "core eclipsed the inner light track");
+                check(low >= 0 && high < 27, "core crossed the next pixel on the flat edges");
                 if (heat == 0) check(high == 0, "cold socket hidden");
                 if (heat <= 0.12f) check(low == high, "cold core pulsed");
-                if (heat == 1) check(low > 24 && high - low > 3, "full core should pulse beyond the socket");
+                if (heat == 1) {
+                    // At 1:1 the diagonal crosses x+y=18 while the axial edges stay on the same pixels.
+                    float diagonal = 18 * Mathf.sqrt2;
+                    check(low > 25 && low < diagonal && high > diagonal && high < 26, "expected diagonal shimmer");
+                }
             }
         } finally {
             Time.time = saved;
@@ -202,7 +206,7 @@ public class ParadoxCheck extends Logic {
                         float peak = 0;
                         for (int t = 0; t < 360; t++) {
                             Time.time = t;
-                            params.warmup = .65f;
+                            params.warmup = (float)Math.pow(reactor.consPower.usage / reactor.powerProduction, .2);
                             check(arc.progress.get(params) == 0, "early discharge");
                             params.warmup = 1;
                             float alpha = arc.progress.get(params);
@@ -310,17 +314,32 @@ public class ParadoxCheck extends Logic {
         reset(false);
         place(3, 0, Blocks.batteryLarge, ally).power.status = 1;
         place(-3, 0, Blocks.batteryLarge, ally).power.status = 1;
-        int firstNet = 0, full = 0;
+        int firstNet = 0, firstArc = 0, full = 0;
+        var params = new DrawPart.PartParams();
+        var parts = ((DrawBlockParts)((DrawMulti)reactor.drawer).drawers[4]).parts;
+        float flashPeak = 0;
         for (int i = 1; i <= 7200; i++) {
             fill();
             ticks(1);
             if (firstNet == 0 && core.getPowerProduction() > reactor.consPower.usage) firstNet = i;
+            if (firstNet == 0 || i < firstNet + 9) {
+                params.warmup = core.warmup;
+                for (var part : parts) {
+                    if (!(part instanceof RegionPart arc)) continue;
+                    float alpha = arc.progress.get(params);
+                    if (firstArc == 0 && alpha > 0) firstArc = i;
+                    flashPeak = Math.max(flashPeak, alpha);
+                }
+            }
             if (core.warmup == 1) {
                 full = i;
                 break;
             }
         }
         check(firstNet > 0 && firstNet < full, "two batteries failed to reach full output");
+        check(firstArc >= firstNet && firstArc <= firstNet + 1 && flashPeak > .85f,
+            "expected a bright discharge at break-even");
+        System.out.printf("PASS break-even at tick %d, first arc at %d, peak %.3f%n", firstNet, firstArc, flashPeak);
         fill();
         // Feed at the rated throughput and account for the change in stored fuel.
         int delivered = 0;
