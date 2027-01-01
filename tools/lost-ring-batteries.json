@@ -1,0 +1,50 @@
+[
+  {
+    "name": "旧军械库",
+    "core": [287, 53], "via": [[282, 15], [259, 15]],
+    "ammo": "graphite",
+    "guns": [["salvo", 254, 48], ["salvo", 253, 53], ["salvo", 255, 58]]
+  },
+  {
+    "name": "航站",
+    "core": [414, 41],
+    "ammo": "graphite",
+    "guns": [["ripple", 379, 37]]
+  },
+  {
+    "name": "双渠闸门",
+    "core": [544, 48], "via": [[537, 15], [514, 15]],
+    "ammo": "metaglass",
+    "guns": [["cyclone", 509, 43], ["cyclone", 511, 53]]
+  },
+  {
+    "name": "织造厅",
+    "core": [677, 51], "via": [[662, 80], [645, 80]],
+    "ammo": "phase-fabric", "power": [649, 51],
+    "guns": [["dp-starweave", 641, 46], ["dp-starweave", 640, 56]]
+  },
+  {
+    "name": "铸炮厂前沿",
+    "core": [813, 45], "via": [[802, 15], [779, 15]],
+    "ammo": "graphite",
+    "guns": [["spectre", 775, 40], ["spectre", 774, 50]]
+  },
+  {
+    "name": "铸炮厂后排",
+    "core": [813, 45],
+    "ammo": "surge-alloy", "power": [807, 56],
+    "guns": [["foreshadow", 799, 45]]
+  },
+  {
+    "name": "终站北环",
+    "core": [954, 65],
+    "ammo": "phase-fabric", "power": [926, 65],
+    "guns": [["dp-starweave", 919, 54]]
+  },
+  {
+    "name": "终站南环",
+    "core": [954, 31],
+    "ammo": "phase-fabric", "power": [926, 31],
+    "guns": [["dp-starweave", 919, 42]]
+  }
+]

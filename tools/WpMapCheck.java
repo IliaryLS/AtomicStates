@@ -134,7 +134,8 @@ public class WpMapCheck implements ApplicationListener {
                 int[] owners = switch (map.plainName()) {
                     case "辐射病 - 原子物态4队（测试）PvP" -> PLAYERS;
                     case "AS-原子物态 DP测试——蓝图实验室1.58" -> new int[]{1,4,5,6,7,8,9,10,11,12,13,14};
-                    case "原子物态打机械推进" -> new int[]{1};
+                    case "原子物态打机械推进", "失环  Lost Ring", "失环  Lost Ring 试排",
+                         "失环  Lost Ring 厂间共享试排", "失环  Lost Ring 带式试排" -> new int[]{1};
                     default -> throw new IllegalArgumentException("unknown entanglement layout " + map.plainName());
                 };
                 inventory(owners);
