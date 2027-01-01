@@ -3,12 +3,12 @@ import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 
-/** Pass --windows for the collector and heat releaser. The exchanger uses hand-drawn sprites. */
+/** Pass --windows for the collector. Both infinite heat blocks use hand-drawn sprites. */
 public class HeatSprites {
     static final int hole = -1, well = 0x2e2f34;
     static final int shadow = 0x4a4b53, grey = 0x6e7080, steel = 0x989aa4, silver = 0xb0bac0;
     static final int red = 0xbc5452, rose = 0xea8878, peach = 0xfeb380;
-    static final int ice = 0xd1efff, blue = 0x8ca9e8, navy = 0x6569c9, white = 0xffffff;
+    static final int white = 0xffffff;
     static final int fired = 0xb83b2c, alloy = 0xff8a47, gold = 0xffb87c;
     static File dir;
 
@@ -191,58 +191,6 @@ public class HeatSprites {
         glass.save("solar-collector-glass");
     }
 
-    static void releaser() throws IOException {
-        String name="infinite-heat-releaser";
-        var bed=new Layer(32);
-        var frame=new Layer(32);
-        var water=new Layer(32);
-        var steam=new Layer(32);
-        var heat=new Layer(32);
-        bed.rect(0,0,32,32,well);
-        frame.casting(0,0,32,32,0,9,shadow,grey,steel);
-        frame.center(16,8,grey);
-
-        // Fixed gauges leave the middle of every side free for the rotating outlet.
-        for (int q=0; q<2; q++) {
-            frame.turn=q==0?3:1;
-            var liquid=q==0?water:steam;
-            liquid.turn=frame.turn;
-            frame.casting(1,1,11,11,3,2,q==0?navy:silver,q==0?blue:ice,q==0?ice:white);
-            frame.cut(4,4,9,9,1,hole);
-            liquid.cut(4,4,9,9,1,white);
-            frame.casting(20,2,30,12,4,1,shadow,grey,steel);
-            frame.casting(23,5,27,9,1,0,steel,grey,shadow);
-        }
-        frame.turn=0;
-        frame.casting(8,8,24,24,6,3,grey,steel,silver);
-        frame.center(6,3,shadow);
-        bed.save(name+"-bottom");
-        frame.save(name);
-        water.save(name+"-water");
-        steam.save(name+"-steam");
-
-        for (int pass=0; pass<2; pass++) {
-            var top=new Layer(32);
-            boolean lit=pass==0;
-            top.face(lit?shadow:steel, 0,11, 3,11, 8,16, 3,21, 0,21);
-            top.face(grey, 0,13, 3,16, 0,19);
-            top.face(lit?steel:shadow, 17,16, 23,10, 32,10, 32,22, 23,22);
-            // The outlet rotates independently of the gauges. Keep the raised edge bright
-            // for east/north and shade it for west/south, without reversing the chevrons.
-            top.face(rose, 20,16, 25,11, 32,11, 32,21, 25,21);
-            top.face(lit?peach:red, 25,11, 32,11, 32,21, 30,21, 25,16);
-            top.face(lit?red:peach, 20,16, 23,13, 23,16, 28,21, 25,21);
-            top.face(shadow, 9,14, 12,11, 18,11, 23,16, 18,21, 12,21, 9,18);
-            for (int tip : new int[]{16,22}) top.notch(tip,5,3,white);
-            top.save(name+"-top"+(pass+1));
-            if (lit) new Layer(32).over(bed,frame,top).save(name+"-full");
-        }
-        heat.face(white, 15,16, 20,11, 32,11, 32,21, 20,21);
-        heat.radiate(5);
-        for (int tip : new int[]{16,22}) heat.notch(tip,5,3,hole);
-        heat.save(name+"-heat");
-    }
-
     static Layer piston(boolean lit) {
         var p=new Layer(128);
         p.rect(90,55,114,73,lit?steel:grey);
@@ -323,7 +271,6 @@ public class HeatSprites {
         int output=windows ? 1 : 0;
         dir=new File(args.length>output ? args[output] : "assets/sprites");
         dir.mkdirs();
-        releaser();
         solarGlass();
         if (windows) return;
         conductor(false);
