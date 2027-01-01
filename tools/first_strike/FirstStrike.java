@@ -25,17 +25,27 @@ import static mindustry.content.Blocks.*;
 
 /** Build with the v160.8 client and matching Arc headless backend. See docs/issue-261. */
 public class FirstStrike implements ApplicationListener {
-    static final String NAME="DP-[#8abcd1]First [#FFB6C1]Strike [white]——先发制人（重置版）";
+    static final String NAME="[#8abcd1]First [#FFB6C1]Strike [white]——先发制人-Re";
     static final String AUTHOR="Ili[#8abcd1]ary[#654321]艾铭[#6335F8]";
     static final String PATCH="patch-first-strike.json";
     static final String DESCRIPTION="""
-        [#8abcd1]原子物态 3.3[]　·　先发制人（重置版）　｜　16 国争夺 87 区
-        [accent]选择 PvP 模式。[]单人可玩。空国由世处指挥，有人加入即交还。
-        [white]① 夺核[]　指挥星辉攻击灰圈内的中立核心，击破即占领。每国每种常规单位上限 3。战略导弹摧毁核心后只留中立核，第三国也能抢。保留飞地就能反击。
-        [white]② 备战[]　地区每 10 秒交付物资。卸载器贴核，机械泵供油。钛井自动反导，进攻井由你接管或用逻辑指挥。开火后保持瞄准。
-        [white]③ 越洋[]　两侧蓝箭头连接同一纬度。对岸目标在射程内时，来弹越界后有 2 秒进场时间。经纬需 12 热量、多诺莉安和浓缩钍。
-        [white]④ 终局[]　最后存活一国获胜。也可拆掉进攻井，打开本国核心正北紧贴的开关。各国签约后停火 30 秒，再共同裁军 60 秒。南极可看演示。
-        [lightgray]原图署名 Iliary 艾铭　·　地理原型 春日野悠《THEWORD 世界》
+        [#8abcd1]原子物态 3.3[]　·　先发制人（重置版）
+        [yellow]请注意[white]，此地图游戏模式和通常MDTPVP流程[red]差异极大[]、如果不了解先发制人（RTS核战题材）游戏、请先查看南极的快速上手。
+
+        本地图空国由世处AI接管，会和Wayzer的空队自动投降互斥，导致刷屏聊天框。
+
+        —————-背景-—————
+
+        [lightgray]即使到了2026年，人类仍然拥有将自己打回石器时代的[red]力量。
+
+        核战将被点燃，你需要做的是消灭所有敌人。从始发地开始，扩张、发展、打击、毁灭。
+        占领全世界，
+        或许本该如此？
+
+        [white]////[yellow]你能毁灭世界吗？[]////
+
+        [lightgray]原图署名 Iliary 艾铭
+
         [@pvpProtect=0][@noSkills][@banSkills][@disableSkill][banteam227]""";
     static final Path DIR=Path.of("tools/first_strike"), LOGIC=Path.of("scripts/first-strike");
     static String[] argv;
